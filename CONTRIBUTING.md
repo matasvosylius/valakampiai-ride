@@ -21,7 +21,7 @@ npm run build      # checks the types and builds
 
 Fork the repository, make a branch, and open a pull request that says what changes for the rider. Add a test when you change how something rides, counts or connects. The tests and the build run by themselves on every pull request.
 
-Without a trainer choose **Ride without a trainer** and use the arrow keys. The pages in `dev/` show single things, for example http://localhost:5173/dev/bus.html.
+Without a trainer choose **Use the keyboard instead** and set your watts with the arrow keys. The pages in `dev/` show single things, for example http://localhost:5173/dev/bus.html.
 
 ## Where map data may come from
 
