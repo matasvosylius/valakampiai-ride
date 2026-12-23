@@ -1,0 +1,92 @@
+/**
+ * What the houses beside the loop look like in real life: general traits noted by eye from street-level views
+ * (2026, 2024 and, on the southern half of Vaidilutės g., 2012). Shapes and positions come from OpenStreetMap.
+ * Houses that are not listed were hidden by trees, blurred at someone's request, or built after the last visit;
+ * buildings.ts invents those from the same local mix.
+ */
+export type RoofKind = 'gable' | 'halfhip' | 'hip' | 'mansard' | 'flat' | 'slab';
+export type Look = 'villa' | 'eighties' | 'modern' | 'cottage' | 'shed' | 'institution' | 'block';
+/**
+ * mesh: welded panels on a concrete base. pillars: rendered pillars with mesh between them. timber: brown pickets.
+ * slats: dark horizontal boards. screen: tall raw upright laths. iron: black bars. hedge: clipped green wall.
+ */
+export type FenceKind = 'mesh' | 'pillars' | 'timber' | 'slats' | 'screen' | 'iron' | 'hedge' | 'none';
+
+export interface HouseFact {
+  /** Average of the footprint's corners, rounded: [east, north]. */
+  at: [number, number];
+  /** clear: most of a side was in view. partly: glimpsed between trees, so some traits are still guesses. */
+  seen: 'clear' | 'partly';
+  look?: Look;
+  storeys?: number;
+  /** Rooms under the roof. */
+  attic?: boolean;
+  storeyHeight?: number;
+  roof?: RoofKind;
+  cover?: 'clay' | 'slate' | 'sheet' | 'thatch';
+  /** Tint over the roof picture for tiles, plain colour for sheet metal. */
+  roofColour?: string;
+  pitch?: number;
+  wall?: 'plaster' | 'brick' | 'timber';
+  colour?: string;
+  /** Boards laid level instead of upright. */
+  level?: boolean;
+  frames?: string;
+  /** Second material: the top storey, the ground floor, the gables, or brick fields between pale piers. */
+  accent?: { on: 'top' | 'base' | 'attic' | 'piers' | 'bands'; wall: 'plaster' | 'brick' | 'timber'; colour: string };
+  /** Pale fields around and below the windows. */
+  panels?: string;
+  windows?: 'tall' | 'ribbon' | 'wide';
+  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'loggias' | 'garage')[];
+  /** Compass directions that a wall without windows faces; a short one keeps a single window at its left end. */
+  blind?: number[];
+  parapet?: number;
+  fence?: FenceKind;
+  /** What grows along the front. */
+  front?: 'thuja' | 'hedge' | 'pines' | 'lawn' | 'wood';
+}
+
+export const HOUSE_FACTS: HouseFact[] = [
+  // ---- Svajonių g.
+  { at: [-167, 748], seen: 'clear', look: 'institution', storeys: 1, storeyHeight: 3.7, parapet: 1.15, roof: 'flat', wall: 'timber', colour: '#8d8477', level: true, frames: '#22302b', windows: 'ribbon', fence: 'none', front: 'lawn' },
+  { at: [-207, 729], seen: 'clear', look: 'institution', storeys: 3, storeyHeight: 3.2, roof: 'hip', cover: 'sheet', roofColour: '#5d666b', pitch: 17, wall: 'plaster', colour: '#dedbd2', frames: '#dcdad4', accent: { on: 'piers', wall: 'brick', colour: '#8d6558' }, fence: 'mesh', front: 'lawn' },
+  { at: [-258, 718], seen: 'partly', look: 'institution', storeys: 4, storeyHeight: 2.9, roof: 'flat', wall: 'plaster', colour: '#b9b3a6', frames: '#e2e0da', extras: ['loggias'], fence: 'none', front: 'wood' },
+  { at: [-503, 670], seen: 'partly', look: 'institution', storeys: 3, storeyHeight: 3, roof: 'hip', cover: 'slate', roofColour: '#8b8984', pitch: 27, wall: 'plaster', colour: '#d9d3c6', frames: '#e6e4de', extras: ['dormers'], fence: 'iron', front: 'hedge' },
+  { at: [-680, 708], seen: 'clear', look: 'modern', storeys: 2, storeyHeight: 3.6, roof: 'flat', parapet: 0.25, wall: 'timber', colour: '#8d8172', frames: '#6b5a48', accent: { on: 'base', wall: 'timber', colour: '#5f5347' }, windows: 'tall', extras: ['bays'], blind: [193], fence: 'none', front: 'lawn' },
+  // ---- Lizdeikos g.
+  { at: [509, -879], seen: 'partly', look: 'villa', storeys: 1, attic: true, storeyHeight: 2.9, roof: 'gable', cover: 'sheet', roofColour: '#3a3d42', pitch: 45, wall: 'plaster', colour: '#e6e3db', frames: '#e8e6e0', fence: 'none', front: 'wood' },
+  { at: [502, -899], seen: 'partly', look: 'shed', storeys: 1, storeyHeight: 2.6, roof: 'gable', cover: 'slate', roofColour: '#8a857c', pitch: 24, wall: 'timber', colour: '#6d5b49', frames: '#6a6358', fence: 'none', front: 'wood' },
+  // ---- Vaidilutės g.
+  { at: [-827, 191], seen: 'partly', look: 'institution', storeys: 2, storeyHeight: 3.3, roof: 'hip', cover: 'sheet', roofColour: '#85898a', pitch: 14, wall: 'plaster', colour: '#d8d5cb', frames: '#e4e2dc', accent: { on: 'bands', wall: 'plaster', colour: '#6a6660' }, fence: 'iron', front: 'lawn' },
+  { at: [-788, -12], seen: 'partly', look: 'institution', storeys: 2, storeyHeight: 3.3, roof: 'hip', cover: 'slate', roofColour: '#77777b', pitch: 26, wall: 'plaster', colour: '#dfdcd4', frames: '#e4e2dc', extras: ['tower', 'dormers'], fence: 'iron', front: 'lawn' },
+  { at: [-667, -39], seen: 'clear', look: 'eighties', storeys: 1, attic: true, roof: 'halfhip', cover: 'thatch', roofColour: '#463c32', pitch: 50, wall: 'timber', colour: '#5c4637', frames: '#b08d3e', extras: ['rooflights'], fence: 'none', front: 'lawn' },
+  { at: [-665, -19], seen: 'partly', look: 'cottage', storeys: 1, storeyHeight: 2.9, roof: 'gable', cover: 'slate', roofColour: '#8b7f74', pitch: 32, wall: 'timber', colour: '#6b5747', frames: '#e2dfd6', windows: 'wide', fence: 'none', front: 'lawn' },
+  { at: [-730, -144], seen: 'partly', look: 'modern', storeys: 2, storeyHeight: 3.1, roof: 'flat', wall: 'plaster', colour: '#e9e8e3', frames: '#2c2e31', windows: 'wide', fence: 'mesh', front: 'wood' },
+  { at: [-719, -178], seen: 'clear', look: 'villa', storeys: 2, storeyHeight: 3.1, roof: 'hip', cover: 'slate', roofColour: '#77777a', pitch: 24, wall: 'plaster', colour: '#c3b5a0', frames: '#3a2f28', accent: { on: 'piers', wall: 'brick', colour: '#5d4a40' }, extras: ['garage'], fence: 'pillars', front: 'thuja' },
+  { at: [-702, -200], seen: 'clear', look: 'villa', storeys: 2, storeyHeight: 3.3, roof: 'hip', cover: 'slate', roofColour: '#6d6c6e', pitch: 22, wall: 'brick', colour: '#7d5c50', frames: '#ece8dc', panels: '#ddd5c2', windows: 'tall', fence: 'hedge', front: 'pines' },
+  { at: [-685, -223], seen: 'clear', look: 'modern', storeys: 2, storeyHeight: 3, roof: 'flat', wall: 'brick', colour: '#66504a', frames: '#e2e0da', windows: 'tall', fence: 'hedge', front: 'pines' },
+  { at: [-628, -175], seen: 'clear', look: 'eighties', storeys: 1, attic: true, roof: 'halfhip', cover: 'clay', roofColour: '#8a6a60', pitch: 46, wall: 'brick', colour: '#a5886a', frames: '#5a3f2c', extras: ['rooflights'], fence: 'none', front: 'wood' },
+  { at: [-618, -196], seen: 'clear', look: 'shed', storeys: 1, roof: 'flat', wall: 'plaster', colour: '#d8c9a0', frames: '#d8d6cf', fence: 'none' },
+  { at: [-593, -190], seen: 'partly', look: 'shed', storeys: 1, roof: 'flat', wall: 'plaster', colour: '#b8b6b0', extras: ['garage'], fence: 'none' },
+  { at: [-621, -219], seen: 'clear', look: 'villa', storeys: 2, storeyHeight: 3.1, roof: 'hip', cover: 'slate', roofColour: '#66666b', pitch: 28, wall: 'plaster', colour: '#cdbba2', frames: '#3b2f29', extras: ['dormers'], windows: 'tall', fence: 'mesh', front: 'lawn' },
+  { at: [-595, -248], seen: 'partly', look: 'modern', storeys: 1, storeyHeight: 3.6, roof: 'slab', wall: 'timber', colour: '#5a3a30', frames: '#2c2622', windows: 'wide', fence: 'none', front: 'pines' },
+  { at: [-473, -468], seen: 'partly', look: 'cottage', storeys: 2, storeyHeight: 2.7, roof: 'gable', cover: 'slate', roofColour: '#8c8078', pitch: 26, wall: 'plaster', colour: '#e4d6b8', frames: '#3a2a20', extras: ['beams'], fence: 'none', front: 'wood' },
+  // ---- Valakupių g.
+  { at: [720, 30], seen: 'clear', look: 'cottage', storeys: 1, attic: true, roof: 'mansard', cover: 'slate', roofColour: '#a3a3a3', wall: 'timber', colour: '#e3e3de', level: true, frames: '#e9e8e4', extras: ['dormers'], fence: 'none', front: 'wood' },
+  { at: [734, -367], seen: 'partly', look: 'modern', storeys: 2, storeyHeight: 3.1, roof: 'flat', wall: 'plaster', colour: '#cfcdc7', frames: '#2c2e31', accent: { on: 'top', wall: 'timber', colour: '#54565a' }, windows: 'wide', fence: 'mesh', front: 'wood' },
+  { at: [755, -534], seen: 'clear', look: 'modern', storeys: 2, storeyHeight: 2.9, roof: 'slab', wall: 'brick', colour: '#6f6660', frames: '#2c2e31', accent: { on: 'top', wall: 'timber', colour: '#8a4630' }, fence: 'timber', front: 'wood' },
+  { at: [810, -656], seen: 'clear', look: 'modern', storeys: 2, storeyHeight: 2.9, roof: 'gable', cover: 'sheet', roofColour: '#3a3d41', pitch: 42, wall: 'timber', colour: '#43474b', frames: '#26282a', windows: 'wide', fence: 'slats', front: 'lawn' },
+  { at: [785, -704], seen: 'partly', look: 'modern', storeys: 2, storeyHeight: 2.9, roof: 'gable', cover: 'sheet', roofColour: '#3a3d41', pitch: 38, wall: 'plaster', colour: '#54585c', frames: '#26282a', fence: 'slats', front: 'wood' },
+];
+
+const byPlace = new Map(HOUSE_FACTS.map((f) => [`${f.at[0]},${f.at[1]}`, f]));
+
+/** Facts for a footprint, found by the rounded average of its corners. */
+export function factFor(p: readonly (readonly [number, number])[]): HouseFact | undefined {
+  const e = p.reduce((s, q) => s + q[0], 0) / p.length, n = p.reduce((s, q) => s + q[1], 0) / p.length;
+  for (const de of [0, -1, 1]) for (const dn of [0, -1, 1]) {
+    const f = byPlace.get(`${Math.round(e) + de},${Math.round(n) + dn}`);
+    if (f) return f;
+  }
+  return undefined;
+}

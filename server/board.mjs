@@ -1,0 +1,167 @@
+/**
+ * The list of the fastest laps. api/board.mjs hands Vercel's requests to it, vite.config.ts those of the game while it is being worked on.
+ *
+ * GET answers with the best of this week and of all time, POST adds a lap, DELETE takes the rider's own times off again. There are no accounts:
+ * each browser makes up a secret number once and sends it along. Only a digest of it is kept, which is also what tells a rider's own line in the
+ * list. Kept are the name, the time with its splits around the loop, the average watts and the day. The weight is only used for the check and then forgotten.
+ */
+import { createHash } from 'node:crypto';
+
+const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff' };
+/** Everybody may see the same answer for a little while, so a busy day costs the database next to nothing. */
+const SHARED = 'public, max-age=0, s-maxage=10';
+const SHOWN = 20, MAX_BYTES = 1500, TRIES = 12, TRY_SECONDS = 600, WEEK_KEPT = 15 * 86_400;
+const ALL = 'board:all';
+
+// --- is this lap possible? ---
+
+/** The same numbers as in src/ride/physics.ts and public/data/route.json; tests/board.test.ts compares them. */
+export const ROAD = { length: 5268.68, crr: 0.0045, rho: 1.19, efficiency: 0.975, cda: 0.375, cdaAt: 75, cdaPower: 0.31, g: 9.81 };
+/** The most that riding behind others can save of the air resistance, see MANY in src/ride/draft.ts. */
+const DRAFT = 0.46;
+/** Joules a flying start can bring into a lap: about what a sprint to 60 km/h leaves over at the line. */
+const FLYING = 12_000;
+/** Watts per kilogram the best in the world hold for as long as one lap takes. */
+const BEST_LEGS = 7;
+
+/** The loop in equal parts, as in src/board/compare.ts, and the fewest seconds one of them can take: 263 m at 118 km/h. */
+export const PARTS = 20;
+const QUICKEST = 8;
+
+const between = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
+
+/**
+ * What is wrong with a lap, or null. The loop ends as high as it begins, so its hills cancel out, and for a given time no way of riding meets less
+ * air than an even pace. Whoever says they were quicker than that on their watts was not.
+ */
+export function wrongWith({ seconds, watts, riderKg, bikeKg, parts }) {
+  if (!between(seconds, 300, 3600) || !between(watts, 20, 700) || !between(riderKg, 30, 200) || !between(bikeKg, 3, 40)) return 'numbers';
+  if (!Array.isArray(parts) || parts.length !== PARTS || !parts.every((p) => between(p, QUICKEST, 1800)) || Math.abs(parts.reduce((a, p) => a + p, 0) - seconds) > 1) return 'numbers';
+  if (watts / riderKg > BEST_LEGS) return 'legs';
+  const { length, crr, rho, efficiency, cda, cdaAt, cdaPower, g } = ROAD, v = length / seconds;
+  const rolling = crr * (riderKg + bikeKg) * g * length, air = 0.5 * rho * cda * (riderKg / cdaAt) ** cdaPower * (1 - DRAFT) * v * v * length;
+  return watts * efficiency * seconds + FLYING < rolling + air ? 'time' : null;
+}
+
+/** Letters, digits and a few marks, 2 to 20 of them, or null. */
+export function cleanName(given) {
+  if (typeof given !== 'string') return null;
+  const name = given.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} .'’_-]/gu, '').replace(/\s+/g, ' ').trim();
+  const long = [...name].length;
+  return long >= 2 && long <= 20 && /[\p{L}\p{N}]/u.test(name) && !/www\.|\.(com|lt|net|org|io|ru)\b/i.test(name) ? name : null;
+}
+
+// --- where the times are kept ---
+
+/** Monday of the week in Vilnius, as in "2026-12-21". */
+export function weekOf(now) {
+  const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vilnius', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now).split('-').map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d));
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  return day.toISOString().slice(0, 10);
+}
+
+/** Runs Redis commands in one go. `send` takes a list of commands and gives back a list of answers. */
+export const redis = (url, token) => async (commands) => {
+  const res = await fetch(`${url.replace(/\/$/, '')}/pipeline`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(commands), signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error(`The database answered ${res.status}.`);
+  return (await res.json()).map((r) => { if (r.error) throw new Error('The database refused a command.'); return r.result; });
+};
+
+/** The same few commands in memory: for tests, and for the game while it is being worked on. */
+export function pretend(now = Date.now) {
+  const sets = new Map(), hashes = new Map(), counts = new Map();
+  const get = (m, k) => m.get(k) ?? m.set(k, new Map()).get(k), sorted = (k) => [...get(sets, k)].sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1));
+  const run = ([c, k, ...a]) => {
+    if (c === 'ZADD') { const [, , ms, who] = a, s = get(sets, k), was = s.get(who); if (was !== undefined && was <= ms) return 0; s.set(who, ms); return 1; }
+    if (c === 'ZRANGE') return sorted(k).slice(a[0], a[1] + 1).flatMap(([who, ms]) => [who, String(ms)]);
+    if (c === 'ZRANK') { const i = sorted(k).findIndex(([who]) => who === a[0]); return i < 0 ? null : i; }
+    if (c === 'ZSCORE') { const v = get(sets, k).get(a[0]); return v === undefined ? null : String(v); }
+    if (c === 'ZREM') return Number(get(sets, k).delete(a[0]));
+    if (c === 'HSET') { get(hashes, k).set(a[0], a[1]); return 1; }
+    if (c === 'HMGET') return a.map((f) => get(hashes, k).get(f) ?? null);
+    if (c === 'HDEL') return Number(get(hashes, k).delete(a[0]));
+    if (c === 'INCR') { const was = counts.get(k), n = was && was.until > now() ? was.n + 1 : 1; counts.set(k, { n, until: n === 1 ? Infinity : was.until }); return n; }
+    if (c === 'EXPIRE') { const n = counts.get(k); if (n && n.until === Infinity) n.until = now() + a[0] * 1000; return 1; }
+    throw new Error(`Unknown command ${c}`);
+  };
+  return async (commands) => commands.map(run);
+}
+
+/** Vercel gives the database's address and key under these names once it is connected to the project. */
+export function fromEnv(env) {
+  const url = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL, token = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
+  return url && token ? redis(url, token) : null;
+}
+
+/** The first `n` of a list. */
+export async function best(send, list, n = SHOWN) {
+  const [flat] = await send([['ZRANGE', list, 0, n - 1, 'WITHSCORES']]), rows = [];
+  for (let i = 0; i < flat.length; i += 2) rows.push({ who: flat[i], ms: Number(flat[i + 1]) });
+  if (!rows.length) return [];
+  const [notes] = await send([['HMGET', `${list}:notes`, ...rows.map((r) => r.who)]]);
+  return rows.map(({ who, ms }, i) => {
+    const note = typeof notes[i] === 'string' ? JSON.parse(notes[i]) : notes[i] ?? {};
+    return { who, name: note.name ?? 'Rider', seconds: ms / 1000, watts: note.watts ?? null, day: note.day ?? null, parts: note.parts ?? null };
+  });
+}
+
+/** Takes one rider off all lists. */
+export const remove = (send, who, now) => send([ALL, `board:week:${weekOf(now)}`].flatMap((list) => [['ZREM', list, who], ['HDEL', `${list}:notes`, who]]));
+
+// --- requests ---
+
+class Refused extends Error { constructor(status, text) { super(text); this.status = status; } }
+const digest = (text, long) => createHash('sha256').update(text).digest('hex').slice(0, long);
+
+const WRONG = {
+  numbers: 'This lap can’t go on the list: its numbers don’t add up.',
+  legs: 'This lap can’t go on the list: nobody holds that many watts for their weight. Check your weight in the settings, and calibrate the trainer.',
+  time: 'This lap can’t go on the list: it is quicker than those watts allow.',
+};
+
+async function lapOf(request) {
+  // Only the game itself may add times, not another site somebody happens to visit.
+  const from = request.headers.get('origin'), host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
+  if (!from || !URL.canParse(from) || new URL(from).host !== host || !/^application\/json\b/.test(request.headers.get('content-type') ?? '')) throw new Refused(403, 'Times can only be added from the game.');
+  const text = await request.text();
+  if (text.length > MAX_BYTES) throw new Refused(413, 'That is too much for one lap.');
+  let o;
+  try { o = JSON.parse(text); } catch { o = null; }
+  if (!o || typeof o !== 'object' || typeof o.id !== 'string' || !/^[0-9a-f-]{36}$/.test(o.id)) throw new Refused(400, 'The game sent something the list can’t read. Reload the page and try again.');
+  return { ...o, who: digest(`rider ${o.id}`, 16) };
+}
+
+/** `send`: the database, or null as long as there is none; then the game leaves the list out. */
+export function createBoard({ send = () => fromEnv(process.env), now = Date.now } = {}) {
+  const json = (status, body, cache = 'no-store') => new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, 'Cache-Control': cache } });
+
+  async function add(db, request) {
+    const lap = await lapOf(request), name = cleanName(lap.name), wrong = wrongWith(lap);
+    if (!name) throw new Refused(400, 'Choose a name of 2 to 20 letters or digits.');
+    if (wrong) throw new Refused(422, WRONG[wrong]);
+    // The address is only kept as a digest, and only for these ten minutes.
+    const door = `board:tries:${digest(`${weekOf(now())} ${request.headers.get('x-real-ip') ?? ''}`, 24)}`, [tries] = await db([['INCR', door], ['EXPIRE', door, TRY_SECONDS, 'NX']]);
+    if (tries > TRIES) throw new Refused(429, 'Too many tries. Wait ten minutes, then try again.');
+    const week = `board:week:${weekOf(now())}`, lists = [week, ALL], ms = Math.round(lap.seconds * 1000), note = JSON.stringify({ name, watts: Math.round(lap.watts), day: new Date(now()).toISOString().slice(0, 10), parts: lap.parts.map((p) => Math.round(p * 10) / 10) });
+    const better = await db(lists.map((list) => ['ZADD', list, 'LT', 'CH', ms, lap.who]));
+    await db([...lists.flatMap((list, i) => (better[i] ? [['HSET', `${list}:notes`, lap.who, note]] : [])), ['EXPIRE', week, WEEK_KEPT], ['EXPIRE', `${week}:notes`, WEEK_KEPT]]);
+    const [inWeek, inAll, stands] = await db([['ZRANK', week, lap.who], ['ZRANK', ALL, lap.who], ['ZSCORE', ALL, lap.who]]);
+    return { who: lap.who, week: inWeek + 1, all: inAll + 1, best: Number(stands) / 1000, better: !!better[1] };
+  }
+
+  return async (request) => {
+    const db = send();
+    try {
+      if (request.method === 'GET') return db ? json(200, { on: true, week: await best(db, `board:week:${weekOf(now())}`), all: await best(db, ALL) }, SHARED) : json(200, { on: false });
+      if (!db) throw new Refused(503, 'The list is not available right now.');
+      if (request.method === 'POST') return json(200, await add(db, request));
+      if (request.method === 'DELETE') { await remove(db, (await lapOf(request)).who, now()); return json(200, { removed: true }); }
+      throw new Refused(405, 'The list doesn’t know that.');
+    } catch (e) {
+      if (e instanceof Refused) return json(e.status, { error: e.message });
+      console.error('Fastest laps:', e instanceof Error ? e.message : e);
+      return json(502, { error: 'The list can’t be reached right now. Try again in a few minutes.' });
+    }
+  };
+}

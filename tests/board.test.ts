@@ -1,0 +1,209 @@
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+// @ts-expect-error The server side is plain JavaScript without type declarations.
+import * as server from '../server/board.mjs';
+import type { Row } from '../src/board/client';
+import { PARTS, placeOf, standing, timeOver } from '../src/board/compare';
+import { DEFAULT_RIDER, riderOf } from '../src/ride/physics';
+import { Route, type RouteData } from '../src/ride/route';
+import { Session } from '../src/ride/session';
+import { nth, tenths } from '../src/ui/dom';
+
+const { PARTS: SERVER_PARTS, ROAD, cleanName, createBoard, pretend, redis, weekOf, wrongWith } = server as {
+  PARTS: number; ROAD: Record<string, number>; cleanName(s: unknown): string | null; weekOf(now: number): string; wrongWith(lap: object): string | null;
+  createBoard(o: object): (r: Request) => Promise<Response>; pretend(now?: () => number): (c: unknown[][]) => Promise<unknown[]>; redis(url: string, token: string): (c: unknown[][]) => Promise<unknown[]>;
+};
+const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData);
+
+const even = (seconds: number) => new Array<number>(PARTS).fill(seconds / PARTS);
+/** Rides `laps` laps with these watts at each second. */
+function ride(watts: (t: number) => number, o: { kg?: number; from?: number; laps?: number; real?: boolean; at?: (s: Session, t: number) => void; draft?: number } = {}) {
+  const s = new Session(route, o.kg ? riderOf(o.kg, 9) : DEFAULT_RIDER, null, null, 0, o.from);
+  s.draft = o.draft ?? 0;
+  for (let t = 0; s.laps.length < (o.laps ?? 1) && t < 9000; t++) { s.reading({ power: watts(t), cadence: 85 }, o.real ?? true); o.at?.(s, t); s.advance(1, t); }
+  return s;
+}
+
+describe('the lap for the list', () => {
+  it('is the fastest one, with its own watts', () => {
+    const s = ride((t) => (t < 700 ? 150 : 230), { laps: 3 });
+    expect(s.best!.seconds).toBe(Math.min(...s.laps));
+    expect(s.best!.watts).toBeCloseTo(230, 0);
+    expect(s.summary().best).toMatchObject({ riderKg: 75, bikeKg: 9 });
+  });
+  it('is not one with the keyboard, not even for a second', () => {
+    expect(ride(() => 200, { real: false }).best).toBeNull();
+    expect(ride(() => 200, { at: (s, t) => { if (t === 300) s.reading({ power: 200 }); } }).best).toBeNull();
+  });
+  it('is not one with a pause, but the next one is', () => {
+    const rest = (s: Session, t: number) => { if (t === 100) { s.paused = true; s.advance(60, t); s.paused = false; } };
+    expect(ride(() => 200, { at: rest }).best).toBeNull();
+    const two = ride(() => 200, { at: rest, laps: 2 });
+    expect(two.best!.seconds).toBe(two.laps[1]);
+  });
+  it('is not one the other way round', () => {
+    const s = ride(() => 200, { at: (q, t) => { if (t === 5) q.reverse(route); } });
+    expect(s.laps.length).toBe(1);
+    expect(s.best).toBeNull();
+  });
+});
+
+describe('the check', () => {
+  it('uses the physics of the game', () => {
+    expect(SERVER_PARTS).toBe(PARTS);
+    expect(ROAD).toMatchObject({ length: route.length, crr: DEFAULT_RIDER.crr, rho: DEFAULT_RIDER.rho, efficiency: DEFAULT_RIDER.efficiency, cda: DEFAULT_RIDER.cda });
+    expect(ROAD.cda! * (60 / ROAD.cdaAt!) ** ROAD.cdaPower!).toBeCloseTo(riderOf(60, 9).cda, 6);
+  });
+  it('lets every honest lap through', () => {
+    const ways: [string, (t: number) => number][] = [['even', () => 1], ['in sprints', (t) => (t % 60 < 15 ? 2.5 : 0.5)], ['fading', (t) => 1.4 - t / 1500], ['hard at the line', (t) => (t % 600 > 560 ? 2.6 : 0.88)]];
+    for (const kg of [50, 75, 100]) for (const perKg of [1.5, 3, 5.5]) for (const [name, share] of ways) for (const draft of [0, 0.4]) {
+      const s = ride((t) => kg * perKg * share(t), { kg, laps: 2, draft }), lap = s.summary().best!;
+      expect(lap.watts / kg > 7 ? 'legs' : wrongWith(lap), `${kg} kg, ${perKg} W/kg ${name}, draft ${draft}`).toBe(lap.watts / kg > 7 ? 'legs' : null);
+    }
+  });
+  it('stops the impossible ones', () => {
+    const honest = ride(() => 220).summary().best!;
+    expect(wrongWith({ ...honest, seconds: honest.seconds * 0.72, parts: honest.parts.map((p) => p * 0.72) })).toBe('time');
+    expect(wrongWith({ ...honest, watts: 60 })).toBe('time');
+    expect(wrongWith({ ...honest, watts: 560 })).toBe('legs');
+    for (const bad of [{ seconds: 5 }, { seconds: NaN }, { seconds: '500' }, { watts: Infinity }, { riderKg: 5 }, { bikeKg: 0 }, { parts: undefined }, { parts: [1] }, { parts: honest.parts.map((p) => p + 1) }, { parts: honest.parts.map((p, i) => (i ? p : 'x')) }]) expect(wrongWith({ ...honest, ...bad })).toBe('numbers');
+  });
+  it('takes names as people write them, and nothing else', () => {
+    expect(cleanName('  Žydrūnė   K. ')).toBe('Žydrūnė K.');
+    expect(cleanName('<b>Al</b>')).toBe('bAlb');
+    expect(cleanName('Jo\u202E\u0000nas')).toBe('Jonas');
+    for (const bad of ['', 'a', '..', 'x'.repeat(21), 'www.spam', 'buy at spam.com', 7, null]) expect(cleanName(bad)).toBeNull();
+  });
+});
+
+describe('the list', () => {
+  const NOW = Date.parse('2026-12-23T18:00:00Z'), ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const lap = { watts: 230, riderKg: 75, bikeKg: 9 };
+  type Sent = { seconds?: number; parts?: number[] };
+  const start = () => {
+    const at = { now: NOW }, clock = () => at.now, db = pretend(clock), answer = createBoard({ send: () => db, now: clock });
+    const ask = async (method: string, given?: object, headers: Record<string, string> = {}) => {
+      const seconds = (given as Sent | undefined)?.seconds, body = given && seconds ? { parts: even(seconds), ...given } : given;
+      const r = await answer(new Request('https://ride.test/api/board', { method, headers: { host: 'ride.test', origin: 'https://ride.test', 'content-type': 'application/json', 'x-real-ip': '1.2.3.4', ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) }));
+      return { status: r.status, cache: r.headers.get('cache-control'), body: await r.json() as Record<string, never> & { week: { name: string; seconds: number; who: string }[]; all: { name: string }[]; error: string } };
+    };
+    return { at, ask, db };
+  };
+
+  it('puts the fastest first and tells everybody their place', async () => {
+    const { ask } = start();
+    expect((await ask('POST', { ...lap, id: ID(1), name: 'Ona', seconds: 610 })).body).toMatchObject({ week: 1, all: 1, better: true });
+    expect((await ask('POST', { ...lap, id: ID(2), name: 'Jonas', seconds: 580.44 })).body).toMatchObject({ week: 1, all: 1 });
+    expect((await ask('POST', { ...lap, id: ID(3), name: 'Rasa', seconds: 700 })).body).toMatchObject({ week: 3, all: 3 });
+    const { body, cache } = await ask('GET');
+    expect(body.week.map((r) => r.name)).toEqual(['Jonas', 'Ona', 'Rasa']);
+    expect(body.week[0]).toMatchObject({ seconds: 580.44, watts: 230, day: '2026-12-23', parts: even(580).map(() => 29) });
+    expect(cache).toContain('s-maxage');
+  });
+  it('keeps the best time of each rider', async () => {
+    const { ask } = start();
+    await ask('POST', { ...lap, id: ID(1), name: 'Ona', seconds: 600 });
+    expect((await ask('POST', { ...lap, id: ID(1), name: 'Slow Ona', seconds: 650 })).body).toMatchObject({ better: false, best: 600 });
+    await ask('POST', { ...lap, id: ID(1), name: 'Fast Ona', seconds: 590 });
+    expect((await ask('GET')).body.all).toMatchObject([{ name: 'Fast Ona', seconds: 590 }]);
+  });
+  it('begins a new week on Monday in Vilnius', async () => {
+    expect(weekOf(Date.parse('2026-12-20T21:59:00Z'))).toBe('2026-12-14');
+    expect(weekOf(Date.parse('2026-12-20T22:01:00Z'))).toBe('2026-12-21');
+    const { at, ask } = start();
+    await ask('POST', { ...lap, id: ID(1), name: 'Ona', seconds: 600 });
+    at.now += 6 * 86_400_000;
+    const { body } = await ask('GET');
+    expect([body.week.length, body.all.length]).toEqual([0, 1]);
+  });
+  it('gives nobody’s secret away, and keeps no weight', async () => {
+    const { ask } = start();
+    await ask('POST', { ...lap, id: ID(1), name: 'Ona', seconds: 600 });
+    const text = JSON.stringify((await ask('GET')).body);
+    expect(text).not.toContain(ID(1));
+    expect(text).not.toMatch(/kg/i);
+  });
+  it('lets a rider take only their own time off', async () => {
+    const { ask } = start();
+    for (const n of [1, 2]) await ask('POST', { ...lap, id: ID(n), name: `Rider ${n}`, seconds: 600 + n });
+    expect((await ask('DELETE', { id: ID(1) })).status).toBe(200);
+    const { body } = await ask('GET');
+    expect([body.week.map((r) => r.name), body.all.map((r) => r.name)]).toEqual([['Rider 2'], ['Rider 2']]);
+  });
+  it('refuses what doesn’t come from the game or can’t be', async () => {
+    const { ask } = start(), good = { ...lap, id: ID(1), name: 'Ona', seconds: 600 };
+    expect((await ask('POST', good, { origin: 'https://evil.test' })).status).toBe(403);
+    expect((await ask('POST', good, { origin: 'null' })).status).toBe(403);
+    expect((await ask('POST', good, { 'content-type': 'text/plain' })).status).toBe(403);
+    expect((await ask('POST', { ...good, id: 'board:all' })).status).toBe(400);
+    expect((await ask('POST', { ...good, name: '!' })).status).toBe(400);
+    expect((await ask('POST', { ...good, name: 'x'.repeat(2000) })).status).toBe(413);
+    expect((await ask('POST', { ...good, seconds: 330 })).status).toBe(422);
+    expect((await ask('PUT', good)).status).toBe(405);
+    expect((await ask('GET')).body.all).toEqual([]);
+  });
+  it('slows down whoever tries all the time', async () => {
+    const { at, ask } = start(), codes: number[] = [];
+    for (let n = 0; n < 14; n++) codes.push((await ask('POST', { ...lap, id: ID(n), name: 'Ona', seconds: 600 })).status);
+    expect(codes.filter((c) => c === 429).length).toBe(2);
+    at.now += 601_000;
+    expect((await ask('POST', { ...lap, id: ID(20), name: 'Ona', seconds: 600 })).status).toBe(200);
+  });
+
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  it('is simply not there without a database, and says so when it fails', async () => {
+    const none = createBoard({ send: () => null }), get = new Request('https://ride.test/api/board');
+    expect(await (await none(get)).json()).toEqual({ on: false });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const seen: [string, RequestInit][] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => { seen.push([url, init]); return new Response('no', { status: 500 }); });
+    const r = await createBoard({ send: () => redis('https://db.test/', 'key') })(get);
+    expect(r.status).toBe(502);
+    expect(await r.text()).not.toContain('key');
+    expect(seen[0]![0]).toBe('https://db.test/pipeline');
+    expect(JSON.parse(String(seen[0]![1].body))).toEqual([['ZRANGE', expect.stringMatching(/^board:week:\d{4}-\d\d-\d\d$/), 0, 19, 'WITHSCORES']]);
+  });
+});
+
+describe('a lap against the list while riding', () => {
+  const L = route.length, row = (who: string, seconds: number, parts: number[] | null = even(seconds)): Row => ({ who, name: who.toUpperCase(), seconds, watts: 200, day: null, parts });
+  it('knows how long somebody took for any stretch', () => {
+    const parts = even(600).map((p, i) => p + (i % 2 ? 5 : -5));
+    expect(timeOver(parts, L, 1234, L)).toBeCloseTo(600, 6);
+    expect(timeOver(parts, L, 0, L / PARTS)).toBeCloseTo(25, 6);
+    expect(timeOver(parts, L, L - L / PARTS / 2, L / PARTS)).toBeCloseTo(17.5 + 12.5, 6); // over the line
+    expect(timeOver(parts, L, 300, 0)).toBe(0);
+  });
+  it('sees no gap to the same ride, wherever on the loop it began', () => {
+    const best = ride(() => 210, { laps: 2 }).best!;
+    expect(best.parts.reduce((a, p) => a + p, 0)).toBeCloseTo(best.seconds, 6);
+    let far = 0;
+    ride(() => 210, { from: 2680, laps: 2, at: (s) => { if (s.laps.length === 1 && s.lapMetres > 150) far = Math.max(far, Math.abs(standing([row('a', best.seconds, best.parts)], 'me', L, s.lapBegan, s.lapMetres, s.lapTime)!.gap)); } });
+    expect(far).toBeGreaterThan(0);
+    expect(far).toBeLessThan(2.5);
+  });
+  it('gives the place and the next one ahead, or whoever chases the lead', () => {
+    const rows = [row('a', 560), row('b', 600), row('c', 640)], half = (seconds: number) => standing(rows, undefined, L, 700, L / 2, seconds / 2);
+    expect(half(610)).toMatchObject({ place: 3, rival: 'B', gap: expect.closeTo(-5, 3) });
+    expect(half(700)).toMatchObject({ place: 4, rival: 'C' });
+    expect(half(540)).toMatchObject({ place: 1, rival: 'A', gap: expect.closeTo(10, 3) });
+  });
+  it('never sees the rider’s own time as somebody else', () => {
+    expect(standing([row('me', 560), row('b', 600)], 'me', L, 0, L / 2, 290)).toMatchObject({ place: 1, rival: 'B', gap: expect.closeTo(10, 3) });
+    expect(standing([row('me', 600)], 'me', L, 0, L / 2, 290)).toMatchObject({ rival: null, gap: expect.closeTo(10, 3) });
+    expect(standing([], 'me', L, 0, L / 2, 290)).toBeNull();
+    expect(standing([row('a', 560, null)], 'me', L, 0, L / 2, 290)).toBeNull();
+    expect(placeOf([row('me', 560), row('b', 600)], 'me', 590)).toBe(1);
+  });
+  it('doesn’t make up a place behind the end of the list', () => {
+    const full = Array.from({ length: 20 }, (_, i) => row(`r${i}`, 560 + i));
+    expect(placeOf(full, 'me', 700)).toBeNull();
+    expect(placeOf(full, 'me', 578.5)).toBe(20);
+    expect(standing(full, 'me', L, 0, L / 2, 350)).toMatchObject({ place: null, rival: 'R19' });
+  });
+});
+
+it('writes times and places', () => {
+  expect([tenths(598.34), tenths(599.96), tenths(3723.1)]).toEqual(['9:58.3', '10:00.0', '1:02:03.1']);
+  expect([1, 2, 3, 4, 11, 12, 13, 21, 102, 111].map(nth)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '102nd', '111th']);
+});

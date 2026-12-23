@@ -1,0 +1,63 @@
+/** Cycling physics: power, weight, gradient, drag and rolling resistance to speed. */
+export interface RiderParams {
+  riderKg: number;
+  /** Bike plus bottles, shoes and clothing. */
+  bikeKg: number;
+  /** Drag area in m². Fitted to the July laps, see tests/physics.test.ts. */
+  cda: number;
+  crr: number;
+  /** Air density in kg/m³. */
+  rho: number;
+  /** Share of measured power that reaches the road. */
+  efficiency: number;
+}
+
+export const DEFAULT_RIDER: RiderParams = {
+  riderKg: 75,
+  bikeKg: 9,
+  cda: 0.375,
+  crr: 0.0045,
+  rho: 1.19,
+  efficiency: 0.975,
+};
+
+/** Bigger riders push more air aside, though less than their weight suggests: drag area grows with body mass to the power 0.31 (Heil 2001). */
+export const riderOf = (riderKg: number, bikeKg: number): RiderParams => ({ ...DEFAULT_RIDER, riderKg, bikeKg, cda: DEFAULT_RIDER.cda * (riderKg / DEFAULT_RIDER.riderKg) ** 0.31 });
+
+const G = 9.81;
+/** Wheels store spin energy, which acts like a little extra mass. */
+const WHEEL_KG = 1.2;
+const MAX_STEP = 0.05;
+
+/** Force resisting motion at speed v (m/s) on a gradient (fraction). Negative when gravity wins. */
+export function resistance(v: number, grade: number, p: RiderParams): number {
+  const m = p.riderKg + p.bikeKg;
+  const c = 1 / Math.sqrt(1 + grade * grade);
+  return m * G * (grade * c + p.crr * c) + 0.5 * p.rho * p.cda * v * v;
+}
+
+/** Speed after dt seconds of constant power. */
+export function stepSpeed(v: number, watts: number, grade: number, dt: number, p: RiderParams): number {
+  const m = p.riderKg + p.bikeKg + WHEEL_KG;
+  let left = dt;
+  while (left > 1e-9) {
+    const h = Math.min(MAX_STEP, left);
+    left -= h;
+    // Below walking pace the pedals can only push so hard, so cap the drive force.
+    const drive = (Math.max(0, watts) * p.efficiency) / Math.max(v, 1.2);
+    v = Math.max(0, v + ((drive - resistance(v, grade, p)) / m) * h);
+  }
+  return v;
+}
+
+/** Steady speed for a power and gradient, by bisection. */
+export function steadySpeed(watts: number, grade: number, p: RiderParams): number {
+  let lo = 0;
+  let hi = 40;
+  for (let i = 0; i < 60; i++) {
+    const v = (lo + hi) / 2;
+    if (resistance(v, grade, p) * v > watts * p.efficiency) hi = v;
+    else lo = v;
+  }
+  return (lo + hi) / 2;
+}

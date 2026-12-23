@@ -1,0 +1,64 @@
+import type * as THREE from 'three';
+import type { Route } from '../ride/route';
+import type { Paving } from './paving';
+import type { Sky } from './sky';
+
+/** public/data/world.json, baked by tools/world.py. Horizontal positions are [east, north] metres from the route origin. */
+export interface WorldMeta {
+  half: number;
+  step: number;
+  inner: number;
+  grid: number;
+  hmin: number;
+  hscale: number;
+  sun: { azimuth: number; elevation: number };
+  river: { level: number; rings: [number, number][][] };
+  /** p: footprint corners, h: wall height, z: lowest ground height (y), roof type, d: distance from the road. */
+  buildings: { p: [number, number][]; h: number; z: number; roof: 'gable' | 'flat'; d: number }[];
+  /** Metres from the centre line to the farther edge of the asphalt at each route point, then to the left and right edge. */
+  roadHalf: number[];
+  roadLeft: number[];
+  roadRight: number[];
+  /** [distance along the lap, street name], in order. */
+  streets: [number, string][];
+  lamps: number[];
+  crossings: number[];
+  /** [distance along the lap, side (+1 left of travel, -1 right), name] */
+  stops: [number, number, string][];
+  fences: { k: 'fence' | 'hedge' | 'wall'; p: [number, number][] }[];
+}
+
+/**
+ * Handed to every world builder.
+ * World axes: x = east, y = up (metres above sea level), z = -north.
+ */
+export interface WorldContext {
+  scene: THREE.Scene;
+  renderer: THREE.WebGLRenderer;
+  route: Route;
+  /** The loop in the direction the rider goes just now: everybody on the road is placed along this one. */
+  way: Route;
+  meta: WorldMeta;
+  /** Ground height (y) at east/north. */
+  heightAt(east: number, north: number): number;
+  /** Metres from the centre line to the edge of the asphalt at distance s: side +1 left, -1 right, 0 whichever is farther. */
+  roadHalfAt(s: number, side?: number): number;
+  /** Sharp outlines of streets, car parks, pavements and paths. */
+  paving: Paving;
+  /** Unit vector pointing at the sun. */
+  sunDir: THREE.Vector3;
+  /** The one sky every view shares. */
+  sky: Sky;
+  /** Adds haze and baked forest light. Call once on every lit material you create; returns the same material. */
+  patch<M extends THREE.Material>(material: M): M;
+  /** How near other riders must be to be drawn in full: 1 as usual, less on slower computers. */
+  detail?: { value: number };
+  /** Loads a texture from /assets, repeating, with the right colour space. */
+  texture(url: string, kind: 'color' | 'data'): THREE.Texture;
+}
+
+/** What a world builder returns. update() is called every frame. */
+export interface WorldPart {
+  object: THREE.Object3D;
+  update?(camera: THREE.PerspectiveCamera, dt: number, elapsed: number): void;
+}

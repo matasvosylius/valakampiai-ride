@@ -1,0 +1,207 @@
+/** One ride: distance, speed, laps, ghost, workout and the once-a-second record. No drawing and no Bluetooth. */
+import type { LapMark, Sample } from '../record/fit';
+import type { Reading } from '../trainer/codec';
+import type { Summary } from '../ui/types';
+import { workoutAt, type Workout } from '../workouts/parse';
+import { stepSpeed, type RiderParams } from './physics';
+import { PARTS, partAt } from '../board/compare';
+import { ghostDistance, ghostTime, type GhostLap, type Route } from './route';
+
+/** Without news from the trainer for this long, assume the rider stopped pedalling. */
+const STALE = 3;
+const STEP = 0.1;
+
+export type Command = { kind: 'grade'; grade: number } | { kind: 'power'; watts: number };
+
+export class Session {
+  speed = 0;
+  /** Metres ridden. Laps are counted from wherever the ride began. */
+  distance = 0;
+  elapsed = 0;
+  paused = false;
+  power = 0;
+  cadence = 0;
+  heartRate: number | null = null;
+  /** Share of the air resistance that others take off the rider; a little below 0 right beside somebody. */
+  draft = 0;
+  readonly samples: Sample[] = [];
+  readonly laps: number[] = [];
+  /** The fastest lap that may go on the list: on a real trainer from line to line, the usual way round, without a pause. */
+  best: { seconds: number; watts: number; parts: number[] } | null = null;
+  /** Whether the lap before this one may. */
+  lapCounted = false;
+  /** Nothing has happened on this lap so far that keeps it off the list, and the joules pushed on it. */
+  private fair = true;
+  private work = 0;
+  /** Seconds spent on each part of the loop on this lap. */
+  private parts = new Array<number>(PARTS).fill(0);
+  private lapStart = 0;
+  private marks: LapMark[] = [];
+  private age = Infinity;
+  private heartAge = Infinity;
+  private ascent = 0;
+  private top: number;
+  /** Ghost time at the point where this ride begins, so both set off side by side. */
+  private ghostLead: number;
+  /** Metres to add to the distance ridden for the place on the loop. */
+  private base: number;
+  /** Distance at which this lap began. */
+  private lapFrom = 0;
+  /** Riding the loop the other way round, without the ghost. */
+  back = false;
+  /** While turning round: no faster than this, whether they brake as hard as they can for it, and how far round they are, in radians. */
+  cap: number | null = null;
+  sharp = false;
+  heading = 0;
+  /** Brakes down to this speed at most, on the way to a stop. */
+  most: number | null = null;
+  /** Stands still whatever the pedals do, until they sit on the bike again. */
+  hold = false;
+  /** Metres a second squared the brakes take off. */
+  brake = 0;
+
+  constructor(private route: Route, readonly rider: RiderParams, readonly ghost: GhostLap | null, readonly workout: Workout | null, private startedAt: number, readonly from = 0) {
+    this.top = route.elevation(from);
+    this.base = from;
+    this.ghostLead = ghost ? ghostTime(ghost, route.wrap(from)) : 0;
+  }
+
+  /** `real`: from a trainer, not from the keyboard. */
+  reading(r: Reading, real = false) {
+    if (!real) this.fair = false;
+    if (r.power !== undefined) { this.power = Math.max(0, r.power); this.age = 0; }
+    if (r.cadence !== undefined) { this.cadence = r.cadence; this.counted ||= r.cadence > 0; }
+    if (r.heartRate !== undefined) this.heart(r.heartRate);
+  }
+  /** Some trainers send no cadence. Their riders are drawn with legs that turn all the same. */
+  private counted = false;
+  get legs() { return this.power <= 0 ? 0 : this.counted ? this.cadence : 85; }
+  heart(bpm: number | null) { this.heartRate = bpm; this.heartAge = 0; }
+
+  /** Place on the loop, counted from the loop's own start line and never wrapped. */
+  get at() { return this.base + this.distance; }
+  get lapS() { return this.route.wrap(this.at); }
+  get grade() { return this.route.grade(this.at) * Math.cos(this.heading); }
+  /** Where on the loop this lap began, and how far into it they are. */
+  get lapBegan() { return this.route.wrap(this.base + this.lapFrom); }
+  get lapMetres() { return (this.distance - this.lapFrom) % this.route.length; }
+  get lapTime() { return this.elapsed - this.lapStart; }
+  get point() { return this.workout ? workoutAt(this.workout, this.elapsed) : null; }
+
+  /** Drag area behind whoever breaks the wind. */
+  get cda() { return this.rider.cda * (1 - this.draft); }
+
+  /** Watts the rider doesn't have to push just now, thanks to whoever is in front. */
+  get saved() { return 0.5 * this.rider.rho * this.rider.cda * this.draft * this.speed ** 3; }
+
+  /** Move time forward, however long the gap was since the last call. */
+  advance(dt: number, now: number) {
+    if (this.paused) { this.fair = false; return; }
+    for (let left = dt; left > 1e-6;) {
+      const h = Math.min(STEP, left);
+      left -= h;
+      this.age += h;
+      this.heartAge += h;
+      if (this.age > STALE) { this.power = 0; this.cadence = 0; }
+      if (this.heartAge > 8) this.heartRate = null;
+      this.speed = stepSpeed(this.speed, this.power, this.grade, h, { ...this.rider, cda: this.cda });
+      if (this.cap !== null) this.speed = this.speed > this.cap ? Math.max(this.cap, this.speed - (this.sharp ? 6.5 : 2.4) * h) : Math.max(this.speed, Math.min(this.cap - 0.2, this.speed + (this.sharp ? 2.5 : 1.2) * h));
+      if (this.most !== null && this.speed > this.most) this.speed = Math.max(this.most, this.speed - 2.2 * h);
+      if (this.brake) this.speed = Math.max(0, this.speed - this.brake * h);
+      if (this.hold) this.speed = 0;
+      const before = this.distance - this.lapFrom;
+      this.distance += this.speed * h;
+      this.base += (Math.cos(this.heading) - 1) * this.speed * h;
+      this.elapsed += h;
+      this.work += this.power * h;
+      const part = partAt(this.lapS, this.route.length);
+      this.parts[part]! += h;
+      this.climb();
+      const ridden = this.distance - this.lapFrom, lap = Math.floor(ridden / this.route.length);
+      if (lap > Math.floor(before / this.route.length)) {
+        const at = this.elapsed - (ridden - lap * this.route.length) / Math.max(this.speed, 0.1);
+        const seconds = at - this.lapStart, over = this.power * (this.elapsed - at);
+        this.laps.push(seconds);
+        this.parts[part]! -= this.elapsed - at;
+        this.lapCounted = this.fair && !this.back;
+        if (this.lapCounted && seconds < (this.best?.seconds ?? Infinity)) this.best = { seconds, watts: (this.work - over) / seconds, parts: this.parts };
+        this.parts = new Array<number>(PARTS).fill(0);
+        this.parts[part] = this.elapsed - at;
+        this.fair = true;
+        this.work = over;
+        this.lapStart = at;
+        this.marks.push({ start: this.marks.at(-1)?.end ?? 0, end: this.samples.length });
+      }
+      if (this.elapsed + 1e-6 >= this.samples.length) this.record(now - left);
+    }
+  }
+
+  /** They have turned round here: the same place, seen on the loop the other way round, and a new lap. */
+  reverse(route: Route) {
+    const L = route.length, at = L - this.route.wrap(this.at);
+    this.route = route;
+    this.base = at - this.distance;
+    this.lapFrom = this.distance;
+    this.lapStart = this.elapsed;
+    this.fair = true;
+    this.work = 0;
+    this.parts.fill(0);
+    if (this.samples.length > (this.marks.at(-1)?.end ?? 0)) this.marks.push({ start: this.marks.at(-1)?.end ?? 0, end: this.samples.length });
+    this.back = !this.back;
+    this.heading = 0;
+    // Back on the usual way, the ghost sets off again side by side.
+    if (!this.back && this.ghost) this.ghostLead = ghostTime(this.ghost, route.wrap(this.at)) - this.elapsed;
+  }
+
+  /** Climbing counted with a 1 m threshold, so sensor-sized ripples don't add up. */
+  private climb() {
+    const z = this.route.elevation(this.at);
+    if (z > this.top + 1) { this.ascent += z - this.top; this.top = z; } else if (z < this.top - 1) this.top = z;
+  }
+
+  private record(now: number) {
+    const [lat, lon] = this.route.latLon(this.at);
+    // Whole seconds that never repeat, also after a pause.
+    const time = Math.max(Math.round(this.startedAt + now), (this.samples.at(-1)?.time ?? 0) + 1);
+    this.samples.push({
+      time, lat, lon, ele: this.route.elevation(this.at), distance: this.distance, speed: this.speed,
+      power: Math.round(this.power), cadence: Math.round(this.cadence), heartRate: this.heartRate,
+    });
+  }
+
+  lapMarks(): LapMark[] {
+    const start = this.marks.at(-1)?.end ?? 0;
+    return start < this.samples.length ? [...this.marks, { start, end: this.samples.length }] : this.marks;
+  }
+
+  ghostAt(): number | null { return this.ghost && !this.back ? ghostDistance(this.ghost, this.route.length, this.elapsed + this.ghostLead) : null; }
+
+  /** Seconds ahead (+) of or behind (-) the ghost at this spot on the road. */
+  ghostGap(): number | null {
+    const g = this.ghost;
+    if (!g || this.back) return null;
+    const laps = Math.floor(this.at / this.route.length);
+    return laps * g.time + ghostTime(g, this.at - laps * this.route.length) - this.ghostLead - this.elapsed;
+  }
+
+  /** What the trainer should be doing right now. */
+  command(difficulty: number): Command {
+    if (this.paused) return { kind: 'grade', grade: 0 };
+    const p = this.point;
+    if (p && !p.done && p.target !== null) return { kind: 'power', watts: Math.round(p.target) };
+    return { kind: 'grade', grade: this.grade * difficulty };
+  }
+
+  summary(): Summary {
+    const n = Math.max(1, this.samples.length), avg = (f: (s: Sample) => number) => this.samples.reduce((a, s) => a + f(s), 0) / n;
+    const hr = this.samples.filter((s) => s.heartRate !== null), turning = this.samples.filter((s) => s.cadence > 0);
+    return {
+      seconds: this.elapsed, metres: this.distance, avgPower: avg((s) => s.power),
+      maxPower: this.samples.reduce((a, s) => Math.max(a, s.power), 0),
+      avgHeartRate: hr.length ? hr.reduce((a, s) => a + s.heartRate!, 0) / hr.length : null,
+      avgCadence: turning.length ? turning.reduce((a, s) => a + s.cadence, 0) / turning.length : 0,
+      ascent: this.ascent, laps: this.laps,
+      best: this.best && { ...this.best, riderKg: this.rider.riderKg, bikeKg: this.rider.bikeKg },
+    };
+  }
+}

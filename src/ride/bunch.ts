@@ -1,0 +1,175 @@
+/**
+ * Other cyclists on the loop: a few come the other way, now and then one rides the rider's way and keeps them company.
+ * They keep right, slow down behind cars and buses, and greet. No drawing here; see traffic.ts for how distances count.
+ */
+import { BLOW } from './nose';
+import { FAR, Packs } from './packs';
+import type { Passing } from './passing';
+import { TEAMS, type Cyclist, type Vehicle } from './road-users';
+import type { Route } from './route';
+
+/** A bike as drivers see it. The rider and the ghost can't brake for anybody: they are `blind`. */
+export interface Seen { id: number; dir: 1 | -1; s: number; v: number; x: number; blind: boolean }
+
+export interface Other extends Cyclist {
+  /** Speed it likes on the flat. */
+  pace: number;
+  /** Greets first when somebody comes the other way. */
+  friendly: boolean;
+  /** Seconds until its arm goes up, and then for how long it stays up. */
+  delay: number;
+  up: number;
+  greeted: boolean;
+  phase: number;
+  /** Seconds until the nose wants clearing. */
+  itch: number;
+  /** Seconds since it came. */
+  age: number;
+  /** In the hard parts of a training: how hard, as a share of the FTP. */
+  hard?: number;
+}
+
+/** Everything new riders have in common. */
+export function newcomer(slot: number, dir: 1 | -1, s: number, x: number, pace: number, random: () => number): Other {
+  return {
+    slot, dir, s, x, v: pace, drift: 0, look: random(), power: 150, cadence: 85, wave: 0, gaze: 0, pace, friendly: random() < 0.55, delay: 0, up: 0, greeted: false,
+    phase: random() * 6, itch: 12 + random() * 200, team: null, tri: false, age: 0, rest: 0, way: 0, turn: 0, blow: 0,
+  };
+}
+
+/** The FTP of everybody else, in watts. */
+export const LEGS = 235;
+/** Legs: how hard and how fast they turn for the speed `v` they want. */
+export function effort(r: Other, grade: number, v: number, dt: number, shelter = 0) {
+  const need = (r.tri ? 0.17 : 0.24) * (1 - shelter) * r.v ** 3 + (0.005 + grade) * 80 * 9.81 * r.v, coast = v < r.v - 0.3 || need < 25 || r.v < 0.5 || r.blow > 0;
+  // Speed alone doesn't tell of a sprint: it takes a while to come.
+  r.power += ((coast ? 0 : clamp(Math.max(need, (r.hard ?? 0) * LEGS), 60, 600)) - r.power) * (1 - Math.exp(-dt * 3));
+  r.cadence = coast ? 0 : clamp(78 + 14 * Math.sin(r.phase) + (r.v - r.pace) * 2.5 + 16 * Math.max(0, (r.hard ?? 0) - 1), 62, 112);
+}
+
+/** Arm and head: waves back, looks at the rider, and now and then clears the nose, away from everybody. `off` is metres ahead of the rider. */
+export function manners(r: Other, off: number, dt: number, random: () => number) {
+  if (r.dir < 0 && !r.greeted && r.friendly && off < 34 && off > 12) { r.greeted = true; r.delay = 0; r.up = 1.8; }
+  let want = 0;
+  if (r.delay > 0) r.delay -= dt; else if (r.up > 0) { r.up -= dt; want = 1; }
+  r.wave += clamp(want - r.wave, -dt / 0.55, dt / 0.45);
+  r.age += dt;
+  // Looks at the rider while greeting, and glances over when they meet.
+  const near = Math.abs(off) < (r.up > 0 || r.wave > 0.1 ? 60 : r.dir < 0 ? 22 : (r.age + r.phase * 3) % 13 < 2 ? 5 : 0), side = r.dir < 0 ? -1 : r.x > 1.2 ? -1 : 1;
+  const turn = near ? side * clamp(r.dir < 0 ? 0.25 + 6 / Math.max(6, off) * 0.5 : 0.55, 0, 0.8) : 0;
+  if (r.rest < 0.5) r.gaze += clamp((r.dir < 0 && off < 1 ? 0 : turn) - r.gaze, -2 * dt, 2 * dt);
+  // Only while rolling steadily with both hands on the bars, and where the rider gets to see it.
+  if (r.blow > 0) { r.blow += dt / BLOW; if (r.blow >= 1) { r.blow = 0; r.itch = 70 + random() * 160; } } else {
+    r.itch -= dt;
+    if (r.itch < 0) { if (r.v > 4 && r.wave === 0 && r.up <= 0 && r.rest === 0 && !r.tri && off > 3.5 && off < 45) r.blow = 1e-6; else r.itch = 1.5; }
+  }
+}
+
+/** Most that are out at once: those who come the other way, and those who go the rider's way, at the stop included. */
+export const LONERS = 3, ALONG = 6, CYCLISTS = LONERS + ALONG;
+const HALF = 0.9;
+/** Metres right of the centre line, in their own direction. */
+const LINE = 2.45;
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+export class Bunch {
+  readonly loners: Other[] = [];
+  readonly packs: Packs;
+  /** Metres of approach until the next one comes the other way. */
+  private nextTowards = 0;
+
+  constructor(private route: Route, private random: () => number, private unseen: (s: number) => boolean) { this.packs = new Packs(route, random, unseen, () => this.riders.map((r) => r.slot)); }
+
+  get riders(): Other[] { return [...this.loners, ...this.packs.riders]; }
+
+  clear() {
+    this.loners.length = 0;
+    this.across = [];
+    this.packs.clear();
+    this.nextTowards = 150 + this.random() * 500;
+  }
+
+  /** Everybody from the other way round, each turned by `flip`: those who came towards the rider now ride ahead of them or behind, and the others come towards them. */
+  adopt(o: Bunch, me: number, flip: <T extends Other>(r: T) => T) {
+    // Teams that wait at a stop stay there, on the other side of the road from now on, unless nobody sees them any more.
+    const { loners } = o, waiting = o.packs.waiting, mates = o.packs.riders.filter((r) => !waiting.some((p) => p.mates.includes(r)));
+    this.across = waiting.filter((p) => p.mates.some((r) => Math.abs(r.s - me) < FAR && !o.unseen(r.s)));
+    this.loners.push(...mates.map(flip), ...this.across.flatMap((p) => p.mates.map(flip)));
+    for (const p of o.across) if (p.mates.every((r) => loners.includes(r))) { p.mates.forEach(flip); this.packs.packs.push(p); }
+    for (const r of loners) if (Math.abs(r.x) < 4.2) this.packs.alone(flip(r));
+    this.packs.settle();
+  }
+  /** The teams at the stop across the road, whose people are among the `loners` meanwhile. */
+  private across: Packs['waiting'] = [];
+
+  /** Those on the road; whoever waits beside it is nobody's business. */
+  seen(): Seen[] { return this.riders.filter((r) => Math.abs(r.x) < 4.2).map((r) => ({ id: 10 + r.slot, dir: r.dir, s: r.s, v: r.v, x: r.x, blind: false })); }
+
+  /** The rider raises a palm, to everybody near or to one of them. Returns who saw it. */
+  greet(me: number, slot: number | null = null): Other[] {
+    const saw: Other[] = [];
+    for (const r of this.riders) {
+      const off = r.s - me;
+      if (slot === null ? off < -4 || off > 70 : r.slot !== slot) continue;
+      if (Math.abs(off) < 90) saw.push(r);
+      this.packs.greeted(r);
+      r.greeted = true;
+      if (r.up <= 0) { r.delay = 0.35 + this.random() * 0.45; r.up = 1.7 + this.random() * 0.6; }
+    }
+    return saw;
+  }
+
+  move(dt: number, me: number, rider: Seen | null, vehicles: readonly Vehicle[], sizes: (v: Vehicle) => { len: number; wide: number }, rush: ReadonlyMap<number, number>, passing: Passing) {
+    this.packs.move(dt, me, rider, vehicles, sizes, rush, passing);
+    for (const r of this.loners) {
+      const d = r.dir, off = r.s - me;
+      // Those who still wait at the stop stay there.
+      if (Math.abs(r.x) > 4.2) { r.v = 0; manners(r, off, dt, this.random); continue; }
+      r.rest = Math.max(0, r.rest - dt / 0.9); r.turn *= 1 - Math.min(1, dt);
+      let v = r.pace * clamp(1 - this.route.grade(r.s) * d * 7, 0.55, 1.35);
+      const follow = (gap: number, other: number, keep: number) => { v = Math.min(v, gap > keep ? Math.sqrt(other * other + 3 * (gap - keep)) : other * clamp(gap / keep, 0, 1)); };
+      // Whoever rides in front in the same line, the rider too if they have turned round.
+      for (const o of [...this.riders, ...(rider && d > 0 ? [rider] : [])]) if (o !== r && o.dir === d && Math.abs(o.x - r.x) < 0.8) { const gap = (o.s - r.s) * d - 2 * HALF; if (gap > -HALF && gap < 30) follow(gap, o.v, 0.7); }
+      // Cars and buses in front.
+      for (const c of vehicles) if (c.dir === d) { const z = sizes(c), gap = (c.s - r.s) * d - z.len / 2 - HALF; if (gap > -z.len / 2 && gap < 60 && Math.abs(c.x - r.x) < z.wide / 2 + 0.45) follow(gap, c.v, 1.5 + r.v * 0.5); }
+      // Somebody overtakes on this side of the road: slow down and let them finish.
+      for (const c of vehicles) if (c.dir !== d) { const z = sizes(c), gap = (c.s - r.s) * d - z.len / 2; if (gap > 0 && gap < 90 && c.dir * c.x - z.wide / 2 < -0.7) v = Math.min(v, Math.max(0, (gap - 14) * 0.16)); }
+      const hurry = rush.get(10 + r.slot) ?? 0;
+      if (hurry > v) v = hurry;
+      r.v = Math.max(0, r.v + clamp(v - r.v, -3.2 * dt, (hurry ? 2.6 : 0.9) * dt));
+      r.s += d * r.v * dt;
+      const slide = clamp((LINE * d - r.x) * 1.1, -0.95, 0.95) * clamp(r.v / 4, 0, 1);
+      r.drift = slide;
+      r.x += slide * dt;
+      effort(r, this.route.grade(r.s) * d, v, dt);
+      manners(r, off, dt, this.random);
+    }
+  }
+
+  /** Lets others join and leave out of sight. `bikes` and `vehicles` are everybody already there. */
+  come(dt: number, me: number, speed: number, vehicles: readonly Vehicle[], bikes: readonly Seen[]) {
+    this.packs.come(dt, me, speed, vehicles);
+    for (let i = this.loners.length; i--;) {
+      const r = this.loners[i]!, off = r.s - me;
+      if (Math.abs(off) > 1500 || ((off < 0 || r.dir > 0) && Math.abs(off) > 100 && this.unseen(r.s))) this.loners.splice(i, 1);
+    }
+    this.nextTowards -= (Math.max(speed, 3) + 8) * dt;
+    if (this.nextTowards > 0) return;
+    const pair = this.random() < 0.3 && this.loners.length + 2 <= LONERS;
+    this.nextTowards = this.loners.length < LONERS && this.join(me, 6.6 + this.random() * 3, vehicles, bikes, pair) ? 1200 + this.random() * 1700 : 50;
+  }
+
+  private join(me: number, pace: number, vehicles: readonly Vehicle[], bikes: readonly Seen[], pair: boolean): boolean {
+    const taken = this.riders.map((r) => r.slot), free = Array.from({ length: CYCLISTS }, (_, i) => i).filter((i) => !taken.includes(i));
+    if (free.length < (pair ? 2 : 1)) return false;
+    for (let k = 0; k < 8; k++) {
+      const s = me + 90 + this.random() * 700;
+      if (!this.unseen(s) || vehicles.some((c) => Math.abs(c.s - s) < 60) || bikes.some((b) => Math.abs(b.s - s) < 45) || this.loners.some((r) => Math.abs(r.s - s) < 30)) continue;
+      // Now and then a triathlete on a time trial bike, or two from one of the teams.
+      const luck = this.random(), tri = !pair && luck < 0.16, team = luck > 0.62 ? TEAMS[Math.floor(this.random() * TEAMS.length)]! : null, friendly = this.random() < (tri ? 0.3 : 0.55);
+      for (let i = 0; i < (pair ? 2 : 1); i++) this.loners.push(Object.assign(newcomer(free[i]!, -1, s + (i ? 2.7 : 0), -LINE, tri ? Math.max(pace, 9.8) : pace, this.random), { friendly, tri, team }));
+      return true;
+    }
+    return false;
+  }
+}

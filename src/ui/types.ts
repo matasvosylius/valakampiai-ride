@@ -1,0 +1,165 @@
+import type { Workout } from '../workouts/parse';
+import type { Meeting, Offer, Training } from '../ride/packs';
+import type { PullIn } from '../ride/pull-in';
+import type { TrainerState } from '../trainer/types';
+
+export interface Settings {
+  riderKg: number;
+  bikeKg: number;
+  ftp: number;
+  /** Share of the real gradient sent to the trainer, 0..1. Speed always uses the real gradient. */
+  difficulty: number;
+  /** Which July lap to ride against (index into route.data.ghost), or null for none. */
+  ghostLap: number | null;
+  quality: 'high' | 'medium' | 'low';
+  /** How loud the ride is, 0 (silent) to 1. */
+  sound: number;
+}
+
+export interface RideState {
+  speed: number; // m/s
+  power: number;
+  cadence: number;
+  heartRate: number | null;
+  grade: number; // fraction, +0.036 is 3.6 % up
+  elevation: number;
+  distance: number; // metres since the start
+  lapS: number; // place on the loop, metres past its start line
+  lap: number; // 1-based
+  lapTime: number;
+  elapsed: number;
+  lastLap: number | null; // seconds
+  /** For the list of the fastest laps: where this lap began, how far into it they are, and whether the last one may go on it. Null the other way round. */
+  race: { from: number; metres: number; counted: boolean } | null;
+  /** Seconds ahead (+) of or behind (-) the ghost, null when there is none. */
+  ghostGap: number | null;
+  ghostLapS: number | null;
+  street: string;
+  mode: 'hills' | 'target';
+  workout: { workout: Workout; t: number; index: number; target: number | null; left: number; done: boolean } | null;
+  paused: boolean;
+  /** Share of the air resistance saved behind others, 0..1, and how many watts that is. */
+  draft: number;
+  saved: number;
+  /** What the group they ride with is doing, or null when they ride alone. */
+  training: Training | null;
+  /** A group on the road near enough to join. */
+  offer: Offer | null;
+  /** The teams at the bus stop, and what the rider is doing about them; `left` counts down the seconds until they roll out. */
+  stop: (Meeting & { phase: PullIn['phase']; left: number; blocked: boolean; /** There is still room to stop there. */ reach: boolean }) | null;
+  /** Points for greeting other cyclists. */
+  rep: number;
+}
+
+export interface Summary {
+  seconds: number;
+  metres: number;
+  avgPower: number;
+  maxPower: number;
+  avgHeartRate: number | null;
+  avgCadence: number;
+  ascent: number;
+  laps: number[]; // seconds each
+  /** The fastest lap that may go on the list of all riders. */
+  best: Lap | null;
+  /** Points for greeting: won on this ride (or lost), and altogether. */
+  rep?: { won: number; points: number; greeted: number };
+}
+
+/** A lap as the list of the fastest checks it. */
+export interface Lap { seconds: number; watts: number; riderKg: number; bikeKg: number; /** Seconds on each part of the loop, see src/board/compare.ts. */ parts: number[] }
+
+export interface UiActions {
+  /** Opens the browser's Bluetooth chooser. Rejects with a readable Error. */
+  connectTrainer(): Promise<void>;
+  connectHeartRate(): Promise<void>;
+  /** Ride with the arrow keys instead of a trainer. */
+  useKeyboard(): Promise<void>;
+  /** Begin a ride `from` metres past the loop's start line. */
+  start(from: number): void;
+  /** Fly down to `at` to look around without riding, or back up to the map. Resolves when the camera is there. */
+  explore(on: boolean, at: number): void | Promise<void>;
+  /** Move the view there at once. */
+  exploreTo(s: number): void;
+  /** Travel along the loop at this many metres a second; 0 stops. */
+  explorePace(speed: number): void;
+  setPaused(paused: boolean): void;
+  finish(): void;
+  loadWorkout(file: File): Promise<Workout>;
+  clearWorkout(): void;
+  settingsChanged(s: Settings): void;
+  nextCamera(): void;
+  /** The rider raises an open palm to the cyclists nearby. */
+  greet(): void;
+  /** A Farmer's Blow, towards the verge. */
+  blow(): void;
+  /** Ride along with the group nearby, or take that back while they still wait. */
+  joinGroup(): void;
+  leaveGroup(): void;
+  /** Pull in at the bus stop, or stay on the road after all. */
+  pullIn(): void;
+  /** Ride with this one of the teams at the stop, or with none of them. */
+  pickTeam(team: number | null): void;
+  /** From the stop back onto the road, alone. */
+  rideOn(): void;
+  /** Without a trainer: this many watts more or less. */
+  nudge(watts: number): void;
+  /** The keyboard rider sprints for as long as this is on. */
+  sprint(on: boolean): void;
+  /** Turn round, at once. */
+  turnRound(): void;
+  /** Stop by the roadside and get off the bike; asked again, come back. */
+  takeBreak(): void;
+  /** Sound off, or on again. */
+  mute(): void;
+  saveFit(): void;
+  /** Uploads the finished ride. Resolves with the Strava activity address. */
+  uploadToStrava(name: string): Promise<string>;
+  connectStrava(): Promise<void>;
+  /** False when Strava did not confirm its part. */
+  disconnectStrava(): Promise<boolean>;
+  /** Back to the start screen. */
+  newRide(): void;
+}
+
+/** The loop seen from above, as the start screen uses it. */
+export interface MapView {
+  /** Where a point of the ground is in the window, CSS pixels. */
+  project(e: number, n: number, up?: number): { x: number; y: number; seen: boolean };
+  /** Metres along the loop nearest to a point of the window. */
+  nearest(x: number, y: number, reach?: number): number | null;
+  /** Degrees the compass needle is turned. */
+  readonly bearing: number;
+  onMove(): void;
+  onPick(s: number): void;
+  /** Less than 1 comes closer. */
+  zoom(k: number): void;
+  north(): void;
+  tilt(): void;
+  recentre(): void;
+  setFree(area: { left: number; top: number; right: number; bottom: number }): void;
+}
+/** A place with its name on the map. */
+export interface MapPlace { name: string; at: [number, number]; kind: 'beach' | 'bridge' }
+
+export interface StravaStatus { running: boolean; configured: boolean; connected: boolean; athlete?: string; /** On the internet, not on the owner's Mac. */ online?: boolean; /** The only address where uploads work, when it is not this one. */ site?: string }
+
+export interface UiApi {
+  showStart(): void;
+  showRide(): void;
+  update(state: RideState): void; // called every frame; must be cheap
+  /** Where the view is while looking around; called every frame. */
+  updateExplore(s: number): void;
+  showSummary(s: Summary): void;
+  /** The rep points just went up or down. */
+  showRep(by: number, note?: string): void;
+  setTrainer(state: TrainerState, name: string, note?: string): void;
+  setHeartRateName(name: string | null): void;
+  setStrava(status: StravaStatus): void;
+  setLoading(progress: number, done: boolean, note?: string): void; // 0..1
+  setFailed(text: string): void;
+  attachMap(map: MapView): void;
+  /** While the camera flies between the map and the road. */
+  showFlight(): void;
+  toast(message: string, kind?: 'info' | 'error'): void;
+}

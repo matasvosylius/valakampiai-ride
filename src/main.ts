@@ -1,0 +1,664 @@
+/** Valakampių žiedas: ties the world, the trainer, the ride and the screens together. */
+import * as THREE from 'three';
+import { CameraMan } from './cameras';
+import { Relief, fetchOverview } from './overview/relief';
+import { Overview, type Landing } from './overview/view';
+import { encodeFit } from './record/fit';
+import { DEFAULT_RIDER, riderOf } from './ride/physics';
+import { LOST } from './ride/packs';
+import { TEAM_NAMES } from './ride/road-users';
+import { Route, type RouteData } from './ride/route';
+import { PREVIEW_FROM, RIDE_FROM } from './ride/bus15';
+import { Rep, type RepChange } from './ride/rep';
+import { Session } from './ride/session';
+import { GHOST_LINE, LINE } from './ride/passing';
+import { Nose } from './ride/nose';
+import { PullIn } from './ride/pull-in';
+import { Saddle, SPRINT } from './ride/saddle';
+import { Stop } from './ride/stop';
+import { BUSES, CARS, CYCLISTS } from './ride/traffic';
+import { Ways } from './ride/turning';
+import { hear } from './sound/hear';
+import { wild } from './sound/levels';
+import { Sound } from './sound/sound';
+import { stravaConnect, stravaDisconnect, stravaStatus, stravaUpload } from './strava/client';
+import { BleTrainer, connectHeartRate } from './trainer/ble';
+import { SimulatedTrainer } from './trainer/simulated';
+import type { Trainer } from './trainer/types';
+import type { MapPlace, RideState, Settings, UiActions } from './ui/types';
+import { Ui } from './ui/ui';
+import { parseWorkout, type Workout } from './workouts/parse';
+import { buildBuildings } from './world/buildings';
+import { buildBuses, type BusesPart } from './world/buses';
+import type { WorldMeta } from './world/types';
+import { buildCars, type CarsPart } from './world/cars';
+import { buildCyclists, type CyclistsPart } from './world/cyclists';
+import { NoPicture, firstQuality, look } from './world/device';
+import { footing } from './world/footing';
+import { Pace } from './world/pace';
+import { buildProps } from './world/props';
+import { Stream } from './world/stream';
+import { parked as parkedCars } from './world/streets';
+import { small, useLight, usePictures } from './world/textures';
+import { keepNote, startLight } from './world/crash';
+import { around } from './loading/inside';
+import { TOUCH, gesture } from './ui/gestures';
+import { makeAll } from './world/thrift';
+import { buildYards } from './world/yards';
+import { Rider } from './world/rider';
+import { Land } from './world/understorey';
+import { Verges } from './world/verge';
+import { World } from './world/world';
+
+const STORE = 'valakampiai-settings', REP = 'valakampiai-rep';
+const HILLS = 'valakampiai-hills';
+const DEFAULTS: Settings = { riderKg: DEFAULT_RIDER.riderKg, bikeKg: DEFAULT_RIDER.bikeKg, ftp: 220, difficulty: 1, ghostLap: 0, quality: 'high', sound: 0.5 };
+
+function loadSettings(): Settings {
+  let kept: Partial<Settings> = {};
+  try { kept = JSON.parse(localStorage.getItem(STORE) ?? '{}') as Partial<Settings>; } catch { /* start afresh */ }
+  // Half of every hill used to be the usual setting. Now it is the whole hill; whoever chooses half after this keeps it.
+  try { if (!localStorage.getItem(HILLS)) { if (kept.difficulty === 0.5) localStorage.setItem(STORE, JSON.stringify(Object.assign(kept, { difficulty: 1 }))); localStorage.setItem(HILLS, 'whole'); } } catch { /* nothing is kept */ }
+  // Until somebody chooses a quality, the graphics chip does.
+  return { ...DEFAULTS, ...(kept.quality ? {} : { quality: firstQuality(look()) }), ...kept };
+}
+
+const json = async <T>(url: string): Promise<T> => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`Could not load ${url} (${r.status}).`);
+  return (await r.json()) as T;
+};
+
+async function main() {
+  let settings = loadSettings();
+  // A phone that has already closed the page for want of memory gets less of everything, and so does the small browser inside another app.
+  const inside = around() !== null, light = (TOUCH && startLight(localStorage, Date.now())) || inside;
+  if (TOUCH) keepNote(localStorage);
+  if (light) { settings.quality = 'low'; useLight(); }
+  usePictures(settings.quality); // before anything is loaded
+  const [routeData, meta] = await Promise.all([json<RouteData>('/data/route.json'), json<WorldMeta>('/data/world.json')]);
+  const route = new Route(routeData);
+  // The game rides without its map, so a missing picture is only noted.
+  const above = light ? Promise.resolve(null) : fetchOverview().catch((e: unknown) => { console.error(e); return null; });
+
+  let mode: 'menu' | 'flight' | 'explore' | 'ride' | 'summary' = 'menu';
+  let session: Session | null = null;
+  let trainer: Trainer | null = null;
+  let workout: Workout | null = null;
+  let world: World | null = null, cameras: CameraMan | null = null, overview: Overview | null = null;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let rider: Rider | null = null, ghost: Rider | null = null, stream: Stream | null = null;
+  let cars: CarsPart | null = null, buses: BusesPart | null = null, others: CyclistsPart | null = null, ways: Ways | null = null;
+  /** The rider's own greeting: seconds the arm still stays up, how far up it is, whom they look at (slot), and how far the head has turned. */
+  const palm = { left: 0, up: 0, to: null as number | null, gaze: 0 };
+  const rep = new Rep(Math.max(0, Math.round(Number(localStorage.getItem(REP)) || 0)));
+  /** The points have changed: remember and show them. */
+  const scored = (c: RepChange | null) => {
+    if (!c || (!c.by && c.why === 'greeted')) return;
+    localStorage.setItem(REP, String(rep.points));
+    ui.showRep(c.by, c.why === 'ignored' ? `${c.people} cyclists in a row without a greeting. ${TOUCH ? 'Tap' : 'Press W'} to wave.` : undefined);
+  };
+  /** What happens when the rider stands: a foot down, and a walk to the trees. `parked` is where the bike stood then, metres right of the centre line. */
+  const halt = new Stop();
+  /** Out of the saddle, by the rider's own watts. */
+  const saddle = new Saddle();
+  const nose = new Nose();
+  let verges: Verges | null = null, parked = 0;
+  let land: Land | null = null;
+  const sound = new Sound(settings.sound);
+  // Browsers let a page make a sound only after somebody has clicked it.
+  for (const kind of ['pointerup', 'keyup'] as const) addEventListener(kind, () => sound.wake());
+  let glide = 420;
+  /** Looking around the loop before a ride: how fast, which way, and whether the view just jumped. */
+  const tour = { speed: 0, yaw: 0, pitch: 0, jumped: false };
+  let lean = 0;
+  let wake: WakeLockSentinel | null = null;
+
+  const attach = async (t: Trainer) => {
+    if (trainer && trainer !== t) await trainer.disconnect();
+    trainer = t;
+    // Trainer messages also arrive while the tab is in the background, where timers nearly stop. Let them carry the ride.
+    t.onReading = (r) => { tick(); session?.reading(r, !(t instanceof SimulatedTrainer)); };
+    t.onState = (s, note) => ui.setTrainer(s, t.name, note ?? (s === 'connected' ? t.protocol : undefined));
+    try { await t.connect(); } catch (e) { if (trainer === t) trainer = null; throw e; }
+  };
+
+  const keepAwake = async () => {
+    try { wake = await navigator.wakeLock?.request('screen') ?? null; } catch { /* the ride works without it */ }
+  };
+
+  const fit = () => {
+    if (!session) throw new Error('There is no ride to save yet.');
+    return encodeFit(session.samples, session.lapMarks(), -new Date().getTimezoneOffset() * 60);
+  };
+
+  const actions: UiActions = {
+    async connectTrainer() { await attach(await BleTrainer.choose()); },
+    async connectHeartRate() { ui.setHeartRateName(await connectHeartRate((bpm) => session?.heart(bpm))); },
+    async useKeyboard() { await attach(new SimulatedTrainer()); },
+    async start(from) {
+      if (mode === 'flight') return;
+      if (mode === 'menu') await fly(from, false, () => standAt(from));
+      overview?.close();
+      tick(); // waiting time on the start screen is not riding time
+      const g = settings.ghostLap === null ? null : route.data.ghost[settings.ghostLap] ?? null;
+      session = new Session(route, riderOf(settings.riderKg, settings.bikeKg), g, workout, Date.now() / 1000, from);
+      // The others ride at the pace this rider holds at those watts, partly sheltered.
+      for (const road of ways?.roads ?? []) road.legs(settings.ftp, session.rider);
+      rideClock = owed = 0;
+      rep.start();
+      halt.reset();
+      stood = false;
+      legsRest(false);
+      saddle.reset();
+      nose.reset();
+      standing.ghost = 1;
+      mode = 'ride';
+      emptyRoad(RIDE_FROM);
+      cameras?.jump();
+      if (small()) overview?.release();
+      ui.showRide();
+      void keepAwake();
+    },
+    setPaused(p) { tick(); if (session) { session.paused = p; steer(); } },
+    finish() {
+      tick();
+      if (!session) return;
+      session.paused = true;
+      steer();
+      mode = 'summary';
+      glide = onMap(session.at);
+      cameras?.jump();
+      ui.showSummary({ ...session.summary(), rep: { won: rep.won, points: rep.points, greeted: rep.greeted } });
+      void wake?.release();
+      void stravaStatus().then((s) => ui.setStrava(s));
+    },
+    async loadWorkout(file) { return (workout = parseWorkout(file.name, await file.text(), settings.ftp)); },
+    clearWorkout() { workout = null; },
+    settingsChanged(s) {
+      settings = { ...s };
+      localStorage.setItem(STORE, JSON.stringify(settings));
+      world?.setQuality(settings.quality);
+      sound.setVolume(settings.sound);
+    },
+    async explore(on, at) {
+      if (mode === 'flight') return;
+      if (on) {
+        await fly(at, false, () => { for (const r of [rider, ghost]) if (r) r.object.visible = false; cameras!.jump(); cameras!.explore(at, 0, 0, 0, 1); });
+        overview?.close();
+        glide = at;
+        emptyRoad(PREVIEW_FROM);
+      } else await toMap();
+      mode = on ? 'explore' : 'menu';
+      Object.assign(tour, { speed: 0, yaw: 0, pitch: 0, jumped: true });
+      cameras?.jump();
+    },
+    exploreTo(s) { glide = route.wrap(s); tour.jumped = true; cameras?.jump(); },
+    explorePace(speed) { tour.speed = speed; },
+    nextCamera() { cameras?.next(); },
+    greet() { greet(null); },
+    // It takes a hand, so not while they wave.
+    blow() { if (mode === 'ride' && session && !session.paused && !halt.away && palm.up < 0.05) nose.blow(); },
+    joinGroup() {
+      if (mode !== 'ride' || !ways || !session || session.paused || ways.turn.phase !== 'off' || ways.pull.busy) return;
+      ways.traffic.accept();
+    },
+    pullIn() {
+      if (mode !== 'ride' || !ways || !session || session.paused || halt.away) return;
+      const { pull, traffic, turn } = ways, meet = traffic.meeting;
+      if (pull.holds || pull.phase === 'in' || pull.phase === 'out') return;
+      if (pull.phase === 'asked') { pull.ask(); ui.toast('You stay on the road'); return; }
+      if (traffic.training) { ui.toast('You are riding with a group. Leave it first, then pull in.'); return; }
+      const away = Math.round(ways.route.wrap(traffic.yard[0] - session.at));
+      if (turn.phase !== 'off') return;
+      if (!meet) ui.toast(traffic.opposite ? 'The teams wait on the other side of the road' : `The teams wait at the bus stop by Lizdeikos g. 14, ${away < 1000 ? `${Math.round(away / 10) * 10} m` : `${(away / 1000).toFixed(1)} km`} from here`);
+      else if (!PullIn.reaches(meet.off, session.speed)) ui.toast(`Too late to stop here.${TOUCH ? '' : ' Press 1, 2 or 3 and a team rolls out with you.'}`);
+      else { if (halt.asked) halt.ask(); pull.ask(); }
+    },
+    pickTeam(team) {
+      if (mode !== 'ride' || !ways || !session || session.paused || !ways.traffic.meeting) return;
+      ways.traffic.choose(team);
+      if (ways.pull.holds) { if (team === null) ways.pull.wait(); else ways.pull.go(); }
+    },
+    rideOn() {
+      if (mode !== 'ride' || !ways || !session || session.paused || !ways.pull.holds) return;
+      ways.traffic.choose(null);
+      ways.pull.wait(); ways.pull.go(true);
+    },
+    leaveGroup() {
+      if (mode !== 'ride' || !ways || !session || session.paused || !ways.traffic.training) return;
+      ways.traffic.goodbye();
+      ui.toast('You ride on alone');
+    },
+    sprint(on) {
+      if (!(trainer instanceof SimulatedTrainer)) { if (on && mode === 'ride') ui.toast(`Push more than ${Math.round((settings.ftp * SPRINT) / 10) * 10} W and you get out of the saddle`); return; }
+      if (on) halt.heed();
+      trainer.sprint(on && mode === 'ride' && session && !session.paused ? Math.round(settings.ftp * 2.6) : 0);
+    },
+    nudge(watts) { if (mode === 'ride' && trainer instanceof SimulatedTrainer) { trainer.nudge(watts); if (watts > 0) halt.heed(); } },
+    takeBreak() {
+      if (mode !== 'ride' || !ways || !session || session.paused || ways.turn.phase !== 'off' || ways.pull.busy) return;
+      halt.ask();
+      // Asked again, they ride on.
+      if (halt.asked) ui.toast('Stopping for a pee'); else halt.heed();
+      legsRest(halt.asked);
+    },
+    mute() { ui.toast(settings.sound <= 0 ? 'The sound is turned down to nothing in the settings' : sound.toggle() ? 'Sound off' : 'Sound on'); },
+    turnRound() {
+      if (mode !== 'ride' || !ways || !session || session.paused || ways.turn.busy) return;
+      if (halt.away) { ui.toast('Back on the bike first, then turn round'); return; }
+      if (ways.pull.busy && ways.pull.phase !== 'asked') { ui.toast('Leave the bus stop first, then turn round'); return; }
+      // Rather this than the stop they had asked for.
+      if (halt.asked) { halt.ask(); halt.heed(); legsRest(false); }
+      ways.ask();
+    },
+    saveFit() {
+      const d = new Date(), two = (n: number) => String(n).padStart(2, '0');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([fit()], { type: 'application/octet-stream' }));
+      a.download = `valakampiu-ziedas-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.fit`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    },
+    // Asked again afterwards: a failed upload can mean that Strava ended the connection.
+    uploadToStrava: (name) => stravaUpload(fit(), name).finally(() => void stravaStatus().then((s) => ui.setStrava(s))),
+    disconnectStrava: () => stravaDisconnect().finally(async () => ui.setStrava(await stravaStatus())),
+    connectStrava: () => stravaConnect().then(async () => ui.setStrava(await stravaStatus())),
+    async newRide() { if (world?.gone) { location.reload(); return; } session = null; void wake?.release(); await toMap(); mode = 'menu'; ui.showStart(); },
+  };
+  const places: MapPlace[] = (await above)?.meta.places ?? [];
+  const ui = new Ui(document.getElementById('ui')!, route, meta.streets, actions, settings, places);
+  ui.showStart();
+  ui.setLoading(0, false, 'Reading the map…');
+  void stravaStatus().then((s) => ui.setStrava(s));
+
+  /** Send the trainer its hill or its watts. Called once a second and whenever that changes at once. */
+  function steer() {
+    if (!trainer || trainer.state !== 'connected' || !session) return;
+    // Off the bike there is nothing to push against, or an interval would be waiting for them in the pedals.
+    const c = session.hold ? { kind: 'grade', grade: 0 } as const : session.command(settings.difficulty), p = session.rider;
+    if (c.kind === 'power') trainer.setTargetPower(c.watts);
+    else trainer.setGrade({ grade: c.grade, crr: p.crr, wind: 0.5 * p.rho * session.cda, massKg: p.riderKg + p.bikeKg });
+  }
+
+  addEventListener('keydown', (e) => {
+    if (mode !== 'ride' || !(trainer instanceof SimulatedTrainer)) return;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); actions.nudge(e.key === 'ArrowUp' ? 10 : -10); }
+  });
+  addEventListener('beforeunload', (e) => { if (mode === 'ride' && session && session.elapsed > 30) e.preventDefault(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'ride') void keepAwake(); });
+
+  // Drag the picture to look around while exploring.
+  const view = document.getElementById('game')!;
+  let pressed: { x: number; y: number; t: number } | null = null;
+  view.addEventListener('pointerdown', (e) => { pressed = { x: e.clientX, y: e.clientY, t: e.timeStamp }; if (mode === 'explore') view.setPointerCapture(e.pointerId); });
+  // A click on another cyclist greets them, while riding and while looking around.
+  view.addEventListener('pointerup', (e) => {
+    const from = pressed, still = from && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 10, slot = still ? under(e) : null;
+    pressed = null;
+    if (slot !== null) { greet(slot); return; }
+    // A phone has no keys and shows no buttons: the finger does it.
+    if (mode !== 'ride' || !from || e.pointerType === 'mouse') return;
+    const meant = gesture(e.clientX - from.x, e.clientY - from.y, e.timeStamp - from.t);
+    if (meant === 'tap') actions.greet();
+    else if (meant === 'right') actions.takeBreak();
+    else if (meant) actions.nudge(meant === 'up' ? 20 : -20);
+  });
+  view.addEventListener('pointercancel', () => { pressed = null; });
+  view.addEventListener('pointermove', (e) => {
+    if (mode === 'ride' || (mode === 'explore' && !e.buttons)) view.style.cursor = under(e) === null ? '' : 'pointer';
+    if (mode !== 'explore' || !view.hasPointerCapture(e.pointerId)) return;
+    tour.yaw -= e.movementX * 0.0032;
+    tour.pitch = THREE.MathUtils.clamp(tour.pitch + e.movementY * 0.0028, -0.7, 0.7);
+  });
+
+  // The ride runs on real time, not on frames, so it carries on when the tab is hidden or the picture stutters.
+  let clock = performance.now(), rideClock = 0, steerAt = 0;
+  /** Seconds the ride has moved on since everybody else on the road last did. */
+  let owed = 0;
+  const tick = () => {
+    const now = performance.now(), dt = (now - clock) / 1000;
+    clock = now;
+    if (mode !== 'ride' || !session) return;
+    rideClock += dt;
+    if (!session.paused) owed += dt;
+    rest(dt);
+    session.advance(dt, rideClock);
+    if (now - steerAt > 1000) { steerAt = now; steer(); }
+  };
+  setInterval(() => { if (document.hidden || !world) tick(); }, 500);
+
+  /** Without a trainer nobody notices that the rider stops pedalling, so the game does it for them: no watts while they are off the bike. */
+  function legsRest(on: boolean) { if (trainer instanceof SimulatedTrainer) trainer.resting = on; }
+
+  /** Were they standing at the bus stop a moment ago? */
+  let stood = false;
+  /** Coming to a stand, and everything that happens while they stand. Runs with the ride, not with the picture. */
+  function rest(dt: number) {
+    if (!session || !ways || session.paused) return;
+    const { traffic, turn, pull } = ways, was = halt.away !== null, waited = halt.waits, more = trainer instanceof SimulatedTrainer ? 'Press ↑' : 'Pedal';
+    // Even after a long gap no more than a minute of it matters.
+    for (let left = Math.min(dt, 60); left > 1e-6; left -= 0.1) {
+      halt.step(Math.min(left, 0.1), session.speed, turn.busy || pull.phase === 'in' || (session.power > 4 && !pull.holds),
+        () => (turn.phase === 'off' && !pull.busy ? verges?.find(session!.at, traffic.rider.x) ?? null : null), () => document.hidden || traffic.roomToJoin());
+    }
+    session.brake = turn.busy || pull.busy ? 0 : halt.brake;
+    session.hold = halt.holds || pull.holds;
+    if (halt.away && !was) { parked = traffic.rider.x; ui.toast(`Pee break. ${more} and they hurry back.`); }
+    if (was && !halt.away && session.power <= 4) ui.toast(`Back at the bike. ${more} to ride on.`);
+    // At the bus stop they stand too, until they have picked a team or ride on alone.
+    const stands = pull.phase === 'stands';
+    if (stands !== stood) legsRest(stood = stands);
+    if (halt.waits && !waited) ui.toast('Waiting for the road to clear');
+    if (halt.refused) { halt.refused = false; legsRest(false); ui.toast('No quiet spot here. Try again where there are trees beside the road.'); }
+  }
+  /** Height of the ground against the road under the bike, for somebody `right` and `forward` of where it stopped. */
+  const ground = (right: number, forward: number) => {
+    const { ctx } = world!, s = session!.at, h = (r: number) => footing(ctx, s + forward, parked + r);
+    return (h(right - 0.3) + h(right) + h(right + 0.3)) / 3 - rider!.object.position.y;
+  };
+  /** How much of a foot the ghost still has on the ground. */
+  const standing = { ghost: 0 };
+
+  /** The place on the loop as the map counts it, whichever way they ride. */
+  const onMap = (s: number) => ways?.onMap(s) ?? route.wrap(s);
+  /** Whom they could ride with: a group on the road, or the teams at the bus stop. */
+  const near = (s: Session): Pick<RideState, 'offer' | 'stop'> => {
+    if (!ways || ways.turn.phase !== 'off' || halt.away) return { offer: null, stop: null };
+    const { pull, traffic } = ways, meet = traffic.meeting, offer = traffic.offer;
+    return { offer: offer?.waits ? null : offer, stop: meet && pull.phase !== 'out' ? { ...meet, phase: pull.phase, left: pull.left, blocked: pull.blocked, reach: PullIn.reaches(meet.off, s.speed) } : null };
+  };
+  const state = (s: Session): RideState => {
+    const p = s.point, lapS = onMap(s.at), g = s.ghostAt();
+    let street = meta.streets.at(-1)![1];
+    for (const [at, name] of meta.streets) if (lapS >= at) street = name;
+    return {
+      speed: s.speed, power: s.power, cadence: s.cadence, heartRate: s.heartRate, grade: s.grade, elevation: route.elevation(lapS),
+      distance: s.distance, lapS, lap: s.laps.length + 1, lapTime: s.lapTime, elapsed: s.elapsed, lastLap: s.laps.at(-1) ?? null,
+      race: s.back ? null : { from: s.lapBegan, metres: s.lapMetres, counted: s.lapCounted },
+      ghostGap: s.ghostGap(), ghostLapS: g === null ? null : route.wrap(g), street,
+      mode: p && !p.done && p.target !== null ? 'target' : 'hills',
+      workout: p && s.workout ? { workout: s.workout, t: s.elapsed, index: p.index, target: p.target, left: p.left, done: p.done } : null,
+      paused: s.paused, draft: s.draft, saved: s.saved, training: ways?.traffic.training ?? null, ...near(s), rep: rep.points,
+    };
+  };
+
+  /** Put a rider on the road. Returns how sharply the road bends there, + = right. */
+  const place = (r: Rider, s: number, right: number, drift = 0, speed = 0, turn = 0): number => {
+    const way = ways?.route ?? route, p = way.at(s), a = way.at(s - 4), b = way.at(s + 4);
+    r.object.position.set(p.x + p.dn * right, p.z - Math.abs(right) * 0.018, -(p.n - p.dx * right));
+    r.object.rotation.set(0, Math.atan2(-p.dx, p.dn) - (speed > 1 ? Math.atan(drift / speed) : 0) + turn, 0);
+    return -(a.dx * b.dn - a.dn * b.dx) / 8;
+  };
+
+  // ---- between the map and the road
+  let flight: { step(dt: number): boolean; done(): void; skip: boolean } | null = null;
+  /** The rider, and the ghost if there is one, waiting at `s`, with the camera behind them. */
+  const standAt = (s: number) => {
+    if (!cameras || !world) return;
+    for (const [r, right, on] of [[rider, LINE, true], [ghost, GHOST_LINE, settings.ghostLap !== null]] as const) {
+      if (!r) continue;
+      place(r, s, right);
+      r.object.visible = on;
+      r.setFirstPerson(r === rider && cameras.view === 'eyes');
+      r.update({ speed: 0, cadence: 0, power: 0, grade: route.grade(s), lean: 0, rest: 1 }, 0);
+      r.object.updateMatrixWorld(true);
+    }
+    cameras.jump();
+    cameras.ride(s, LINE, 0, rider?.eye ?? world.camera, 1);
+    rider?.setFirstPerson(false);
+  };
+  /** Prepares a flight down to the road at `s`, or from there `up` to the map. `settle` puts the camera where it meets the road. */
+  const plan = (s: number, up: boolean, settle: () => void) => {
+    const { camera } = world!, p = route.at(s + 25);
+    settle();
+    const land: Landing = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), fov: camera.fov, s };
+    focus.set(p.x, p.z, -p.n);
+    world!.expose(s, 99);
+    let frame = 0;
+    const move = overview!.flight(land, up, (pose) => {
+      camera.position.copy(pose.position); camera.quaternion.copy(pose.quaternion); camera.fov = pose.fov; camera.updateProjectionMatrix();
+      world!.render(focus, frame);
+    });
+    return (dt: number) => move((frame = dt));
+  };
+  const fly = (s: number, up: boolean, settle: () => void): Promise<void> => {
+    if (!overview || !world || reduced) return Promise.resolve();
+    const step = plan(s, up, settle);
+    mode = 'flight';
+    ui.showFlight();
+    return new Promise((done) => { flight = { step, done, skip: false }; });
+  };
+  const toMap = async () => { await fly(glide, true, () => {}); overview?.open(false); emptyRoad(); };
+  for (const kind of ['pointerdown', 'keydown'] as const) addEventListener(kind, (e) => { if (flight && !(e instanceof KeyboardEvent && (e.repeat || e.metaKey || e.ctrlKey))) { flight.skip = true; e.preventDefault(); } });
+
+  /** Draws everybody who is on the road just now. */
+  const showTraffic = (dt: number) => { const all = ways?.traffic.shown; cars?.drive(all?.cars ?? [], dt); buses?.drive(all?.cars ?? [], dt); others?.drive(all?.cyclists ?? [], dt); };
+  /** Says what has just happened between the rider and a group. */
+  const tellNews = () => {
+    for (const { what, team } of ways?.traffic.tell() ?? []) {
+      const who = team ? TEAM_NAMES[team] : 'The other rider';
+      ui.toast({
+        together: `${who}: you ride together now`,
+        dropped: `${who} dropped you. Get back to them within a few metres and you can join again.`,
+        away: `You dropped ${who}: they are more than ${LOST} m behind`,
+        done: `Training done. ${who} says goodbye.`,
+        missed: `${who} stayed at the stop`,
+      }[what]);
+    }
+  };
+  /** Everything that is drawn along the road follows the way the rider goes. */
+  const setWay = (soft: boolean) => { if (!ways || !world || !cameras) return; world.ctx.way = ways.route; if (soft) cameras.turned(ways.route); else cameras.way = ways.route; };
+  /** Nobody on the road, and the clock of the bus timetable set to `clock`. */
+  const emptyRoad = (clock?: number) => { ways?.clear(clock); setWay(false); showTraffic(0); };
+
+  const ray = new THREE.Raycaster(), spot = new THREE.Vector2();
+  /** The other cyclist under the pointer. */
+  const under = (e: PointerEvent): number | null => {
+    if (!others || !world || (mode !== 'ride' && mode !== 'explore') || session?.paused) return null;
+    const box = view.getBoundingClientRect();
+    ray.setFromCamera(spot.set(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2), world.camera);
+    return others.pick(ray.ray);
+  };
+  /** The rider raises a palm to one cyclist, or to everybody near. */
+  const greet = (slot: number | null) => {
+    if (!ways || (mode !== 'ride' && mode !== 'explore') || session?.paused) return;
+    const { traffic } = ways, saw = traffic.greet(slot);
+    if (mode !== 'ride' || !session) return;
+    scored(rep.wave(saw));
+    const at = session.at, near = traffic.cyclists.filter((c) => c.s - at > -4 && c.s - at < 70).sort((a, b) => Math.abs(a.s - at) - Math.abs(b.s - at));
+    palm.left = 1.7;
+    palm.to = slot ?? near[0]?.slot ?? null;
+  };
+  /** Moves the rider's arm and head. */
+  const movePalm = (s: number, dt: number) => {
+    palm.left = Math.max(0, palm.left - dt);
+    palm.up = THREE.MathUtils.clamp(palm.up + (palm.left > 0 ? dt / 0.45 : -dt / 0.55), 0, 1);
+    const c = palm.left > 0 ? ways?.traffic.cyclists.find((q) => q.slot === palm.to) : undefined, off = c ? c.s - s : 0;
+    const want = c && off > -6 ? THREE.MathUtils.clamp(Math.atan2(c.x - line, Math.max(off, 0.3)) / 0.9, -0.8, 0.8) : 0;
+    palm.gaze += THREE.MathUtils.clamp(want - palm.gaze, -2 * dt, 2 * dt);
+  };
+  let lastGhost: number | null = null, ghostSpeed = 0, line = LINE;
+  const focus = new THREE.Vector3();
+  /** What there is to hear, or silence on the map, in a pause and after the ride. */
+  const listen = () => {
+    if (!world || !ways || !land || !(mode === 'explore' || (mode === 'ride' && session && !session.paused))) { sound.quiet(); return; }
+    const { traffic, turn } = ways, legs = mode === 'ride' && session ? session : null, woods = land;
+    const own = legs && { v: legs.speed, cadence: halt.away ? 0 : legs.legs, power: legs.power, draft: legs.draft, brake: turn.busy ? 1 : halt.brake, foot: halt.foot, away: halt.away, blow: nose.at };
+    const { cars: driving, cyclists: riding } = traffic.shown;
+    sound.play(() => hear(world!.camera, ways!.route, driving, riding, own, (e, n) => woods.forest(e, n), wild(legs ? onMap(legs.at) : glide)));
+  };
+  /** Draws one picture. False if the last one still stands. */
+  const draw = (dt: number): boolean => {
+    if (!world || !cameras) return false;
+    if (mode === 'menu' && overview) return overview.frame(dt);
+    if (mode === 'flight' && flight) {
+      const f = flight;
+      if (f.step(f.skip ? 1e3 : dt)) { flight = null; f.done(); }
+      return true;
+    }
+    if (session && mode === 'ride') {
+      ui.update(state(session));
+      // As long as the ride has moved on, however long the last picture took: or the others would fall back with every hitch.
+      const time = session.paused ? 0 : Math.min(owed, 1);
+      owed = 0;
+      if (ways && !session.paused && ways.step(time, session)) setWay(true);
+      const s = session.at, v = session.speed, g = session.ghostAt(), traffic = ways?.traffic, turn = ways?.turn.angle ?? 0;
+      if (ways && traffic && !session.paused) {
+        // To the edge of the road to stop, and off it with the bike.
+        const edge = Math.min(2.6, world.ctx.roadHalfAt(onMap(s), ways.back ? 1 : -1) - 0.6);
+        if (ways.turn.phase === 'off' && !ways.pull.busy) { traffic.rider.aim = halt.pulls ? edge : null; traffic.rider.fixed = halt.away ? parked + halt.aside : null; traffic.rider.veer = 0; }
+        traffic.offRoad = halt.aside > 0.5;
+        traffic.pause = halt.asked || halt.away !== null;
+        // Everybody else gets as much room as the rider does.
+        traffic.update(time, ways.route.wrap(s), v, g === null ? [{ s, v, x: LINE }] : [{ s, v, x: LINE }, { s: g, v: ghostSpeed, x: GHOST_LINE }]);
+        line = halt.away ? parked : traffic.across.rider;
+        tellNews();
+        session.draft = traffic.draft;
+        if (v > 1) scored(rep.watch(traffic.at, traffic.cyclists, (c) => traffic.mate(c)));
+      }
+      if (rider) {
+        const bend = turn ? -0.55 : 0, road = place(rider, s, line, traffic?.rider.drift, v, turn);
+        lean += (THREE.MathUtils.clamp((v * v * (bend || road)) / 9.81, -0.5, 0.5) - lean) * (1 - Math.exp(-dt * 4));
+        rider.object.visible = true;
+        rider.setFirstPerson(cameras.view === 'eyes' && !halt.away);
+        if (!session.paused) { movePalm(s, dt); saddle.step(dt, session.power / settings.ftp, session.legs, session.grade, v, palm.up < 0.05 && !nose.busy && halt.foot < 0.02 && !halt.away && !turn && !ways?.pull.busy); }
+        rider.update({ speed: v, cadence: session.legs, power: session.power, grade: session.grade, lean, wave: palm.up, blow: nose.at, up: saddle.up, low: saddle.low, gaze: palm.gaze, rest: halt.foot, way: halt.way, away: halt.away, ground }, session.paused ? 0 : dt);
+        rider.object.updateMatrixWorld(true);
+        if (!session.paused) { stream?.step(dt, halt.away, ground); if (nose.step(dt)) others?.puff(rider.object, v); }
+      }
+      if (ghost) {
+        ghost.object.visible = g !== null;
+        if (g !== null) {
+          const bend = place(ghost, g, traffic?.across.ghost ?? GHOST_LINE), gv = session.paused ? 0 : (g - (lastGhost ?? g)) / Math.max(dt, 1e-3);
+          ghostSpeed += (THREE.MathUtils.clamp(gv, 0, 20) - ghostSpeed) * (1 - Math.exp(-dt * 2));
+          if (!session.paused) standing.ghost = Math.max(0, standing.ghost - dt / 0.45);
+          ghost.update({ speed: ghostSpeed, rest: standing.ghost, cadence: 86, power: session.ghost!.avgPower, grade: route.grade(g), lean: (ghostSpeed * ghostSpeed * bend) / 9.81 }, session.paused ? 0 : dt);
+        }
+        lastGhost = g;
+      }
+      if (!session.paused) showTraffic(dt);
+      if (halt.away) cameras.watch(s, line, halt.away, ground, dt);
+      else cameras.ride(s, line, v, rider?.eye ?? world.camera, dt, (ahead) => traffic?.near(ahead, v) ?? 0, turn, traffic?.mates, saddle.up * saddle.low);
+      world.expose(onMap(s), dt);
+    } else {
+      if (rider) rider.object.visible = false;
+      if (ghost) ghost.object.visible = false;
+      if (mode === 'explore') {
+        glide = route.wrap(glide + dt * tour.speed);
+        cameras.explore(glide, tour.yaw, tour.pitch, tour.speed, dt);
+        world.expose(glide, tour.jumped ? 99 : dt * (1 + tour.speed / 12));
+        tour.jumped = false;
+        ways?.traffic.update(dt, glide, tour.speed, [], true);
+        showTraffic(dt);
+        ui.updateExplore(glide);
+      } else {
+        emptyRoad();
+        if (!reduced) glide += dt * 3.2;
+        cameras.glide(glide, dt);
+        world.expose(glide, dt);
+      }
+    }
+    // Aim the shadows at the stretch of road in view.
+    const dir = world.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+    focus.copy(world.camera.position).addScaledVector(dir, 30);
+    ghost?.look(world.camera);
+    world.render(focus, dt);
+    return true;
+  };
+  
+
+  try {
+    world = await World.create(document.getElementById('game')!, settings.quality, (f) => ui.setLoading(f * 0.9, false, !world && f > 0.05 ? 'Growing the forest…' : undefined));
+    cameras = new CameraMan(world.camera, world.data);
+    world.onLost = (lost) => {
+      if (lost && world!.gone) {
+        // It has to be made anew. By itself where nobody loses anything by it, but not over and over.
+        const again = Number(sessionStorage.getItem('valakampiai-again') ?? 0);
+        if (mode !== 'ride' && mode !== 'summary' && Date.now() - again > 60_000) { sessionStorage.setItem('valakampiai-again', String(Date.now())); location.reload(); }
+        else ui.toast(`The picture is gone: this device ran out of graphics memory.${mode === 'ride' ? ' Your ride still counts. Finish and save it, then reload the page.' : ' Reload the page.'}`, 'error');
+        return;
+      }
+      if (lost) { ui.toast('The picture is gone: this device ran out of graphics memory. Your ride carries on.'); return; }
+      overview?.restored();
+      ui.toast('The picture is back');
+    };
+    const { ctx } = world;
+    ui.setLoading(0, false, 'Building the houses…');
+    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, BUSES), () => buildCyclists(ctx, CYCLISTS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
+      (part) => world!.add(part));
+    [cars, buses, others] = made;
+    const { humps, centre } = ctx.paving.info;
+    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight });
+    land = await Land.of(world.data);
+    verges = new Verges(ctx, (e, n, reach) => world!.forest.around(e, n, reach));
+    rider = new Rider(world.ctx);
+    ghost = new Rider(world.ctx, { ghost: true });
+    stream = new Stream(world.ctx);
+    rider.object.add(stream.object);
+    for (const r of [rider, ghost]) world.place(r.object);
+    await World.filesReady();
+    const files = await above;
+    if (files) {
+      ui.setLoading(0.93, false, 'Drawing the view from above…');
+      await new Promise((r) => setTimeout(r, 30)); // time to show that line
+      try {
+        const { half, step, grid } = world.data.meta;
+        overview = new Overview(world.renderer, await Relief.create(world.renderer, ctx, { half, step, grid, data: world.data.heights }, files), route, reduced);
+      } catch (e) { console.error(e); }
+    }
+  } catch (e) {
+    console.error(e);
+    ui.setFailed(e instanceof NoPicture ? e.message : 'The 3D scene could not start. Close other heavy tabs and reload the page.');
+    return;
+  }
+
+  // 60 pictures a second is plenty, and keeps a 120 Hz screen from doing double work.
+  let last = performance.now();
+  const settled = last + 2500, pace = new Pace();
+  const loop = () => {
+    const now = performance.now(), gap = now - last;
+    if (gap < 1000 / 60 - 3) return;
+    last = now;
+    tick();
+    const drew = draw(Math.min(0.1, gap / 1000));
+    listen();
+    // The first seconds stutter while the page settles; that says nothing about the ride.
+    if (now < settled || !drew || mode === 'flight') { pace.reset(); return; }
+    // Draw more coarsely when it takes too long, more finely again when there is room. The setting itself stays as it was chosen.
+    const steps = pace.frame(gap, world!.step, world!.finest);
+    if (steps < 0 || (steps > 0 && !pace.excuse(world!.time(focus, 60), world!.step))) world!.go(world!.step + steps);
+  };
+  if (overview) {
+    // Rehearse the way down out of sight, so that it starts at once when the button is pressed.
+    ui.setLoading(0.97, false);
+    ui.attachMap(overview);
+    overview.open(false);
+    plan(2680, false, () => standAt(2680))(1e3);
+    overview.open(true);
+  }
+  world.warm();
+  // How fast is this computer? Better to know now than to stutter through the first minute.
+  standAt(2680);
+  world.expose(2680, 99);
+  focus.copy(world.camera.position).addScaledVector(world.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), 30);
+  world.settle(focus);
+  draw(overview ? 0 : 99);
+  ui.setLoading(1, true);
+  if (light) ui.toast(inside ? 'This is a lighter version. The full one opens in your phone’s own browser.' : 'This is a lighter version: the full one was too much for this phone.');
+  world.renderer.setAnimationLoop(loop);
+  if (import.meta.env.DEV) {
+    Object.assign(window, { game: { world, cameras, overview, actions, ways, get traffic() { return ways!.traffic; }, others, greet, halt, verges, sound, listen, get session() { return session; }, get trainer() { return trainer; }, draw,
+      /** Test helper: ride on by this many seconds at once. */
+      skip(sec: number, watts: number, step = 1) {
+        for (let t = 0; t < sec - 1e-6; t += step) { rideClock += step; owed += step; session!.reading({ power: watts, cadence: watts ? 88 : 0 }); rest(step); session!.advance(step, rideClock); }
+      } } });
+  }
+}
+
+void main().catch((e: unknown) => {
+  console.error(e);
+  document.getElementById('loader')?.classList.add('failed');
+  const p = document.querySelector('#loader .note');
+  if (p) p.textContent = 'The game could not load its route files. Check your internet connection, then reload the page.';
+});

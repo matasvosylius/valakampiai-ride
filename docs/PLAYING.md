@@ -1,0 +1,56 @@
+# How to ride
+
+The game opens on a tilted map of the loop. The ride starts on Lizdeikos g., 2.68 km into the loop. To start somewhere else, click the line or drag the height profile. **Start ride** flies you down to the road; click or press a key to skip the flight. **Preview** lets you travel the loop without riding, at riding pace, 4 times or 12 times faster.
+
+It is a July evening with a low sun and summer clouds. You are not alone on the loop:
+
+- **Cars:** a few. In a ten-minute lap about seven come towards you and one or two overtake.
+- **City bus 15:** a red Solaris that stops at its real stops at its real times, starting at 19:16. The real timetable leaves long gaps, so the game sometimes adds an extra bus ahead of you. If you are faster, you steer round it and overtake as soon as the other lane is free, also while it stands at a stop.
+- **Other cyclists:** on their own, in pairs, in small groups, and now and then a triathlete on a time trial bike. Watch out for the odd Farmer's Blow.
+
+Cars and buses keep to the side of you, wait behind you when there is no room, and never start to overtake on a solid line, at a crossing or at a junction.
+
+## Riding with a team
+
+Five Vilnius teams ride here: **Energus Cycling, Šiandien lengvai, Colibri Cycling, Top Team Cycling** and **Atletų kalvė**. A group is always one team, and never more than four people with you in it. There are three ways to join one:
+
+- **At the bus stop by Lizdeikos g. 14**, just after the usual start. Up to three teams wait there, each with its own training. Press **→** to pull in and choose in peace, or press **1**, **2** or **3** as you ride up and that team comes along. **←** takes you back onto the road alone. The stop across the road works the same when you ride the other way.
+- **Catch a group ahead of you** and press **J**.
+- **A group that storms past** is doing intervals. Catch it when it eases off, and press **J**.
+
+They train with you: Zone 2, an easy spin, tempo, sweet spot, one-minute intervals or sprints. The efforts follow the FTP in your settings, and the panel at the top shows what comes now, how long it lasts and how many watts to hold. The group rides two abreast when it is easy and in one line when it is hard, and everybody takes a turn at the front, you too. The turns go clockwise: forwards on the left, back on the right. The group keeps the pace of its training, not yours: ride too easy and you are dropped, ride too hard and you leave them behind. **L** leaves the group.
+
+Behind another rider you save up to about a third of the air resistance, and close to half behind several. You go faster for the same watts, and the panel shows how many watts you save.
+
+## Sprinting
+
+From about 1.6 times your FTP you get out of the saddle and sprint, and you do the same on the steep parts and when setting off hard. The others do too. After about 24 seconds you sit down again. Without a trainer, hold **S**.
+
+## Watts and speed
+
+Speed comes from your watts, your weight and the bike's, the slope, the air and the tyres. A heavier rider is also a little bigger in the wind. Against four real laps the game was within about 1% on lap time. On the flat, 200 W is about 32 km/h and 300 W about 38 km/h for 75 kg, alone.
+
+## Keys
+
+The line of keys at the bottom folds away after a few seconds. **H** brings it back. On a phone there are no buttons but Pause: a tap raises the hand, a swipe to the right is a pee break, and a swipe up or down changes your power by 20 W. Riding up to the bus stop it shows only **Pull in**; the teams and their training appear once you stand there.
+
+| Key | Button | What it does |
+|---|---|---|
+| **→** | Bus stop | Pulls in at the bus stop where teams wait |
+| **←** | Ride on alone | Back onto the road from the bus stop |
+| **1 2 3** | | Picks a team at the bus stop |
+| **J**, **L** | Join, Leave | Joins the group near you, or leaves it |
+| **↑ ↓** | ±10 W | Only without a trainer |
+| **S** | Sprint | Hold it, only without a trainer |
+| **W** | Wave | Greets whoever is just ahead, up to 70 m. You can also click the cyclist you mean |
+| **T** | Turn round | Turns round at once: you brake, swing round and ride the loop the other way. Cars and cyclists stop for you; only one that is too close to stop goes by first. The ghost rides only the usual way |
+| **F** | Farmer's Blow | Clears your nose towards the verge, as the others do now and then |
+| **B** | Pee break | Stops for a pee where there are trees beside the road |
+| **C** | View | Changes the camera |
+| **M** | Sound | Sound off and on. The volume is in the settings |
+| **Space** | Pause | Pauses the ride |
+| **H** | Keys | Shows or hides the line of keys |
+
+**Rep points:** 5 for everybody you greet. Ride past three in a row without a wave and you lose 5, and 5 more for each one after that. The points stay from ride to ride.
+
+**Stopping:** when you stop pedalling and come to a stand, your rider puts a foot down. After a few seconds they lay the bike in the grass, walk to the trees for a pee, come back and wait beside the road. Pedal and they hurry back to the bike and ride on. Without a trainer your watts drop to zero for the break, and **↑** starts the pedalling again. On a trainer, if your pedals never stopped, they finish and ride on by themselves. It doesn't happen again until you have ridden for a few minutes, unless you press **B**.

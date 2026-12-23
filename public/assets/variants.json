@@ -1,0 +1,164 @@
+{
+ "/assets/tex/asphalt_clean_diffuse.jpg": {
+  "of": "b86adabec5",
+  "high": "/assets/high/tex/asphalt_clean_diffuse.jpg",
+  "medium": "/assets/medium/tex/asphalt_clean_diffuse.webp",
+  "low": "/assets/low/tex/asphalt_clean_diffuse.webp"
+ },
+ "/assets/tex/clay_roof_tiles_02_diffuse.jpg": {
+  "of": "be5c9d14cc",
+  "high": "/assets/high/tex/clay_roof_tiles_02_diffuse.jpg",
+  "medium": "/assets/medium/tex/clay_roof_tiles_02_diffuse.webp",
+  "low": "/assets/low/tex/clay_roof_tiles_02_diffuse.webp"
+ },
+ "/assets/tex/forrest_ground_01_diffuse.jpg": {
+  "of": "d5a5cfbc33",
+  "high": "/assets/high/tex/forrest_ground_01_diffuse.jpg",
+  "medium": "/assets/medium/tex/forrest_ground_01_diffuse.webp",
+  "low": "/assets/low/tex/forrest_ground_01_diffuse.webp"
+ },
+ "/assets/tex/grey_roof_tiles_diffuse.jpg": {
+  "of": "46fd0d0edf",
+  "high": "/assets/high/tex/grey_roof_tiles_diffuse.jpg",
+  "medium": "/assets/medium/tex/grey_roof_tiles_diffuse.webp",
+  "low": "/assets/low/tex/grey_roof_tiles_diffuse.webp"
+ },
+ "/assets/tex/leafy_grass_diffuse.jpg": {
+  "of": "80547bd58f",
+  "high": "/assets/high/tex/leafy_grass_diffuse.jpg",
+  "medium": "/assets/medium/tex/leafy_grass_diffuse.webp",
+  "low": "/assets/low/tex/leafy_grass_diffuse.webp"
+ },
+ "/assets/tex/pine_bark_diffuse.jpg": {
+  "of": "067cffd1e7",
+  "high": "/assets/high/tex/pine_bark_diffuse.jpg",
+  "medium": "/assets/medium/tex/pine_bark_diffuse.webp",
+  "low": "/assets/low/tex/pine_bark_diffuse.webp"
+ },
+ "/assets/tex/white_plaster_02_diffuse.jpg": {
+  "of": "15b9536b91",
+  "high": "/assets/high/tex/white_plaster_02_diffuse.jpg",
+  "medium": "/assets/medium/tex/white_plaster_02_diffuse.webp",
+  "low": "/assets/low/tex/white_plaster_02_diffuse.webp"
+ },
+ "/assets/models/fern_02/textures/fern_02_diff_1k.jpg": {
+  "of": "cbb1aafb11",
+  "high": "/assets/high/models/fern_02/textures/fern_02_diff_1k.jpg",
+  "medium": "/assets/medium/models/fern_02/textures/fern_02_diff_1k.webp",
+  "low": "/assets/low/models/fern_02/textures/fern_02_diff_1k.webp"
+ },
+ "/assets/tex/asphalt_clean_nor_gl.jpg": {
+  "of": "09fde37815",
+  "high": "/assets/high/tex/asphalt_clean_nor_gl.jpg",
+  "medium": "/assets/medium/tex/asphalt_clean_nor_gl.webp",
+  "low": "/assets/low/tex/asphalt_clean_nor_gl.webp"
+ },
+ "/assets/tex/clay_roof_tiles_02_nor_gl.jpg": {
+  "of": "5347e89e52",
+  "high": "/assets/high/tex/clay_roof_tiles_02_nor_gl.jpg",
+  "medium": "/assets/medium/tex/clay_roof_tiles_02_nor_gl.webp",
+  "low": "/assets/low/tex/clay_roof_tiles_02_nor_gl.webp"
+ },
+ "/assets/tex/clay_roof_tiles_02_arm.jpg": {
+  "of": "ee20bbb931",
+  "high": "/assets/high/tex/clay_roof_tiles_02_arm.jpg",
+  "medium": "/assets/medium/tex/clay_roof_tiles_02_arm.webp",
+  "low": "/assets/low/tex/clay_roof_tiles_02_arm.webp"
+ },
+ "/assets/tex/forrest_ground_01_nor_gl.jpg": {
+  "of": "253caeeb7e",
+  "high": "/assets/high/tex/forrest_ground_01_nor_gl.jpg",
+  "medium": "/assets/medium/tex/forrest_ground_01_nor_gl.webp",
+  "low": "/assets/low/tex/forrest_ground_01_nor_gl.webp"
+ },
+ "/assets/tex/grey_roof_tiles_nor_gl.jpg": {
+  "of": "3edfb45284",
+  "high": "/assets/high/tex/grey_roof_tiles_nor_gl.jpg",
+  "medium": "/assets/medium/tex/grey_roof_tiles_nor_gl.webp",
+  "low": "/assets/low/tex/grey_roof_tiles_nor_gl.webp"
+ },
+ "/assets/tex/grey_roof_tiles_arm.jpg": {
+  "of": "b79ddc8752",
+  "high": "/assets/high/tex/grey_roof_tiles_arm.jpg",
+  "medium": "/assets/medium/tex/grey_roof_tiles_arm.webp",
+  "low": "/assets/low/tex/grey_roof_tiles_arm.webp"
+ },
+ "/assets/tex/leafy_grass_nor_gl.jpg": {
+  "of": "4d546f8cb0",
+  "high": "/assets/high/tex/leafy_grass_nor_gl.jpg",
+  "medium": "/assets/medium/tex/leafy_grass_nor_gl.webp",
+  "low": "/assets/low/tex/leafy_grass_nor_gl.webp"
+ },
+ "/assets/tex/pine_bark_nor_gl.jpg": {
+  "of": "734efab3da",
+  "high": "/assets/high/tex/pine_bark_nor_gl.jpg",
+  "medium": "/assets/medium/tex/pine_bark_nor_gl.webp",
+  "low": "/assets/low/tex/pine_bark_nor_gl.webp"
+ },
+ "/assets/tex/white_plaster_02_nor_gl.jpg": {
+  "of": "3c74edad72",
+  "high": "/assets/high/tex/white_plaster_02_nor_gl.jpg",
+  "medium": "/assets/medium/tex/white_plaster_02_nor_gl.webp",
+  "low": "/assets/low/tex/white_plaster_02_nor_gl.webp"
+ },
+ "/assets/tex/white_plaster_02_arm.jpg": {
+  "of": "2435597ff7",
+  "high": "/assets/high/tex/white_plaster_02_arm.jpg",
+  "medium": "/assets/medium/tex/white_plaster_02_arm.webp",
+  "low": "/assets/low/tex/white_plaster_02_arm.webp"
+ },
+ "/assets/models/fern_02/textures/fern_02_nor_gl_1k.jpg": {
+  "of": "874dd3e665",
+  "high": "/assets/high/models/fern_02/textures/fern_02_nor_gl_1k.jpg",
+  "medium": "/assets/medium/models/fern_02/textures/fern_02_nor_gl_1k.webp",
+  "low": "/assets/low/models/fern_02/textures/fern_02_nor_gl_1k.webp"
+ },
+ "/assets/models/fern_02/textures/fern_02_arm_1k.jpg": {
+  "of": "7405166e92",
+  "high": "/assets/high/models/fern_02/textures/fern_02_arm_1k.jpg",
+  "medium": "/assets/medium/models/fern_02/textures/fern_02_arm_1k.webp",
+  "low": "/assets/low/models/fern_02/textures/fern_02_arm_1k.webp"
+ },
+ "/assets/tex/branches.png": {
+  "of": "ad8b71c2db",
+  "high": "/assets/high/tex/branches.webp",
+  "medium": "/assets/medium/tex/branches.webp",
+  "low": "/assets/low/tex/branches.webp"
+ },
+ "/assets/tex/grass_tufts.png": {
+  "of": "c248af2a79",
+  "high": "/assets/high/tex/grass_tufts.webp",
+  "medium": "/assets/medium/tex/grass_tufts.webp",
+  "low": "/assets/low/tex/grass_tufts.webp"
+ },
+ "/data/streets.png": {
+  "of": "6ae4312508",
+  "high": "/assets/high/data/streets.webp",
+  "medium": "/assets/medium/data/streets.webp",
+  "low": "/assets/low/data/streets.webp"
+ },
+ "/data/ground.png": {
+  "of": "ba447626bc",
+  "high": "/assets/high/data/ground.webp",
+  "medium": "/assets/medium/data/ground.webp",
+  "low": "/assets/low/data/ground.webp"
+ },
+ "/data/sun.png": {
+  "of": "7f3f5b7194",
+  "high": "/assets/high/data/sun.webp",
+  "medium": "/assets/medium/data/sun.webp",
+  "low": "/assets/low/data/sun.webp"
+ },
+ "/assets/clouds.webp": {
+  "of": "39940639eb",
+  "low": "/assets/low/clouds.webp"
+ },
+ "/assets/overview/ground.webp": {
+  "of": "db1634b448",
+  "low": "/assets/low/overview/ground.webp"
+ },
+ "/assets/overview/far.webp": {
+  "of": "fe595e9478",
+  "low": "/assets/low/overview/far.webp"
+ }
+}

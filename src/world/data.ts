@@ -1,0 +1,70 @@
+import * as THREE from 'three';
+import { Route, type RouteData } from '../ride/route';
+import { PACKED, unpack } from './pack';
+import { Paving } from './paving';
+import { address } from './textures';
+import type { WorldMeta } from './types';
+
+export interface WorldData {
+  route: Route;
+  meta: WorldMeta;
+  heights: Float32Array;
+  trees: Float32Array;
+  heightAt(east: number, north: number): number;
+  roadHalfAt(s: number, side?: number): number;
+  /** Metres from the asphalt of the loop for a point whose nearest route point is known; negative on it. */
+  roadGap(e: number, n: number, near: { i: number; d: number }): number;
+  sunDir: THREE.Vector3;
+  paving: Paving;
+}
+
+async function get(url: string): Promise<Response> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`Could not load ${url} (${r.status})`);
+  return r;
+}
+
+/** A file of raw numbers, packed for the way if the build has done so. Browsers that can't unzip (before spring 2023) get it as it is. */
+export async function numbers(url: string): Promise<ArrayBuffer> {
+  const packed = address(url, 'pack'), zipped = packed.includes('.pack') && 'DecompressionStream' in globalThis, r = await get(zipped ? packed : address(url));
+  if (!zipped) return r.arrayBuffer();
+  return unpack(new Uint8Array(await new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), PACKED[url]!);
+}
+
+let mapped: Promise<Float32Array> | undefined;
+/** Every mapped tree: east, north, height of the ground, how tall, kind (see forest.ts), and one number nobody uses. Loaded once for all who ask. */
+export const mappedTrees = () => (mapped ??= numbers('/data/trees.bin').then((b) => new Float32Array(b)));
+
+export async function loadWorldData(): Promise<WorldData> {
+  const [routeData, meta, hbuf, trees, paving] = await Promise.all([
+    get('/data/route.json').then((r) => r.json() as Promise<RouteData>),
+    get('/data/world.json').then((r) => r.json() as Promise<WorldMeta>),
+    numbers('/data/height.bin'),
+    mappedTrees(),
+    Paving.load(),
+  ]);
+  const raw = new Uint16Array(hbuf);
+  const heights = Float32Array.from(raw, (v) => meta.hmin + v * meta.hscale);
+  const route = new Route(routeData);
+  const { half, step, grid } = meta;
+  // Same triangle split as the terrain mesh, so objects sit exactly on the drawn ground.
+  const heightAt = (e: number, n: number) => {
+    const u = Math.min(grid - 1.001, Math.max(0, (e + half) / step));
+    const v = Math.min(grid - 1.001, Math.max(0, (half - n) / step));
+    const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+    const a = heights[j * grid + i]!, b = heights[j * grid + i + 1]!, c = heights[(j + 1) * grid + i]!, d = heights[(j + 1) * grid + i + 1]!;
+    return fu + fv <= 1 ? a + (b - a) * fu + (c - a) * fv : d + (c - d) * (1 - fu) + (b - d) * (1 - fv);
+  };
+  const roadHalfAt = (s: number, side = 0) => {
+    const f = route.wrap(s) / route.ds, i = Math.floor(f), w = side > 0 ? meta.roadLeft : side < 0 ? meta.roadRight : meta.roadHalf;
+    const a = w[route.wrapIndex(i)]!;
+    return a + (w[route.wrapIndex(i + 1)]! - a) * (f - i);
+  };
+  const roadGap = (e: number, n: number, near: { i: number; d: number }) => {
+    const s = near.i * route.ds, p = route.at(s);
+    return near.d - roadHalfAt(s, (n - p.n) * p.dx - (e - p.x) * p.dn);
+  };
+  const az = THREE.MathUtils.degToRad(meta.sun.azimuth), el = THREE.MathUtils.degToRad(meta.sun.elevation);
+  const sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+  return { route, meta, heights, trees, heightAt, roadHalfAt, roadGap, sunDir, paving };
+}

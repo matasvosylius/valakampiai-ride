@@ -1,0 +1,6313 @@
+[
+ {
+  "s": 0,
+  "side": "L",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 1,
+    "to": 4,
+    "what": "meadow",
+    "height": 0.2,
+    "dense": 0.6
+   },
+   {
+    "from": 3,
+    "to": 14,
+    "what": "young broadleaf",
+    "height": 9,
+    "dense": 0.8
+   },
+   {
+    "from": 10,
+    "to": 40,
+    "what": "mixed forest",
+    "height": 22,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": 1,
+    "off": 6,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 3,
+    "off": 7,
+    "kind": "young broadleaf",
+    "height": 9
+   },
+   {
+    "ds": 4,
+    "off": 7,
+    "kind": "young broadleaf",
+    "height": 9
+   }
+  ],
+  "things": [
+   {
+    "ds": 14,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Leaf-covered bank rising gently from the road, thin young broadleaf stems right in front of tall pines; no open verge."
+ },
+ {
+  "s": 0,
+  "side": "R",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 3,
+    "to": 9,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 1
+   },
+   {
+    "from": 9,
+    "to": 11,
+    "what": "hedge",
+    "height": 1.3,
+    "dense": 0.9
+   },
+   {
+    "from": 6,
+    "to": 30,
+    "what": "mixed forest",
+    "height": 18,
+    "dense": 0.8
+   },
+   {
+    "from": 30,
+    "to": 60,
+    "what": "building",
+    "height": 9,
+    "dense": 1
+   }
+  ],
+  "trees": [
+   {
+    "ds": 18,
+    "off": 7,
+    "kind": "pine",
+    "height": 15
+   },
+   {
+    "ds": -3,
+    "off": 10,
+    "kind": "spruce",
+    "height": 14
+   }
+  ],
+  "things": [
+   {
+    "ds": 3,
+    "off": 1.5,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": -4,
+    "off": 3,
+    "what": "sign: no stopping"
+   },
+   {
+    "ds": 20,
+    "off": 1.5,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 2,
+    "off": 5,
+    "what": "paved side entrance about 12 m wide"
+   }
+  ],
+  "fence": {
+   "off": 9,
+   "kind": "hedge",
+   "height": 1.3,
+   "colour": "dark green"
+  },
+  "note": "Wide asphalt entrance to a grey three-storey 1970s building with brown balcony band 45 m back; low clipped hedge at its corner, forest behind the entrance."
+ },
+ {
+  "s": 90,
+  "side": "L",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2.5,
+    "what": "meadow",
+    "height": 0.2,
+    "dense": 0.6
+   },
+   {
+    "from": 2.5,
+    "to": 12,
+    "what": "young broadleaf",
+    "height": 9,
+    "dense": 0.8
+   },
+   {
+    "from": 8,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 23,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": 8,
+    "off": 4,
+    "kind": "birch",
+    "height": 14
+   },
+   {
+    "ds": 1,
+    "off": 8,
+    "kind": "young broadleaf",
+    "height": 12
+   }
+  ],
+  "things": [
+   {
+    "ds": 18,
+    "off": 1,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Leafy rising bank with dense saplings in front of dark pine trunks, no clear verge."
+ },
+ {
+  "s": 90,
+  "side": "R",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 1
+   },
+   {
+    "from": 2,
+    "to": 4,
+    "what": "thicket",
+    "height": 1,
+    "dense": 1
+   },
+   {
+    "from": 4,
+    "to": 12,
+    "what": "young broadleaf",
+    "height": 6,
+    "dense": 0.8
+   },
+   {
+    "from": 6,
+    "to": 50,
+    "what": "pine",
+    "height": 25,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": 4,
+    "off": 6,
+    "kind": "pine",
+    "height": 25
+   },
+   {
+    "ds": 10,
+    "off": 6,
+    "kind": "pine",
+    "height": 25
+   }
+  ],
+  "things": [
+   {
+    "ds": 28,
+    "off": 1,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Narrow green verge, then waist-high bramble-like growth, a broadleaf understorey about 5-6 m high and tall straight pines."
+ },
+ {
+  "s": 180,
+  "side": "L",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3,
+    "what": "meadow",
+    "height": 0.2,
+    "dense": 0.7
+   },
+   {
+    "from": 3,
+    "to": 8,
+    "what": "thicket",
+    "height": 2,
+    "dense": 0.8
+   },
+   {
+    "from": 5,
+    "to": 40,
+    "what": "mixed forest",
+    "height": 22,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": -3,
+    "off": 6,
+    "kind": "birch",
+    "height": 20
+   },
+   {
+    "ds": 2,
+    "off": 8,
+    "kind": "maple",
+    "height": 14
+   },
+   {
+    "ds": 8,
+    "off": 9,
+    "kind": "pine",
+    "height": 22
+   }
+  ],
+  "things": [],
+  "fence": null,
+  "note": "Bushy undergrowth 1-2 m high at the edge, tall mixed trunks with yellow maples behind; some light between trunks."
+ },
+ {
+  "s": 180,
+  "side": "R",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 1.8,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 1
+   },
+   {
+    "from": 1.8,
+    "to": 5,
+    "what": "thicket",
+    "height": 1.2,
+    "dense": 0.9
+   },
+   {
+    "from": 3,
+    "to": 40,
+    "what": "young broadleaf",
+    "height": 16,
+    "dense": 0.85
+   }
+  ],
+  "trees": [
+   {
+    "ds": -2,
+    "off": 4,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 8,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 16
+   },
+   {
+    "ds": 7,
+    "off": 5.5,
+    "kind": "young broadleaf",
+    "height": 15
+   }
+  ],
+  "things": [],
+  "fence": null,
+  "note": "Green wall: broadleaf trees 12-16 m with low undergrowth, only about 2 m of grass beside the road."
+ },
+ {
+  "s": 270,
+  "side": "L",
+  "ground": "meadow",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 5,
+    "what": "meadow",
+    "height": 0.5,
+    "dense": 0.8
+   },
+   {
+    "from": 4,
+    "to": 14,
+    "what": "thicket",
+    "height": 5,
+    "dense": 0.95
+   },
+   {
+    "from": 12,
+    "to": 40,
+    "what": "mixed forest",
+    "height": 18,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": 5,
+    "off": 7,
+    "kind": "oak",
+    "height": 12
+   }
+  ],
+  "things": [
+   {
+    "ds": 12,
+    "off": 1.5,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 18,
+    "off": 4,
+    "what": "side road, asphalt, about 6 m wide"
+   },
+   {
+    "ds": 28,
+    "off": 3,
+    "what": "sign: small post at the side road"
+   }
+  ],
+  "fence": null,
+  "note": "Rough unmown grass then a dense broadleaf thicket; a side road leaves to the left about 15-20 m ahead under an overhanging tree."
+ },
+ {
+  "s": 270,
+  "side": "R",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 16,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 1
+   },
+   {
+    "from": 8,
+    "to": 20,
+    "what": "thicket",
+    "height": 5,
+    "dense": 0.95
+   },
+   {
+    "from": 18,
+    "to": 40,
+    "what": "young broadleaf",
+    "height": 14,
+    "dense": 0.6
+   },
+   {
+    "from": 35,
+    "to": 60,
+    "what": "building",
+    "height": 6,
+    "dense": 1
+   }
+  ],
+  "trees": [
+   {
+    "ds": 1,
+    "off": 20,
+    "kind": "apple",
+    "height": 4
+   },
+   {
+    "ds": -4,
+    "off": 24,
+    "kind": "birch",
+    "height": 13
+   },
+   {
+    "ds": 8,
+    "off": 16,
+    "kind": "pine",
+    "height": 15
+   },
+   {
+    "ds": -18,
+    "off": 12,
+    "kind": "birch",
+    "height": 18
+   }
+  ],
+  "things": [
+   {
+    "ds": -10,
+    "off": 1.5,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "An open mown glade about 25 m wide and 20 m deep between tall trees, big round bushes ahead of it, a dark low roof half hidden behind."
+ },
+ {
+  "s": 300,
+  "side": "R",
+  "after": true,
+  "ground": "meadow",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3.2,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 1
+   },
+   {
+    "from": 5,
+    "to": 12,
+    "what": "young broadleaf",
+    "height": 10,
+    "dense": 0.95
+   },
+   {
+    "from": 10,
+    "to": 30,
+    "what": "mixed forest",
+    "height": 17,
+    "dense": 0.8
+   }
+  ],
+  "trees": [],
+  "things": [],
+  "fence": null,
+  "note": "October 2026. Cut verge about 3 m wide, then a wall of young maples and other broadleaf trees 8 to 14 m high with birches behind; no building in view. A gravel track leaves at 316."
+ },
+ {
+  "s": 330,
+  "side": "R",
+  "after": true,
+  "ground": "meadow",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 1.2,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 1
+   },
+   {
+    "from": 1.2,
+    "to": 6,
+    "what": "meadow",
+    "height": 0.5,
+    "dense": 0.9
+   },
+   {
+    "from": 6,
+    "to": 14,
+    "what": "young broadleaf",
+    "height": 10,
+    "dense": 0.6
+   },
+   {
+    "from": 12,
+    "to": 24,
+    "what": "pine",
+    "height": 20,
+    "dense": 0.5
+   }
+  ],
+  "trees": [],
+  "things": [],
+  "fence": null,
+  "note": "October 2026. Rough uncut grass, thin maples, dark spruces beside the gravel track, then tall single pines; the open lawn of the next building begins at about 345."
+ },
+ {
+  "s": 360,
+  "side": "L",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2,
+    "what": "meadow",
+    "height": 0.3,
+    "dense": 0.7
+   },
+   {
+    "from": 2,
+    "to": 10,
+    "what": "thicket",
+    "height": 7,
+    "dense": 0.95
+   },
+   {
+    "from": 8,
+    "to": 40,
+    "what": "mixed forest",
+    "height": 16,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": -22,
+    "off": 10,
+    "kind": "maple",
+    "height": 12
+   }
+  ],
+  "things": [
+   {
+    "ds": 7,
+    "off": 1,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": -6,
+    "off": 1.5,
+    "what": "sign: red-white marker post at the junction"
+   },
+   {
+    "ds": -14,
+    "off": 6,
+    "what": "sign: blue square sign at the side road"
+   },
+   {
+    "ds": -13,
+    "off": 4,
+    "what": "side road, asphalt, about 6 m wide"
+   },
+   {
+    "ds": 28,
+    "off": 1.5,
+    "what": "bin"
+   }
+  ],
+  "fence": null,
+  "note": "Broadleaf thicket almost touches the road ahead; side road joins just behind the spot. Straight side view not taken, read from the forward and backward views."
+ },
+ {
+  "s": 360,
+  "side": "R",
+  "ground": "mown",
+  "kerb": true,
+  "pavement": true,
+  "zones": [
+   {
+    "from": 2,
+    "to": 12,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 1
+   },
+   {
+    "from": 12,
+    "to": 30,
+    "what": "building",
+    "height": 4,
+    "dense": 1
+   },
+   {
+    "from": 25,
+    "to": 60,
+    "what": "pine",
+    "height": 16,
+    "dense": 0.5
+   }
+  ],
+  "trees": [
+   {
+    "ds": 38,
+    "off": 8,
+    "kind": "pine",
+    "height": 13
+   },
+   {
+    "ds": -18,
+    "off": 8,
+    "kind": "pine",
+    "height": 18
+   }
+  ],
+  "things": [
+   {
+    "ds": 6,
+    "off": 4,
+    "what": "paved entrance, grey concrete slabs, about 8 m wide"
+   },
+   {
+    "ds": 10,
+    "off": 6,
+    "what": "bench"
+   },
+   {
+    "ds": 20,
+    "off": 3,
+    "what": "sign: post beside the pavement"
+   },
+   {
+    "ds": -10,
+    "off": 8,
+    "what": "large boulder on the lawn"
+   },
+   {
+    "ds": 35,
+    "off": 20,
+    "what": "parked cars"
+   }
+  ],
+  "fence": null,
+  "note": "Low modern single-storey building with dark grey timber-like cladding, flat roof and a black window band; open lawn and concrete-slab pavement with kerb in front."
+ },
+ {
+  "s": 450,
+  "side": "L",
+  "ground": "gravel",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 1.5,
+    "to": 7,
+    "what": "thicket",
+    "height": 4,
+    "dense": 0.95
+   },
+   {
+    "from": 6,
+    "to": 40,
+    "what": "pine",
+    "height": 20,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": 10,
+    "off": 7,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": 30,
+    "off": 6,
+    "kind": "pine",
+    "height": 18
+   }
+  ],
+  "things": [
+   {
+    "ds": 20,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Willow and maple-like bushes 3-5 m high start 1.5 m from the asphalt, dark pines right behind. Picture from May 2024. Bare gravel shoulder 0-2 m."
+ },
+ {
+  "s": 450,
+  "side": "R",
+  "ground": "paved",
+  "kerb": true,
+  "pavement": true,
+  "zones": [
+   {
+    "from": 2,
+    "to": 35,
+    "what": "meadow",
+    "height": 0.4,
+    "dense": 0.9
+   },
+   {
+    "from": 35,
+    "to": 60,
+    "what": "pine",
+    "height": 17,
+    "dense": 0.6
+   }
+  ],
+  "trees": [
+   {
+    "ds": 8,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 10
+   },
+   {
+    "ds": 1,
+    "off": 14,
+    "kind": "pine",
+    "height": 2
+   },
+   {
+    "ds": -22,
+    "off": 22,
+    "kind": "linden",
+    "height": 14
+   }
+  ],
+  "things": [
+   {
+    "ds": -10,
+    "off": 35,
+    "what": "lamp"
+   },
+   {
+    "ds": -20,
+    "off": 40,
+    "what": "car park with cars and a white low building"
+   }
+  ],
+  "fence": null,
+  "note": "Pavement 1.8 m of concrete slabs with kerb, then an open green field about 35 m deep with small self-sown trees and a group of tall pines behind. Picture from May 2024."
+ },
+ {
+  "s": 540,
+  "side": "L",
+  "ground": "gravel",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 1.5,
+    "to": 8,
+    "what": "thicket",
+    "height": 5,
+    "dense": 0.95
+   },
+   {
+    "from": 7,
+    "to": 45,
+    "what": "pine",
+    "height": 22,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": 6,
+    "off": 8,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 10,
+    "off": 7,
+    "kind": "pine",
+    "height": 22
+   }
+  ],
+  "things": [
+   {
+    "ds": 16,
+    "off": 1,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Continuous wall of broadleaf bushes 4-6 m high directly at the asphalt with bare pine trunks showing above it. Picture from May 2024. Bare gravel shoulder 0-1.5 m."
+ },
+ {
+  "s": 540,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 1.5,
+    "to": 7,
+    "what": "thicket",
+    "height": 4,
+    "dense": 0.8
+   },
+   {
+    "from": 5,
+    "to": 45,
+    "what": "pine",
+    "height": 22,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": 6,
+    "off": 4,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": 3,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 9
+   },
+   {
+    "ds": -12,
+    "off": 4,
+    "kind": "young broadleaf",
+    "height": 15
+   }
+  ],
+  "things": [
+   {
+    "ds": 16,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Low ground cover with gaps right at the spot, dense maple-like bushes ahead and a taller thicket behind; no pavement here any more. Picture from May 2024. Bare gravel shoulder 0-1.5 m."
+ },
+ {
+  "s": 2080,
+  "side": "L",
+  "ground": "paved",
+  "kerb": true,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 25,
+    "what": "open view",
+    "height": 0,
+    "dense": 0
+   },
+   {
+    "from": 20,
+    "to": 60,
+    "what": "mixed forest",
+    "height": 20,
+    "dense": 0.85
+   }
+  ],
+  "trees": [
+   {
+    "ds": -14,
+    "off": 28,
+    "kind": "birch",
+    "height": 16
+   },
+   {
+    "ds": -2,
+    "off": 30,
+    "kind": "birch",
+    "height": 18
+   },
+   {
+    "ds": 8,
+    "off": 32,
+    "kind": "pine",
+    "height": 20
+   }
+  ],
+  "things": [
+   {
+    "ds": 0,
+    "off": 0,
+    "what": "road junction, wide cracked asphalt mouth of Lakstingalu street about 25 m across"
+   },
+   {
+    "ds": 12,
+    "off": 16,
+    "what": "wooden pole, dark, with signs"
+   },
+   {
+    "ds": 14,
+    "off": 20,
+    "what": "bin"
+   },
+   {
+    "ds": -10,
+    "off": 24,
+    "what": "concrete pole"
+   },
+   {
+    "ds": -26,
+    "off": 18,
+    "what": "wooden pole with a strut"
+   },
+   {
+    "ds": 12,
+    "off": 4,
+    "what": "traffic mirror, round, on a post"
+   },
+   {
+    "ds": 20,
+    "off": 3,
+    "what": "sign: priority road diamond"
+   },
+   {
+    "ds": -8,
+    "off": 24,
+    "what": "sign: warning triangle"
+   },
+   {
+    "ds": -24,
+    "off": 12,
+    "what": "sign: post with white-black marker posts"
+   }
+  ],
+  "fence": null,
+  "note": "Big open junction: forest edge with birches and pines only 25 m away on the far side; kerbed grass corner starts about 8 m ahead."
+ },
+ {
+  "s": 2080,
+  "side": "R",
+  "ground": "mown",
+  "kerb": true,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0.3,
+    "to": 4,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 1
+   },
+   {
+    "from": 4,
+    "to": 10,
+    "what": "young broadleaf",
+    "height": 6,
+    "dense": 0.5
+   },
+   {
+    "from": 7,
+    "to": 40,
+    "what": "spruce",
+    "height": 18,
+    "dense": 0.95
+   }
+  ],
+  "trees": [
+   {
+    "ds": -4,
+    "off": 7,
+    "kind": "spruce",
+    "height": 16
+   },
+   {
+    "ds": -10,
+    "off": 7,
+    "kind": "spruce",
+    "height": 18
+   },
+   {
+    "ds": 2,
+    "off": 6,
+    "kind": "pine",
+    "height": 7
+   },
+   {
+    "ds": 18,
+    "off": 4,
+    "kind": "pine",
+    "height": 24
+   },
+   {
+    "ds": 22,
+    "off": 5,
+    "kind": "pine",
+    "height": 24
+   }
+  ],
+  "things": [
+   {
+    "ds": 5,
+    "off": 1.5,
+    "what": "concrete pole"
+   },
+   {
+    "ds": 5,
+    "off": 1.8,
+    "what": "sign: dead end, blue square"
+   },
+   {
+    "ds": 8,
+    "off": 3,
+    "what": "side road, asphalt, about 5 m wide"
+   },
+   {
+    "ds": -14,
+    "off": 1,
+    "what": "sign: post with a round sign, seen from behind"
+   },
+   {
+    "ds": -6,
+    "off": 2,
+    "what": "row of short timber posts 0.4 m high, one every 3 m"
+   }
+  ],
+  "fence": null,
+  "note": "Kerb, mown strip with short timber posts, then partly bare or dead small trees in front of a dense dark spruce screen; a dead-end side road just ahead."
+ },
+ {
+  "s": 2180,
+  "side": "L",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2,
+    "what": "meadow",
+    "height": 0.3,
+    "dense": 0.7
+   },
+   {
+    "from": 2,
+    "to": 40,
+    "what": "mixed forest",
+    "height": 20,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": -3,
+    "off": 4,
+    "kind": "oak",
+    "height": 20
+   },
+   {
+    "ds": -1,
+    "off": 1,
+    "kind": "young broadleaf",
+    "height": 15
+   },
+   {
+    "ds": 1,
+    "off": 0.8,
+    "kind": "young broadleaf",
+    "height": 17
+   },
+   {
+    "ds": 6,
+    "off": 2.5,
+    "kind": "young broadleaf",
+    "height": 12
+   },
+   {
+    "ds": 4,
+    "off": 8,
+    "kind": "pine",
+    "height": 23
+   }
+  ],
+  "things": [
+   {
+    "ds": -14,
+    "off": 1.5,
+    "what": "sign: warning triangles, seen from behind"
+   },
+   {
+    "ds": 15,
+    "off": 1,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Tall slim trunks stand less than 1.5 m from the asphalt (probably black locust, unsure) with a leafy canopy over the road."
+ },
+ {
+  "s": 2180,
+  "side": "R",
+  "ground": "meadow",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3,
+    "what": "meadow",
+    "height": 0.4,
+    "dense": 0.8
+   },
+   {
+    "from": 3,
+    "to": 12,
+    "what": "thicket",
+    "height": 6,
+    "dense": 0.7
+   },
+   {
+    "from": 8,
+    "to": 40,
+    "what": "pine",
+    "height": 22,
+    "dense": 0.5
+   },
+   {
+    "from": 30,
+    "to": 50,
+    "what": "building",
+    "height": 6,
+    "dense": 1
+   }
+  ],
+  "trees": [
+   {
+    "ds": 14,
+    "off": 6,
+    "kind": "maple",
+    "height": 11
+   },
+   {
+    "ds": 5,
+    "off": 9,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 8,
+    "off": 10,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -8,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 9
+   }
+  ],
+  "things": [
+   {
+    "ds": 6,
+    "off": 1.5,
+    "what": "bin: green wheeled container 1.3 m high"
+   },
+   {
+    "ds": 4,
+    "off": 1.5,
+    "what": "bin: black container with blue lid 1.3 m high"
+   },
+   {
+    "ds": 7,
+    "off": 3,
+    "what": "concrete pole"
+   },
+   {
+    "ds": 8,
+    "off": 2,
+    "what": "driveway, gravel, about 4 m wide"
+   },
+   {
+    "ds": -25,
+    "off": 3,
+    "what": "concrete pole"
+   },
+   {
+    "ds": -40,
+    "off": 3,
+    "what": "concrete pole"
+   }
+  ],
+  "fence": {
+   "off": 18,
+   "kind": "boards",
+   "height": 1.6,
+   "colour": "brown"
+  },
+  "note": "Two big waste containers and a concrete pole beside a driveway; brown board fence and light two-storey houses with dark roofs seen between pines about 35 m back."
+ },
+ {
+  "s": 2300,
+  "side": "L",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3,
+    "what": "meadow",
+    "height": 0.2,
+    "dense": 0.4
+   },
+   {
+    "from": 2,
+    "to": 40,
+    "what": "mixed forest",
+    "height": 18,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": 0,
+    "off": 1.5,
+    "kind": "young broadleaf",
+    "height": 10
+   },
+   {
+    "ds": 4,
+    "off": 3,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 9,
+    "off": 4,
+    "kind": "young broadleaf",
+    "height": 15
+   },
+   {
+    "ds": 14,
+    "off": 3,
+    "kind": "young broadleaf",
+    "height": 12
+   }
+  ],
+  "things": [
+   {
+    "ds": 28,
+    "off": 3,
+    "what": "driveway with a parked car on the left"
+   }
+  ],
+  "fence": null,
+  "note": "Leaf litter and ivy-like ground cover up to the asphalt, slim trunks 1.5 m from the edge, light shade, no understorey wall."
+ },
+ {
+  "s": 2300,
+  "side": "R",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 5,
+    "what": "lawn",
+    "height": 0.15,
+    "dense": 0.8
+   },
+   {
+    "from": 5,
+    "to": 9,
+    "what": "young broadleaf",
+    "height": 5,
+    "dense": 0.85
+   },
+   {
+    "from": 7,
+    "to": 45,
+    "what": "pine",
+    "height": 23,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": 1,
+    "off": 5,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -8,
+    "off": 7,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 12,
+    "off": 7,
+    "kind": "pine",
+    "height": 22
+   }
+  ],
+  "things": [
+   {
+    "ds": 0,
+    "off": 5,
+    "what": "overhead wire along the road at about 7 m height"
+   }
+  ],
+  "fence": null,
+  "note": "Grass strip about 5 m wide, then a yellow-green maple understorey 4-6 m high below tall pines."
+ },
+ {
+  "s": 2420,
+  "side": "L",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 1.5,
+    "what": "meadow",
+    "height": 0.2,
+    "dense": 0.6
+   },
+   {
+    "from": 1,
+    "to": 35,
+    "what": "young broadleaf",
+    "height": 15,
+    "dense": 0.75
+   }
+  ],
+  "trees": [
+   {
+    "ds": -4,
+    "off": 1.5,
+    "kind": "young broadleaf",
+    "height": 14
+   },
+   {
+    "ds": 1,
+    "off": 1.5,
+    "kind": "young broadleaf",
+    "height": 14
+   },
+   {
+    "ds": 2,
+    "off": 1.5,
+    "kind": "young broadleaf",
+    "height": 14
+   },
+   {
+    "ds": 9,
+    "off": 2,
+    "kind": "young broadleaf",
+    "height": 15
+   },
+   {
+    "ds": 14,
+    "off": 2,
+    "kind": "young broadleaf",
+    "height": 15
+   }
+  ],
+  "things": [
+   {
+    "ds": -7,
+    "off": 12,
+    "what": "dark flat-roofed shed or container behind the trees"
+   }
+  ],
+  "fence": null,
+  "note": "Tunnel of leaning multi-stemmed broadleaf trees (rough bark, probably black locust, unsure) rooted 1-2 m from the asphalt, canopy over the road."
+ },
+ {
+  "s": 2420,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 2,
+    "to": 12,
+    "what": "young broadleaf",
+    "height": 14,
+    "dense": 0.8
+   },
+   {
+    "from": 10,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 20,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": -3,
+    "off": 3,
+    "kind": "young broadleaf",
+    "height": 14
+   },
+   {
+    "ds": 4,
+    "off": 3,
+    "kind": "young broadleaf",
+    "height": 14
+   },
+   {
+    "ds": 9,
+    "off": 3.5,
+    "kind": "young broadleaf",
+    "height": 13
+   },
+   {
+    "ds": -9,
+    "off": 3.5,
+    "kind": "young broadleaf",
+    "height": 15
+   }
+  ],
+  "things": [
+   {
+    "ds": 0,
+    "off": 4,
+    "what": "overhead wire along the road at about 7 m height"
+   }
+  ],
+  "fence": null,
+  "note": "Same tunnel on the right: leaning thin trunks from 2.5 m, bushy undergrowth, bare leaf-strewn shoulder about 2 m wide. Bare gravel shoulder 0-2 m."
+ },
+ {
+  "s": 2540,
+  "side": "L",
+  "ground": "meadow",
+  "kerb": true,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 18,
+    "what": "meadow",
+    "height": 0.6,
+    "dense": 0.8
+   },
+   {
+    "from": 18,
+    "to": 24,
+    "what": "thicket",
+    "height": 3,
+    "dense": 0.6
+   },
+   {
+    "from": 22,
+    "to": 50,
+    "what": "pine",
+    "height": 16,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": 16,
+    "off": 18,
+    "kind": "pine",
+    "height": 9
+   },
+   {
+    "ds": 38,
+    "off": 5,
+    "kind": "pine",
+    "height": 11
+   },
+   {
+    "ds": 40,
+    "off": 5,
+    "kind": "pine",
+    "height": 11
+   }
+  ],
+  "things": [
+   {
+    "ds": 4,
+    "off": 3,
+    "what": "sign: tall panel on a dark post, seen from behind, 3 m high"
+   },
+   {
+    "ds": -6,
+    "off": 3,
+    "what": "side road Zuvedru street, asphalt, about 7 m wide"
+   },
+   {
+    "ds": -30,
+    "off": 40,
+    "what": "steel lattice power pylon"
+   },
+   {
+    "ds": 0,
+    "off": 10,
+    "what": "high-voltage wires crossing the road"
+   }
+  ],
+  "fence": null,
+  "note": "Open sunny triangle of rough grass with tall weeds between the road and a parallel side road; pine wood starts about 20 m away."
+ },
+ {
+  "s": 2540,
+  "side": "R",
+  "ground": "paved",
+  "kerb": true,
+  "pavement": true,
+  "zones": [
+   {
+    "from": 3,
+    "to": 20,
+    "what": "meadow",
+    "height": 0.4,
+    "dense": 0.8
+   },
+   {
+    "from": 18,
+    "to": 24,
+    "what": "thicket",
+    "height": 2.5,
+    "dense": 0.9
+   },
+   {
+    "from": 22,
+    "to": 60,
+    "what": "pine",
+    "height": 19,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": 4,
+    "off": 24,
+    "kind": "pine",
+    "height": 19
+   },
+   {
+    "ds": -12,
+    "off": 18,
+    "kind": "young broadleaf",
+    "height": 4
+   }
+  ],
+  "things": [
+   {
+    "ds": -3,
+    "off": 5,
+    "what": "lamp on a white concrete pole, about 9 m high, with wires"
+   }
+  ],
+  "fence": null,
+  "note": "Wide pavement of light slabs about 3 m right at the kerb, then a flat grass clearing 15-20 m deep (power line corridor) before an even pine edge with bushes at its foot."
+ },
+ {
+  "s": 2660,
+  "side": "L",
+  "ground": "mown",
+  "kerb": true,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 9,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 1
+   },
+   {
+    "from": 9,
+    "to": 14,
+    "what": "open view",
+    "height": 0,
+    "dense": 0
+   },
+   {
+    "from": 14,
+    "to": 22,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 1
+   },
+   {
+    "from": 22,
+    "to": 50,
+    "what": "pine",
+    "height": 13,
+    "dense": 0.85
+   }
+  ],
+  "trees": [
+   {
+    "ds": -6,
+    "off": 17,
+    "kind": "young broadleaf",
+    "height": 4
+   },
+   {
+    "ds": -10,
+    "off": 24,
+    "kind": "pine",
+    "height": 12
+   },
+   {
+    "ds": -25,
+    "off": 24,
+    "kind": "birch",
+    "height": 14
+   }
+  ],
+  "things": [
+   {
+    "ds": 14,
+    "off": 5,
+    "what": "sign: blue pedestrian crossing"
+   },
+   {
+    "ds": 16,
+    "off": 6,
+    "what": "sign: blue pedestrian crossing"
+   },
+   {
+    "ds": 22,
+    "off": 8,
+    "what": "lamp on a grey concrete pole about 10 m high"
+   },
+   {
+    "ds": 20,
+    "off": 1.5,
+    "what": "sign: blue pedestrian crossing on a tall lamp pole"
+   },
+   {
+    "ds": 0,
+    "off": 11,
+    "what": "slip road, one lane, with a raised white-striped crossing at +12 m"
+   },
+   {
+    "ds": 18,
+    "off": 4,
+    "what": "paved refuge between the crossings"
+   },
+   {
+    "ds": 40,
+    "off": 25,
+    "what": "trolleybus wires and more grey poles"
+   }
+  ],
+  "fence": null,
+  "note": "Grass triangle island between the road and a slip road; big junction with grey lamp poles, trolleybus wires and four blue crossing signs. Picture from May 2024."
+ },
+ {
+  "s": 2660,
+  "side": "R",
+  "ground": "paved",
+  "kerb": true,
+  "pavement": true,
+  "zones": [
+   {
+    "from": 3,
+    "to": 5,
+    "what": "meadow",
+    "height": 0.3,
+    "dense": 0.8
+   },
+   {
+    "from": 5,
+    "to": 30,
+    "what": "young broadleaf",
+    "height": 12,
+    "dense": 0.8
+   },
+   {
+    "from": 20,
+    "to": 60,
+    "what": "mixed forest",
+    "height": 17,
+    "dense": 0.6
+   }
+  ],
+  "trees": [
+   {
+    "ds": 2,
+    "off": 6,
+    "kind": "maple",
+    "height": 10
+   },
+   {
+    "ds": -8,
+    "off": 7,
+    "kind": "birch",
+    "height": 14
+   },
+   {
+    "ds": 8,
+    "off": 7,
+    "kind": "birch",
+    "height": 16
+   },
+   {
+    "ds": -15,
+    "off": 9,
+    "kind": "young broadleaf",
+    "height": 10
+   }
+  ],
+  "things": [
+   {
+    "ds": -2,
+    "off": 5.5,
+    "what": "concrete pole behind the trees"
+   }
+  ],
+  "fence": {
+   "off": 3.5,
+   "kind": "metal bars",
+   "height": 1.1,
+   "colour": "light grey tube railing in panels about 3 m long"
+  },
+  "note": "Pavement 2.5 m wide with a waist-high grey tube railing behind it, then fresh maples and birches 10-16 m high. Picture from May 2024."
+ },
+ {
+  "s": 2760,
+  "side": "L",
+  "ground": "paved",
+  "kerb": true,
+  "pavement": true,
+  "zones": [
+   {
+    "from": 2,
+    "to": 5,
+    "what": "thicket",
+    "height": 2.8,
+    "dense": 1
+   },
+   {
+    "from": 5,
+    "to": 25,
+    "what": "meadow",
+    "height": 0.8,
+    "dense": 0.7
+   },
+   {
+    "from": 25,
+    "to": 50,
+    "what": "mixed forest",
+    "height": 14,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": 18,
+    "off": 6,
+    "kind": "pine",
+    "height": 18
+   },
+   {
+    "ds": 24,
+    "off": 9,
+    "kind": "pine",
+    "height": 15
+   },
+   {
+    "ds": 17,
+    "off": 3,
+    "kind": "young broadleaf",
+    "height": 20
+   },
+   {
+    "ds": 28,
+    "off": 2.5,
+    "kind": "linden",
+    "height": 18
+   }
+  ],
+  "things": [
+   {
+    "ds": 3,
+    "off": 1.5,
+    "what": "sign: triangle on a grey post, face worn, 2.5 m high"
+   },
+   {
+    "ds": 22,
+    "off": 2,
+    "what": "lamp on a slim grey pole"
+   }
+  ],
+  "fence": null,
+  "note": "Dense uncut bush about 2.8 m high just behind the narrow broken pavement, ending at the spot; then a tall-weed clearing and a tree covered with climbing plants."
+ },
+ {
+  "s": 2760,
+  "side": "R",
+  "ground": "paved",
+  "kerb": true,
+  "pavement": true,
+  "zones": [
+   {
+    "from": 2.5,
+    "to": 5,
+    "what": "meadow",
+    "height": 0.4,
+    "dense": 0.8
+   },
+   {
+    "from": 5,
+    "to": 35,
+    "what": "mixed forest",
+    "height": 16,
+    "dense": 0.9
+   }
+  ],
+  "trees": [
+   {
+    "ds": 8,
+    "off": 6,
+    "kind": "maple",
+    "height": 13
+   },
+   {
+    "ds": -6,
+    "off": 8,
+    "kind": "pine",
+    "height": 14
+   },
+   {
+    "ds": 12,
+    "off": 7,
+    "kind": "young broadleaf",
+    "height": 9
+   }
+  ],
+  "things": [
+   {
+    "ds": -14,
+    "off": 9,
+    "what": "steel lattice power pylon, about 30 m high"
+   },
+   {
+    "ds": 26,
+    "off": 3,
+    "what": "bin: dark round, 1 m high"
+   },
+   {
+    "ds": 45,
+    "off": 4,
+    "what": "info board, white panel"
+   }
+  ],
+  "fence": null,
+  "note": "Old light-slab pavement, forest edge with an autumn-coloured maple, and a big lattice power pylon in an open cleared corridor just behind the spot. Road is three lanes wide here."
+ },
+ {
+  "s": 2880,
+  "side": "L",
+  "ground": "forest floor",
+  "kerb": true,
+  "pavement": true,
+  "zones": [
+   {
+    "from": 2,
+    "to": 4,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.3
+   },
+   {
+    "from": 4,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 22,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": 0,
+    "off": 5,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": 2,
+    "off": 5.5,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": 11,
+    "off": 5,
+    "kind": "oak",
+    "height": 20
+   },
+   {
+    "ds": 12,
+    "off": 5.5,
+    "kind": "young broadleaf",
+    "height": 20
+   },
+   {
+    "ds": -8,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 15
+   }
+  ],
+  "things": [
+   {
+    "ds": 4,
+    "off": 3,
+    "what": "lamp on a slim grey pole about 8 m high"
+   },
+   {
+    "ds": 28,
+    "off": 2.5,
+    "what": "sign: blue pedestrian crossing"
+   },
+   {
+    "ds": 20,
+    "off": 0,
+    "what": "raised pedestrian crossing across the road"
+   }
+  ],
+  "fence": null,
+  "note": "Pavement of old slabs buried in leaves, partly crumbled, bare soil, then tall dark trunks from 4-5 m."
+ },
+ {
+  "s": 2880,
+  "side": "R",
+  "ground": "paved",
+  "kerb": true,
+  "pavement": true,
+  "zones": [
+   {
+    "from": 2,
+    "to": 4,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.3
+   },
+   {
+    "from": 4,
+    "to": 8,
+    "what": "young broadleaf",
+    "height": 4,
+    "dense": 0.4
+   },
+   {
+    "from": 4,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 22,
+    "dense": 0.75
+   }
+  ],
+  "trees": [
+   {
+    "ds": 0,
+    "off": 4.5,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": -5,
+    "off": 4.5,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": 12,
+    "off": 3,
+    "kind": "oak",
+    "height": 21
+   },
+   {
+    "ds": -12,
+    "off": 6,
+    "kind": "pine",
+    "height": 23
+   }
+  ],
+  "things": [
+   {
+    "ds": 5,
+    "off": 3,
+    "what": "sign: red-brown direction boards on a grey post, 2.5 m high"
+   },
+   {
+    "ds": 14,
+    "off": 2.5,
+    "what": "lamp on a dark pole with sign: roadworks, warning triangle and blue pedestrian crossing"
+   },
+   {
+    "ds": 16,
+    "off": 4,
+    "what": "side path or small road to the right"
+   }
+  ],
+  "fence": null,
+  "note": "Good grey slab pavement about 1.8 m wide with an edging strip, bare leaf-strewn soil, then thick pine trunks with a thin yellow understorey."
+ },
+ {
+  "s": 3000,
+  "side": "L",
+  "ground": "paved",
+  "kerb": true,
+  "pavement": true,
+  "zones": [
+   {
+    "from": 2,
+    "to": 4,
+    "what": "meadow",
+    "height": 0.15,
+    "dense": 0.5
+   },
+   {
+    "from": 4,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 20,
+    "dense": 0.85
+   }
+  ],
+  "trees": [
+   {
+    "ds": 3,
+    "off": 4.5,
+    "kind": "young broadleaf",
+    "height": 20
+   },
+   {
+    "ds": 6,
+    "off": 5,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 14,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 13
+   },
+   {
+    "ds": 28,
+    "off": 6,
+    "kind": "birch",
+    "height": 20
+   }
+  ],
+  "things": [
+   {
+    "ds": -1,
+    "off": 2.8,
+    "what": "lamp on a slim grey pole about 9 m high"
+   },
+   {
+    "ds": 32,
+    "off": 2.8,
+    "what": "lamp on a slim grey pole about 9 m high"
+   },
+   {
+    "ds": 60,
+    "off": 2.8,
+    "what": "lamp on a slim grey pole about 9 m high"
+   }
+  ],
+  "fence": null,
+  "note": "Slab pavement about 1.8 m, one metre of thin grass with the lamp row in it, then dense yellow-green broadleaf forest with pines."
+ },
+ {
+  "s": 3000,
+  "side": "R",
+  "ground": "paved",
+  "kerb": true,
+  "pavement": true,
+  "zones": [
+   {
+    "from": 2,
+    "to": 5,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.3
+   },
+   {
+    "from": 5,
+    "to": 10,
+    "what": "young broadleaf",
+    "height": 10,
+    "dense": 0.5
+   },
+   {
+    "from": 5,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 21,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": 2,
+    "off": 4.5,
+    "kind": "young broadleaf",
+    "height": 13
+   },
+   {
+    "ds": 4,
+    "off": 8,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -1,
+    "off": 8,
+    "kind": "young broadleaf",
+    "height": 20
+   },
+   {
+    "ds": -5,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 15
+   },
+   {
+    "ds": 8,
+    "off": 9,
+    "kind": "pine",
+    "height": 22
+   }
+  ],
+  "things": [],
+  "fence": null,
+  "note": "Slab pavement, about 3 m of bare soil with fallen leaves, then forest you can see 20-30 m into; autumn yellow canopy."
+ },
+ {
+  "s": 3150,
+  "side": "L",
+  "ground": "paved",
+  "kerb": true,
+  "pavement": true,
+  "zones": [
+   {
+    "from": 0,
+    "to": 4,
+    "what": "car park",
+    "height": 0,
+    "dense": 0
+   },
+   {
+    "from": 4,
+    "to": 6,
+    "what": "meadow",
+    "height": 0.3,
+    "dense": 0.6
+   },
+   {
+    "from": 6,
+    "to": 45,
+    "what": "pine",
+    "height": 20,
+    "dense": 0.9
+   }
+  ],
+  "trees": [
+   {
+    "ds": 16,
+    "off": 8,
+    "kind": "maple",
+    "height": 14
+   },
+   {
+    "ds": 2,
+    "off": 8,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 12,
+    "off": 8,
+    "kind": "spruce",
+    "height": 10
+   },
+   {
+    "ds": -6,
+    "off": 8,
+    "kind": "pine",
+    "height": 22
+   }
+  ],
+  "things": [
+   {
+    "ds": 3,
+    "off": 6,
+    "what": "lamp on a slim grey pole about 9 m high"
+   },
+   {
+    "ds": 6,
+    "off": 6,
+    "what": "bench, low, dark timber, no back, about 3 m long"
+   },
+   {
+    "ds": 13,
+    "off": 6,
+    "what": "bin: dark green round, 1 m high"
+   },
+   {
+    "ds": -1,
+    "off": 6,
+    "what": "sign: blue square, probably bus stop, unsure"
+   },
+   {
+    "ds": 40,
+    "off": 6,
+    "what": "lamp pole"
+   }
+  ],
+  "fence": null,
+  "note": "Paved bay (bus stop lay-by, about 3-4 m wide) behind a solid white edge line, with bench, bin and lamp in front of dark dense pines; the road then bends to the right."
+ },
+ {
+  "s": 3150,
+  "side": "R",
+  "ground": "paved",
+  "kerb": true,
+  "pavement": true,
+  "zones": [
+   {
+    "from": 2,
+    "to": 40,
+    "what": "mixed forest",
+    "height": 20,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": 2,
+    "off": 2.8,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 0,
+    "off": 3,
+    "kind": "young broadleaf",
+    "height": 15
+   },
+   {
+    "ds": -6,
+    "off": 3,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 8,
+    "off": 3,
+    "kind": "young broadleaf",
+    "height": 9
+   },
+   {
+    "ds": -11,
+    "off": 4,
+    "kind": "pine",
+    "height": 20
+   }
+  ],
+  "things": [
+   {
+    "ds": 1,
+    "off": 3,
+    "what": "stump, 1 m high, beside the big trunk"
+   },
+   {
+    "ds": 45,
+    "off": 3,
+    "what": "side road with signs, at the bend"
+   }
+  ],
+  "fence": null,
+  "note": "Grey slab pavement about 2 m wide with trunks starting right behind it; leaf-covered floor and many thin straight stems."
+ },
+ {
+  "s": 3300,
+  "side": "L",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3,
+    "what": "meadow",
+    "height": 0.2,
+    "dense": 0.7
+   },
+   {
+    "from": 3,
+    "to": 8,
+    "what": "thicket",
+    "height": 1.2,
+    "dense": 0.6
+   },
+   {
+    "from": 4,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 21,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": -2,
+    "off": 5,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 1,
+    "off": 5,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -6,
+    "off": 6,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 10,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 13
+   }
+  ],
+  "things": [
+   {
+    "ds": -1,
+    "off": 3,
+    "what": "lamp on a slim grey pole about 9 m high"
+   },
+   {
+    "ds": 4,
+    "off": 2.2,
+    "what": "sign: white-black marker post, 1 m high"
+   },
+   {
+    "ds": 34,
+    "off": 3,
+    "what": "lamp on a slim grey pole about 9 m high"
+   }
+  ],
+  "fence": null,
+  "note": "Grass verge 3 m wide with the lamp row, then shady dense forest, broadleaf understorey reaching the ground; a small gap in the shrubs straight at the spot."
+ },
+ {
+  "s": 3300,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 4,
+    "what": "meadow",
+    "height": 0.2,
+    "dense": 0.6
+   },
+   {
+    "from": 4,
+    "to": 9,
+    "what": "thicket",
+    "height": 3,
+    "dense": 0.6
+   },
+   {
+    "from": 5,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 22,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": 4,
+    "off": 4.5,
+    "kind": "oak",
+    "height": 20
+   },
+   {
+    "ds": 7,
+    "off": 5,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": 18,
+    "off": 5,
+    "kind": "pine",
+    "height": 24
+   },
+   {
+    "ds": -9,
+    "off": 4,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -12,
+    "off": 5,
+    "kind": "pine",
+    "height": 22
+   }
+  ],
+  "things": [
+   {
+    "ds": 2,
+    "off": 1.5,
+    "what": "sign: white-black marker post with red reflector, 1 m high"
+   }
+  ],
+  "fence": null,
+  "note": "No pavement or kerb: crumbling asphalt edge, a sandy strip, thin grass and bright yellow broadleaf bushes under tall pines."
+ },
+ {
+  "s": 3450,
+  "side": "L",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 1,
+    "to": 3.5,
+    "what": "lawn",
+    "height": 0.15,
+    "dense": 0.7
+   },
+   {
+    "from": 3.5,
+    "to": 45,
+    "what": "young broadleaf",
+    "height": 15,
+    "dense": 0.9
+   }
+  ],
+  "trees": [
+   {
+    "ds": 1,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 15
+   },
+   {
+    "ds": -5,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 15
+   },
+   {
+    "ds": -14,
+    "off": 7,
+    "kind": "pine",
+    "height": 22
+   }
+  ],
+  "things": [
+   {
+    "ds": 7,
+    "off": 3,
+    "what": "lamp on a slim grey pole about 9 m high"
+   },
+   {
+    "ds": 40,
+    "off": 3,
+    "what": "lamp on a slim grey pole about 9 m high"
+   }
+  ],
+  "fence": null,
+  "note": "Low verge about 3 m wide, then a deep green broadleaf wall with foliage down to the ground; crumbling asphalt edge. Bare gravel shoulder 0-1 m."
+ },
+ {
+  "s": 3450,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 1,
+    "to": 4,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.6
+   },
+   {
+    "from": 4,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 22,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": 3,
+    "off": 3.5,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": 9,
+    "off": 3.5,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": 16,
+    "off": 4,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": -7,
+    "off": 4,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": -9,
+    "off": 4,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -12,
+    "off": 3,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 1,
+    "off": 8,
+    "kind": "young broadleaf",
+    "height": 9
+   }
+  ],
+  "things": [],
+  "fence": null,
+  "note": "Row of big pine trunks only 3-4 m from the asphalt, moss and grass between them, yellow maple understorey 6-9 m high right behind. Bare gravel shoulder 0-1 m."
+ },
+ {
+  "s": 3600,
+  "side": "L",
+  "ground": "meadow",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2.5,
+    "what": "meadow",
+    "height": 0.5,
+    "dense": 0.8
+   },
+   {
+    "from": 2.5,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 22,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": 2,
+    "off": 4,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": -6,
+    "off": 6,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": -5,
+    "off": 6,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": 5,
+    "off": 4,
+    "kind": "pine",
+    "height": 22
+   }
+  ],
+  "things": [
+   {
+    "ds": 3,
+    "off": 1.2,
+    "what": "lamp on a galvanised pole about 9 m high"
+   },
+   {
+    "ds": 38,
+    "off": 1.5,
+    "what": "lamp on a galvanised pole about 9 m high"
+   }
+  ],
+  "fence": null,
+  "note": "Uneven rough grass with a moss floor, thick pine trunks from 4 m and a light, thin broadleaf understorey with sun coming through."
+ },
+ {
+  "s": 3600,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 3,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 23,
+    "dense": 0.75
+   }
+  ],
+  "trees": [
+   {
+    "ds": 4,
+    "off": 4,
+    "kind": "pine",
+    "height": 24
+   },
+   {
+    "ds": 18,
+    "off": 3,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": -3,
+    "off": 6,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": -4,
+    "off": 6,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": -9,
+    "off": 5,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": 1,
+    "off": 7,
+    "kind": "pine",
+    "height": 22
+   }
+  ],
+  "things": [
+   {
+    "ds": -2,
+    "off": 1.3,
+    "what": "sign: white-black marker post with red reflector"
+   }
+  ],
+  "fence": null,
+  "note": "Bank about 1 m high rises behind a 2-3 m strip of pine needles, pine trunks stand on its top; road bends left. Bare gravel shoulder 0-3 m."
+ },
+ {
+  "s": 3720,
+  "side": "L",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.5
+   },
+   {
+    "from": 3,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 22,
+    "dense": 0.6
+   }
+  ],
+  "trees": [
+   {
+    "ds": 1,
+    "off": 4,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": 6,
+    "off": 5,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 12,
+    "off": 3.5,
+    "kind": "young broadleaf",
+    "height": 12
+   },
+   {
+    "ds": -8,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 12
+   }
+  ],
+  "things": [
+   {
+    "ds": 18,
+    "off": 2,
+    "what": "lamp on a slim grey pole about 9 m high"
+   },
+   {
+    "ds": 18,
+    "off": 1,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 24,
+    "off": 1,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 10,
+    "off": 0,
+    "what": "speed hump with white squares across the road"
+   }
+  ],
+  "fence": null,
+  "note": "Moss and needle floor falling slightly away from the road, open pine forest with rowan-like saplings 4-12 m high."
+ },
+ {
+  "s": 3720,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 5,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.5
+   },
+   {
+    "from": 5,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 22,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": 0,
+    "off": 6,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": -2,
+    "off": 6,
+    "kind": "pine",
+    "height": 24
+   },
+   {
+    "ds": -4,
+    "off": 7,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -5,
+    "off": 7,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 8,
+    "off": 8,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -13,
+    "off": 7,
+    "kind": "birch",
+    "height": 16
+   }
+  ],
+  "things": [
+   {
+    "ds": -16,
+    "off": 2,
+    "what": "sign: warning triangles, seen from behind"
+   },
+   {
+    "ds": -12,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Needle-covered strip about 5 m wide on a low rise, then pines with a dense green-yellow understorey 5-8 m high."
+ },
+ {
+  "s": 3800,
+  "side": "L",
+  "ground": "mown",
+  "kerb": true,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3.5,
+    "what": "lawn",
+    "height": 0.15,
+    "dense": 0.9
+   },
+   {
+    "from": 3.5,
+    "to": 10,
+    "what": "thicket",
+    "height": 4,
+    "dense": 0.9
+   },
+   {
+    "from": 8,
+    "to": 40,
+    "what": "pine",
+    "height": 20,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": -4,
+    "off": 4,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 9,
+    "off": 6,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": 14,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 4
+   },
+   {
+    "ds": 45,
+    "off": 8,
+    "kind": "linden",
+    "height": 13
+   },
+   {
+    "ds": 55,
+    "off": 8,
+    "kind": "linden",
+    "height": 13
+   }
+  ],
+  "things": [
+   {
+    "ds": 1,
+    "off": 3,
+    "what": "lamp on a galvanised pole about 9 m high with concrete foot"
+   },
+   {
+    "ds": 28,
+    "off": 2,
+    "what": "entrance to a car park, asphalt, about 12 m wide"
+   },
+   {
+    "ds": 38,
+    "off": 6,
+    "what": "parked cars"
+   }
+  ],
+  "fence": null,
+  "note": "Kerb starts here; green strip 3.5 m, hazel-like bushes 3-5 m high in front of pines, then the wood ends about 25 m ahead at a car park entrance."
+ },
+ {
+  "s": 3800,
+  "side": "R",
+  "ground": "gravel",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 8,
+    "what": "car park",
+    "height": 0,
+    "dense": 0
+   },
+   {
+    "from": 4,
+    "to": 12,
+    "what": "young broadleaf",
+    "height": 9,
+    "dense": 0.85
+   },
+   {
+    "from": 10,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 16,
+    "dense": 0.85
+   }
+  ],
+  "trees": [
+   {
+    "ds": 6,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 10
+   },
+   {
+    "ds": 14,
+    "off": 8,
+    "kind": "young broadleaf",
+    "height": 9
+   }
+  ],
+  "things": [
+   {
+    "ds": 16,
+    "off": 0,
+    "what": "row of about 8 red-white plastic bollards on a small island between the road and the parking bay"
+   },
+   {
+    "ds": 30,
+    "off": 7,
+    "what": "parked car"
+   },
+   {
+    "ds": -2,
+    "off": 5,
+    "what": "gravel verge"
+   }
+  ],
+  "fence": null,
+  "note": "Broad asphalt lay-by or parking strip opens on the right just ahead, separated by a small island with red-white bollards; feathery broadleaf trees (black locust, unsure) overhang it."
+ },
+ {
+  "s": 3870,
+  "side": "L",
+  "ground": "paved",
+  "kerb": true,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 5,
+    "what": "car park",
+    "height": 0,
+    "dense": 0
+   },
+   {
+    "from": 5,
+    "to": 18,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 0.8
+   },
+   {
+    "from": 18,
+    "to": 32,
+    "what": "building",
+    "height": 6,
+    "dense": 1
+   },
+   {
+    "from": 20,
+    "to": 60,
+    "what": "pine",
+    "height": 14,
+    "dense": 0.4
+   }
+  ],
+  "trees": [
+   {
+    "ds": 1,
+    "off": 8,
+    "kind": "pine",
+    "height": 13
+   },
+   {
+    "ds": -3,
+    "off": 9,
+    "kind": "pine",
+    "height": 16
+   },
+   {
+    "ds": 4,
+    "off": 9,
+    "kind": "pine",
+    "height": 10
+   },
+   {
+    "ds": 6,
+    "off": 8,
+    "kind": "pine",
+    "height": 9
+   },
+   {
+    "ds": 14,
+    "off": 14,
+    "kind": "pine",
+    "height": 9
+   },
+   {
+    "ds": 18,
+    "off": 20,
+    "kind": "spruce",
+    "height": 11
+   },
+   {
+    "ds": 28,
+    "off": 8,
+    "kind": "pine",
+    "height": 13
+   }
+  ],
+  "things": [
+   {
+    "ds": -4,
+    "off": 2.5,
+    "what": "parked cars, nose in"
+   },
+   {
+    "ds": 14,
+    "off": 5,
+    "what": "wooden pole with two struts (A-frame), about 9 m high, with wires"
+   },
+   {
+    "ds": 10,
+    "off": 6,
+    "what": "black bollard lamp 1 m high"
+   },
+   {
+    "ds": 24,
+    "off": 3,
+    "what": "lamp on a black pole about 9 m high"
+   },
+   {
+    "ds": 8,
+    "off": 14,
+    "what": "bin"
+   },
+   {
+    "ds": 10,
+    "off": 3,
+    "what": "footpath to the house"
+   }
+  ],
+  "fence": null,
+  "note": "Paved parking bay, 5 m deep, of small concrete blocks; behind scattered pines a cream restaurant house with dark brown half-timber beams (Armenian Grill on the map), about 18 m back."
+ },
+ {
+  "s": 3870,
+  "side": "R",
+  "ground": "paved",
+  "kerb": true,
+  "pavement": true,
+  "zones": [
+   {
+    "from": 3,
+    "to": 5,
+    "what": "meadow",
+    "height": 0.4,
+    "dense": 0.5
+   },
+   {
+    "from": 5,
+    "to": 12,
+    "what": "young broadleaf",
+    "height": 9,
+    "dense": 0.85
+   },
+   {
+    "from": 10,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 16,
+    "dense": 0.85
+   }
+  ],
+  "trees": [
+   {
+    "ds": 1,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 12
+   },
+   {
+    "ds": 4,
+    "off": 7,
+    "kind": "young broadleaf",
+    "height": 11
+   },
+   {
+    "ds": 8,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 12
+   },
+   {
+    "ds": -9,
+    "off": 7,
+    "kind": "young broadleaf",
+    "height": 14
+   }
+  ],
+  "things": [
+   {
+    "ds": 0,
+    "off": 3,
+    "what": "sign: bus stop on a thin grey post"
+   },
+   {
+    "ds": 3,
+    "off": 4,
+    "what": "bench, low, dark timber, no back"
+   },
+   {
+    "ds": 7,
+    "off": 4.5,
+    "what": "bin: black round, 1.1 m high"
+   },
+   {
+    "ds": -14,
+    "off": 2,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 2,
+    "off": 1,
+    "what": "yellow zigzag bus stop marking on the road"
+   }
+  ],
+  "fence": null,
+  "note": "Bus stop without a shelter: short slab platform about 10 m long, bench, bin and stop post in front of a dense feathery broadleaf edge."
+ },
+ {
+  "s": 3930,
+  "side": "L",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 7,
+    "what": "lawn",
+    "height": 0.2,
+    "dense": 0.8
+   },
+   {
+    "from": 7,
+    "to": 11,
+    "what": "thicket",
+    "height": 1.5,
+    "dense": 0.9
+   },
+   {
+    "from": 11,
+    "to": 60,
+    "what": "open view",
+    "height": 0,
+    "dense": 0
+   }
+  ],
+  "trees": [
+   {
+    "ds": 8,
+    "off": 10,
+    "kind": "maple",
+    "height": 11
+   },
+   {
+    "ds": 14,
+    "off": 9,
+    "kind": "linden",
+    "height": 13
+   },
+   {
+    "ds": -18,
+    "off": 25,
+    "kind": "pine",
+    "height": 13
+   }
+  ],
+  "things": [
+   {
+    "ds": 17,
+    "off": 2.5,
+    "what": "lamp on a black pole about 9 m high"
+   },
+   {
+    "ds": 35,
+    "off": 2,
+    "what": "sign: white board on posts by the road bend"
+   },
+   {
+    "ds": -5,
+    "off": 60,
+    "what": "pale apartment tower on the wooded far bank"
+   }
+  ],
+  "fence": null,
+  "note": "Open grass with a low brown shrub belt; between trees you see the river Neris and the wooded hillside with a pale high-rise beyond it. Picture straight to the left only partly seen."
+ },
+ {
+  "s": 3930,
+  "side": "R",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3.5,
+    "what": "meadow",
+    "height": 0.2,
+    "dense": 0.6
+   },
+   {
+    "from": 3.5,
+    "to": 5,
+    "what": "thicket",
+    "height": 2.5,
+    "dense": 0.7
+   },
+   {
+    "from": 5,
+    "to": 30,
+    "what": "young broadleaf",
+    "height": 12,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": 6,
+    "off": 3.5,
+    "kind": "young broadleaf",
+    "height": 13
+   },
+   {
+    "ds": 8,
+    "off": 4.5,
+    "kind": "maple",
+    "height": 9
+   },
+   {
+    "ds": 16,
+    "off": 5,
+    "kind": "maple",
+    "height": 14
+   },
+   {
+    "ds": 24,
+    "off": 6,
+    "kind": "maple",
+    "height": 13
+   }
+  ],
+  "things": [
+   {
+    "ds": 10,
+    "off": 1.5,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 26,
+    "off": 2,
+    "what": "sign: rectangular white board on a post"
+   }
+  ],
+  "fence": {
+   "off": 4.5,
+   "kind": "stone pillars with chain-link mesh",
+   "height": 1.6,
+   "colour": "grey concrete posts, rusty mesh"
+  },
+  "note": "Old grey concrete-post fence with chain-link mesh half swallowed by maples and bushes; road bends right ahead towards parked cars."
+ },
+ {
+  "s": 3990,
+  "side": "L",
+  "ground": "paved",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 25,
+    "what": "car park",
+    "height": 0,
+    "dense": 0
+   },
+   {
+    "from": 25,
+    "to": 60,
+    "what": "meadow",
+    "height": 0.2,
+    "dense": 0.6
+   },
+   {
+    "from": 28,
+    "to": 45,
+    "what": "young broadleaf",
+    "height": 11,
+    "dense": 0.5
+   }
+  ],
+  "trees": [
+   {
+    "ds": 6,
+    "off": 30,
+    "kind": "maple",
+    "height": 9
+   },
+   {
+    "ds": 9,
+    "off": 29,
+    "kind": "linden",
+    "height": 11
+   },
+   {
+    "ds": -14,
+    "off": 28,
+    "kind": "young broadleaf",
+    "height": 12
+   },
+   {
+    "ds": -20,
+    "off": 25,
+    "kind": "linden",
+    "height": 13
+   },
+   {
+    "ds": 28,
+    "off": 16,
+    "kind": "birch",
+    "height": 11
+   }
+  ],
+  "things": [
+   {
+    "ds": 0,
+    "off": 0.4,
+    "what": "row of red plastic bollards with white bands, 0.8 m high, one every 2.5 m, along the road edge on both sides of the spot"
+   },
+   {
+    "ds": 0,
+    "off": 2,
+    "what": "white diagonal hatching on the asphalt, 4 m wide"
+   },
+   {
+    "ds": 0,
+    "off": 10,
+    "what": "row of black-white rubber wheel stops"
+   },
+   {
+    "ds": 2,
+    "off": 17,
+    "what": "parked cars, about 5"
+   },
+   {
+    "ds": -10,
+    "off": 26,
+    "what": "lamp on a dark pole about 9 m high"
+   },
+   {
+    "ds": 12,
+    "off": 26,
+    "what": "lamp on a dark pole about 9 m high"
+   },
+   {
+    "ds": -14,
+    "off": 18,
+    "what": "sign: parking sign on a post"
+   },
+   {
+    "ds": 3,
+    "off": 24,
+    "what": "info board"
+   }
+  ],
+  "fence": null,
+  "note": "Large open car park about 25 m deep, separated from the road only by red-white bollards; wide sky, trees and the hills across the river behind."
+ },
+ {
+  "s": 3990,
+  "side": "R",
+  "ground": "paved",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 13,
+    "what": "car park",
+    "height": 0,
+    "dense": 0
+   },
+   {
+    "from": 13,
+    "to": 19,
+    "what": "lawn",
+    "height": 0.2,
+    "dense": 0.9
+   },
+   {
+    "from": 19,
+    "to": 60,
+    "what": "pine",
+    "height": 16,
+    "dense": 0.9
+   }
+  ],
+  "trees": [
+   {
+    "ds": 1,
+    "off": 20,
+    "kind": "maple",
+    "height": 9
+   },
+   {
+    "ds": 12,
+    "off": 20,
+    "kind": "pine",
+    "height": 17
+   },
+   {
+    "ds": -13,
+    "off": 19,
+    "kind": "maple",
+    "height": 12
+   },
+   {
+    "ds": 4,
+    "off": 20,
+    "kind": "young broadleaf",
+    "height": 7
+   }
+  ],
+  "things": [
+   {
+    "ds": 0,
+    "off": 0.4,
+    "what": "row of red plastic bollards with white bands, 0.8 m high, one every 2.5-3 m"
+   },
+   {
+    "ds": 0,
+    "off": 2,
+    "what": "white hatching on the asphalt"
+   },
+   {
+    "ds": 1,
+    "off": 13,
+    "what": "row of black-white rubber wheel stops, white bay lines"
+   },
+   {
+    "ds": -10,
+    "off": 14,
+    "what": "lamp on a slim black pole about 8 m high"
+   },
+   {
+    "ds": 6,
+    "off": 14,
+    "what": "lamp on a dark pole"
+   }
+  ],
+  "fence": null,
+  "note": "Second car park strip on the right, one row of bays about 13 m deep, bollards at the road edge, a grass strip and then a dense pine edge with orange maples."
+ },
+ {
+  "s": 4060,
+  "side": "L",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2.5,
+    "what": "lawn",
+    "height": 0.15,
+    "dense": 0.8
+   },
+   {
+    "from": 2.5,
+    "to": 5,
+    "what": "thicket",
+    "height": 3.5,
+    "dense": 0.5
+   },
+   {
+    "from": 5,
+    "to": 25,
+    "what": "car park",
+    "height": 0,
+    "dense": 0
+   },
+   {
+    "from": 40,
+    "to": 60,
+    "what": "mixed forest",
+    "height": 12,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": 4,
+    "off": 3.5,
+    "kind": "oak",
+    "height": 9
+   },
+   {
+    "ds": -1,
+    "off": 4,
+    "kind": "maple",
+    "height": 4
+   },
+   {
+    "ds": 14,
+    "off": 4,
+    "kind": "young broadleaf",
+    "height": 4
+   },
+   {
+    "ds": 18,
+    "off": 4,
+    "kind": "young broadleaf",
+    "height": 5
+   },
+   {
+    "ds": 30,
+    "off": 4,
+    "kind": "young broadleaf",
+    "height": 8
+   }
+  ],
+  "things": [
+   {
+    "ds": -3,
+    "off": 3,
+    "what": "sign: round no-trucks sign above a blue parking zone sign, on one post"
+   },
+   {
+    "ds": 22,
+    "off": 3,
+    "what": "wooden pole with one strut, about 8 m high"
+   },
+   {
+    "ds": 28,
+    "off": 3,
+    "what": "lamp on a dark pole about 8 m high"
+   },
+   {
+    "ds": 2,
+    "off": 8,
+    "what": "car park with white bay markings, empty"
+   }
+  ],
+  "fence": null,
+  "note": "A thin row of saplings and one 9 m oak separates the road from a marked asphalt car park; distant tree line behind it."
+ },
+ {
+  "s": 4060,
+  "side": "R",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3,
+    "what": "lawn",
+    "height": 0.2,
+    "dense": 0.9
+   },
+   {
+    "from": 3,
+    "to": 10,
+    "what": "thicket",
+    "height": 4,
+    "dense": 0.95
+   },
+   {
+    "from": 8,
+    "to": 40,
+    "what": "pine",
+    "height": 15,
+    "dense": 0.85
+   }
+  ],
+  "trees": [
+   {
+    "ds": 3,
+    "off": 6,
+    "kind": "pine",
+    "height": 14
+   },
+   {
+    "ds": -2,
+    "off": 8,
+    "kind": "pine",
+    "height": 12
+   },
+   {
+    "ds": -8,
+    "off": 7,
+    "kind": "pine",
+    "height": 16
+   },
+   {
+    "ds": 8,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 5
+   }
+  ],
+  "things": [
+   {
+    "ds": 11,
+    "off": 3.5,
+    "what": "concrete pole with one strut, light grey, about 8 m high"
+   },
+   {
+    "ds": -6,
+    "off": 4,
+    "what": "gap in the trees with a footpath"
+   }
+  ],
+  "fence": null,
+  "note": "Grass strip 3 m, then a tight wall of yellow-orange bushes 3-5 m high in front of young bushy pines 12-16 m high."
+ },
+ {
+  "s": 4118,
+  "side": "L",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 7,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 0.9
+   },
+   {
+    "from": 7,
+    "to": 30,
+    "what": "building",
+    "height": 7,
+    "dense": 1
+   },
+   {
+    "from": 14,
+    "to": 45,
+    "what": "open view",
+    "height": 0,
+    "dense": 0
+   }
+  ],
+  "trees": [
+   {
+    "ds": -3,
+    "off": 4.5,
+    "kind": "pine",
+    "height": 2.2
+   },
+   {
+    "ds": -6,
+    "off": 5,
+    "kind": "pine",
+    "height": 2.2
+   },
+   {
+    "ds": -10,
+    "off": 5,
+    "kind": "pine",
+    "height": 2
+   },
+   {
+    "ds": -18,
+    "off": 4,
+    "kind": "apple",
+    "height": 5
+   },
+   {
+    "ds": 16,
+    "off": 4,
+    "kind": "pine",
+    "height": 8
+   },
+   {
+    "ds": 20,
+    "off": 4,
+    "kind": "pine",
+    "height": 9
+   },
+   {
+    "ds": 18,
+    "off": 20,
+    "kind": "pine",
+    "height": 13
+   },
+   {
+    "ds": 24,
+    "off": 22,
+    "kind": "oak",
+    "height": 10
+   }
+  ],
+  "things": [
+   {
+    "ds": 6,
+    "off": 3,
+    "what": "side lane, gravel with a strip of concrete blocks, about 5 m wide, going down towards the river"
+   },
+   {
+    "ds": 15,
+    "off": 2.5,
+    "what": "lamp on a dark pole with a curved arm, about 8 m high"
+   },
+   {
+    "ds": -26,
+    "off": 3,
+    "what": "lamp pole"
+   },
+   {
+    "ds": 12,
+    "off": 14,
+    "what": "bin, green, 1 m high"
+   },
+   {
+    "ds": 26,
+    "off": 1.2,
+    "what": "sign: white-black marker posts"
+   }
+  ],
+  "fence": {
+   "off": 7,
+   "kind": "boards",
+   "height": 1.6,
+   "colour": "black horizontal slat panels"
+  },
+  "note": "EXTRA SPOT, picture May 2024: new two-storey black box house with a flat roof, big windows and a black slat fence, a row of small round pines on the lawn; a lane beside it and wooded hills across the river behind."
+ },
+ {
+  "s": 4118,
+  "side": "R",
+  "ground": "meadow",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 1,
+    "to": 4,
+    "what": "meadow",
+    "height": 0.4,
+    "dense": 0.9
+   },
+   {
+    "from": 4,
+    "to": 9,
+    "what": "young broadleaf",
+    "height": 7,
+    "dense": 0.8
+   },
+   {
+    "from": 6,
+    "to": 45,
+    "what": "pine",
+    "height": 14,
+    "dense": 0.9
+   }
+  ],
+  "trees": [
+   {
+    "ds": 9,
+    "off": 5.5,
+    "kind": "pine",
+    "height": 12
+   },
+   {
+    "ds": 12,
+    "off": 5,
+    "kind": "pine",
+    "height": 10
+   },
+   {
+    "ds": -4,
+    "off": 6,
+    "kind": "maple",
+    "height": 8
+   },
+   {
+    "ds": 3,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 4
+   },
+   {
+    "ds": -1,
+    "off": 8,
+    "kind": "pine",
+    "height": 14
+   }
+  ],
+  "things": [
+   {
+    "ds": 1.5,
+    "off": 2,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 16,
+    "off": 3,
+    "what": "driveway, reddish paving, about 5 m wide"
+   },
+   {
+    "ds": 18,
+    "off": 12,
+    "what": "low wall and gate pillars of round fieldstones, with a house behind"
+   }
+  ],
+  "fence": null,
+  "note": "EXTRA SPOT, picture May 2024: sandy shoulder, tall grass, then dense mixed green edge; the wood ends at a driveway about 15 m ahead. Bare gravel shoulder 0-1 m."
+ },
+ {
+  "s": 4140,
+  "side": "L",
+  "ground": "meadow",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3,
+    "what": "meadow",
+    "height": 0.4,
+    "dense": 0.9
+   },
+   {
+    "from": 3,
+    "to": 12,
+    "what": "pine",
+    "height": 8,
+    "dense": 0.8
+   },
+   {
+    "from": 12,
+    "to": 45,
+    "what": "young broadleaf",
+    "height": 10,
+    "dense": 0.5
+   }
+  ],
+  "trees": [
+   {
+    "ds": -6,
+    "off": 4,
+    "kind": "pine",
+    "height": 8
+   },
+   {
+    "ds": -2,
+    "off": 4,
+    "kind": "pine",
+    "height": 9
+   },
+   {
+    "ds": 8,
+    "off": 14,
+    "kind": "linden",
+    "height": 12
+   },
+   {
+    "ds": 2,
+    "off": 18,
+    "kind": "oak",
+    "height": 11
+   },
+   {
+    "ds": 20,
+    "off": 16,
+    "kind": "linden",
+    "height": 11
+   }
+  ],
+  "things": [
+   {
+    "ds": -7,
+    "off": 2.5,
+    "what": "lamp on a dark pole with a curved arm, about 8 m high"
+   },
+   {
+    "ds": -16,
+    "off": 3,
+    "what": "gravel lane towards the river, about 5 m wide"
+   },
+   {
+    "ds": 3,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 42,
+    "off": 2,
+    "what": "old asphalt side lane in 2012, may be gone"
+   }
+  ],
+  "fence": null,
+  "note": "Unsure: the nearest pictures are only from June 2012 (rough grass with shrubs, lone round trees). A May 2024 picture taken 22 m earlier shows a tight group of bushy pines 8-9 m high beside the road here; rows for that are at s=4118."
+ },
+ {
+  "s": 4140,
+  "side": "R",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 1.5,
+    "to": 20,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 0.9
+   },
+   {
+    "from": 20,
+    "to": 40,
+    "what": "building",
+    "height": 7,
+    "dense": 1
+   }
+  ],
+  "trees": [
+   {
+    "ds": 4,
+    "off": 6,
+    "kind": "maple",
+    "height": 9
+   },
+   {
+    "ds": 1,
+    "off": 6,
+    "kind": "pine",
+    "height": 3
+   },
+   {
+    "ds": -3,
+    "off": 6,
+    "kind": "pine",
+    "height": 3
+   },
+   {
+    "ds": 16,
+    "off": 8,
+    "kind": "pine",
+    "height": 16
+   },
+   {
+    "ds": 18,
+    "off": 9,
+    "kind": "pine",
+    "height": 16
+   },
+   {
+    "ds": 20,
+    "off": 8,
+    "kind": "pine",
+    "height": 17
+   },
+   {
+    "ds": 22,
+    "off": 10,
+    "kind": "pine",
+    "height": 16
+   },
+   {
+    "ds": 35,
+    "off": 9,
+    "kind": "pine",
+    "height": 15
+   }
+  ],
+  "things": [
+   {
+    "ds": 10,
+    "off": 2,
+    "what": "driveway of reddish-brown clinker paving, about 4 m wide"
+   },
+   {
+    "ds": 12,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 36,
+    "off": 18,
+    "what": "thin black metal fence on a low wall"
+   }
+  ],
+  "fence": {
+   "off": 20,
+   "kind": "metal bars",
+   "height": 1.2,
+   "colour": "black, on a low pale wall"
+  },
+  "note": "Unsure, picture from June 2012: open mown lawn with a loose group of tall pines, red-brown driveways, houses about 20-25 m back (cream two-storey with dark roof; dark brown low house with curved roof). Bare gravel shoulder 0-1.5 m."
+ },
+ {
+  "s": 4230,
+  "side": "L",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 10,
+    "what": "lawn",
+    "height": 0.05,
+    "dense": 1
+   },
+   {
+    "from": 10,
+    "to": 12,
+    "what": "hedge",
+    "height": 1.7,
+    "dense": 1
+   },
+   {
+    "from": 22,
+    "to": 40,
+    "what": "building",
+    "height": 7,
+    "dense": 1
+   }
+  ],
+  "trees": [
+   {
+    "ds": 6,
+    "off": 7,
+    "kind": "pine",
+    "height": 12
+   },
+   {
+    "ds": -9,
+    "off": 9,
+    "kind": "pine",
+    "height": 12
+   },
+   {
+    "ds": -15,
+    "off": 9,
+    "kind": "pine",
+    "height": 12
+   },
+   {
+    "ds": 2,
+    "off": 7,
+    "kind": "pine",
+    "height": 2.2
+   },
+   {
+    "ds": -3,
+    "off": 7,
+    "kind": "pine",
+    "height": 2.2
+   },
+   {
+    "ds": -9,
+    "off": 6,
+    "kind": "pine",
+    "height": 2.2
+   },
+   {
+    "ds": 9,
+    "off": 6,
+    "kind": "pine",
+    "height": 2.2
+   }
+  ],
+  "things": [
+   {
+    "ds": 2.5,
+    "off": 2.5,
+    "what": "lamp on a slim black pole about 8 m high"
+   },
+   {
+    "ds": 0,
+    "off": 1,
+    "what": "row of light boulders 0.4 m wide along the road edge, one every 3-4 m"
+   }
+  ],
+  "fence": {
+   "off": 10,
+   "kind": "hedge",
+   "height": 1.7,
+   "colour": "dark green clipped thuja"
+  },
+  "note": "Tidy mown lawn with round clipped small pines, then a dark hedge; two-storey modern houses in brown-red brick with white wall fields, hipped dark roofs, large windows."
+ },
+ {
+  "s": 4230,
+  "side": "R",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 1,
+    "to": 5,
+    "what": "lawn",
+    "height": 0.15,
+    "dense": 0.9
+   },
+   {
+    "from": 4,
+    "to": 40,
+    "what": "pine",
+    "height": 13,
+    "dense": 0.95
+   }
+  ],
+  "trees": [
+   {
+    "ds": 4,
+    "off": 6,
+    "kind": "pine",
+    "height": 13
+   },
+   {
+    "ds": 1,
+    "off": 6,
+    "kind": "pine",
+    "height": 10
+   },
+   {
+    "ds": -2,
+    "off": 7,
+    "kind": "spruce",
+    "height": 12
+   },
+   {
+    "ds": 9,
+    "off": 6,
+    "kind": "pine",
+    "height": 11
+   },
+   {
+    "ds": 16,
+    "off": 5,
+    "kind": "pine",
+    "height": 10
+   }
+  ],
+  "things": [
+   {
+    "ds": 18,
+    "off": 1,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 18,
+    "off": 2,
+    "what": "small letter box or box on a post, unsure"
+   }
+  ],
+  "fence": null,
+  "note": "Bushy pines with branches down to the grass form a closed green wall from 4-5 m; one spruce at the spot is dead and brown. Bare gravel shoulder 0-1 m."
+ },
+ {
+  "s": 4330,
+  "side": "L",
+  "ground": "meadow",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 9,
+    "what": "meadow",
+    "height": 0.25,
+    "dense": 0.9
+   },
+   {
+    "from": 9,
+    "to": 40,
+    "what": "pine",
+    "height": 17,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": 12,
+    "off": 10,
+    "kind": "pine",
+    "height": 14
+   },
+   {
+    "ds": 20,
+    "off": 13,
+    "kind": "pine",
+    "height": 9
+   },
+   {
+    "ds": 26,
+    "off": 10,
+    "kind": "young broadleaf",
+    "height": 8
+   },
+   {
+    "ds": 2,
+    "off": 11,
+    "kind": "pine",
+    "height": 17
+   },
+   {
+    "ds": -2,
+    "off": 12,
+    "kind": "pine",
+    "height": 17
+   }
+  ],
+  "things": [
+   {
+    "ds": 11,
+    "off": 2,
+    "what": "lamp on a slim black pole with a curved arm, about 8 m high"
+   },
+   {
+    "ds": 11,
+    "off": 1.5,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 24,
+    "off": 1.5,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 3,
+    "off": 9,
+    "what": "sign: red board with white text on two posts (PARDUODAME, land for sale), 2 m wide, top at 3.5 m"
+   },
+   {
+    "ds": 8,
+    "off": 9.5,
+    "what": "grey utility cabinet 1 m high"
+   },
+   {
+    "ds": 14,
+    "off": 0,
+    "what": "speed hump with white squares across the road"
+   }
+  ],
+  "fence": null,
+  "note": "Bright green grass strip about 9 m wide, then pines with a view into the wood; the red for-sale board is the most eye-catching thing."
+ },
+ {
+  "s": 4330,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3,
+    "what": "meadow",
+    "height": 0.15,
+    "dense": 0.4
+   },
+   {
+    "from": 3,
+    "to": 8,
+    "what": "thicket",
+    "height": 3,
+    "dense": 0.9
+   },
+   {
+    "from": 5,
+    "to": 40,
+    "what": "mixed forest",
+    "height": 20,
+    "dense": 0.9
+   }
+  ],
+  "trees": [
+   {
+    "ds": -1,
+    "off": 4.5,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": -5,
+    "off": 6,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": -8,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 10
+   }
+  ],
+  "things": [],
+  "fence": null,
+  "note": "Dark, shady wall: 2-3 m high broadleaf bushes under pines right behind a thin leaf-strewn verge."
+ },
+ {
+  "s": 4430,
+  "side": "L",
+  "ground": "gravel",
+  "kerb": true,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 6,
+    "what": "car park",
+    "height": 0,
+    "dense": 0
+   },
+   {
+    "from": 5,
+    "to": 14,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 0.8
+   },
+   {
+    "from": 16,
+    "to": 30,
+    "what": "building",
+    "height": 5,
+    "dense": 1
+   },
+   {
+    "from": 14,
+    "to": 60,
+    "what": "mixed forest",
+    "height": 18,
+    "dense": 0.5
+   }
+  ],
+  "trees": [
+   {
+    "ds": 8,
+    "off": 5.5,
+    "kind": "linden",
+    "height": 16
+   },
+   {
+    "ds": 7,
+    "off": 5.5,
+    "kind": "linden",
+    "height": 16
+   },
+   {
+    "ds": 19,
+    "off": 7,
+    "kind": "pine",
+    "height": 18
+   },
+   {
+    "ds": 28,
+    "off": 8,
+    "kind": "linden",
+    "height": 15
+   },
+   {
+    "ds": 40,
+    "off": 7,
+    "kind": "linden",
+    "height": 16
+   },
+   {
+    "ds": 50,
+    "off": 7,
+    "kind": "linden",
+    "height": 16
+   }
+  ],
+  "things": [
+   {
+    "ds": 3,
+    "off": 3,
+    "what": "parked car in a leaf-covered bay"
+   },
+   {
+    "ds": 7,
+    "off": 4,
+    "what": "kerbed island end with the trees"
+   },
+   {
+    "ds": 26,
+    "off": 3,
+    "what": "lamp on a slim black pole"
+   },
+   {
+    "ds": 20,
+    "off": 3,
+    "what": "driveway"
+   }
+  ],
+  "fence": {
+   "off": 13,
+   "kind": "metal bars",
+   "height": 1.2,
+   "colour": "black"
+  },
+  "note": "Low dark green or black wooden house with a big dark roof behind a black fence about 16 m back; two tall yellowing lindens or maples (unsure) at the kerb; a continuous tree row follows the road ahead."
+ },
+ {
+  "s": 4430,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 4,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.4
+   },
+   {
+    "from": 4,
+    "to": 40,
+    "what": "mixed forest",
+    "height": 22,
+    "dense": 0.6
+   },
+   {
+    "from": 30,
+    "to": 50,
+    "what": "building",
+    "height": 7,
+    "dense": 1
+   }
+  ],
+  "trees": [
+   {
+    "ds": 1,
+    "off": 5,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 3,
+    "off": 7,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 4,
+    "off": 6,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -3,
+    "off": 14,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": -6,
+    "off": 15,
+    "kind": "pine",
+    "height": 20
+   }
+  ],
+  "things": [
+   {
+    "ds": 7,
+    "off": 2,
+    "what": "sign: no stopping with a double arrow plate, on a dark post, 2.5 m high"
+   },
+   {
+    "ds": 3,
+    "off": 6.5,
+    "what": "bin: two wheeled containers, green and black, on a small paved pad"
+   },
+   {
+    "ds": -3,
+    "off": 0,
+    "what": "driveway paved with grey concrete blocks, about 4 m wide"
+   }
+  ],
+  "fence": null,
+  "note": "Paved private driveway into the pine wood; a house with a reddish-brown thatched or shingle roof about 30 m back, mown grass under the pines."
+ },
+ {
+  "s": 4530,
+  "side": "L",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 10,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 0.7
+   },
+   {
+    "from": 3,
+    "to": 40,
+    "what": "mixed forest",
+    "height": 20,
+    "dense": 0.6
+   }
+  ],
+  "trees": [
+   {
+    "ds": -3,
+    "off": 6,
+    "kind": "linden",
+    "height": 18
+   },
+   {
+    "ds": 3,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 16
+   },
+   {
+    "ds": 6,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 15
+   },
+   {
+    "ds": 14,
+    "off": 6,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": 16,
+    "off": 5,
+    "kind": "pine",
+    "height": 19
+   },
+   {
+    "ds": 27,
+    "off": 4,
+    "kind": "birch",
+    "height": 18
+   },
+   {
+    "ds": 38,
+    "off": 3,
+    "kind": "birch",
+    "height": 18
+   }
+  ],
+  "things": [
+   {
+    "ds": 24,
+    "off": 2,
+    "what": "lamp on a slim black pole about 8 m high"
+   },
+   {
+    "ds": 50,
+    "off": 3,
+    "what": "parked cars"
+   },
+   {
+    "ds": -4,
+    "off": 9,
+    "what": "pile of cut branches"
+   }
+  ],
+  "fence": {
+   "off": 22,
+   "kind": "metal bars",
+   "height": 1.4,
+   "colour": "dark, low, seen through the trees"
+  },
+  "note": "Park-like: tall trees stand 4-8 m from the road on short leaf-covered grass, no understorey, so you see through to a fence and a bright open yard behind."
+ },
+ {
+  "s": 4530,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.3
+   },
+   {
+    "from": 3,
+    "to": 8,
+    "what": "thicket",
+    "height": 3,
+    "dense": 0.6
+   },
+   {
+    "from": 6,
+    "to": 40,
+    "what": "mixed forest",
+    "height": 21,
+    "dense": 0.9
+   }
+  ],
+  "trees": [
+   {
+    "ds": 6,
+    "off": 6,
+    "kind": "pine",
+    "height": 21
+   },
+   {
+    "ds": 3,
+    "off": 8,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": 14,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 10
+   }
+  ],
+  "things": [
+   {
+    "ds": 9,
+    "off": 1.8,
+    "what": "sign: warning triangle, children, on a grey post, 2.6 m high"
+   },
+   {
+    "ds": 22,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Leaf-strewn bare shoulder 2-3 m wide, low bramble-like cover, then a dark thick mixed wood with slim stems."
+ },
+ {
+  "s": 4630,
+  "side": "L",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 22,
+    "what": "lawn",
+    "height": 0.05,
+    "dense": 0.9
+   },
+   {
+    "from": 22,
+    "to": 60,
+    "what": "mixed forest",
+    "height": 17,
+    "dense": 0.5
+   },
+   {
+    "from": 45,
+    "to": 60,
+    "what": "building",
+    "height": 7,
+    "dense": 1
+   }
+  ],
+  "trees": [
+   {
+    "ds": 2,
+    "off": 13,
+    "kind": "maple",
+    "height": 14
+   },
+   {
+    "ds": -9,
+    "off": 12,
+    "kind": "birch",
+    "height": 18
+   },
+   {
+    "ds": -6,
+    "off": 24,
+    "kind": "pine",
+    "height": 16
+   },
+   {
+    "ds": 24,
+    "off": 13,
+    "kind": "pine",
+    "height": 18
+   },
+   {
+    "ds": 26,
+    "off": 13,
+    "kind": "pine",
+    "height": 17
+   },
+   {
+    "ds": 34,
+    "off": 12,
+    "kind": "pine",
+    "height": 13
+   }
+  ],
+  "things": [
+   {
+    "ds": -5,
+    "off": 3,
+    "what": "lamp on a black pole with sign: no stopping, about 8 m high"
+   },
+   {
+    "ds": 11,
+    "off": 2.5,
+    "what": "flagpole: yellow feather banner (eureka), 3.5 m high"
+   },
+   {
+    "ds": 6,
+    "off": 4,
+    "what": "row of about 6 pale boulders 0.5 m wide along the side road"
+   },
+   {
+    "ds": 12,
+    "off": 3,
+    "what": "side road or entrance, about 8 m wide, turning left"
+   },
+   {
+    "ds": 17,
+    "off": 8,
+    "what": "about 7 parked cars in a gravel bay"
+   },
+   {
+    "ds": 12,
+    "off": 20,
+    "what": "bins, dark containers"
+   }
+  ],
+  "fence": {
+   "off": 22,
+   "kind": "stone pillars with metal bars",
+   "height": 1.5,
+   "colour": "dark bars, grey pillars"
+  },
+  "note": "Open mown lawn with one bright yellow maple, a long pillar fence and a white low school-like building behind the trees; entrance with boulders, yellow banner and parked cars."
+ },
+ {
+  "s": 4630,
+  "side": "R",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 1,
+    "to": 7,
+    "what": "lawn",
+    "height": 0.15,
+    "dense": 0.8
+   },
+   {
+    "from": 7,
+    "to": 45,
+    "what": "pine",
+    "height": 22,
+    "dense": 0.5
+   }
+  ],
+  "trees": [
+   {
+    "ds": 3,
+    "off": 7,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -2,
+    "off": 8,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -7,
+    "off": 8,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": 12,
+    "off": 5,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": 13,
+    "off": 6,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": 15,
+    "off": 7,
+    "kind": "pine",
+    "height": 18
+   }
+  ],
+  "things": [
+   {
+    "ds": 3,
+    "off": 3,
+    "what": "sign: round sign with plate on a dark post, seen from the side, 2.4 m high"
+   },
+   {
+    "ds": -15,
+    "off": 25,
+    "what": "path or clearing in the wood"
+   }
+  ],
+  "fence": null,
+  "note": "Sunny bank rising about 1 m with short grass, then an open stand of tall pines; bright, you see 30 m into the wood. Bare gravel shoulder 0-1 m."
+ },
+ {
+  "s": 4730,
+  "side": "L",
+  "ground": "meadow",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2.5,
+    "what": "meadow",
+    "height": 0.2,
+    "dense": 0.9
+   },
+   {
+    "from": 2.5,
+    "to": 6,
+    "what": "thicket",
+    "height": 1.5,
+    "dense": 0.9
+   },
+   {
+    "from": 6,
+    "to": 40,
+    "what": "young broadleaf",
+    "height": 12,
+    "dense": 0.6
+   }
+  ],
+  "trees": [
+   {
+    "ds": 4,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 12
+   },
+   {
+    "ds": 6,
+    "off": 7,
+    "kind": "young broadleaf",
+    "height": 12
+   },
+   {
+    "ds": -14,
+    "off": 18,
+    "kind": "pine",
+    "height": 18
+   },
+   {
+    "ds": -4,
+    "off": 12,
+    "kind": "young broadleaf",
+    "height": 5
+   },
+   {
+    "ds": 9,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 13
+   }
+  ],
+  "things": [
+   {
+    "ds": 7,
+    "off": 1.8,
+    "what": "lamp on a black pole with a white concrete foot, about 8 m high"
+   },
+   {
+    "ds": 45,
+    "off": 2,
+    "what": "lamp on a black pole"
+   }
+  ],
+  "fence": null,
+  "note": "Grass strip 2.5 m, then chest-high tall weeds (goldenrod-like) and slender broadleaf trees with gaps; river side, but the river itself is not visible here."
+ },
+ {
+  "s": 4730,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.3
+   },
+   {
+    "from": 2,
+    "to": 6,
+    "what": "thicket",
+    "height": 1,
+    "dense": 0.7
+   },
+   {
+    "from": 4,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 21,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": -3,
+    "off": 4,
+    "kind": "maple",
+    "height": 14
+   },
+   {
+    "ds": -6,
+    "off": 5,
+    "kind": "maple",
+    "height": 15
+   },
+   {
+    "ds": 4,
+    "off": 4,
+    "kind": "young broadleaf",
+    "height": 13
+   },
+   {
+    "ds": 14,
+    "off": 5,
+    "kind": "pine",
+    "height": 21
+   },
+   {
+    "ds": 16,
+    "off": 4,
+    "kind": "maple",
+    "height": 12
+   },
+   {
+    "ds": 26,
+    "off": 3,
+    "kind": "birch",
+    "height": 14
+   },
+   {
+    "ds": 32,
+    "off": 3,
+    "kind": "maple",
+    "height": 15
+   }
+  ],
+  "things": [
+   {
+    "ds": -20,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 24,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Edge is full of golden-orange maples 12-15 m high right at the road, red leaf litter on the shoulder, pines behind."
+ },
+ {
+  "s": 4830,
+  "side": "L",
+  "ground": "meadow",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0.7,
+    "to": 3,
+    "what": "meadow",
+    "height": 0.3,
+    "dense": 0.9
+   },
+   {
+    "from": 3,
+    "to": 12,
+    "what": "thicket",
+    "height": 1.5,
+    "dense": 0.7
+   },
+   {
+    "from": 3,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 14,
+    "dense": 0.6
+   }
+  ],
+  "trees": [
+   {
+    "ds": 2,
+    "off": 3.5,
+    "kind": "young broadleaf",
+    "height": 11
+   },
+   {
+    "ds": -6,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 7
+   },
+   {
+    "ds": -7,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 7
+   },
+   {
+    "ds": -10,
+    "off": 6,
+    "kind": "maple",
+    "height": 8
+   },
+   {
+    "ds": 12,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 8
+   },
+   {
+    "ds": 16,
+    "off": 4,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": 18,
+    "off": 4,
+    "kind": "pine",
+    "height": 20
+   }
+  ],
+  "things": [
+   {
+    "ds": -14,
+    "off": 2.5,
+    "what": "lamp on a slim black pole about 8 m high"
+   },
+   {
+    "ds": 30,
+    "off": 1,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Young open wood of maple and other broadleaf trees 7-12 m high with knee- to chest-high weeds and dry stalks between; much lighter than the right side. Bare gravel shoulder 0-0.7 m."
+ },
+ {
+  "s": 4830,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 1,
+    "to": 5,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.6
+   },
+   {
+    "from": 5,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 21,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": 1,
+    "off": 7,
+    "kind": "pine",
+    "height": 21
+   },
+   {
+    "ds": 4,
+    "off": 6,
+    "kind": "young broadleaf",
+    "height": 15
+   },
+   {
+    "ds": -6,
+    "off": 8,
+    "kind": "pine",
+    "height": 21
+   },
+   {
+    "ds": -9,
+    "off": 7,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": 9,
+    "off": 7,
+    "kind": "pine",
+    "height": 21
+   }
+  ],
+  "things": [
+   {
+    "ds": -8,
+    "off": 3,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Slightly rising mossy strip 4-5 m wide, small seedlings, then a closed dark wood of slim pines and broadleaf trees. Bare gravel shoulder 0-1 m."
+ },
+ {
+  "s": 4930,
+  "side": "L",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 2,
+    "to": 40,
+    "what": "mixed forest",
+    "height": 18,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": 3,
+    "off": 3.5,
+    "kind": "young broadleaf",
+    "height": 18
+   },
+   {
+    "ds": 4.5,
+    "off": 3.5,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": 10,
+    "off": 4,
+    "kind": "young broadleaf",
+    "height": 15
+   },
+   {
+    "ds": -6,
+    "off": 3.5,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 14,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 16
+   }
+  ],
+  "things": [
+   {
+    "ds": 5,
+    "off": 1.5,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": -8,
+    "off": 1.5,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 11,
+    "off": 2,
+    "what": "lamp on a slim black pole with a white concrete foot, about 8 m high"
+   },
+   {
+    "ds": -10,
+    "off": 0,
+    "what": "speed hump with white squares across the road"
+   },
+   {
+    "ds": 35,
+    "off": 8,
+    "what": "car park with many cars begins"
+   }
+  ],
+  "fence": null,
+  "note": "Shady wood right at the road with leaf litter and thick double trunks 3.5 m from the edge; ground falls slightly to the river side; big car park opens about 30 m ahead. Bare gravel shoulder 0-2 m."
+ },
+ {
+  "s": 4930,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.4
+   },
+   {
+    "from": 3,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 21,
+    "dense": 0.75
+   }
+  ],
+  "trees": [
+   {
+    "ds": 0,
+    "off": 6,
+    "kind": "pine",
+    "height": 21
+   },
+   {
+    "ds": -3,
+    "off": 7,
+    "kind": "pine",
+    "height": 21
+   },
+   {
+    "ds": -6,
+    "off": 6,
+    "kind": "pine",
+    "height": 21
+   },
+   {
+    "ds": 2,
+    "off": 8,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": -11,
+    "off": 8,
+    "kind": "pine",
+    "height": 20
+   }
+  ],
+  "things": [
+   {
+    "ds": 3,
+    "off": 1.5,
+    "what": "sign: white-black marker post with red reflector"
+   },
+   {
+    "ds": -9,
+    "off": 1.5,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 22,
+    "off": 3,
+    "what": "sign: no stopping above blue parking sign on one post"
+   },
+   {
+    "ds": -10,
+    "off": 0,
+    "what": "speed hump with white squares"
+   }
+  ],
+  "fence": null,
+  "note": "Bare leaf-covered strip 3 m wide, then tall straight pines with a thin leafy understorey."
+ },
+ {
+  "s": 4980,
+  "side": "L",
+  "ground": "mown",
+  "kerb": true,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2.5,
+    "what": "lawn",
+    "height": 0.2,
+    "dense": 0.9
+   },
+   {
+    "from": 2.5,
+    "to": 19,
+    "what": "car park",
+    "height": 0,
+    "dense": 0
+   },
+   {
+    "from": 19,
+    "to": 30,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 1
+   },
+   {
+    "from": 30,
+    "to": 60,
+    "what": "pine",
+    "height": 16,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": -5,
+    "off": 32,
+    "kind": "pine",
+    "height": 16
+   },
+   {
+    "ds": 8,
+    "off": 33,
+    "kind": "pine",
+    "height": 16
+   },
+   {
+    "ds": 14,
+    "off": 33,
+    "kind": "pine",
+    "height": 16
+   },
+   {
+    "ds": 25,
+    "off": 33,
+    "kind": "pine",
+    "height": 15
+   },
+   {
+    "ds": 45,
+    "off": 30,
+    "kind": "oak",
+    "height": 13
+   },
+   {
+    "ds": 60,
+    "off": 30,
+    "kind": "pine",
+    "height": 15
+   }
+  ],
+  "things": [
+   {
+    "ds": 28,
+    "off": 20,
+    "what": "flagpole, white, about 7 m high, with a flag"
+   },
+   {
+    "ds": 34,
+    "off": 20,
+    "what": "flagpole, white, about 7 m high"
+   },
+   {
+    "ds": 39,
+    "off": 20,
+    "what": "flagpole, white, about 7 m high"
+   },
+   {
+    "ds": 42,
+    "off": 20,
+    "what": "info board, white, 2 m wide"
+   },
+   {
+    "ds": 38,
+    "off": 1.5,
+    "what": "lamp, tall double-arm pole about 9 m high, in the grass strip"
+   },
+   {
+    "ds": 30,
+    "off": 14,
+    "what": "parked cars, about 12"
+   },
+   {
+    "ds": -18,
+    "off": 3,
+    "what": "car park entrance about 8 m wide"
+   },
+   {
+    "ds": -20,
+    "off": 4,
+    "what": "sign: white square board on a post"
+   },
+   {
+    "ds": 0,
+    "off": 24,
+    "what": "small board on short legs"
+   }
+  ],
+  "fence": null,
+  "note": "Large marked asphalt car park behind a narrow grass strip; wide sky, pine groups on a lawn behind it and the wooded hills across the Neris in the background."
+ },
+ {
+  "s": 4980,
+  "side": "R",
+  "ground": "gravel",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 1.5,
+    "to": 4,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.5
+   },
+   {
+    "from": 4,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 20,
+    "dense": 0.85
+   }
+  ],
+  "trees": [
+   {
+    "ds": -3,
+    "off": 5,
+    "kind": "birch",
+    "height": 13
+   },
+   {
+    "ds": -5,
+    "off": 5,
+    "kind": "birch",
+    "height": 13
+   },
+   {
+    "ds": -8,
+    "off": 8,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": 25,
+    "off": 5,
+    "kind": "pine",
+    "height": 19
+   },
+   {
+    "ds": 16,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 12
+   }
+  ],
+  "things": [
+   {
+    "ds": 26,
+    "off": 3.5,
+    "what": "sign: bus stop, blue, 3 m high, no shelter"
+   },
+   {
+    "ds": 22,
+    "off": 4,
+    "what": "bin: dark, 1 m high"
+   },
+   {
+    "ds": 18,
+    "off": 1.5,
+    "what": "slab bus platform about 20 m long and 3 m wide with a yellow tactile strip and a kerb"
+   },
+   {
+    "ds": -14,
+    "off": 1.5,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": -28,
+    "off": 3,
+    "what": "sign: post with two plates (no stopping, parking)"
+   }
+  ],
+  "fence": null,
+  "note": "Dense mixed forest wall; new bus stop platform with yellow tactile paving starts about 12-15 m ahead, bay widened into the verge. Bare gravel shoulder 0-1.5 m."
+ },
+ {
+  "s": 5030,
+  "side": "L",
+  "ground": "mown",
+  "kerb": true,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2.5,
+    "what": "lawn",
+    "height": 0.2,
+    "dense": 0.9
+   },
+   {
+    "from": 2.5,
+    "to": 19,
+    "what": "car park",
+    "height": 0,
+    "dense": 0
+   },
+   {
+    "from": 19,
+    "to": 35,
+    "what": "lawn",
+    "height": 0.1,
+    "dense": 1
+   },
+   {
+    "from": 30,
+    "to": 60,
+    "what": "mixed forest",
+    "height": 13,
+    "dense": 0.6
+   }
+  ],
+  "trees": [
+   {
+    "ds": 8,
+    "off": 30,
+    "kind": "oak",
+    "height": 13
+   },
+   {
+    "ds": 12,
+    "off": 29,
+    "kind": "pine",
+    "height": 16
+   },
+   {
+    "ds": 20,
+    "off": 27,
+    "kind": "maple",
+    "height": 13
+   },
+   {
+    "ds": 28,
+    "off": 24,
+    "kind": "linden",
+    "height": 14
+   },
+   {
+    "ds": -18,
+    "off": 32,
+    "kind": "pine",
+    "height": 16
+   }
+  ],
+  "things": [
+   {
+    "ds": 13,
+    "off": 1.5,
+    "what": "lamp, tall double-arm black pole about 9 m high, in the grass strip"
+   },
+   {
+    "ds": 35,
+    "off": 1.5,
+    "what": "lamp, double-arm black pole"
+   },
+   {
+    "ds": -12,
+    "off": 21,
+    "what": "info board, white, 2 m wide"
+   },
+   {
+    "ds": -8,
+    "off": 21,
+    "what": "sign: blue parking sign"
+   },
+   {
+    "ds": 5,
+    "off": 8,
+    "what": "parked cars in both rows, about 10"
+   },
+   {
+    "ds": 32,
+    "off": 8,
+    "what": "dark waste container box or bin enclosure, 1.5 m high"
+   },
+   {
+    "ds": 40,
+    "off": 6,
+    "what": "entrance to the beach road"
+   }
+  ],
+  "fence": null,
+  "note": "Same car park, full of cars, 16 m deep; open lawn with single big oaks and maples behind, forested river hillside at the horizon."
+ },
+ {
+  "s": 5030,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2.5,
+    "what": "meadow",
+    "height": 0.15,
+    "dense": 0.8
+   },
+   {
+    "from": 2.5,
+    "to": 6,
+    "what": "young broadleaf",
+    "height": 6,
+    "dense": 0.9
+   },
+   {
+    "from": 5,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 20,
+    "dense": 0.95
+   }
+  ],
+  "trees": [
+   {
+    "ds": 4,
+    "off": 4,
+    "kind": "maple",
+    "height": 9
+   },
+   {
+    "ds": -3,
+    "off": 4,
+    "kind": "maple",
+    "height": 5
+   },
+   {
+    "ds": 10,
+    "off": 5,
+    "kind": "pine",
+    "height": 19
+   },
+   {
+    "ds": -8,
+    "off": 5,
+    "kind": "pine",
+    "height": 19
+   }
+  ],
+  "things": [
+   {
+    "ds": 35,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 75,
+    "off": 10,
+    "what": "building at the bend ahead: long box with vertical brown timber slats, about 8 m high"
+   }
+  ],
+  "fence": null,
+  "note": "Closed dark green wall down to the grass; at the end of the road ahead a big modern building clad in brown vertical timber slats comes into view."
+ },
+ {
+  "s": 5090,
+  "side": "L",
+  "ground": "paved",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 22,
+    "what": "car park",
+    "height": 0,
+    "dense": 0
+   },
+   {
+    "from": 22,
+    "to": 60,
+    "what": "mixed forest",
+    "height": 14,
+    "dense": 0.6
+   }
+  ],
+  "trees": [
+   {
+    "ds": -6,
+    "off": 32,
+    "kind": "maple",
+    "height": 12
+   },
+   {
+    "ds": 2,
+    "off": 35,
+    "kind": "oak",
+    "height": 13
+   },
+   {
+    "ds": 24,
+    "off": 32,
+    "kind": "pine",
+    "height": 13
+   },
+   {
+    "ds": 28,
+    "off": 30,
+    "kind": "pine",
+    "height": 13
+   },
+   {
+    "ds": -14,
+    "off": 34,
+    "kind": "pine",
+    "height": 13
+   }
+  ],
+  "things": [
+   {
+    "ds": 6,
+    "off": 1,
+    "what": "row of about 11 red plastic bollards with white bands, 0.8 m high, one every 2.5 m, from +4 to +35"
+   },
+   {
+    "ds": 6,
+    "off": 2,
+    "what": "sign: no entry, round red, on a black post, 2.4 m high"
+   },
+   {
+    "ds": -4,
+    "off": 8,
+    "what": "side road to the beach, asphalt, about 8 m wide"
+   },
+   {
+    "ds": -15,
+    "off": 12,
+    "what": "sign: round sign on a post"
+   },
+   {
+    "ds": -3,
+    "off": 30,
+    "what": "bus shelter or small kiosk, grey, unsure"
+   },
+   {
+    "ds": 20,
+    "off": 18,
+    "what": "parked cars, about 12"
+   },
+   {
+    "ds": 45,
+    "off": 22,
+    "what": "building, two flat-roofed blocks clad in brown vertical timber slats, about 8 m high and 35 m long"
+   },
+   {
+    "ds": -20,
+    "off": 4,
+    "what": "sign: bus stop, blue, by the pavement on the left behind the spot"
+   }
+  ],
+  "fence": null,
+  "note": "Wide open junction and car park; the landmark is the modern timber-slat building about 45 m ahead on the left, brown-grey slats with one tall window slot."
+ },
+ {
+  "s": 5090,
+  "side": "R",
+  "ground": "mown",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 3,
+    "what": "lawn",
+    "height": 0.2,
+    "dense": 0.9
+   },
+   {
+    "from": 3,
+    "to": 8,
+    "what": "thicket",
+    "height": 5,
+    "dense": 0.9
+   },
+   {
+    "from": 5,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 21,
+    "dense": 0.95
+   }
+  ],
+  "trees": [
+   {
+    "ds": 5,
+    "off": 6,
+    "kind": "pine",
+    "height": 21
+   },
+   {
+    "ds": 9,
+    "off": 6,
+    "kind": "pine",
+    "height": 21
+   },
+   {
+    "ds": -12,
+    "off": 6,
+    "kind": "pine",
+    "height": 18
+   },
+   {
+    "ds": 28,
+    "off": 8,
+    "kind": "pine",
+    "height": 17
+   },
+   {
+    "ds": 33,
+    "off": 8,
+    "kind": "pine",
+    "height": 17
+   }
+  ],
+  "things": [
+   {
+    "ds": 8,
+    "off": 1.2,
+    "what": "sign: white-black marker post with red reflector"
+   },
+   {
+    "ds": 16,
+    "off": 2,
+    "what": "lamp on a slim black pole about 8 m high"
+   },
+   {
+    "ds": -20,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Grass strip 3 m, then a dense wall of yellow-green bushes 4-6 m high with tall pines above; road bends right ahead."
+ },
+ {
+  "s": 5150,
+  "side": "L",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2.5,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.4
+   },
+   {
+    "from": 2.5,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 22,
+    "dense": 0.7
+   }
+  ],
+  "trees": [
+   {
+    "ds": 6,
+    "off": 3.5,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": 3,
+    "off": 4,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": 9,
+    "off": 3.5,
+    "kind": "pine",
+    "height": 23
+   },
+   {
+    "ds": 12,
+    "off": 4,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 14,
+    "off": 5,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -6,
+    "off": 5,
+    "kind": "pine",
+    "height": 16
+   }
+  ],
+  "things": [
+   {
+    "ds": 20,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 24,
+    "off": 2,
+    "what": "sign: small blue sign"
+   },
+   {
+    "ds": -12,
+    "off": 3,
+    "what": "lamp on a tall black pole with a curved arm about 9 m high"
+   },
+   {
+    "ds": -16,
+    "off": 4,
+    "what": "sign: post with several plates (no stopping, blue parking)"
+   },
+   {
+    "ds": -30,
+    "off": 12,
+    "what": "car park with many cars"
+   }
+  ],
+  "fence": null,
+  "note": "Thick pine trunks stand 3-4 m from the asphalt on a slightly raised leafy bank; behind the spot the wood opens to the big car park. Direct side view not taken, read from the forward and backward views."
+ },
+ {
+  "s": 5150,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2.5,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.5
+   },
+   {
+    "from": 2.5,
+    "to": 7,
+    "what": "thicket",
+    "height": 4,
+    "dense": 0.8
+   },
+   {
+    "from": 5,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 22,
+    "dense": 0.85
+   }
+  ],
+  "trees": [
+   {
+    "ds": -2,
+    "off": 5,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -7,
+    "off": 5,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -10,
+    "off": 5,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 8,
+    "off": 5,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 15,
+    "off": 5,
+    "kind": "pine",
+    "height": 22
+   }
+  ],
+  "things": [
+   {
+    "ds": 14,
+    "off": 2.5,
+    "what": "sign: warning triangle, speed hump, with a plate, on a dark post, 2.6 m high"
+   },
+   {
+    "ds": 40,
+    "off": 2,
+    "what": "sign: small blue sign"
+   },
+   {
+    "ds": -28,
+    "off": 2,
+    "what": "sign: post with a round sign"
+   }
+  ],
+  "fence": null,
+  "note": "Yellow-green understorey 3-5 m high comes close to the road, tall slim pines above; forest corridor straight ahead."
+ },
+ {
+  "s": 5220,
+  "side": "L",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.3
+   },
+   {
+    "from": 2,
+    "to": 7,
+    "what": "thicket",
+    "height": 3,
+    "dense": 0.7
+   },
+   {
+    "from": 3,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 20,
+    "dense": 0.75
+   }
+  ],
+  "trees": [
+   {
+    "ds": -5,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 14
+   },
+   {
+    "ds": -11,
+    "off": 7,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 18,
+    "off": 5,
+    "kind": "pine",
+    "height": 18
+   },
+   {
+    "ds": 21,
+    "off": 5,
+    "kind": "pine",
+    "height": 18
+   },
+   {
+    "ds": 5,
+    "off": 4,
+    "kind": "young broadleaf",
+    "height": 12
+   }
+  ],
+  "things": [
+   {
+    "ds": 14,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 24,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   }
+  ],
+  "fence": null,
+  "note": "Bright leaf litter to the asphalt, a multi-stemmed broadleaf clump at the spot and a tangle of saplings 3-5 m high, big pines further on."
+ },
+ {
+  "s": 5220,
+  "side": "R",
+  "ground": "forest floor",
+  "kerb": false,
+  "pavement": false,
+  "zones": [
+   {
+    "from": 0,
+    "to": 2.5,
+    "what": "meadow",
+    "height": 0.1,
+    "dense": 0.4
+   },
+   {
+    "from": 2.5,
+    "to": 6,
+    "what": "thicket",
+    "height": 1,
+    "dense": 0.6
+   },
+   {
+    "from": 3,
+    "to": 45,
+    "what": "mixed forest",
+    "height": 20,
+    "dense": 0.8
+   }
+  ],
+  "trees": [
+   {
+    "ds": -1,
+    "off": 3.5,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": -3,
+    "off": 3,
+    "kind": "pine",
+    "height": 20
+   },
+   {
+    "ds": 2,
+    "off": 4,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 6,
+    "off": 4,
+    "kind": "pine",
+    "height": 22
+   },
+   {
+    "ds": 10,
+    "off": 5,
+    "kind": "young broadleaf",
+    "height": 14
+   }
+  ],
+  "things": [
+   {
+    "ds": 17,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 35,
+    "off": 1.2,
+    "what": "sign: white-black marker post"
+   },
+   {
+    "ds": 45,
+    "off": 3,
+    "what": "side road or entrance with posts"
+   }
+  ],
+  "fence": null,
+  "note": "Slim pines and tall thin broadleaf stems from 3 m, low green shrubs at their feet; broadleaf crowns lean over the road ahead."
+ }
+]

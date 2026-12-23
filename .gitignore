@@ -1,0 +1,24 @@
+node_modules
+dist
+tools/.venv
+data/raw
+.env.local
+.strava-token.json
+__pycache__
+.DS_Store
+.vercel
+demo-video/
+
+# Sources of some textures, and models that were tried. tools/fetch_assets.py gets them again.
+/public/assets/models/grass_medium_01
+/public/assets/models/grass_medium_02
+/public/assets/models/pine_tree_01
+/public/assets/models/shrub_02
+/public/assets/models/shrub_03
+/public/assets/models/street_lamp_01
+/public/assets/tex/asphalt_02*
+/public/assets/tex/asphalt_clean_arm.jpg
+/public/assets/tex/forrest_ground_01_arm.jpg
+/public/assets/tex/leafy_grass_arm.jpg
+/public/assets/tex/pine_bark_arm.jpg
+/public/assets/tex/sparse_grass*

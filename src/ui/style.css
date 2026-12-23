@@ -1,0 +1,409 @@
+/* Pine shade, bark, low sun. The sun colour marks one thing at a time: you, or the next step. */
+:root {
+  --pine: #14271e;
+  --pine-deep: #0e1b15;
+  --plate: rgb(14 27 21 / .84);
+  --hair: #34503f;
+  --edge: #6f8c7c;
+  --light: #f7ecd6;
+  --bark: #d6c2a4;
+  --sun: #f59b3c;
+  --on-sun: #1d1206;
+  /* DIN is the lettering of road signs. macOS and Windows each ship a cut of it, with even-width figures. */
+  --sign: "DIN Alternate", Bahnschrift, "Avenir Next", "Segoe UI", sans-serif;
+  --text: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  /* The ride display is sized by the window, so it reads the same on a laptop and a television. */
+  --u: min(1vw, 1.778vh);
+  font-size: clamp(93.75%, min(.9vw, 1.6vh), 36px);
+}
+/* Three panels stand side by side, so a narrow window may not have larger ones. */
+@media (max-width: 1100px) and (min-height: 600px) { :root { --u: 1vw; } }
+
+#ui { pointer-events: none; }
+.ui, .ui * { box-sizing: border-box; }
+.ui [hidden] { display: none !important; }
+.ui {
+  position: absolute; inset: 0; color: var(--light);
+  font: 500 1rem/1.4 var(--text); font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+}
+.ui :is(h1, h2, p, dl, dd, ol, fieldset) { margin: 0; padding: 0; border: 0; min-width: 0; }
+.ui :is(button, input) { font: inherit; color: inherit; }
+.ui small { font-size: .867rem; color: var(--bark); }
+.ui b { font-family: var(--sign); font-weight: 700; }
+.ui .unseen { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+
+/* Buttons */
+.ui button { cursor: pointer; border-radius: 3px; border: 0; background: none; padding: .6rem 1.1rem; transition: background-color .12s; }
+.ui button:disabled { cursor: default; }
+.ui .primary { background: var(--sun); color: var(--on-sun); font-weight: 700; }
+.ui .primary:hover { background: #ffb05c; }
+.ui .primary:disabled { background: var(--hair); color: var(--bark); }
+.ui .secondary { box-shadow: inset 0 0 0 1px var(--edge); font-weight: 600; }
+.ui .secondary:hover { background: var(--hair); }
+.ui .secondary:disabled { box-shadow: inset 0 0 0 1px var(--hair); color: var(--edge); background: none; }
+.ui .quiet { padding: .4rem 0; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: .25em; }
+.ui .quiet:hover { text-decoration-color: var(--sun); }
+.ui .wide { width: 100%; padding: .85rem 1.2rem; font-size: 1.1rem; }
+.ui :is(button, input, a):focus-visible, .ui .unseen:focus-visible + span, .ui .drop:has(:focus-visible) {
+  outline: 3px solid var(--light); outline-offset: 2px;
+}
+
+/* After a ride: one sheet beside the picture. The start screen is in home.css. */
+.sheet {
+  pointer-events: auto; position: absolute; inset: 0 auto 0 0; width: min(100%, 64rem);
+  display: grid; grid-template-columns: 1fr 1fr; align-items: start; overflow: auto;
+  background: var(--pine); overscroll-behavior: contain;
+}
+.sheet > section { padding: 2rem 2.2rem; display: flex; flex-direction: column; gap: 1.35rem; min-height: 100%; }
+.sheet > .lead { position: sticky; top: 0; height: 100dvh; overflow-y: auto; background: var(--pine-deep); }
+.sheet h1 { font: 700 4.1rem/.98 var(--sign); letter-spacing: -.015em; text-wrap: balance; }
+.sheet h1 + p { margin-top: .8rem; color: var(--bark); }
+.sheet :is(h2, legend), .slider label { font: 600 1rem/1.4 var(--text); padding: 0; }
+.sheet .note { font-size: .933rem; color: var(--bark); }
+.sheet .problem { border-left: 3px solid var(--sun); padding-left: .7rem; font-size: .933rem; }
+.sheet .problem:empty { display: none; }
+.group { display: flex; flex-direction: column; gap: .55rem; }
+
+/* The loop unrolled: height along the lap, with the streets where they really are */
+.profile { position: relative; }
+.profile svg, .map svg, .chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.profile .crest { display: none; }
+.profile .ground { fill: #3f5f4e; }
+.profile .ground.here { fill: #7d9a89; }
+.profile .ticks { stroke: var(--pine-deep); stroke-width: 2px; vector-effect: non-scaling-stroke; fill: none; }
+.streets { position: relative; height: 2.6rem; margin-top: .35rem; font-size: .867rem; color: var(--bark); white-space: nowrap; }
+.streets span { position: absolute; top: 0; line-height: 1.3rem; }
+.streets .low { top: 1.3rem; }
+
+.choose { display: flex; flex-direction: column; align-items: flex-start; gap: .55rem; }
+.device { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.device > button { flex: none; }
+.device p { min-width: 0; display: flex; flex-direction: column; }
+.device strong { font-weight: 600; font-size: 1.067rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.device span { font-size: .933rem; color: var(--bark); }
+/* Options */
+.drop { display: flex; flex-direction: column; gap: .2rem; padding: .9rem 1rem; border: 1px dashed var(--edge); border-radius: 3px; cursor: pointer; }
+.drop u { text-decoration-color: var(--edge); text-underline-offset: .25em; }
+.drop:hover u { text-decoration-color: var(--sun); }
+.drop.over { border: 1px solid var(--sun); background: var(--pine-deep); }
+.workout { display: flex; flex-direction: column; gap: .7rem; }
+.workout .chart { height: 5rem; }
+.chart { position: relative; }
+.chart .bars { fill: #8fa99b; }
+.chart .now { fill: var(--light); }
+.chart .free { fill: none; stroke: #8fa99b; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.chart .ftp { stroke: var(--bark); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; opacity: .7; }
+.ftp-label { position: absolute; right: 0; transform: translateY(-105%); background: var(--pine); padding-left: .4rem; line-height: 1.2; }
+
+.radios { display: flex; border: 1px solid var(--edge); border-radius: 3px; }
+.radios label { position: relative; flex: 1 1 0; min-width: 0; cursor: pointer; }
+.radios label + label { border-left: 1px solid var(--hair); }
+.radios label > span { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: .5rem .3rem; text-align: center; line-height: 1.25; }
+.radios label:hover > span { background: var(--pine-deep); }
+.radios :checked + span { background: var(--light) !important; color: var(--on-sun); font-weight: 600; }
+.radios :checked + span small { color: #4c3d2a; }
+.radios b { font-size: 1.35rem; }
+.sheet legend { margin-bottom: .55rem; }
+
+.fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+.field { display: flex; flex-direction: column; gap: .35rem; font-weight: 600; }
+.field .box { display: flex; align-items: baseline; border: 1px solid var(--edge); border-radius: 3px; padding: 0 .7rem; background: var(--pine-deep); font-weight: 500; }
+.field .box:focus-within { outline: 3px solid var(--light); outline-offset: 2px; }
+.field input { flex: 1; width: 100%; min-width: 0; border: 0; padding: .55rem 0; background: none; outline: none !important; appearance: textfield; }
+.field input::-webkit-inner-spin-button { display: none; }
+
+.slider label { display: flex; justify-content: space-between; }
+.slider output { font-family: var(--sign); font-weight: 700; font-size: 1.2rem; line-height: 1.2; }
+.slider input { appearance: none; width: 100%; height: 1.5rem; margin: 0; background: linear-gradient(var(--edge), var(--edge)) 0 50% / var(--at) 3px no-repeat, linear-gradient(var(--hair), var(--hair)) 0 50% / 100% 3px no-repeat; cursor: pointer; }
+.slider input::-webkit-slider-thumb { appearance: none; width: .8rem; height: 1.5rem; background: var(--light); border: 0; border-radius: 2px; }
+.slider input::-moz-range-thumb { width: .8rem; height: 1.5rem; background: var(--light); border: 0; border-radius: 2px; }
+
+/* Summary */
+.totals { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+.totals div { display: flex; flex-direction: column-reverse; }
+.totals dd { font: 700 2.6rem/1.05 var(--sign); }
+.totals div:nth-child(-n+2) dd { font-size: 4.4rem; line-height: 1; }
+.totals dt { font-size: .933rem; color: var(--bark); }
+.done .lead > button { margin-top: auto; align-self: flex-start; }
+.laps { list-style: none; counter-reset: lap; display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0 1.5rem; }
+.laps li { counter-increment: lap; display: flex; align-items: baseline; gap: .7rem; padding: .35rem 0; border-bottom: 1px solid var(--hair); }
+.laps li::before { content: counter(lap); width: 1.2rem; color: var(--bark); }
+.laps b { font-size: 1.35rem; }
+.sheet a { color: var(--light); font-weight: 600; text-decoration-color: var(--sun); text-underline-offset: .25em; }
+.sheet a.wide { display: block; box-sizing: border-box; text-align: center; text-decoration: none; border-radius: .9rem; }
+
+/* Ride display. One low strip along the top, over the trees and the sky; the road stays free. */
+.hud {
+  position: absolute; inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); font-size: max(12.5px, calc(1.1 * var(--u))); line-height: 1.25; --rim: calc(1.1 * var(--u));
+  /* Training zones 1 to 6. Always with the zone's number beside them, never as the only sign. */
+  --z1: #8d9a94; --z2: #3f8fe0; --z3: #35b872; --z4: #f2c744; --z5: #ec7430; --z6: #d63a5e;
+}
+.plate { position: absolute; background: var(--plate); padding: calc(1.3 * var(--u)) calc(1.5 * var(--u)); display: grid; gap: calc(1.1 * var(--u)) calc(1.8 * var(--u)); }
+.plate b { display: block; line-height: .8; padding-block: .02em; white-space: nowrap; }
+.hud .plate { border-radius: calc(.9 * var(--u)); padding: calc(.9 * var(--u)) calc(1.1 * var(--u)); gap: calc(.7 * var(--u)); }
+.cell > span { display: block; margin-top: calc(.5 * var(--u)); color: var(--bark); white-space: nowrap; }
+.cell > span b { display: inline; font: inherit; }
+/* A number with what it is beside it, on one line. */
+.hud .cell { display: flex; align-items: baseline; gap: .3em; white-space: nowrap; }
+.hud .cell[hidden] { display: none; }
+.hud .cell > span { margin: 0; }
+.v-power { font-size: calc(4.6 * var(--u)); }
+.v-big { font-size: calc(3 * var(--u)); }
+.v-mid { font-size: calc(2.1 * var(--u)); }
+.v-small { font-size: calc(1.6 * var(--u)); }
+:is(.z1, .z2, .z3, .z4, .z5, .z6) { background: var(--z1); }
+.z2 { background: var(--z2); } .z3 { background: var(--z3); } .z4 { background: var(--z4); } .z5 { background: var(--z5); } .z6 { background: var(--z6); }
+
+/* How hard and how fast */
+.effort { top: var(--rim); left: var(--rim); width: max(calc(21 * var(--u)), 16.5em); }
+.effort .main { display: flex; justify-content: space-between; align-items: baseline; }
+.watts, .speed { display: flex; align-items: baseline; gap: .3em; }
+.watts > span { font: 700 calc(1.9 * var(--u))/1 var(--sign); color: var(--bark); }
+.speed > span { color: var(--bark); }
+.zones { position: relative; height: calc(.7 * var(--u)); }
+.zone-bar { display: flex; gap: 2px; height: 100%; }
+.zone-bar i { flex: 1 1 0; opacity: .5; }
+.zone-bar i.on { opacity: 1; }
+.zone-bar i:first-child { border-radius: 2px 0 0 2px; }
+.zone-bar i:last-child { border-radius: 0 2px 2px 0; }
+.marker.watt i { left: -2px; width: 4px; top: -3px; bottom: -3px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1.5px var(--pine-deep); }
+/* The watts to hold: a frame round that part of the bar */
+.hold { position: absolute; top: -4px; bottom: -4px; border: 1.5px solid var(--light); border-radius: 3px; }
+.side { display: flex; justify-content: space-between; align-items: baseline; gap: .6em; }
+.zone-name { font-size: 1.1em; line-height: 1 !important; }
+.wind { font-weight: 600; }
+.strip { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: calc(.7 * var(--u)) 1em; padding-top: calc(.8 * var(--u)); border-top: 1px solid var(--edge); }
+.chart-slot, .next { flex: 1 0 100%; }
+.strip .chart { height: calc(2.2 * var(--u)); }
+.next { font-weight: 600; }
+.strip.done .cell { display: none; }
+
+/* Where on the loop */
+.place { top: var(--rim); right: var(--rim); grid-template-columns: auto auto; align-items: center; }
+.hud .place { gap: calc(1.2 * var(--u)); }
+.map { position: relative; height: calc(6.4 * var(--u)); margin-inline: auto; }
+.map path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.map .way { stroke: #7d9a89; stroke-width: max(2.5px, calc(.28 * var(--u))); }
+.map .way.here { stroke: var(--light); }
+.map .line { stroke: var(--light); stroke-width: calc(.2 * var(--u)); }
+.laps-now { display: grid; gap: calc(.6 * var(--u)); }
+.gap .ring { align-self: center; flex: none; }
+/* This lap against the fastest ones. However long the name, the plate stays as wide as it is. */
+.hud .rival { grid-column: 1 / -1; display: flex; align-items: baseline; gap: .45em; width: 0; min-width: 100%; white-space: nowrap; color: var(--bark); }
+.hud .rival[hidden] { display: none; }
+.rival b { color: var(--light); }
+.rival b:empty { display: none; }
+.rival span { overflow: hidden; text-overflow: ellipsis; }
+.rival.fresh b { color: var(--sun); }
+.last:not(.fresh) { display: none !important; }
+.last.fresh b { color: var(--sun); }
+.far { display: flex; gap: .9em; }
+/* The points show themselves only when they change. */
+.rep { position: relative; }
+.rep:not(:has(.pop)) { display: none !important; }
+.pop { position: absolute; right: 0; bottom: 100%; font: 700 calc(1.8 * var(--u))/1.2 var(--sign); color: var(--sun); animation: rise 2.6s ease-out forwards; }
+.pop.down { color: #ff8d73; }
+@keyframes rise { 0% { opacity: 0; transform: translateY(.5em); } 12% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-.35em); } }
+
+/* The road ahead */
+.road { right: var(--rim); bottom: var(--rim); width: calc(16 * var(--u)); }
+.hud .road { gap: calc(.4 * var(--u)); padding-block: calc(.7 * var(--u)); }
+.road .profile { height: calc(2.1 * var(--u)); }
+.street { font-weight: 600; line-height: 1.2; min-height: 1.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.marker { position: absolute; inset: 0; will-change: transform; pointer-events: none; }
+.marker i { position: absolute; }
+:is(.marker.rider, .marker.ghost, .marker.mate) i { width: max(9px, calc(.9 * var(--u))); height: max(9px, calc(.9 * var(--u))); border-radius: 50%; left: calc(-.5 * max(9px, .9 * var(--u))); top: calc(-.5 * max(9px, .9 * var(--u))); }
+.marker.rider i { background: var(--sun); box-shadow: 0 0 0 max(1.5px, calc(.16 * var(--u))) var(--pine-deep); }
+.marker.ghost i, .ring { border: max(2px, calc(.18 * var(--u))) solid var(--light); }
+.marker.ghost i { background: var(--pine-deep); }
+.marker.mate i { background: var(--light); box-shadow: 0 0 0 max(1.5px, calc(.16 * var(--u))) var(--pine-deep); }
+.ring { width: .75em; height: .75em; border-radius: 50%; }
+.marker.line i { top: 0; bottom: 0; left: -1px; width: 2px; background: var(--sun); }
+/* The cursor has to show against the pale bar of the current interval. */
+:is(.strip, .blocks) .marker.line i { top: -3px; left: -1px; width: 3px; background: #fff; box-shadow: 0 0 0 1px var(--pine-deep); }
+
+/* In the middle: the training with others, or whoever could be joined */
+.middle { position: absolute; top: var(--rim); left: 50%; transform: translateX(-50%); width: max(calc(24 * var(--u)), 20em); display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(.6 * var(--u)); justify-items: center; }
+.company { position: static; width: 100%; }
+.company .head { display: flex; justify-content: space-between; align-items: center; gap: 1em; }
+.who { font-weight: 600; min-width: 0; }
+.task { font: 700 calc(1.7 * var(--u))/1.1 var(--sign); min-width: 0; }
+.numbers { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: calc(1.4 * var(--u)); }
+/* Which way to go with the watts. It keeps its place, so that nothing beside it moves. */
+.hint-to { width: .7em; font: 700 calc(1.8 * var(--u))/1 var(--sign); color: var(--sun); }
+.need:has([data-way=more], [data-way=less]) b { color: var(--sun); }
+.blocks { position: relative; display: flex; align-items: flex-end; gap: 2px; height: calc(1.3 * var(--u)); }
+.blocks > i { flex: 1 1 0; min-width: 2px; border-radius: 1.5px 1.5px 0 0; }
+.foot-line { display: grid; grid-template-columns: auto minmax(2.5em, 1fr) auto; align-items: center; gap: .8em; }
+.state { font-weight: 600; white-space: nowrap; }
+:is([data-place=front], [data-place=behind], [data-place=ahead]) .state { color: var(--sun); }
+.bunched { position: relative; height: 1em; background: linear-gradient(var(--edge), var(--edge)) 50% 50% / 100% 2px no-repeat; }
+/* The teams at the bus stop: one row each, with its plan as a small picture. */
+.hud .stop { grid-template-columns: minmax(0, 1fr); gap: calc(.35 * var(--u)); padding: calc(.7 * var(--u)); }
+.stop .head button { flex: none; }
+.stop .head { padding-left: .3em; }
+.stop .head > div { flex: 1 1 auto; min-width: 0; }
+.stop .state { color: var(--bark); font-weight: 500; white-space: normal; }
+.hud .company button.row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .1em .7em; width: 100%; padding: .25em .5em; text-align: left; background: var(--hair); white-space: normal; }
+.hud .company button.row:hover { background: color-mix(in srgb, var(--light) 22%, transparent); }
+.hud .company button.row.asked { background: color-mix(in srgb, var(--sun) 26%, transparent); box-shadow: inset 0 0 0 2px var(--sun); }
+.row .team-of { display: grid; gap: .1em; min-width: 0; }
+.row .team { font-size: 1em; line-height: 1.15; white-space: normal; padding: 0; }
+.row .what { color: var(--bark); font-weight: 500; margin: 0 !important; }
+.row .blocks { display: none; }
+.row .watts-of { font-weight: 700; text-align: right; line-height: 1.25; }
+.row .watts-of small { display: block; font-size: 1em; font-weight: 500; color: var(--bark); }
+.row.asked .what { color: var(--sun); font-weight: 600; }
+.offer { grid-template-columns: 1fr auto; align-items: center; }
+.offer .task { font-size: calc(1.5 * var(--u)); }
+.offer :is(.what, .state) { color: var(--bark); font-weight: 500; white-space: normal; }
+
+/* Keys: a cap with its letter and what it does. They can be pressed on the screen as well. */
+.hud button { pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.hud :is(.keys, .company) button { display: flex; align-items: center; gap: .5em; padding: .3em .55em; font-weight: 600; white-space: nowrap; border-radius: calc(.6 * var(--u)); user-select: none; -webkit-user-select: none; }
+.hud :is(.keys, .company) button:hover { background: var(--hair); }
+kbd { display: grid; place-items: center; min-width: 1.75em; height: 1.75em; padding: 0 .45em; border-radius: .35em; background: var(--light); color: var(--on-sun); font: 700 1em/1 var(--sign); box-shadow: 0 .14em 0 #a3947a; }
+.keys { position: absolute; left: var(--rim); bottom: var(--rim); max-width: calc(100% - 20 * var(--u)); display: flex; flex-wrap: wrap; gap: 0 .2em; padding: .3em .4em; background: var(--plate); border-radius: .7em; font-size: max(11px, calc(.92 * var(--u))); }
+.hud .keys button { gap: .35em; padding: .25em .3em; font-weight: 500; color: var(--bark); }
+.hud .keys button:hover { color: var(--light); }
+.company kbd { min-width: 1.5em; height: 1.5em; padding: 0 .35em; box-shadow: none; }
+.hud .company button.leave { padding: 0; }
+/* With a keyboard the key alone will do. */
+.leave span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.keys kbd { min-width: 1.6em; height: 1.6em; padding: 0 .35em; background: none; color: var(--light); box-shadow: inset 0 0 0 1px var(--edge); }
+.keys .power button:first-child { padding-right: 0; }
+.keys .power button:first-child span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.keys.folded > :not(.fold) { display: none; }
+.power { display: flex; gap: .15em; }
+.hud .company button.join { background: var(--sun); color: var(--on-sun); font-weight: 700; padding: .4em .7em; }
+.hud .company button.join:hover { background: #ffb05c; }
+.hud .company button.join.asked { background: none; color: var(--light); box-shadow: inset 0 0 0 1px var(--edge); }
+
+.notice { background: var(--light); color: var(--on-sun); font-weight: 600; font-size: max(13px, calc(1.2 * var(--u))); padding: calc(.6 * var(--u)) calc(1.1 * var(--u)) !important; text-align: center; border-radius: calc(1.1 * var(--u)); }
+.notice button { text-decoration: underline; text-underline-offset: .25em; }
+.notice button:focus-visible { outline-color: var(--on-sun); }
+
+/* Pause and questions: one board across the road, like a barrier */
+.band {
+  pointer-events: auto; position: absolute; left: 0; right: 0; top: 42%; transform: translateY(-50%);
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 1.4rem 4rem;
+  padding: 1.6rem 2rem; background: var(--pine-deep); border-block: 3px solid var(--sun);
+}
+.band h2 { font: 700 3.1rem/1.05 var(--sign); }
+.band p { margin-top: .4rem; color: var(--bark); max-width: 30rem; font-size: 1.2rem; }
+.band .buttons { display: flex; flex-wrap: wrap; gap: .8rem; }
+.band button { font-size: 1.35rem; padding: .9rem 1.6rem; }
+
+.toasts { font-size: max(1rem, calc(1.4 * var(--u))); position: absolute; top: 0; right: 0; left: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.toast { pointer-events: auto; display: flex; align-items: baseline; gap: 1rem; max-width: min(36em, 100%); padding: .6em 1em; background: var(--light); color: var(--on-sun); font-weight: 600; animation: arrive .18s ease-out; }
+.toast.error { border-left: .5rem solid var(--sun); }
+.toast button { flex: none; padding: 0; text-decoration: underline; text-underline-offset: .25em; }
+.toast button:focus-visible { outline-color: var(--on-sun); }
+/* While riding: below what the others do, not over it. */
+.hud:not([hidden]) ~ .toasts { top: calc(var(--under, 0px) + env(safe-area-inset-top, 0px) + 1 * var(--u)); gap: calc(.5 * var(--u)); font-size: max(13px, calc(1.2 * var(--u))); }
+.hud:not([hidden]) ~ .toasts .toast { border-radius: calc(.9 * var(--u)); }
+@keyframes arrive { from { transform: translateY(-100%); } }
+
+/* Choosing a place: drawings that can be pressed */
+.scrub { cursor: pointer; pointer-events: auto; touch-action: none; }
+.sheet .scrub .marker.rider i { width: .95rem; height: .95rem; left: -.475rem; top: -.475rem; box-shadow: 0 0 0 2px var(--pine-deep); }
+.scrub:focus-visible { outline: 3px solid var(--light); outline-offset: 4px; }
+
+/* Looking around the loop: map top right, one reel along the bottom */
+.look { position: absolute; inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); font-size: 1rem; }
+.look .plate { pointer-events: auto; }
+.chart-map { top: 0; right: 0; padding: 1.1rem; gap: .7rem; }
+.chart-map .map { height: min(38vh, 25rem); }
+.chart-map .map .way { stroke-width: 5px; }
+.chart-map .map .line { stroke-width: 2px; }
+.look .marker.rider i { width: 1.1rem; height: 1.1rem; left: -.55rem; top: -.55rem; box-shadow: 0 0 0 2px var(--pine-deep); }
+.chart-map .note { font-size: .867rem; color: var(--bark); max-width: 15rem; justify-self: center; text-align: center; }
+.reel { left: 0; right: 0; bottom: 0; grid-template-columns: minmax(15rem, 1fr) auto minmax(15rem, 1fr); align-items: center; gap: 1rem 2rem; padding: 1.1rem 1.6rem .9rem; }
+.where { display: flex; align-items: center; gap: 1.4rem; }
+.where .cell { display: flex; align-items: baseline; gap: .4rem; }
+.where .cell > span { margin: 0; }
+.where .v-big { font-size: 2.9rem; min-width: 2.05em; text-align: right; }
+.spot { display: flex; flex-direction: column; min-width: 0; }
+.spot strong { font: 700 1.25rem/1.25 var(--sign); }
+.spot span { color: var(--bark); font-size: .933rem; white-space: nowrap; }
+.transport { display: flex; align-items: stretch; gap: .8rem; }
+.play { min-width: 5.5rem; }
+.paces legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.paces .radios { height: 100%; }
+.paces .radios label > span { padding: .6rem .9rem; white-space: nowrap; }
+.choice { display: flex; justify-content: flex-end; gap: .8rem; }
+.track { grid-column: 1 / -1; }
+.track .profile { height: 4.2rem; }
+@media (max-width: 1000px) {
+  .reel { grid-template-columns: 1fr auto; }
+  .transport { grid-column: 1 / -1; grid-row: 2; }
+  .paces { flex: 1; }
+}
+
+/* Phones and tall windows */
+@media (max-width: 760px) {
+  :root { --u: clamp(8.6px, 2.35vw, 14px); }
+  .sheet { display: block; }
+  .sheet > section { padding: 1.5rem 1.25rem; min-height: 0; }
+  .sheet > .lead { position: static; height: auto; min-height: 0; }
+  .sheet h1 { font-size: 3.2rem; }
+  .fields { gap: .5rem; }
+  /* On top of each other: how hard, the training, then the road. */
+  .hud { display: grid; grid-template-rows: auto auto 1fr auto auto; gap: .5rem; padding: .5rem; --rim: 0px; }
+  .hud > *, .hud .plate { position: static; transform: none; width: auto; max-width: none; }
+  .hud .effort { grid-row: 1; }
+  .effort .v-power { font-size: calc(5.6 * var(--u)); }
+  .effort .v-big { font-size: calc(3.6 * var(--u)); }
+  .hud .middle { grid-row: 2; width: 100%; justify-items: stretch; }
+  .hud .place { grid-row: 4; grid-template-columns: 1fr; }
+  .place .map { display: none; }
+  .laps-now { grid-auto-flow: column; justify-content: space-between; align-items: baseline; }
+  .road { display: none; }
+  .hud .how { grid-row: 3; align-self: end; margin-bottom: .5rem; }
+  .hud > .how { position: static; }
+  .hud .toasts { top: 40%; }
+  .look .plate { position: absolute; }
+  .chart-map { padding: .7rem; }
+  .chart-map .map { height: 24vh; }
+  .chart-map .note { display: none; }
+  .reel { padding: .9rem 1rem; gap: .8rem; grid-template-columns: 1fr; }
+  .choice { justify-content: stretch; }
+  .choice button { flex: 1; }
+  .paces .radios label > span { white-space: normal; padding: .4rem; }
+  .hud:not([hidden]) ~ .toasts { top: 45% !important; padding-inline: .5rem; }
+}
+
+/* A phone has no keys: for the first seconds of a ride it says what a finger does, and only Pause can be pressed. */
+.how { position: absolute; left: 0; right: 0; bottom: calc(var(--rim) + .5rem); font-size: 1rem; font-weight: 600; text-align: center; text-wrap: balance; text-shadow: 0 0 .5em rgb(0 0 0 / .8), 0 1px 2px rgb(0 0 0 / .7); }
+.hud .hold { position: relative; align-self: center; justify-self: end; width: 1.5rem; height: 1.25rem; padding: 0; background: linear-gradient(90deg, currentColor 34%, transparent 34% 66%, currentColor 66%) center / .8rem 1rem no-repeat; }
+.hud .hold::after { content: ''; position: absolute; inset: -.8rem; } /* room for a thumb */
+
+/* Fingers instead of keys: no caps, and room to hit them */
+@media (pointer: coarse) {
+  .hud kbd { display: none; }
+  .hud .company button { min-height: 44px; padding: .5em .8em; }
+  .hud .company button.row { grid-template-columns: minmax(0, 1fr) auto; }
+  .hud .middle > .stop.slim { justify-self: center; width: auto; padding: .3rem .3rem .3rem .9rem; border-radius: 1rem; }
+  .stop.slim .state { display: none; }
+  .stop.slim .head { padding: 0; gap: .9rem; }
+  .hud .company button.leave { padding: .3em .8em; background: rgb(255 255 255 / .1); }
+  .leave span { position: static; width: auto; height: auto; clip-path: none; }
+}
+/* A phone lying on its side */
+@media (max-height: 480px) and (min-width: 561px) {
+  :root { --u: min(.95vw, 1.95vh); }
+  .place .map, .road { display: none; }
+}
+
+/* A small one: how hard on the left, the teams on the right, and the road between them and the clock */
+@media (max-height: 480px) and (min-width: 561px) and (max-width: 760px) {
+  .hud { grid-template-columns: 1fr 1fr; }
+  .hud > .middle { grid-row: 1 / 4; grid-column: 2; }
+  .hud > .place { grid-column: 1 / 3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui *, .ui *::before { transition: none !important; animation: none !important; }
+}

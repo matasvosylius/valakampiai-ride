@@ -1,0 +1,36 @@
+{
+  "name": "valakampiai-ride",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Indoor cycling game: the Valakampiai loop in Vilnius, in the browser",
+  "license": "MIT",
+  "author": "Matas Vosylius (https://github.com/matasvosylius)",
+  "homepage": "https://valakampiuziedas.lt",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/matasvosylius/valakampiai-ride.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20.17"
+  },
+  "scripts": {
+    "dev": "vite",
+    "strava": "node server/strava.mjs",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@garmin/fitsdk": "^21.223.0",
+    "@types/node": "^20.19.43",
+    "@types/three": "^0.180.0",
+    "@types/web-bluetooth": "^0.0.22",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}

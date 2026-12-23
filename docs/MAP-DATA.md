@@ -1,0 +1,98 @@
+# Map data
+
+## What is real in the game today
+
+| Part | Where it comes from |
+|---|---|
+| The loop and its hills | GPS laps ridden on the road by the author. The ghosts are the same laps |
+| Side streets, junctions, car parks, paths, bus stops, river | OpenStreetMap |
+| Land beside the road | Open terrain data, about 30 m between points, so small banks and ditches are missing |
+| Where trees stand and how tall they are | Estimated from an open tree-height map. Kinds of tree are guessed from Street View |
+| Road lines, kerbs, posts, speed humps, the bridge at 2.67 km | Placed by eye from Street View, roughly within a metre or two |
+| Six places looked at closely: the start (2.68 km), the Meškeriotojų g. junction (0.28 to 0.37 km), the Lakštingalų g. junction (2.08 km), the stop at Svajonių g. 22 (0.40 km), the thatched house at Vaidilutės g. 67 (4.43 km), and the beach car park (4.93 to 5.12 km) | Kerbs, paving, signs, lamps, shelters and single trees placed by eye from Street View (October 2026), roughly within a metre or two. They are listed in `tools/places.json` and `src/world/roadside.ts`. A place marked `"after"` there is laid over the finished forest, so adding one moves no tree elsewhere |
+| Marker posts, signs, bins, boulders and pylons elsewhere | Noted by eye from Street View, good to a few metres |
+| The map on the entry screen | The same data. Forest farther than about 2 km from the loop is partly invented |
+| Buildings | Outlines from OpenStreetMap. 26 have walls, roofs and colours matched by eye. The rest are invented in the local style |
+| Gardens, fences and parked cars | Invented. Fence types follow Street View where a fence could be seen |
+| Moving cars | Invented: how many there are, when they come and how fast they drive. They follow the lanes and lines of the road |
+| City bus 15 | Its way along the loop, its stops and its times are real: the weekend timetable on stops.lt, looked up in December 2026. The times count from the first stop on the loop, and between stops the bus can run up to about three minutes late when it has to wait behind you |
+| The look of the bus | A red Solaris Urbino 12. Since October 2026 line 15 is really driven by small electric Altas Novus Cityline buses. Its fleet number, plate, driver and passengers are invented |
+| Trolleybus 3 | Left out, because no usable times were found |
+| Extra buses | Invented. The real timetable leaves long gaps, so an extra bus 15 joins ahead of you when you have had none in front for about ten minutes. It stops at the same stops. There is never more than one bus near you |
+| Other cyclists | Invented: the people, their bikes, when they come and what they train |
+| The five teams | Real names. Their kits are drawn in code after photos, simplified and without sponsors' names; only Atletų kalvė's carries its maker's. The riders are nobody in particular, and that they meet you is made up |
+| The meeting place | The real bus stop by Lizdeikos g. 14 |
+| The rider and their bike | Drawn in code after a photo of the author: the white Trek Madone SLR 7 Gen 8, green and blue MAAP jersey, white helmet. A likeness, not a scan |
+| Riding in the wind shadow | Calculated. The savings are typical published values for riding close behind others, not measured on this loop |
+| Sounds | Invented in code: tyres, wind, freewheel, cars, the bus, leaves and birds. Leaves and birds are heard only on three stretches without houses: 0.68–1.06, 3.19–3.76 and 4.66–4.93 km. The birds are kinds that live in such a forest, their songs only imitated |
+| Time of day and weather | Invented, but they fit together: the sun stands where it does in Vilnius on a July evening a little after 19:00. The colour of the air is calculated for that sun, and the clouds are made up |
+
+**Street View** was only looked at. No pictures were saved, copied or traced into the game.
+
+## Rebuilding the scenery
+
+Run these from the game folder after changing anything in `tools/`, in this order:
+
+```
+PYTHONPATH=tools tools/.venv/bin/python tools/world.py
+PYTHONPATH=tools tools/.venv/bin/python tools/streets.py
+PYTHONPATH=tools tools/.venv/bin/python tools/overview.py
+```
+
+The clouds are drawn on their own, in about two minutes. Do it again if the sun is moved, because its light on them is part of the picture:
+
+```
+node tools/clouds.mjs
+```
+
+# Ordering the official map data
+
+Lithuania has an official laser scan and aerial photos of this area. The game doesn't use them yet.
+
+**Why bother:** today tree positions and many building heights are estimates. The scan holds at least 6.5 measured points per square metre, with heights accurate to about 10 cm. That gives real positions for the trees and measured roof heights. Small trees hidden under big ones can still be missed, and the points were sorted by computer, so a few are labelled wrongly.
+
+## What to order
+
+| Data | Order page | Useful to know |
+|---|---|---|
+| Laser scan, **Lidar_DR_LT**, latest 2019–2026 | [Order](https://www.geoportal.lt/leip-gpp-web/gpp/client-orderGeoproduct?geoProductId=b0c23304-1de1-4718-a8ce-75c31f02a203) · [Description](https://www.geoportal.lt/metadata-catalog/catalog/search/resource/details.page?uuid=%7B3C0D5E47-49CA-4132-88C1-EC3D1E4610B4%7D) | .laz files, one per map sheet |
+| Aerial photo, **ORT10LT 2025** | [Order](https://www.geoportal.lt/leip-gpp-web/gpp/client-orderGeoproduct?geoProductId=b559f9b0-9e27-442f-acde-0e3f49a0df2a) · [Description](https://www.geoportal.lt/metadata-catalog/catalog/search/resource/details.page?uuid=%7B7E08EDAD-FBD1-4E28-AEEA-691336E62B2D%7D) | 20 cm per pixel. Choose TIFF. The loop was photographed on 15 June 2025 |
+
+There is also an older, much denser city scan, **Lidar_DR 2017**: at least 30 points per square metre, 45 on average, in colour ([Order](https://www.geoportal.lt/leip-gpp-web/gpp/client-orderGeoproduct?geoProductId=965aa57f-097a-4d5b-823f-ac72527d74e0) · [Description](https://www.geoportal.lt/metadata-catalog/catalog/search/resource/details.page?uuid=%7B60B0B33C-61A1-47D2-981E-D57F26D75C28%7D)). If it reaches Valakampiai, it is worth ordering too. Trees will have changed since 2017.
+
+The area you need:
+
+| | From | To |
+|---|---|---|
+| Latitude | 54.727 N | 54.745 N |
+| Longitude | 25.292 E | 25.320 E |
+| LKS-94 east (used by the sheets) | 583 185 | 585 025 |
+| LKS-94 north | 6 066 392 | 6 068 429 |
+
+## Steps
+
+1. [Register on geoportal.lt](https://www.geoportal.lt/user-administration/views/public/user/registrationView.jsf). The order pages only open after you sign in.
+2. Open the laser scan order page above, choose the area and press **Užsakyti** (Order).
+3. If you are asked to sign a data-use agreement, follow the [e-signature guide](https://www.geoportal.lt/geoportal/web/en/getting-started1/-/asset_publisher/1ECUf8WBcPb3/content/signing-data-usage-agreement-by-e-signature).
+4. The finished order is listed under My Portal → My Orders. The scan comes as a map of sheets, each with its own download link. Take every sheet that touches the area above.
+5. Do the same for the aerial photo.
+6. Put the files in `data/raw/official/` in the game folder.
+
+There is also a [video on ordering](https://www.geoportal.lt/geoportal/web/en/getting-started1/-/asset_publisher/1ECUf8WBcPb3/content/how-to-order-data). For questions, write to pagalba@geoportal.lt.
+
+## Read this before using the data
+
+The [general conditions](https://www.geoportal.lt/geoportal/web/en/general-conditions-for-the-use-of-spatial-data) say that use is free, but:
+
+- You may not pass the data on (3.2.4).
+- You may not make "derivative works" from it unless the law or a separate agreement allows it (3.3). A game world built from the scan could count as one. **Ask pagalba@geoportal.lt first**, and say that the game is public and open source.
+- Anything made with the data must name it, in this form (3.1.4): `{title} © {data provider}, {year-month of download}`. The provider is the National Land Service (Nacionalinė žemės tarnyba).
+
+## Not confirmed
+
+- **Year of the scan here.** The official overview map shows Vilnius in the 2025 block, but it is too coarse to be certain about this loop. The sheet itself will tell.
+- **Whether the 2017 city scan reaches Valakampiai**, and whether it can still be ordered. One page on the site lists it as not provided.
+- **Sheet numbers** and what the order form looks like after sign-in.
+- **Whether these products need a signed agreement.** The guide says only that some orders do.
+- **Exact licence.** The scan's description says just "copyright" and "license", with no further text. None of these products is on the site's [open data page](https://www.geoportal.lt/geoportal/web/en/open-data).
+- **Height system.** The description doesn't name it, so heights must be compared with the current terrain before use.

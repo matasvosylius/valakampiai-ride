@@ -1,0 +1,304 @@
+/** The road bike, generated in code. */
+import * as THREE from 'three';
+import { B, BB, CRANK, F, FRONT, HEAD_LOW, HEAD_TOP, PI, REAR, STEER_AXIS, V, X, Y, clamp, lerp, smooth, type V3 } from './skeleton';
+import { Bucket, Loft, both, circle, cogRadius, cone, fieldNormals, from, place, plate, smin, spin, st, toothed, tube, type Bind, type Field, type Mesh, type Paint, type Tint } from './solid';
+
+/** The rider's own white aero bike, the classic one most others ride, and a time trial bike. */
+export type Bike = 'own' | 'road' | 'tt';
+/** Where the parts of a bike go. `decal` carries its lettering. */
+export interface Frame { hard: Bucket; spokes: Bucket; blur: Bucket; chain: Bucket; screen: Bucket; decal: Bucket }
+
+export function buildBike(kind: Bike, { hard, spokes, blur, chain, screen, decal }: Frame, footM: THREE.Matrix4) {
+  const own = kind === 'own', tt = kind === 'tt', pick = <T>(road: T, mine: T, trial: T) => (own ? mine : tt ? trial : road);
+  const put = (m: Mesh, paint: Paint, bone: Bind = B.frame, mirror = false, tint?: Tint) => hard.add(m, { bone, paint, mirror, tint });
+
+  // Frame: tubes pushed out onto one blended surface, so the joints flow like moulded carbon.
+  const down = new Loft(pick(
+    [st(F(0.318, 0.752), 0.026, 0.034), st(F(0.27, 0.69), 0.024, 0.03), st(F(0.1, 0.49), 0.025, 0.028), st(F(-0.05, 0.315), 0.031, 0.03), st(F(-0.088, 0.272), 0.034, 0.03)],
+    [st(F(0.32, 0.745), 0.023, 0.044), st(F(0.27, 0.686), 0.021, 0.039), st(F(0.1, 0.484), 0.0215, 0.036), st(F(-0.05, 0.312), 0.027, 0.035), st(F(-0.088, 0.272), 0.034, 0.032)],
+    [st(F(0.318, 0.74), 0.022, 0.05), st(F(0.27, 0.68), 0.0195, 0.048), st(F(0.1, 0.474), 0.0195, 0.047), st(F(-0.05, 0.306), 0.024, 0.042), st(F(-0.088, 0.272), 0.034, 0.034)]), 12, X, false, 2.5);
+  const top = new Loft(pick(
+    [st(F(0.305, 0.794), 0.021, 0.024), st(F(0.2, 0.787), 0.019, 0.018), st(F(-0.08, 0.752), 0.0165, 0.0145), st(F(-0.226, 0.728), 0.016, 0.017)],
+    // It runs on past the seat tube and becomes the stays.
+    [st(F(0.305, 0.79), 0.022, 0.026), st(F(0.2, 0.788), 0.02, 0.0175), st(F(-0.06, 0.768), 0.0165, 0.013), st(F(-0.17, 0.757), 0.0185, 0.0165), st(F(-0.232, 0.742), 0.02, 0.017)],
+    [st(F(0.31, 0.79), 0.02, 0.032), st(F(0.2, 0.789), 0.017, 0.027), st(F(-0.08, 0.776), 0.0155, 0.026), st(F(-0.226, 0.766), 0.015, 0.03)]), 10, X, false, 2.4);
+  const seat = new Loft(pick(
+    [st(F(-0.091, 0.272), 0.03, 0.026), st(F(-0.118, 0.36), 0.019, 0.024, 0.019, 0.021), st(F(-0.18, 0.57), 0.015, 0.025, 0.015, 0.021), st(F(-0.233, 0.752), 0.0155, 0.026, 0.0155, 0.022)],
+    [st(F(-0.091, 0.272), 0.03, 0.028), st(F(-0.12, 0.37), 0.018, 0.028, 0.018, 0.024), st(F(-0.176, 0.56), 0.0145, 0.03, 0.0145, 0.022), st(F(-0.205, 0.66), 0.0135, 0.024, 0.0135, 0.017), st(F(-0.226, 0.752), 0.0145, 0.026, 0.0145, 0.022)],
+    // Cut out round the back wheel.
+    [st(F(-0.091, 0.272), 0.03, 0.03), st(F(-0.096, 0.36), 0.0165, 0.036, 0.0165, 0.026), st(F(-0.122, 0.48), 0.0145, 0.042, 0.0145, 0.026), st(F(-0.175, 0.61), 0.014, 0.044, 0.014, 0.034), st(F(-0.222, 0.76), 0.014, 0.038, 0.014, 0.036)]), 12);
+  const headTube = new Loft([st(HEAD_TOP, 0.022, 0.025, 0.022, pick(0.029, 0.04, 0.046)), st(HEAD_TOP.clone().lerp(HEAD_LOW, 0.5), 0.0215, 0.026, 0.0215, pick(0.035, 0.05, 0.056)), st(HEAD_LOW, 0.0255, 0.026, 0.0255, pick(0.03, 0.036, 0.04))], 6);
+  const stay = new Loft(pick(
+    [st(F(-0.196, 0.632, 0.004), 0.011, 0.012), st(F(-0.25, 0.578, 0.03), 0.0085, 0.0085), st(F(-0.38, 0.45, 0.052), 0.0068, 0.0085), st(F(-0.485, 0.352, 0.068), 0.0065, 0.011)],
+    [st(F(-0.205, 0.748, 0.012), 0.0095, 0.013), st(F(-0.252, 0.716, 0.021), 0.0075, 0.0125), st(F(-0.31, 0.634, 0.034), 0.0065, 0.011), st(F(-0.4, 0.492, 0.052), 0.0062, 0.0105), st(F(-0.487, 0.352, 0.068), 0.0065, 0.012)],
+    [st(F(-0.165, 0.572, 0.004), 0.011, 0.014), st(F(-0.225, 0.54, 0.033), 0.0065, 0.013), st(F(-0.38, 0.428, 0.052), 0.0058, 0.0135), st(F(-0.487, 0.352, 0.068), 0.0065, 0.013)]), 12);
+  const chainstay = new Loft([st(F(-0.085, 0.268, 0.022), 0.016, 0.022), st(F(-0.16, 0.277, 0.036), 0.0085, 0.019), st(F(-0.33, 0.308, 0.052), 0.0085, 0.0125), st(F(-0.495, 0.338, 0.068), 0.0065, 0.013)], 10);
+  const shell = cone(F(-0.091, 0.27, 0), F(-0.091, 0.27, 0.028), 0.0265, 0.0265);
+  const carbon: Field = (x0, y, z) => {
+    const x = Math.abs(x0);
+    let d = smin(headTube.sd(x, y, z), smin(down.sd(x, y, z), top.sd(x, y, z), 0.02), 0.03);
+    d = smin(d, smin(seat.sd(x, y, z), shell(x, y, z), 0.025), 0.022);
+    return smin(d, smin(stay.sd(x, y, z), chainstay.sd(x, y, z), 0.012), 0.016);
+  };
+  const frameTube = (l: Loft, segs: number, rings: number, mirror = false) => put(fieldNormals(tube(l, { segs, rings, onto: carbon, reach: 0.022, capB: 0.008 }), carbon), 'frame', B.frame, mirror);
+  frameTube(down, 14, 11); frameTube(top, 12, 8); frameTube(seat, 12, 10); frameTube(stay, 8, 9, true); frameTube(chainstay, 8, 9, true);
+  put(fieldNormals(tube(headTube, { segs: 18, rings: 7, capA: 0.004, capB: 0.003, onto: carbon, reach: 0.012 }), carbon), 'frame');
+  put(spin([[-0.0435, 0], [-0.0435, 0.021], [-0.041, 0.0225], [0.041, 0.0225], [0.0435, 0.021], [0.0435, 0]], 18, BB), 'satin');
+
+  // Fork, on the steering bone.
+  const blade = new Loft([st(F(0.349, 0.676, 0.006), 0.022, 0.024), st(F(0.364, 0.652, 0.03), 0.0125, pick(0.022, 0.028, 0.034)), st(F(0.398, 0.545, 0.042), 0.0088, pick(0.0205, 0.0265, 0.034)), st(F(0.45, 0.42, 0.051), 0.0072, pick(0.0165, 0.02, 0.025)), st(F(0.492, 0.346, 0.0555), 0.0066, 0.0125)], 12, X, false, 2.2);
+  const steerer = cone(HEAD_LOW.clone().add(V(0, 0.002, 0)), F(0.352, 0.668), 0.0255, 0.021);
+  const crown: Field = both((x, y, z) => smin(blade.sd(x, y, z), steerer(x, y, z), 0.02), 0.004);
+  put(fieldNormals(tube(blade, { segs: 12, rings: 11, onto: crown, reach: 0.02, capB: 0.012 }), crown), 'frame', B.steer, true);
+  const bridge = new Loft([st(F(0.366, 0.648, -0.031), 0.02, 0.013), st(F(0.356, 0.667, -0.017), 0.022, 0.018), st(F(0.352, 0.672), 0.024, 0.02), st(F(0.356, 0.667, 0.017), 0.022, 0.018), st(F(0.366, 0.648, 0.031), 0.02, 0.013)], 8, V(0, 0, -1), true);
+  put(fieldNormals(tube(bridge, { segs: 12, rings: 6, onto: crown, reach: 0.012 }), crown), 'frame', B.steer);
+
+  // Seatpost, saddle, rear light.
+  const post = pick(0.0195, 0.024, 0.032);
+  put(tube(new Loft([st(F(-0.228, 0.735), 0.0115, post), st(F(own ? -0.264 : -0.272, own ? 0.86 : 0.885), 0.0115, post), ...(own ? [] : [st(F(-0.283, 0.925), 0.013, 0.02)])], 6, X, false, 2.3), { segs: 14, rings: 3, capB: 0.006 }), 'mast');
+  if (own) {
+    put(tube(new Loft([st(F(-0.262, 0.85), 0.0128, 0.0252), st(F(-0.272, 0.886), 0.0128, 0.024), st(F(-0.283, 0.925), 0.013, 0.02)], 6, X, false, 2.3), { segs: 14, rings: 3, capB: 0.006 }), 'satin');
+    // A small bag under the saddle.
+    put(tube(new Loft([st(F(-0.316, 0.9), 0.018, 0.024), st(F(-0.345, 0.897), 0.029, 0.035), st(F(-0.405, 0.904), 0.032, 0.036), st(F(-0.432, 0.914), 0.026, 0.025)], 8, X, false, 2.6), { segs: 16, rings: 7, capA: 0.008, capB: 0.012 }), 'saddle');
+  } else if (!tt) put(tube(new Loft([st(F(-0.25, 0.8205), 0.0185, 0.0235), st(F(-0.2465, 0.8205 - 0.012), 0.0185, 0.0235)], 1), { segs: 4, rings: 1 }), 'satin');
+  put(spin([[-0.027, 0], [-0.027, 0.009], [-0.024, 0.0115], [0.024, 0.0115], [0.027, 0.009], [0.027, 0]], 14, F(-0.284, 0.933)), 'dark');
+  const rail = new Loft([st(F(-0.394, 0.962, 0.034), 0.0037, 0.0037), st(F(-0.37, 0.944, 0.026), 0.0037, 0.0037), st(F(-0.33, 0.9365, 0.022), 0.0037, 0.0037), st(F(-0.25, 0.9365, 0.022), 0.0037, 0.0037), st(F(-0.2, 0.953, 0.012), 0.0037, 0.0037)], 10);
+  put(tube(rail, { segs: 6, rings: 9 }), 'dark', B.frame, true);
+  const seatShape = new Loft([
+    st(F(-0.424, 0.967), 0.044, 0.010, 0.044, 0.014), st(F(-0.405, 0.969), 0.065, 0.013, 0.065, 0.02), st(F(-0.365, 0.968), 0.0725, 0.012, 0.0725, 0.022), st(F(-0.32, 0.966), 0.06, 0.012, 0.06, 0.022),
+    st(F(-0.27, 0.965), 0.036, 0.013, 0.036, 0.022), st(F(-0.215, 0.965), 0.0225, 0.012, 0.0225, 0.021), st(F(-0.18, 0.963), 0.018, 0.0105, 0.018, 0.017)], 18, X, false, 2.6);
+  const saddle: Field = (x, y, z) => {
+    const f = -z, groove = Math.exp(-Math.pow(x / 0.009, 2)) * smooth(-0.41, -0.385, f) * smooth(-0.2, -0.235, f) * 0.008;
+    // Rises a little at the tail; sides droop.
+    return seatShape.sd(x, y - 0.007 * smooth(-0.34, -0.42, f) + x * x * 1.5 * smooth(-0.24, -0.33, f), z) + (y > 0.965 ? groove : 0);
+  };
+  put(fieldNormals(tube(seatShape, { segs: 22, rings: 12, capA: 0.007, capB: 0.009, onto: saddle }), saddle, 0.002), 'saddle');
+  const lamp = pick(F(-0.276, 0.845), F(-0.278, 0.832), F(-0.291, 0.845));
+  put(from(new THREE.CapsuleGeometry(0.0135, 0.026, 5, 12), place(lamp, new THREE.Quaternion().setFromAxisAngle(X, 0.285))), 'light');
+  if (!own && !tt) put(tube(new Loft([st(F(-0.255, 0.862), 0.0145, 0.011), st(F(-0.249, 0.838), 0.0145, 0.011)], 1), { segs: 10, rings: 1, capA: 0.004, capB: 0.004 }), 'satin');
+
+  if (tt) aeroBars(put); else {
+    // Stem and bars in one piece, bar tape, hoods and levers.
+    const clampAt = F(0.399, 0.882);
+    put(tube(new Loft([st(HEAD_TOP.clone().addScaledVector(STEER_AXIS, -0.004), 0.0215, 0.0235), st(HEAD_TOP.clone().addScaledVector(STEER_AXIS, 0.018), 0.0195, 0.0215)], 1), { segs: 16, rings: 1 }), 'satin', B.steer);
+    const stem = new Loft([st(F(0.266, 0.856), 0.017, 0.013, 0.017, 0.015), st(F(0.289, 0.8605), 0.0205, 0.0145, 0.0205, 0.0205), st(F(0.335, 0.87), 0.0165, 0.0125, 0.0165, 0.016), st(F(0.385, 0.8815), 0.021, 0.0115, 0.021, 0.0125), st(F(0.407, 0.883), 0.024, 0.009, 0.024, 0.009)], 10, X, false, 2.5);
+    const flat = new Loft([
+      st(clampAt.clone(), 0.0165, 0.0115), st(F(0.4, 0.882, 0.05), 0.0205, 0.0095), st(F(0.402, 0.8815, 0.11), 0.021, 0.0085), st(F(0.407, 0.881, 0.16), 0.0175, 0.0105), st(F(0.424, 0.8805, 0.1935), 0.0135, 0.0135),
+      st(F(0.452, 0.879, 0.2085), 0.0125, 0.0125), st(F(0.476, 0.867, 0.2115), 0.0125, 0.0125), st(F(0.4885, 0.838, 0.213), 0.0125, 0.0125), st(F(0.482, 0.803, 0.2145), 0.0125, 0.0125), st(F(0.459, 0.774, 0.2155), 0.0125, 0.0125),
+      st(F(0.42, 0.7605, 0.217), 0.0125, 0.0125), st(F(0.362, 0.763, 0.2195), 0.0125, 0.0125)], 46, V(0, 0, -1), true);
+    const cockpit: Field = both((x, y, z) => smin(stem.sd(x, y, z), flat.sd(x, y, z), 0.022), 0.003);
+    put(fieldNormals(tube(stem, { segs: 16, rings: 9, capA: 0.006, capB: 0.004, onto: cockpit }), cockpit), 'carbon', B.steer);
+    const tapeFrom = flat.at[3]!;
+    put(fieldNormals(tube(flat, { segs: 14, from: 0, to: tapeFrom + 0.02, rings: 8, onto: cockpit }), cockpit), 'carbon', B.steer, true);
+    const wraps = 17, laps: number[] = [];
+    for (let i = 0; i < wraps; i++) for (const e of [0, 0.86]) laps.push(lerp(tapeFrom, 1, (i + e) / wraps));
+    put(tube(flat, { segs: 10, rings: [...laps, 1], grow: 0.0028, capB: 0.004, wave: (s) => (((s - tapeFrom) / (1 - tapeFrom)) * wraps % 1 < 0.5 ? 0.0009 : 0) }), 'tape', B.steer, true);
+    put(tube(flat, { segs: 10, rings: [tapeFrom - 0.008, tapeFrom + 0.006], grow: 0.0034 }), 'satin', B.steer, true);
+    const hood = new Loft([
+      st(F(0.45, 0.8815, 0.2085), 0.0145, 0.016, 0.0145, 0.02), st(F(0.475, 0.888, 0.2095), 0.0158, 0.0195, 0.0158, 0.022), st(F(0.505, 0.8945, 0.2085), 0.0152, 0.0205, 0.0152, 0.022), st(F(0.533, 0.901, 0.207), 0.0148, 0.0205, 0.0148, 0.024),
+      st(F(0.555, 0.916, 0.2055), 0.0142, 0.0165, 0.0142, 0.019), st(F(0.565, 0.938, 0.204), 0.0128, 0.0125, 0.0128, 0.0135), st(F(0.565, 0.952, 0.2035), 0.0115, 0.0105, 0.0115, 0.011)], 16, X, false, 2.4);
+    put(tube(hood, { segs: 12, rings: 11, capA: 0.004, capB: 0.0065 }), 'rubber', B.steer, true);
+    const lever = new Loft([st(F(0.545, 0.892, 0.207), 0.0085, 0.008), st(F(0.562, 0.878, 0.2075), 0.008, 0.0048), st(F(0.5725, 0.852, 0.2085), 0.0072, 0.0036), st(F(0.572, 0.822, 0.211), 0.0078, 0.0036), st(F(0.5635, 0.794, 0.2145), 0.0085, 0.0036), st(F(0.5525, 0.777, 0.217), 0.0075, 0.0034)], 12, X, false, 2.3);
+    put(tube(lever, { segs: 8, rings: 9, capA: 0.003, capB: 0.005 }), 'satin', B.steer, true);
+  }
+
+  // Bike computer on its out-front mount.
+  const unit = new THREE.Quaternion().setFromAxisAngle(X, 0.2), unitAt = tt ? F(0.5, 0.952) : F(0.47, 0.9);
+  const face = new THREE.Shape();
+  const w = 0.0255, h = 0.0415, r = 0.007;
+  face.moveTo(-w + r, -h); face.lineTo(w - r, -h); face.quadraticCurveTo(w, -h, w, -h + r); face.lineTo(w, h - r); face.quadraticCurveTo(w, h, w - r, h); face.lineTo(-w + r, h); face.quadraticCurveTo(-w, h, -w, h - r); face.lineTo(-w, -h + r); face.quadraticCurveTo(-w, -h, -w + r, -h);
+  const flatOut = new THREE.Quaternion().setFromAxisAngle(X, -PI / 2), unitQ = unit.clone().multiply(flatOut);
+  put(from(new THREE.ExtrudeGeometry(face, { depth: 0.011, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 1, curveSegments: 3 }), place(unitAt, unitQ)), 'glasses', B.steer);
+  if (!tt) put(tube(new Loft([st(F(0.405, 0.878), 0.012, 0.005), st(F(0.44, 0.889), 0.009, 0.0035), st(F(0.468, 0.8955), 0.014, 0.004)], 4), { segs: 10, rings: 4, capB: 0.01 }), 'satin', B.steer);
+  const plane = new THREE.PlaneGeometry(0.0445, 0.0725);
+  const uvs = plane.getAttribute('uv').array.slice();
+  let uvAt = 0;
+  screen.add(from(plane, place(unitAt.clone().add(V(0, 0.01275, 0).applyQuaternion(unit)), unitQ)), { bone: B.steer, uv: () => [uvs[uvAt++]!, uvs[uvAt++]!] });
+
+  // Wheels. Both are built at the origin and moved to their axles.
+  for (const [bone, at, rear] of [[B.wheelF, FRONT, false], [B.wheelR, REAR, true]] as const) {
+    const m = place(at), add = (g: Mesh, paint: Paint, tint?: Tint) => hard.add(g, { bone, paint, matrix: m, tint });
+    const solid = tt && rear, deep = tt ? 0.232 : 0.2632, side: [number, number][] = [[0.006, 0.314], [0.0142, 0.3118], [0.0152, 0.298], [0.0138, lerp(0.298, deep, 0.49)], [0.0088, lerp(0.298, deep, 0.868)]];
+    if (solid) add(spin([[0.006, 0.314], [0.0125, 0.3118], [0.0135, 0.29], [0.0205, 0.12], [0.026, 0.034], [0.026, 0.02], [-0.032, 0.02], [-0.032, 0.034], [-0.022, 0.12], [-0.0135, 0.29], [-0.0125, 0.3118], [-0.006, 0.314]], 54), 'rim');
+    else add(spin([...side, [0, deep], ...side.map(([x, q]): [number, number] => [-x, q]).reverse()], 54), 'rim');
+    const arc = (a0: number, a1: number, n: number, e = 0): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const a = (lerp(a0, a1, i / n) * PI) / 180; return [(0.0142 + e) * Math.sin(a), 0.3258 + (0.0142 + e) * Math.cos(a)]; });
+    add(spin(arc(-58, 58, 4, 0.0003), 60), 'tread');
+    add(spin(arc(56, 140, 2), 56), 'tan'); add(spin(arc(-140, -56, 2), 56), 'tan');
+    const fl = rear ? [-0.031, 0.018] as const : [-0.028, 0.034] as const, half = rear ? 0.071 : 0.05;
+    add(spin([[-half, 0], [-half, 0.0095], [fl[0] - 0.006, 0.013], [fl[0] - 0.0025, 0.024], [fl[0] + 0.0025, 0.024], [fl[0] + 0.007, 0.0125], [fl[1] - 0.007, 0.0125], [fl[1] - 0.0025, 0.024], [fl[1] + 0.0025, 0.024], [fl[1] + 0.006, 0.013], [half, 0.0095], [half, 0]], 18), 'satin');
+    // Valve, the one thing that shows the wheel turning.
+    if (!solid) spokes.add(tube(new Loft([st(V(0, deep + 0.002, 0), 0.0026, 0.0026), st(V(0, deep - 0.041, 0), 0.0021, 0.0021)], 1), { segs: 6, rings: 1, capB: 0.003 }), { bone, paint: 'alloy', matrix: m });
+    for (let i = 0; i < (solid ? 0 : 24); i++) {
+      const out = i & 1, a = (i / 24) * 2 * PI, x = fl[out]!, lean = (i & 2 ? 1 : -1) * 0.95, h0 = V(x + (i & 2 ? 0.002 : -0.002), 0.0215 * Math.cos(a + lean), 0.0215 * Math.sin(a + lean)), h1 = V(x * 0.06, 0.267 * Math.cos(a), 0.267 * Math.sin(a));
+      const g = tube(new Loft([st(h0, 0.0006, 0.0013), st(h1, 0.0006, 0.0013)], 1), { segs: 4, rings: 1 });
+      spokes.add(g, { bone, paint: 'satin', matrix: m });
+    }
+    for (const x of solid ? [] : fl) {
+      const disc: Mesh = { p: [], i: [] }, n = 32;
+      for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI; disc.p.push(x, 0.02 * Math.cos(a), 0.02 * Math.sin(a), x * 0.06, 0.272 * Math.cos(a), 0.272 * Math.sin(a)); const j = ((i + 1) % n) * 2, k = i * 2; disc.i.push(k, k + 1, j + 1, k, j + 1, j); }
+      blur.add(disc, { bone, matrix: m, uv: (_x, y, z) => [0.5 + (y - at.y) / 0.544, 0.5 + (z - at.z) / 0.544] });
+    }
+    // Disc rotor: vented braking band on five arms.
+    const R = rear ? 0.07 : 0.08, slots: [number, number][][] = [];
+    const slot = (a0: number, a1: number, r0: number, r1: number, skew = 0) => { const p: [number, number][] = []; for (const [a, q] of [[a0, r0], [a1, r0], [a1 + skew, r1], ...(a1 - a0 > 0.5 ? [[(a0 + a1) / 2 + skew, r1] as const] : []), [a0 + skew, r1]] as const) p.push([q * Math.cos(a), q * Math.sin(a)]); return p; };
+    for (let i = 0; i < 5; i++) slots.push(slot((i / 5) * 2 * PI, ((i + 0.84) / 5) * 2 * PI, 0.027, R - 0.0165, 0.12));
+    for (let i = 0; i < 16; i++) slots.push(slot((i / 16) * 2 * PI, ((i + 0.32) / 16) * 2 * PI, R - 0.0115, R - 0.0035, 0.08));
+    add(plate(circle(R, 40), [...slots, circle(0.015, 12)], rear ? -0.0535 : -0.0425, rear ? -0.0517 : -0.0407), 'steel');
+  }
+  const caliper = (p: V3, a: number, bone: number) => put(tube(new Loft([st(V(p.x, p.y - 0.026 * Math.cos(a), p.z - 0.026 * Math.sin(a)), 0.013, 0.011), st(p, 0.0165, 0.0145), st(V(p.x, p.y + 0.026 * Math.cos(a), p.z + 0.026 * Math.sin(a)), 0.013, 0.011)], 4, X, false, 3), { segs: 12, rings: 4, capA: 0.004, capB: 0.004 }), 'satin', bone);
+  caliper(F(0.435, 0.402, -0.044), 0.44, B.steer);
+  caliper(F(-0.432, 0.346, -0.05), PI / 2 - 0.18, B.frame);
+  for (const [at, half, bone] of [[FRONT, 0.059, B.steer], [REAR, 0.0725, B.frame]] as const) put(spin([[-half, 0], [-half, 0.0085], [-half + 0.002, 0.0098], [half - 0.002, 0.0098], [half, 0.0085], [half, 0]], 12, at), 'satin', bone);
+
+  // Drivetrain.
+  const cogs = [30, 27, 24, 21, 19, 17, 15, 13, 11], cogX = (i: number) => 0.0225 + i * 0.0045;
+  cogs.forEach((t, i) => hard.add(plate(toothed(t), [circle(Math.max(0.0165, cogRadius(t) - 0.013), 8)], cogX(i) - 0.0009, cogX(i) + 0.0009), { bone: B.wheelR, paint: i > 6 ? 'dark' : 'alloy', matrix: place(REAR) }));
+  hard.add(spin([[0.02, 0.0172], [cogX(8) + 0.001, 0.0172], [cogX(8) + 0.004, 0.0155], [cogX(8) + 0.004, 0.0]], 14), { bone: B.wheelR, paint: 'dark', matrix: place(REAR) });
+  const ringX = 0.0462;
+  const arms = Array.from({ length: 4 }, (_, i) => { const c = (i / 4) * 2 * PI + 0.3, r0 = 0.032, r1 = 0.081, s = 0.62; return [[c - s, r0], [c, r0], [c + s, r0], [c + s * 0.92, r1], [c + s * 0.45, r1], [c, r1], [c - s * 0.45, r1], [c - s * 0.92, r1]].map(([a, q]) => [q! * Math.cos(a!), q! * Math.sin(a!)] as [number, number]); });
+  hard.add(plate(toothed(52), [circle(0.0905, 36)], ringX - 0.001, ringX + 0.001), { bone: B.crank, paint: 'alloy', matrix: place(BB) });
+  hard.add(plate(circle(0.0925, 40), arms, ringX + 0.001, ringX + 0.0045), { bone: B.crank, paint: 'satin', matrix: place(BB) });
+  hard.add(plate(toothed(36), [circle(0.058, 24)], 0.0375, 0.0395), { bone: B.crank, paint: 'dark', matrix: place(BB) });
+  for (const s of [1, -1]) {
+    // At rest the right arm points forward, the left one back.
+    const arm = new Loft([st(V(s * 0.056, 0, s * 0.012), 0.0095, 0.0165), st(V(s * 0.0575, 0, 0), 0.0105, 0.019), st(V(s * 0.0615, 0, -s * 0.05), 0.0088, 0.0145), st(V(s * 0.067, 0, -s * 0.12), 0.0074, 0.0125), st(V(s * 0.069, 0, -s * CRANK), 0.0078, 0.0132)], 10, X, false, 2.6);
+    hard.add(tube(arm, { segs: 14, rings: 9, capA: 0.007, capB: 0.0125 }), { bone: B.crank, paint: 'carbon', matrix: place(BB) });
+    hard.add(spin([[-0.0105, 0], [-0.0105, 0.0125], [-0.009, 0.0135], [0.009, 0.0135], [0.0105, 0.0125], [0.0105, 0]], 16, V(s * 0.0585, 0, 0)), { bone: B.crank, paint: 'dark', matrix: place(BB) });
+    hard.add(spin([[-0.02, 0], [-0.02, 0.0065], [0.02, 0.0065], [0.02, 0]], 10, V(s * 0.0885, 0, -s * CRANK)), { bone: B.crank, paint: 'steel', matrix: place(BB) });
+  }
+
+  // Derailleurs and chain.
+  const upper = F(-0.486, 0.266, 0), low = F(-0.452, 0.193, 0), chainAt = cogX(5);
+  for (const p of [upper, low]) put(plate(toothed(11).map(([a, b]) => [a * 0.98, b * 0.98]), [circle(0.006, 8)], chainAt - 0.001, chainAt + 0.001, p), 'satin');
+  const cage = (x: number) => put(plate([[-0.503, 0.272], [-0.493, 0.281], [-0.479, 0.28], [-0.47, 0.268], [-0.4415, 0.203], [-0.4395, 0.189], [-0.449, 0.18], [-0.461, 0.182], [-0.468, 0.194]], [], x - 0.0008, x + 0.0008), 'dark');
+  cage(chainAt - 0.0055); cage(chainAt + 0.0055);
+  put(tube(new Loft([st(F(-0.503, 0.322, 0.074), 0.008, 0.011), st(F(-0.516, 0.3, 0.074), 0.011, 0.014), st(F(-0.508, 0.276, 0.064), 0.0125, 0.0145), st(F(-0.487, 0.266, 0.054), 0.0085, 0.013)], 8, X, false, 2.6), { segs: 12, rings: 8, capA: 0.006, capB: 0.006 }), 'satin');
+  put(tube(new Loft([st(F(-0.152, 0.383, 0.026), 0.008, 0.011), st(F(-0.143, 0.392, 0.046), 0.011, 0.012), st(F(-0.12, 0.3865, 0.05), 0.0055, 0.0085), st(F(-0.09, 0.3885, 0.05), 0.0045, 0.0065)], 6, X, false, 2.6), { segs: 10, rings: 7, capA: 0.004, capB: 0.004 }), 'satin');
+  const wheels: [V3, number, number][] = [[REAR, cogRadius(17), -1], [BB, cogRadius(52), -1], [low, 0.0215, -1], [upper, 0.0215, 1]];
+  const path: { p: [number, number]; x: number }[] = [];
+  const xs = [chainAt, ringX, chainAt, chainAt], ends: { a: [number, number]; b: [number, number] }[] = [];
+  for (let i = 0; i < 4; i++) {
+    const [c1, r1, s1] = wheels[i]!, [c2, r2, s2] = wheels[(i + 1) % 4]!, dx = -c2.z + c1.z, dy = c2.y - c1.y, l = Math.hypot(dx, dy), a = (s2 * r2 - s1 * r1) / l, b = Math.sqrt(1 - a * a), ux = dx / l, uy = dy / l, nx = a * ux - b * uy, ny = a * uy + b * ux;
+    ends.push({ a: [-c1.z - s1 * r1 * nx, c1.y - s1 * r1 * ny], b: [-c2.z - s2 * r2 * nx, c2.y - s2 * r2 * ny] });
+  }
+  for (let i = 0; i < 4; i++) {
+    const [c, r, s] = wheels[i]!, a = ends[(i + 3) % 4]!.b, b = ends[i]!.a, a0 = Math.atan2(a[1] - c.y, a[0] + c.z);
+    let da = Math.atan2(b[1] - c.y, b[0] + c.z) - a0;
+    while (da * s < 0) da += s * 2 * PI;
+    const n = Math.max(2, Math.ceil(Math.abs(da) / 0.22));
+    for (let k = 0; k <= n; k++) path.push({ p: [-c.z + r * Math.cos(a0 + (da * k) / n), c.y + r * Math.sin(a0 + (da * k) / n)], x: xs[i]! });
+  }
+  const belt: Mesh = { p: [], i: [], n: [] }, uv: number[] = [];
+  let run = 0;
+  for (let i = 0; i <= path.length; i++) {
+    const q = path[i % path.length]!, pr = path[(i + path.length - 1) % path.length]!, nx = path[(i + 1) % path.length]!;
+    if (i) run += Math.hypot(q.p[0] - pr.p[0], q.p[1] - pr.p[1]);
+    const tf = nx.p[0] - pr.p[0], ty = nx.p[1] - pr.p[1], l = Math.hypot(tf, ty), n = [-ty / l, tf / l] as const, hh = 0.0042, hw = 0.0029;
+    // Four faces with their own corners, so the plates stay flat.
+    for (const [sx, sy, ex, ey, ax, an] of [[1, -1, 1, 1, 1, 0], [1, 1, -1, 1, 0, 1], [-1, 1, -1, -1, -1, 0], [-1, -1, 1, -1, 0, -1]] as const) {
+      belt.p.push(q.x + sx * hw, q.p[1] + n[1] * sy * hh, -(q.p[0] + n[0] * sy * hh), q.x + ex * hw, q.p[1] + n[1] * ey * hh, -(q.p[0] + n[0] * ey * hh));
+      for (let e = 0; e < 2; e++) belt.n!.push(ax, n[1] * an, -n[0] * an);
+      const u = run / 0.0254;
+      uv.push(u, ax ? 0 : 0.42, u, ax ? 1 : 0.58);
+    }
+    if (i) for (let f = 0; f < 4; f++) { const b = i * 8 + f * 2, a = b - 8; belt.i.push(a, b, b + 1, a, b + 1, a + 1); }
+  }
+  let k = 0;
+  chain.add(belt, { bone: B.frame, uv: () => [uv[k++]!, uv[k++]!] });
+
+  // Bottles and cages.
+  for (const [a, b, off, at] of [[F(0.318, 0.752), F(-0.088, 0.272), pick(0.073, 0.08, 0.09), pick(0.34, 0.36, 0.42)], [F(-0.233, 0.752), F(-0.091, 0.272), pick(-0.067, -0.071, 0), pick(0.4, 0.52, 0)]] as const) {
+    if (!off) continue;
+    const d = b.clone().sub(a).normalize(), up = V(0, d.z, -d.y).multiplyScalar(Math.sign(off)), c = a.clone().lerp(b, at).addScaledVector(up, Math.abs(off));
+    // Aero bottles are slimmer than round ones.
+    const m = place(c, new THREE.Quaternion().setFromUnitVectors(X, d.clone().negate())), slim = kind === 'road' ? 1 : 0.78;
+    if (slim < 1) m.premultiply(new THREE.Matrix4().makeScale(slim, 1, 1));
+    hard.add(spin([[-0.088, 0], [-0.088, 0.031], [-0.083, 0.0362], [0.005, 0.0365], [0.012, 0.0335], [0.022, 0.0335], [0.029, 0.0365], [0.058, 0.0365], [0.07, 0.032]], 18), { bone: B.frame, paint: 'bottle', matrix: m });
+    hard.add(spin([[0.068, 0.0335], [0.082, 0.0335], [0.089, 0.029], [0.093, 0.012], [0.108, 0.0105], [0.111, 0]], 16), { bone: B.frame, paint: 'bottleTop', matrix: m });
+    // Cage arms start at the tube and reach round the bottle.
+    const arm = (t: number, angle: number, r: number) => c.clone().addScaledVector(d, -t).addScaledVector(up, -Math.cos(angle) * r).add(V(Math.sin(angle) * r, 0, 0));
+    put(tube(new Loft([st(arm(-0.085, 0.15, 0.036), 0.003, 0.005), st(arm(-0.05, 0.7, 0.0385), 0.0022, 0.0055), st(arm(0, 1.55, 0.0385), 0.0022, 0.0055), st(arm(0.017, 2.3, 0.0365), 0.0022, 0.005)], 8, up, true), { segs: 6, rings: 7, capA: 0.002, capB: 0.003 }), 'satin', B.frame, true);
+  }
+
+  // Pedals and shoes, authored around the pedal axle with the foot level.
+  const inFoot = (g: Mesh, paint: Paint, tint?: Tint) => hard.add(g, { bone: B.foot, paint, matrix: footM, mirror: true, tint });
+  inFoot(tube(new Loft([st(F(-0.04, -0.001), 0.024, 0.006), st(F(-0.02, -0.001), 0.03, 0.0078), st(F(0.012, -0.001), 0.029, 0.0085), st(F(0.034, 0.001), 0.017, 0.006)], 6, X, false, 3), { segs: 10, rings: 5, capA: 0.004, capB: 0.004 }), 'satin');
+  const S = (f: number, y: number, x: number) => F(f, y, x);
+  const shoe = new Loft([
+    st(S(-0.181, 0.057, 0), 0.0275, 0.036, 0.0275, 0.026), st(S(-0.166, 0.058, 0), 0.0325, 0.047, 0.0325, 0.029), st(S(-0.13, 0.058, -0.001), 0.034, 0.052, 0.033, 0.031), st(S(-0.085, 0.055, -0.002), 0.0335, 0.042, 0.0325, 0.033),
+    st(S(-0.04, 0.046, 0), 0.0405, 0.033, 0.038, 0.0295), st(S(0.0, 0.0385, 0.001), 0.0465, 0.0275, 0.044, 0.0255), st(S(0.04, 0.0325, -0.002), 0.043, 0.0215, 0.0405, 0.0205), st(S(0.072, 0.029, -0.007), 0.0325, 0.0155, 0.033, 0.0155), st(S(0.09, 0.0285, -0.009), 0.019, 0.01, 0.021, 0.0105)], 24, X, false, 2.35);
+  const collar = new Loft([st(S(-0.128, 0.06, -0.001), 0.035, 0.048, 0.035, 0.046), st(S(-0.128, 0.09, -0.002), 0.0365, 0.049, 0.0365, 0.0455), st(S(-0.13, 0.109, -0.004), 0.0375, 0.0475, 0.0375, 0.047)], 5);
+  const upperShape: Field = (x, y, z) => smin(shoe.sd(x, y, z), collar.sd(x, y, z), 0.022);
+  const crease: Tint = (_x, _y, _z, _nx, ny) => { const a = clamp(0.8 + ny * 0.25, 0.55, 1); return [a, a, a]; };
+  const uppers = fieldNormals(tube(shoe, { segs: 16, rings: 13, capA: 0.01, capB: 0.009, onto: upperShape }), upperShape);
+  inFoot(uppers, 'shoe', crease);
+  inFoot(fieldNormals(tube(collar, { segs: 16, rings: 3, capB: 0.0025, onto: upperShape }), upperShape), 'shoe', crease);
+  const soleShape = new Loft([
+    st(S(-0.186, 0.034, 0), 0.024, 0.005), st(S(-0.165, 0.032, 0), 0.0315, 0.006), st(S(-0.12, 0.0305, 0), 0.0325, 0.0065), st(S(-0.075, 0.0265, -0.001), 0.0315, 0.0065), st(S(-0.03, 0.0185, 0), 0.0415, 0.006),
+    st(S(0.0, 0.0145, 0.001), 0.0465, 0.006), st(S(0.04, 0.0145, -0.002), 0.0435, 0.006), st(S(0.075, 0.0175, -0.008), 0.031, 0.0055), st(S(0.092, 0.0205, -0.0095), 0.018, 0.005)], 16, X, false, 3);
+  inFoot(tube(soleShape, { segs: 10, rings: 11, capA: 0.006, capB: 0.007 }), 'sole');
+  // Two ratchet dials and a toe strap.
+  for (const [f, k] of [[-0.066, 1], [-0.022, 0.92]] as const) {
+    const base = S(f, 0.0, 0.012), up = V(0.42, 1, -0.32).normalize();
+    let y = 0.12;
+    while (upperShape(base.x, y, base.z) > 0.0005 && y > 0.02) y -= 0.0005;
+    inFoot(from(new THREE.CylinderGeometry(0.0095 * k, 0.0108 * k, 0.0085, 10), place(V(base.x, y + 0.001, base.z), new THREE.Quaternion().setFromUnitVectors(Y, up))), 'sole');
+  }
+
+  // Lettering: a sheet laid over each side of the tubes, read from the right and from the left.
+  if (own) for (const [l, from0, to0, high, v0, v1] of [[down, 0.13, 0.66, 0.029, 0, 0.75], [top, 0.18, 0.44, 0.0085, 0.75, 1]] as const) for (const side of [1, -1]) {
+    const U = 30, W = 5, sheet: Mesh = { p: [], i: [] }, uv: number[] = [];
+    for (let j = 0; j <= W; j++) for (let i = 0; i <= U; i++) {
+      const q = l.frame(lerp(from0, to0, i / U)), along = q.t, up = V(0, -along.z, along.y).normalize(), h = (j / W) * 2 - 1, p = q.c.clone().addScaledVector(up.y < 0 ? up.negate() : up, h * high);
+      p.x = 0.035;
+      for (let n = 0; n < 24; n++) p.x -= carbon(p.x, p.y, p.z) * 0.8;
+      sheet.p.push((p.x + 0.0007) * side, p.y, p.z);
+      // The tubes run from the head back, so on the right the words start at the far end.
+      uv.push(side > 0 ? 1 - i / U : i / U, lerp(v0, v1, j / W));
+      if (i < U && j < W) { const k = j * (U + 1) + i; if (side > 0) sheet.i.push(k, k + U + 2, k + 1, k, k + U + 1, k + U + 2); else sheet.i.push(k, k + 1, k + U + 2, k, k + U + 2, k + U + 1); }
+    }
+    let at = 0;
+    decal.add(sheet, { bone: B.frame, uv: () => [uv[at++]!, uv[at++]!] });
+  }
+}
+
+/** A flat wing with grips at both ends, pads for the elbows, and two long bars that rise into the hands. */
+function aeroBars(put: (m: Mesh, paint: Paint, bone?: Bind, mirror?: boolean, tint?: Tint) => void) {
+  put(tube(new Loft([st(HEAD_TOP.clone().addScaledVector(STEER_AXIS, -0.004), 0.0215, 0.03), st(HEAD_TOP.clone().addScaledVector(STEER_AXIS, 0.03), 0.019, 0.026)], 1), { segs: 16, rings: 1, capB: 0.004 }), 'carbon', B.steer);
+  put(tube(new Loft([st(F(0.262, 0.85), 0.019, 0.013), st(F(0.3, 0.856), 0.022, 0.02), st(F(0.372, 0.858), 0.022, 0.0115)], 8, X, false, 2.6), { segs: 14, rings: 6, capA: 0.006, capB: 0.006 }), 'carbon', B.steer);
+  const wing = new Loft([st(F(0.36, 0.858), 0.03, 0.0095), st(F(0.366, 0.858, 0.08), 0.029, 0.009), st(F(0.39, 0.857, 0.16), 0.024, 0.009), st(F(0.43, 0.857, 0.199), 0.0165, 0.012), st(F(0.5, 0.866, 0.21), 0.013, 0.014), st(F(0.565, 0.884, 0.21), 0.0125, 0.0135)], 26, V(0, 0, -1), true);
+  put(tube(wing, { segs: 14, rings: 20, capB: 0.006 }), 'carbon', B.steer, true);
+  put(tube(wing, { segs: 12, from: 0.72, to: 0.985, rings: 9, grow: 0.0025, capB: 0.004 }), 'tape', B.steer, true);
+  put(tube(new Loft([st(F(0.575, 0.882, 0.21), 0.0075, 0.006), st(F(0.596, 0.862, 0.211), 0.007, 0.004), st(F(0.592, 0.82, 0.213), 0.0075, 0.0038), st(F(0.578, 0.79, 0.215), 0.007, 0.0036)], 8, X, false, 2.3), { segs: 8, rings: 7, capA: 0.003, capB: 0.005 }), 'satin', B.steer, true);
+  // Posts, cups for the elbows, and the long bars.
+  put(tube(new Loft([st(F(0.352, 0.858, 0.066), 0.011, 0.017), st(F(0.342, 0.908, 0.075), 0.011, 0.017)], 2, X, false, 2.6), { segs: 10, rings: 2 }), 'satin', B.steer, true);
+  put(tube(new Loft([st(F(0.268, 0.918, 0.116), 0.04, 0.006), st(F(0.3, 0.914, 0.114), 0.047, 0.007), st(F(0.352, 0.913, 0.11), 0.045, 0.007), st(F(0.378, 0.916, 0.108), 0.036, 0.006)], 8, X, false, 2.8), { segs: 14, rings: 6, capA: 0.006, capB: 0.006 }), 'saddle', B.steer, true);
+  const long = new Loft([st(F(0.31, 0.9, 0.078), 0.0112, 0.0112), st(F(0.45, 0.918, 0.066), 0.0112, 0.0112), st(F(0.56, 0.95, 0.056), 0.0115, 0.0115), st(F(0.61, 0.99, 0.051), 0.0115, 0.0115), st(F(0.63, 1.04, 0.049), 0.0112, 0.0112)], 18, X, true);
+  put(tube(long, { segs: 10, rings: 14, capA: 0.003, capB: 0.004 }), 'carbon', B.steer, true);
+  put(tube(long, { segs: 10, from: 0.7, to: 0.98, rings: 7, grow: 0.0024 }), 'tape', B.steer, true);
+  // A bottle between the arms.
+  put(tube(new Loft([st(F(0.33, 0.93), 0.034, 0.032), st(F(0.4, 0.938), 0.036, 0.034), st(F(0.45, 0.946), 0.032, 0.03), st(F(0.47, 0.949), 0.02, 0.019)], 8), { segs: 16, rings: 7, capA: 0.012, capB: 0.006 }), 'bottle', B.steer);
+}
+
+/** The words on the rider's own frame. Drawn as shapes, so they look the same with whatever fonts there are. */
+export function letteringTexture(): THREE.Texture {
+  const W = 1024, H = 256, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d')!;
+  // Texture rows count from the lower edge of the tube: the big word fills the lower three quarters.
+  g.save(); g.translate(0, 192); g.scale(1, -1);
+  g.fillStyle = g.strokeStyle = '#111214'; g.lineJoin = 'miter'; g.miterLimit = 8;
+  g.transform(1, 0, -0.16, 1, 40, 0);
+  const T = 24, B0 = 168, w = 188, gap = 46, bar = 34;
+  const box = (x: number, y: number, bw: number, bh: number) => g.fillRect(x, y, bw, bh), poly = (...p: [number, number][]) => { g.beginPath(); for (const [x, y] of p) g.lineTo(x, y); g.fill(); };
+  let x = 14;
+  box(x, T, w, bar); box(x + w / 2 - 24, T, 48, B0 - T); x += w + gap - 20;
+  box(x, T, 46, B0 - T); box(x, T, w - 40, bar); box(x, T + 58, w - 40, 30); box(x + w - 60, T + 8, 46, 72); poly([x + 74, T + 80], [x + 128, T + 80], [x + w + 4, B0], [x + w - 54, B0]); x += w + gap;
+  box(x, T, 46, B0 - T); for (const y of [T, T + (B0 - T - bar) / 2, B0 - bar]) box(x, y, w - 14, bar); x += w + gap - 10;
+  box(x, T, 46, B0 - T); poly([x + 46, T + 62], [x + 132, T], [x + w + 8, T], [x + 92, T + 78], [x + w + 14, B0], [x + 128, B0], [x + 46, T + 92]);
+  g.restore();
+  g.save(); g.translate(0, H); g.scale(1, -1); g.fillStyle = '#5b5e62'; g.font = 'italic 600 44px "Helvetica Neue", Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'; (g as unknown as { letterSpacing: string }).letterSpacing = '16px'; g.fillText('PROJECT ONE', W / 2, 33); g.restore();
+  const t = new THREE.CanvasTexture(c);
+  t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}

@@ -1,0 +1,56 @@
+/** How loud, how high and from which side things are heard. Numbers only; soundscape.ts turns them into sound. */
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+/** Where the ears are and which way they face: the camera. World x is east, z is south. */
+export interface Ear { x: number; z: number; fx: number; fz: number }
+
+/** Something at a place: -1 left to 1 right, its loudness against a metre or two away, and up to which pitch the air lets it through. `near` is the distance where it has lost half. */
+export function heard(ear: Ear, x: number, z: number, near: number) {
+  const dx = x - ear.x, dz = z - ear.z, d = Math.hypot(dx, dz), right = dz * ear.fx - dx * ear.fz, ahead = dx * ear.fx + dz * ear.fz;
+  const back = clamp(-ahead / Math.max(d, 1), 0, 1);
+  return { d, pan: 0.85 * (right / Math.max(d, 2.5)), gain: near / (near + d), top: (900 + 15000 * Math.exp(-d / 75)) * (1 - 0.35 * back) };
+}
+
+/**
+ * Where birds and leaves can be heard, metres along the loop: three stretches of deep wood with no house within ninety metres.
+ * On Svajonių g., on Vaidilutės g., and before the second beach. Everywhere else there is only the ride and the road.
+ */
+export const WILD: readonly (readonly [number, number])[] = [[680, 1060], [3190, 3760], [4660, 4930]];
+/** 0 outside of them, 1 inside, with an edge of 60 metres to ride into. */
+export function wild(s: number): number {
+  return Math.max(...WILD.map(([from, to]) => clamp(Math.min(s - from, to - s) / 60 + 0.5, 0, 1)));
+}
+
+/** The change of pitch when something comes closer (above 1) or goes away, from its distance before and now. */
+export function doppler(before: number, now: number, dt: number) {
+  const v = dt > 0 ? (now - before) / dt : 0;
+  // Faster than anybody drives here: the view has jumped, not the car.
+  return Math.abs(v) > 60 ? 1 : 343 / (343 + v);
+}
+
+/** Road, wind, chain and freewheel of a bike at `v` m/s. `draft` is the share of the wind that others take. */
+export function bicycle(v: number, cadence: number, power: number, draft = 0) {
+  const k = Math.max(0, v), turning = cadence > 5;
+  return {
+    road: { gain: 0.05 * Math.min(1.7, Math.pow(k / 10, 1.4)), hz: 240 + 26 * k },
+    wind: { gain: 0.085 * Math.min(2.4, Math.pow(k / 11, 2.2)) * (1 - 0.55 * draft), hz: 230 + 38 * k },
+    // The links run over the teeth of a 50-tooth chainring.
+    chain: { gain: turning ? 0.03 + 0.04 * clamp(power / 300, 0, 1.2) : 0, hz: Math.max(8, (cadence / 60) * 50) },
+    // 36 clicks for each turn of the wheel.
+    ratchet: { gain: !turning && k > 0.4 ? 0.13 * clamp(k / 4, 0.4, 1) : 0, hz: Math.max(2, (k / 2.1) * 36) },
+  };
+}
+
+/** Engine and tyres of a car or a bus. */
+export function motor(kind: 'car' | 'bus', v: number, pulls: number) {
+  const steps = kind === 'car' ? [0, 4.5, 8.5, 13, 30] : [0, 4, 7.5, 12, 30], i = Math.max(0, steps.findIndex((s) => s > v) - 1), share = clamp((v - steps[i]!) / (steps[i + 1]! - steps[i]!), 0, 1);
+  const turns = kind === 'car' ? (v < 0.5 ? 820 : 1250 + 1000 * share) : v < 0.5 ? 620 : 850 + 800 * share, load = clamp(0.45 + pulls * 0.5, 0.35, 1);
+  return {
+    // Two beats a turn from four cylinders, three from six.
+    engine: { hz: (turns / 60) * (kind === 'car' ? 2 : 3), gain: (kind === 'car' ? 0.03 : 0.055) * load },
+    road: { hz: kind === 'car' ? 480 + 22 * v : 330 + 16 * v, gain: (kind === 'car' ? 0.32 : 0.3) * Math.min(1.6, Math.pow(v / 13, 1.3)) },
+  };
+}
+
+/** What the slider says, as loudness: half way sounds like half. */
+export const loudness = (slider: number) => Math.pow(clamp(slider, 0, 1), 2);

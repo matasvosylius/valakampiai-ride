@@ -1,0 +1,343 @@
+/** The trees: full models close by, lighter ones farther out, flat pictures of the same trees beyond. */
+import * as THREE from 'three';
+import type { WorldData } from './data';
+import { SHADOW_RADIUS, type Environment } from './environment';
+import { NOISE } from './noise.glsl';
+import type { Seen } from './seen';
+import { small, texture } from './textures';
+import { TREE_H, growTree, rng, type Detail, type Species } from './treegen';
+import type { RoadIndex } from './ground';
+import type { WorldPart } from './types';
+import { Batch, Land, Patches, Understorey, arrived, distant, fade, leafMaterial, noise, offstage, photograph, shades, sooner, time, widest, type Distant, type Garden, type Plant, type Stand } from './understorey';
+
+export interface ForestOptions { near: number; mid: number; garden?: Garden; seen?: Seen }
+
+const KINDS: { species: Species; seed: number }[] = [
+  { species: 'pine', seed: 12 }, { species: 'pine', seed: 25 }, { species: 'pine', seed: 38 }, { species: 'pine', seed: 59 },
+  { species: 'spruce', seed: 30 }, { species: 'spruce', seed: 43 }, { species: 'spruce', seed: 65 },
+  { species: 'maple', seed: 71 }, { species: 'young', seed: 83 }, { species: 'oak', seed: 64 }, { species: 'linden', seed: 45 },
+  { species: 'birch', seed: 97 }, { species: 'birch', seed: 19 }, { species: 'alder', seed: 28 }, { species: 'poplar', seed: 52 }, { species: 'young', seed: 90 },
+  { species: 'pine', seed: 101 }, { species: 'pine', seed: 126 },
+];
+const [SPRUCE, HIGH_SPRUCE, MAPLE, YOUNG, OAK, LINDEN, BIRCH, BIRCH2, ALDER, POPLAR, YOUNG2, EDGE_PINE] = [4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] as const;
+/** What the type column of trees.bin means from 2 on: trees placed by hand, whose species is known. `pick` is 0..1. */
+const KNOWN: Record<number, (pick: number) => number> = {
+  2: (p) => Math.floor(p * 4), 3: (p) => SPRUCE + Math.floor(p * 3), 4: (p) => (p < 0.5 ? BIRCH : BIRCH2), 5: (p) => (p < 0.5 ? YOUNG : YOUNG2), 6: () => OAK, 7: () => LINDEN, 8: () => MAPLE, 9: (p) => EDGE_PINE + Math.floor(p * 2),
+};
+/** Metres from the loop beyond which a tree is only ever seen as a picture. */
+const NEAR_LOOP = 260;
+const LIFT = `smoothstep(0.50, 1.0, position.y / ${TREE_H}.0)`;
+const FULL = 1500; // instances kept ready per kind and level
+
+export class Forest implements WorldPart {
+  readonly object = new THREE.Group();
+  /** Resolves when everything is planted and photographed. */
+  readonly ready: Promise<void>;
+  drawn = { cast: 0, near: 0, mid: 0, bushes: { near: 0, mid: 0, cast: 0, all: 0 } };
+  private patches = new Patches(32);
+  private levels: Batch[][] = [];
+  private casters: Batch[] = [];
+  private fades = [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] as const;
+  private last = new THREE.Vector3(1e9, 0, 0);
+  private look = new THREE.Vector3(0, 0, -1);
+  private castAt = new THREE.Vector3(1e9, 0, 0);
+  private under: Understorey;
+
+  far: Distant | null = null;
+  constructor(private env: Environment, private data: WorldData, roads: RoadIndex, renderer: THREE.WebGLRenderer, private o: ForestOptions) {
+    void Land.of(data, o.garden);
+    this.under = new Understorey(env, data, renderer, ...Forest.bushRange(o), o.seen);
+    this.object.add(this.under.object);
+    this.setRange(o.near, o.mid);
+    this.ready = this.build(data, roads, renderer);
+  }
+
+  /** Bushes are small, so their detail can fade sooner than that of trees. */
+  private static bushRange(o: ForestOptions): [number, number] { return [o.near * 0.6, o.mid * 0.5]; }
+
+  /** Change how far the detailed trees reach, without reloading. */
+  setRange(near: number, mid: number) {
+    // Behind a wall of leaves nobody misses the finest trees, so they stop a little sooner than asked.
+    this.o = { ...this.o, near: near * 0.86, mid: mid * 0.8 };
+    const b = 9, { near: a, mid: z } = this.o;
+    this.fades[0].set(-2, -1, a - b, a);
+    this.fades[1].set(a - b, a, z - b, z);
+    // The picture is there before the last branches go.
+    this.fades[2].set(z - b * 2, z - b * 0.6, 1e6, 2e6);
+    this.under.setRange(...Forest.bushRange({ near, mid }));
+    this.last.set(1e9, 0, 0);
+  }
+
+  private async build(data: WorldData, roads: RoadIndex, renderer: THREE.WebGLRenderer) {
+    const land = await Land.of(data), { items, stands } = this.read(data, roads, land);
+    this.patches.add(items);
+    const mats = (f: THREE.Vector4) => {
+      const u = { value: f };
+      return { leaves: leafMaterial(this.env, u, TREE_H, LIFT, 'leaves'), wood: this.woodMaterial(u, false), birch: this.woodMaterial(u, true) };
+    };
+    const grow = (m: ReturnType<typeof mats>, detail: Detail, cap: number, color: boolean) => KINDS.map((k, i) => {
+      const g = this.shape(i, detail);
+      const batch = new Batch([Batch.mesh(g.wood, k.species === 'birch' ? m.birch : m.wood, cap, color), Batch.mesh(g.leaves, m.leaves, cap, color)]);
+      this.object.add(...batch.meshes);
+      return batch;
+    });
+    for (const level of [0, 1] as const) {
+      const set = grow(mats(this.fades[level]), level, level === 0 ? FULL / 4 : FULL / 2, true);
+      for (const b of set) for (const m of b.meshes) m.renderOrder = level === 0 ? -5 : -3;
+      this.levels.push(set);
+    }
+    this.casters = grow(mats(new THREE.Vector4(-2, -1, 1e6, 2e6)), 2, 320, false).map((b) => b.onlyShadow());
+
+    const map = texture('/assets/tex/branches.png', 'color'), bark = texture('/assets/tex/pine_bark_diffuse.jpg', 'color');
+    const [wide, high] = small() ? [128, 256] : [256, 512], photo = photograph(renderer, KINDS.map((k, i) => {
+      const g = this.shape(i, 0), birch = k.species === 'birch';
+      return {
+        half: this.half(i), top: 20.8, parts: [
+          new THREE.Mesh(g.wood, new THREE.MeshBasicMaterial({ map: birch ? null : bark, color: birch ? new THREE.Color(0.24, 0.23, 0.21) : 0xffffff, vertexColors: true })),
+          new THREE.Mesh(g.leaves, new THREE.MeshBasicMaterial({ map, alphaTest: 0.35, vertexColors: true, side: THREE.DoubleSide })),
+        ],
+      };
+    }), wide, high);
+    this.far = distant(this.env, photo.texture, KINDS.length, stands, { value: this.fades[2] }, 'smoothstep(0.45, 1.0, position.y)', 'far', 20.8);
+    this.object.add(this.far.object);
+    await Promise.all([arrived(map), arrived(bark), this.under.ready]);
+    photo.draw();
+  }
+
+  private shapes = new Map<number, ReturnType<typeof growTree>>();
+  private shape(kind: number, detail: Detail) {
+    const k = kind * 3 + detail, old = this.shapes.get(k);
+    if (old) return old;
+    const g = growTree(KINDS[kind]!.species, KINDS[kind]!.seed, detail);
+    this.shapes.set(k, g);
+    return g;
+  }
+  private halves: number[] = [];
+  /** Half the width of a kind's picture, metres at 20 m. */
+  private half(kind: number) { return (this.halves[kind] ??= Math.min(6, widest(this.shape(kind, 0).leaves))); }
+
+  private lowest = new Map<number, number>();
+  /** Trees and bushes within `reach` of a place. */
+  around(e: number, n: number, reach: number): Plant[] {
+    const trees = this.patches.within(e, -n, reach + 2).map((t) => {
+      const step = Math.min(60, Math.ceil(19 / t.tall / 4)), k = t.kind * 100 + step;
+      let low = this.lowest.get(k);
+      if (low === undefined) this.lowest.set(k, (low = widest(this.shape(t.kind, 1).leaves, step * 0.4)));
+      return { e: t.x, n: -t.z, stem: 0.1 + 0.18 * t.tall, spread: low * t.wide };
+    });
+    return [...trees, ...this.under.around(e, n, reach)];
+  }
+
+  /** Decide what each mapped tree is: the map knows where they stand and how tall they are, but for most only guesses the species. */
+  private read(data: WorldData, roads: RoadIndex, land: Land) {
+    const t = data.trees, r = rng(99), items: Parameters<Patches['add']>[0] = [], stands: Stand[] = [], river = data.meta.river.level;
+    const q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3(), bays = data.paving.info.bays ?? [];
+    // Radius below a height in metres, by kind and size.
+    const lows = new Map<number, number>();
+    const under = (kind: number, sy: number, top = 2.6) => {
+      const step = Math.min(60, Math.ceil((top * 10) / sy / 4)), k = kind * 100 + step;
+      let v = lows.get(k);
+      if (v === undefined) lows.set(k, (v = Math.max(...([0, 1, 2] as const).map((d) => widest(this.shape(kind, d).leaves, step * 0.4)))));
+      return v;
+    };
+    // Points of the bare wood below 3.3 m that stick out from the trunk, by kind and size: x and z at size 1.
+    const sticks = new Map<number, [number, number][]>();
+    const twigs = (kind: number, sy: number) => {
+      const step = Math.min(60, Math.ceil(33 / sy / 4)), k = kind * 100 + step;
+      let v = sticks.get(k);
+      if (!v) {
+        sticks.set(k, (v = []));
+        for (const d of [0, 1, 2] as const) {
+          const p = this.shape(kind, d).wood.getAttribute('position').array;
+          for (let i = 0; i < p.length; i += 3) if (p[i + 1]! < step * 0.4 && Math.hypot(p[i]!, p[i + 2]!) > 0.5) v.push([p[i]!, p[i + 2]!]);
+        }
+      }
+      return v;
+    };
+    const houses = data.meta.buildings.map((b) => {
+      const e = b.p.map((c) => c[0]), n = b.p.map((c) => c[1]);
+      return { ...b, e0: Math.min(...e), e1: Math.max(...e), n0: Math.min(...n), n1: Math.max(...n) };
+    });
+    /** Metres to the nearest wall within 12 m and how high that house reaches; negative inside one. */
+    const wall = (e: number, n: number) => {
+      let d = 12, top = 0;
+      for (const b of houses) if (e > b.e0 - 12 && e < b.e1 + 12 && n > b.n0 - 12 && n < b.n1 + 12) {
+        const w = toOutline(b.p, e, n);
+        if (w < 12) top = Math.max(top, b.h + (b.roof === 'gable' ? 4 : 1));
+        d = Math.min(d, w);
+      }
+      return { d, top };
+    };
+    for (let i = 0; i < t.length; i += 6) {
+      const e = t[i]!, n = t[i + 1]!, y = t[i + 2]!, type = t[i + 4]!, h = Math.max(type >= 2 ? 1.5 : 4, t[i + 3]!), roll = r(), pick = r(), spin = r(), tone = r(), fat = r();
+      let turn = spin * 6.28;
+      const road = land.road(e, n), low = y - river < 5, known = KNOWN[Math.round(type)], sy = h / TREE_H;
+      let clear = 99; // metres to the nearest asphalt or footway
+      if (road < 400) {
+        clear = data.paving.gap(e, n);
+        if (clear < 0.5) continue;
+        if (clear > 3.9) clear = 99;
+      }
+      if (road < 26) {
+        // The map's tree heights know nothing about where the road widens.
+        const near = roads.nearest(e, n), d = near ? data.roadGap(e, n, near) : 99;
+        if (d < 1.3) continue;
+        clear = Math.min(clear, d);
+      }
+      // Spruces like company and shade: they stand in groups, more of them deep in the wood.
+      const dark = noise(e / 55 + 11, n / 55), inside = road >= 400 || land.forest(e, n) > 0.5, depth = road < 400 ? land.depth(e, n) : 30, edge = depth < 9;
+      const yard = road < 400 && land.garden(e, n, 0.6), house = road < 400 && (yard || land.toHouse(e, n) < 16) ? wall(e, n) : null;
+      if (house && house.d < (known && !yard ? 1.5 : 2.5) || yard && clear < 0.6) continue;
+      let kind: number, leafy = type === 1;
+      const parked = !known && road < 300 && bays.some((b) => Math.abs(b[0] - e) < 32 && Math.abs(b[1] - n) < 32);
+      const conifer = () => {
+        const want = inside ? 0.50 * smoothstep(dark, 0.32, 0.74) * (edge ? 0.6 : 1.25) * (h < 13 ? 1.5 : 1) : 0.12;
+        return (roll * 7.31) % 1 < want ? (edge && inside ? SPRUCE + Math.floor(pick * 3) : HIGH_SPRUCE - 1 + Math.floor(pick * 2)) : Math.floor(pick * 4);
+      };
+      if (known) { kind = known(pick); leafy = kind >= MAPLE && kind < EDGE_PINE; }
+      else if (yard) {
+        // Garden trees worth keeping are old ones with a high crown.
+        kind = !leafy || roll < 0.35 ? Math.floor(pick * 4) : roll < 0.75 ? (pick < 0.5 ? BIRCH : BIRCH2) : MAPLE;
+        leafy = kind >= MAPLE;
+      } else if (low) {
+        leafy ||= roll < 0.75;
+        kind = leafy ? (pick < 0.45 ? ALDER : pick < 0.72 ? POPLAR : pick < 0.86 ? BIRCH : YOUNG) : conifer();
+      } else if (parked) {
+        leafy ||= roll < 0.6;
+        kind = leafy ? (pick < 0.4 ? YOUNG : pick < 0.75 ? OAK : LINDEN) : conifer();
+      } else if (inside) {
+        // Pine and spruce; broadleaf trees only thinly along the sunny edge and here and there inside, and seldom tall.
+        const airy = road < 400 ? land.airy(e, n) : 0;
+        leafy = roll < (leafy ? (edge ? (h > 15 ? 0.30 : 0.62) : h > 15 ? 0.22 : 0.42) : edge && h < 11 ? 0.30 : 0.03) * (1 - 0.6 * airy);
+        kind = !leafy ? conifer() : edge ? (pick < 0.40 ? YOUNG : pick < 0.55 ? MAPLE : pick < 0.70 ? OAK : pick < 0.86 ? BIRCH : BIRCH2)
+          : pick < 0.25 ? YOUNG : pick < 0.42 ? MAPLE : pick < 0.55 ? OAK : pick < 0.60 ? LINDEN : pick < 0.8 ? BIRCH : BIRCH2;
+      } else kind = !leafy ? conifer() : pick < 0.25 ? MAPLE : pick < 0.42 ? LINDEN : pick < 0.60 ? OAK : pick < 0.70 ? YOUNG : pick < 0.85 ? BIRCH : BIRCH2;
+      // Trees that grow in the light are broad for their height; young ones even more so.
+      let sx = sy * lerp(0.86, 1.18, fat) * (leafy ? (edge ? 1.08 : 0.92) * (h < 10 ? 1.2 : 1) : !inside ? 1.15 : 1);
+      // Nobody rides through twigs: beside the road crowns start high, and they reach out only so far.
+      if (leafy && clear < 5 * sx) {
+        if (!known && (kind === YOUNG || kind === LINDEN)) kind = MAPLE;
+        const over = h > 14 ? 2.6 : h > 9 ? 1.1 : 0.3;
+        sx = Math.min(sx, Math.max(sy * 0.55, (clear + over) / this.half(kind)));
+      }
+      if (!known && kind >= SPRUCE && kind <= HIGH_SPRUCE && clear < 4) kind = Math.floor(pick * 4);
+      if (road < 400) {
+        // And no branch low enough to touch hangs over paving at all.
+        let low_ = under(kind, sy);
+        if (clear > 3.9 && low_ * sx > 3.8) for (let a = 0; a < 6.2; a += 0.785) if (data.paving.gap(e + Math.cos(a) * low_ * sx, n + Math.sin(a) * low_ * sx) < 0.2) clear = 3.9;
+        if (low_ * sx > clear - 0.12) {
+          let slim = (clear - 0.12) / low_;
+          if (slim < sy * 0.4) {
+            // A tree placed by hand stays, with a barer trunk if need be.
+            if (!known) continue;
+            if (h > 9) kind = leafy ? BIRCH : 1;
+            low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx;
+            if (slim < sy * 0.25) continue;
+          }
+          // A spruce squeezed into a column looks wrong; a pine with a high crown fits there.
+          if (kind >= SPRUCE && kind <= HIGH_SPRUCE && slim < sx * 0.75) { kind = known ? HIGH_SPRUCE : Math.floor(pick * 4); low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx; }
+          sx = Math.min(sx, slim);
+        }
+        const hang = clear < 6 ? under(kind, sy, 3.3) : 0; // trees on a slope stand a little deeper, so look somewhat higher up
+        if (hang > 0) { // in the crook of two kerbs there is less room than straight ahead
+          let out = 0;
+          for (let a = 0; a < 6.2; a += 0.524) out = Math.max(out, 0.1 - data.paving.gap(e + Math.cos(a) * hang * sx, n + Math.sin(a) * hang * sx));
+          if (out > 0.1) sx = Math.max(sy * (known ? 0.1 : 0.25), sx - (out * 1.3) / hang);
+        }
+        // A dead twig low on the trunk must not reach over paving either: turn the tree until it points elsewhere.
+        if (clear < 6) for (let k = 0; k < 8 && twigs(kind, sy).some(([a, b]) => data.paving.gap(e + (a * Math.cos(turn) + b * Math.sin(turn)) * sx, n + (a * Math.sin(turn) - b * Math.cos(turn)) * sx) < 0.05); k++) turn += 0.785;
+        if (house) {
+          // Below the ridge the crown ends before the wall.
+          const reach = under(kind, sy, house.top);
+          if (house.d < 12 && reach * sx > house.d - 0.4) sx = (house.d - 0.4) / reach;
+          if (sx < sy * (known ? 0.3 : 0.45)) continue;
+        }
+        if (!yard) {
+          // Beside a garden, a slimmer tree whose low branches stay on this side of the fence, or none.
+          const reach = under(kind, sy) * sx * 1.05, slim = reach < 0.1 ? 1 : [1, 0.75, 0.55].find((k) => !land.garden(e, n, reach * k));
+          if (!slim) continue;
+          sx *= slim;
+        }
+      }
+      const l = lerp(0.80, 1.18, tone), hue = ((tone * 7.7) % 1 - 0.5) * (leafy ? 0.2 : 0.12), c = new THREE.Color(l * (1 + hue), l, l * (1 - hue));
+      if (road < NEAR_LOOP) items.push({ x: e, y, z: -n, kind, m: new THREE.Matrix4().compose(pos.set(e, y - 0.08, -n), q.setFromAxisAngle(Y, turn), sc.set(sx, sy, sx)), c });
+      stands.push({ x: e, y: y - 0.08, z: -n, w: 2 * this.half(kind) * sx, h: 20.8 * sy, cell: kind, tint: c, flip: turn > 3.14, far: this.o.seen?.far('tree', e, -n) ?? Infinity });
+    }
+    return { items, stands };
+  }
+
+  private woodMaterial(uFade: THREE.IUniform, birch: boolean) {
+    const wood = new THREE.MeshStandardMaterial({
+      map: texture('/assets/tex/pine_bark_diffuse.jpg', 'color'), normalMap: texture('/assets/tex/pine_bark_nor_gl.jpg', 'data'),
+      roughness: 0.92, vertexColors: true,
+    });
+    if (birch) { wood.map = null; wood.color.setRGB(0.24, 0.23, 0.21); }
+    return this.env.patch(wood, {
+      key: birch ? 'birch' : 'wood', lift: LIFT,
+      extend: (s) => {
+        fade(s, uFade, TREE_H);
+        if (!birch) return;
+        // Dark horizontal nicks, a few black scars, and a rough grey foot.
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}`)
+          .replace('#include <map_fragment>', /* glsl */ `
+            float round_ = (vWorld.x + vWorld.z) * 5.0, high = vWorld.y;
+            float nick = smoothstep(0.66, 0.74, vnoise(vec2(round_ * 1.6, high * 26.0)));
+            float scar = smoothstep(0.80, 0.86, vnoise(vec2(round_ * 0.8 + 9.0, high * 3.1)));
+            diffuseColor.rgb *= (0.82 + 0.3 * fbm(vec2(round_, high * 2.0))) * mix(1.0, 0.32, max(nick * 0.75, scar));`);
+      },
+    });
+  }
+
+  /** Pick the trees whose shadow can land inside the shadow window. */
+  private updateCasters() {
+    const f = this.env.uniforms.uFocus!.value as THREE.Vector3;
+    if (!this.casters.length || this.castAt.distanceToSquared(f) < 4) return;
+    this.castAt.copy(f);
+    for (const c of this.casters) c.n = 0;
+    for (const p of this.patches.sunward(f.x, f.z, SHADOW_RADIUS + 95, this.env.uniforms.uSunDir!.value as THREE.Vector3)) for (let i = 0; i < p.kind.length; i++) {
+      const sx = p.mat[i * 16 + 5]!; // height scale
+      if (shades(this.env, f, p.pos[i * 3]!, p.pos[i * 3 + 1]!, p.pos[i * 3 + 2]!, 4.8 * sx, sx * TREE_H)) this.casters[p.kind[i]!]!.push(p, i);
+    }
+    for (const c of this.casters) c.done(false);
+    this.under.cast(f);
+    this.drawn.cast = this.casters.reduce((x, y) => x + y.n, 0);
+  }
+
+  update(camera: THREE.PerspectiveCamera, _dt: number, elapsed: number) {
+    time.value = elapsed;
+    this.updateCasters();
+    const look = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+    offstage.update(this.env.uniforms.uFocus!.value as THREE.Vector3, look, this.env.uniforms.uSunDir!.value as THREE.Vector3);
+    if (!this.levels.length || (this.last.distanceToSquared(camera.position) < 9 && look.dot(this.look) > 0.99)) return;
+    const c = this.last.copy(camera.position), { near, mid } = this.o;
+    this.look.copy(look);
+    const wide = Math.cos(Math.min(Math.PI, Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + 0.2));
+    for (const l of this.levels) for (const b of l) b.n = 0;
+    for (const p of this.patches.around(c.x, c.z, mid + 6, look, wide)) for (let i = 0; i < p.kind.length; i++) {
+      const d = Math.hypot(p.pos[i * 3]! - c.x, p.pos[i * 3 + 2]! - c.z) * sooner(p.mat[i * 16 + 5]!), k = p.kind[i]!;
+      if (d < near + 10) this.levels[0]![k]!.push(p, i);
+      if (d > near - 15 && d < mid + 10) this.levels[1]![k]!.push(p, i);
+    }
+    for (const l of this.levels) for (const b of l) b.done();
+    this.under.place(c, look, wide);
+    // What cannot be seen from the road can be seen from the air, on the way down from the map.
+    const above = c.y > this.data.heightAt(c.x, -c.z) + 7, seen = above ? null : this.o.seen?.from(c.x, c.z);
+    this.far?.update(c, look, wide, above, seen && ((q) => seen('tree', q)));
+    this.under.far?.update(c, look, wide, above, seen && ((q) => seen('bush', q)));
+    const sum = (l: Batch[]) => l.reduce((x, y) => x + y.n, 0);
+    this.drawn = { cast: sum(this.casters), near: sum(this.levels[0]!), mid: sum(this.levels[1]!), bushes: this.under.drawn };
+  }
+}
+
+const { lerp, smoothstep } = THREE.MathUtils;
+
+/** Metres from a point to a closed outline, negative inside it. */
+function toOutline(p: [number, number][], e: number, n: number): number {
+  let d = 1e9, inside = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [ax, ay] = p[j]!, [bx, by] = p[i]!, ux = bx - ax, uy = by - ay, k = Math.max(0, Math.min(1, ((e - ax) * ux + (n - ay) * uy) / (ux * ux + uy * uy || 1)));
+    d = Math.min(d, Math.hypot(ax + ux * k - e, ay + uy * k - n));
+    if (ay > n !== by > n && e < ax + ((n - ay) / uy) * ux) inside = !inside;
+  }
+  return inside ? -d : d;
+}

@@ -1,0 +1,191 @@
+/**
+ * The interface on its own, with a made-up ride. Options go in the address:
+ *   ?screen=start|ride|summary  &workout  &long  &nobt  &fail  &noghost  &hr=0  &bg=bright
+ *   &group (riding with others)  &group=lead (in front)
+ *   &strava=off|unconfigured|disconnected|connected  &speed=20 (time runs 20 times faster)  &at=2000 (metres)
+ */
+import { planAt, PLANS } from '../src/ride/plans';
+import { Route, ghostDistance, type RouteData } from '../src/ride/route';
+import { Ui } from '../src/ui/ui';
+import type { RideState, Settings } from '../src/ui/types';
+import { parseWorkout, workoutAt, type Workout } from '../src/workouts/parse';
+
+const q = new URLSearchParams(location.search);
+if (q.has('nobt')) Object.defineProperty(navigator, 'bluetooth', { value: undefined, configurable: true });
+else if (!navigator.bluetooth) Object.defineProperty(navigator, 'bluetooth', { value: {}, configurable: true });
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const json = async (url: string) => (await fetch(url)).json();
+const route = new Route((await json('/data/route.json')) as RouteData);
+const { streets } = (await json('/data/world.json')) as { streets: [number, string][] };
+
+const settings: Settings = { riderKg: 74, bikeKg: 8.2, ftp: 250, difficulty: 0.5, ghostLap: q.has('noghost') ? null : 2, quality: 'high', sound: 0.5 };
+
+const zwo = `<workout_file><name>${q.has('long')
+  ? 'Week 14 Thursday – Sweet spot over-unders with progressive warmup, cadence drills &amp; Donaudampfschifffahrtsgesellschaftskapitän finish'
+  : 'Over-unders 3 x 9'}</name><workout>
+  <Warmup Duration="600" PowerLow="0.45" PowerHigh="0.75"/>
+  <IntervalsT Repeat="6" OnDuration="60" OffDuration="120" OnPower="1.08" OffPower="0.92"/>
+  <SteadyState Duration="300" Power="0.55"/><FreeRide Duration="240"/>
+  <IntervalsT Repeat="6" OnDuration="60" OffDuration="120" OnPower="1.08" OffPower="0.92"/>
+  <Cooldown Duration="480" PowerLow="0.6" PowerHigh="0.4"/></workout></workout_file>`;
+
+let workout: Workout | null = null;
+let riding = false;
+const s = { t: 0, distance: 0, lap: 1, lapStart: 0, lastLap: null as number | null, paused: false, wt: 0, from: 0 };
+const look = { on: false, s: 0, v: 0 };
+const started = performance.now();
+
+const ui: Ui = new Ui(document.getElementById('ui')!, route, streets, {
+  async connectTrainer() {
+    ui.setTrainer('connecting', 'KICKR CORE 5E21');
+    await wait(900);
+    if (q.has('fail')) { ui.setTrainer('idle', ''); throw new Error('KICKR CORE 5E21 connected, but it offers no resistance control this game understands.'); }
+    ui.setTrainer('connected', 'KICKR CORE 5E21', 'FTMS');
+  },
+  async connectHeartRate() {
+    await wait(500);
+    if (q.has('fail')) throw Object.assign(new Error('User cancelled the requestDevice() chooser.'), { name: 'NotFoundError' });
+    ui.setHeartRateName('TICKR 77A0');
+  },
+  async useKeyboard() { ui.setTrainer('connected', 'Keyboard rider'); },
+  start(from) { s.from = from; begin(); },
+  explore(on) { Object.assign(look, { on, v: 0 }); },
+  exploreTo(at) { look.s = at; },
+  explorePace(v) { look.v = v; },
+  setPaused(p) { s.paused = p; },
+  finish() { end(); },
+  async loadWorkout(file) { workout = parseWorkout(file.name, await file.text(), settings.ftp); return workout; },
+  clearWorkout() { workout = null; },
+  settingsChanged(n) { Object.assign(settings, n); console.info('settings', JSON.stringify(n)); },
+  nextCamera() { ui.toast('Camera changed'); },
+  greet() { ui.showRep(5); },
+  turnRound() { ui.toast('Turning round as soon as the road is clear'); },
+  takeBreak() { ui.toast('Stopping for a pee'); },
+  mute() { ui.toast('Sound off'); },
+  saveFit() { ui.toast('Saved valakampiai.fit'); },
+  async uploadToStrava(name) {
+    await wait(900);
+    if (q.has('fail')) throw new Error('Strava says this ride is already there. Open your Strava profile to check.');
+    console.info('uploaded as', name);
+    return 'https://www.strava.com/activities/1';
+  },
+  async connectStrava() { await wait(600); ui.setStrava({ running: true, configured: true, connected: true, athlete: 'Test Rider' }); },
+  newRide() { ui.showStart(); },
+}, settings);
+
+function begin() {
+  const at = Number(q.get('at') ?? 0);
+  Object.assign(s, { t: 0, distance: at, lap: 1 + Math.floor(at / route.length), lapStart: 0, lastLap: null, paused: false, wt: Number(q.get('wt') ?? 0) });
+  riding = true;
+  ui.showRide();
+}
+
+function end() {
+  riding = false;
+  const laps = q.has('laps') ? Array.from({ length: Number(q.get('laps')) }, (_, i) => 598 + ((i * 37) % 61)) : [];
+  ui.showSummary({
+    seconds: Math.max(s.t, 1926), metres: Math.max(s.distance, 15806), avgPower: 187.4, maxPower: 612, avgHeartRate: q.get('hr') === '0' ? null : 144.2, avgCadence: 87.6, ascent: 74.3, laps,
+  });
+}
+
+const speedUp = Number(q.get('speed') ?? 1);
+let last = performance.now();
+let worst = 0;
+function frame(now: number) {
+  step(now, Math.min(0.1, (now - last) / 1000) * speedUp);
+  last = now;
+  requestAnimationFrame(frame);
+}
+function step(now: number, dt: number) {
+  if (look.on) { look.s = route.wrap(look.s + look.v * dt); ui.updateExplore(look.s); }
+  if (riding) {
+    const lapS = route.wrap(s.from + s.distance);
+    const grade = route.grade(lapS);
+    const plan = workout && workoutAt(workout, s.wt);
+    const power = Number(q.get('power') ?? 0) || Math.max(0, (plan?.target ?? 190 + grade * 1500) + Math.sin(now / 170) * 9);
+    const speed = 9.1 - grade * 60;
+    if (!s.paused) {
+      s.t += dt; s.wt += dt; s.distance += speed * dt;
+      const lap = 1 + Math.floor(s.distance / route.length);
+      if (lap > s.lap) { s.lastLap = s.t - s.lapStart; s.lapStart = s.t; s.lap = lap; }
+    }
+    const ghost = settings.ghostLap === null ? null : route.data.ghost[settings.ghostLap]!;
+    const ghostAt = ghost && ghostDistance(ghost, route.length, s.t) + Number(q.get('at') ?? 0);
+    const state: RideState = {
+      speed, power, cadence: 88 + Math.sin(now / 900) * 2, heartRate: q.get('hr') === '0' ? null : 142 + Math.sin(now / 5000) * 6, grade,
+      elevation: route.elevation(lapS), distance: s.distance, lapS, lap: s.lap, lapTime: s.t - s.lapStart, elapsed: s.t, lastLap: s.lastLap,
+      ghostGap: ghostAt === null ? null : (s.distance - ghostAt) / 8.6, ghostLapS: ghostAt === null ? null : route.wrap(ghostAt),
+      street: streets.filter(([from]) => from <= route.wrap(s.distance)).at(-1)?.[1] ?? '', mode: plan?.target != null ? 'target' : 'hills',
+      workout: plan && workout ? { workout, t: s.wt, index: plan.index, target: plan.target, left: plan.left, done: plan.done } : null, paused: s.paused,
+      rep: 85, draft: q.has('group') ? (q.get('group') === 'lead' ? 0.02 : 0.34) : 0, saved: 47,
+      training: q.has('group') ? { name: PLANS.tempo.name, team: 'topteam', now: planAt(PLANS.tempo, 90 + s.t), watts: 185, leads: q.get('group') === 'lead', gap: 0 } : null,
+    };
+    const a = performance.now();
+    ui.update(state);
+    worst = Math.max(worst, performance.now() - a);
+  }
+}
+requestAnimationFrame(frame);
+Object.assign(window, { ui, bench: { state: s,
+  // Rides on by some seconds at once, for a tab in the background where frames do not run.
+  run: (seconds: number) => { for (let t = 0; t < seconds; t += 0.1) step(performance.now(), 0.1); },
+  worst: () => worst, resetWorst: () => { worst = 0; } } });
+
+// ---- A stand-in for the scene: low sun, pines both sides, a road up the middle.
+const canvas = document.createElement('canvas');
+document.getElementById('game')!.append(canvas);
+function paint() {
+  const w = (canvas.width = innerWidth), hh = (canvas.height = innerHeight), c = canvas.getContext('2d')!;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const bright = q.get('bg') === 'bright';
+  const sky = c.createLinearGradient(0, 0, 0, hh * 0.6);
+  sky.addColorStop(0, bright ? '#dfeaf2' : '#6d8fae'); sky.addColorStop(1, bright ? '#fffbe9' : '#f3cf96');
+  c.fillStyle = sky; c.fillRect(0, 0, w, hh);
+  c.fillStyle = bright ? '#cbbf8a' : '#5d5b34'; c.fillRect(0, hh * 0.55, w, hh);
+  c.fillStyle = bright ? '#d8d2c6' : '#6b655e';
+  c.beginPath(); c.moveTo(w * 0.485, hh * 0.55); c.lineTo(w * 0.515, hh * 0.55); c.lineTo(w * 0.86, hh); c.lineTo(w * 0.14, hh); c.fill();
+  for (let i = 0; i < 260; i++) {
+    const near = (i / 260) ** 2, side = rnd() < 0.5 ? -1 : 1;
+    const x = w / 2 + side * w * (0.03 + near * 0.32 + rnd() * 0.5), base = hh * (0.55 + near * 0.35), tall = hh * (0.18 + near * 0.9), tw = 2 + near * w * 0.02;
+    if (bright && i % 2) continue;
+    c.fillStyle = `hsl(${22 + rnd() * 10} ${30 + rnd() * 25}% ${18 + rnd() * 26}%)`; c.fillRect(x, base - tall, tw, tall);
+    c.fillStyle = `hsl(${95 + rnd() * 40} 24% ${9 + rnd() * 13}%)`;
+    for (let k = 0; k < 7; k++) { c.beginPath(); c.ellipse(x + (rnd() - 0.5) * tw * 9, base - tall * (0.6 + rnd() * 0.45), tw * (2 + rnd() * 3), tw * (0.8 + rnd()), 0, 0, 7); c.fill(); }
+  }
+  c.fillStyle = bright ? '#fff6d8' : '#e9b56a';
+  for (let i = 0; i < 40; i++) { const y = 0.57 + rnd() * 0.42; c.globalAlpha = 0.25; c.fillRect(w * rnd(), hh * y, w * 0.2 * y, 2 + 14 * (y - 0.55)); }
+  c.globalAlpha = 1;
+}
+paint();
+addEventListener('resize', paint);
+
+// ---- Starting state
+ui.setStrava({
+  off: { running: false, configured: false, connected: false }, unconfigured: { running: true, configured: false, connected: false },
+  disconnected: { running: true, configured: true, connected: false }, connected: { running: true, configured: true, connected: true, athlete: 'Test Rider' },
+}[q.get('strava') ?? 'off']!);
+if (q.has('workout') || q.has('long')) {
+  const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+  const files = new DataTransfer();
+  files.items.add(new File([zwo], 'over-unders.zwo'));
+  input.files = files.files;
+  input.dispatchEvent(new Event('change'));
+  await wait(50);
+}
+const screen = q.get('screen') ?? 'start';
+if (screen === 'start') {
+  const load = () => {
+    const f = Math.min(1, (performance.now() - started) / 2500);
+    ui.setLoading(f, f === 1);
+    if (f < 1) requestAnimationFrame(load);
+  };
+  load();
+} else {
+  ui.setLoading(1, true);
+  ui.setTrainer('connected', 'KICKR CORE 5E21', 'FTMS');
+  if (q.get('hr') !== '0') ui.setHeartRateName('TICKR 77A0');
+  if (screen === 'ride') begin(); else end();
+}
+export {};

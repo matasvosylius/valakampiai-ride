@@ -1,0 +1,26 @@
+# Credits and licences
+
+| What | Licence |
+|---|---|
+| The code, and the sounds, sky, people, bikes and vehicles it draws | [MIT](LICENSE) |
+| Map data: `public/data/`, `public/assets/overview/`, `tools/places.json`, `tools/roadsides.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/), because it is made from OpenStreetMap. The sources below keep their own terms |
+| Textures, plant models and street lamp in `public/assets/` | [CC0](https://polyhaven.com/license) |
+| Names, logos and kits of teams and brands | Not part of any licence here, see below |
+
+## Sources
+
+- **Map data:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License (ODbL). The credit must stay visible wherever the map is shown.
+- **Tree heights:** High Resolution Canopy Height Maps by WRI and Meta, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), accessed 22 December 2026 from https://registry.opendata.aws/dataforgood-fb-forests. Meta and World Resources Institute (WRI), 2024. Source imagery © 2016 Maxar. Changed here: cut to the loop and turned into single trees.
+- **Terrain:** [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), accessed 22 December 2026. Mapzen. Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. [Full list of sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+- **Bus 15, its stops and times:** looked up at [stops.lt](https://www.stops.lt/vilnius/) in December 2026.
+- **Sounds:** made in code by `src/sound/`. No recordings. Birds and leaves are heard only in three stretches of deep wood, listed as `WILD` in `src/sound/levels.ts`.
+- **Sky and clouds:** made for this game by `src/world/sky.ts` and `tools/clouds.mjs`, not from a photo.
+- **Textures, plant models and street lamp:** [Poly Haven](https://polyhaven.com/license), CC0. No credit required, given with thanks.
+
+The game itself shows the credits for the map, the tree heights and the terrain. They have to stay visible in every copy.
+
+## Teams and brands
+
+Energus Cycling, Šiandien lengvai, Colibri Cycling, Top Team Cycling, Atletų kalvė, Trek, MAAP, Solaris, Wahoo, Strava, TrainingPeaks and all other names belong to their owners. They are here because these teams really ride this loop. This is a hobby project: none of them made, paid for or approved it, and the licences above give nobody the right to use their names, logos or kits.
+
+If one of them is yours and you want something changed or taken out, open an issue.

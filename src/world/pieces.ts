@@ -1,0 +1,106 @@
+/**
+ * Shapes merged from things standing all round the loop, of which only what is near and in view goes to the graphics chip.
+ * Every order to draw costs the processor time, however little it draws. So a shape is not split into many: its pieces lie in the order in
+ * which one passes them on the loop, and one or two stretches of that order hold everything in view.
+ */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Route } from '../ride/route';
+import type { WorldPart } from './types';
+
+/** One piece: where its triangles start in the list of corners, how many corners, and the ball around it. */
+interface Piece { start: number; count: number; box: THREE.Box3; ball: THREE.Sphere }
+interface Shape { pieces: Piece[]; meshes: THREE.Mesh[]; reach: number; on: Uint8Array }
+
+/** The fewest corners in at most `most` stretches [first piece, last piece] that hold everything marked in `on`. */
+export function spans(on: ArrayLike<number>, sizes: ArrayLike<number>, most: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i < on.length; i++) if (on[i]) { const last = out[out.length - 1]; if (last && last[1] === i - 1) last[1] = i; else out.push([i, i]); }
+  while (out.length > most) {
+    let best = 1, least = Infinity;
+    for (let k = 1; k < out.length; k++) { let gap = 0; for (let i = out[k - 1]![1] + 1; i < out[k]![0]; i++) gap += sizes[i]!; if (gap < least) { least = gap; best = k; } }
+    out[best - 1]![1] = out[best]![1];
+    out.splice(best, 1);
+  }
+  return out;
+}
+
+/** Puts the triangles of a shape in the order of the squares they lie in, and the squares in the order that `along` gives. */
+export function sorted(geometry: THREE.BufferGeometry, size: number, along: (x: number, z: number) => number): number[] {
+  const at = geometry.getAttribute('position').array, idx = geometry.index!.array, by = new Map<number, number[]>();
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i]! * 3, b = idx[i + 1]! * 3, c = idx[i + 2]! * 3;
+    const k = (Math.floor((at[a]! + at[b]! + at[c]!) / 3 / size) + 1024) * 4096 + Math.floor((at[a + 2]! + at[b + 2]! + at[c + 2]!) / 3 / size) + 1024, list = by.get(k);
+    if (list) list.push(idx[i]!, idx[i + 1]!, idx[i + 2]!); else by.set(k, [idx[i]!, idx[i + 1]!, idx[i + 2]!]);
+  }
+  const squares = [...by].map(([k, list]) => ({ list, s: along((Math.floor(k / 4096) - 1024 + 0.5) * size, ((k % 4096) - 1024 + 0.5) * size) })).sort((a, b) => a.s - b.s);
+  let o = 0;
+  for (const { list } of squares) for (const v of list) (idx as Uint32Array)[o++] = v;
+  return squares.map((q) => q.list.length);
+}
+
+/** Shadows fall into the picture from things this far away, so they count as in view. */
+const CASTS = 125;
+
+export class Pieces implements WorldPart {
+  readonly object = new THREE.Group();
+  private shapes: Shape[] = [];
+  private frustum = new THREE.Frustum();
+  private m = new THREE.Matrix4();
+
+  constructor(name: string, private route: Route, private size = 96) { this.object.name = name; }
+
+  /** Metres along the loop of the point on it that is nearest to x, z. */
+  private along = (x: number, z: number): number => {
+    const { x: rx, n: rn } = this.route.data;
+    let best = 0, least = Infinity;
+    for (let i = 0; i < rx.length; i += 4) { const d = (rx[i]! - x) ** 2 + (rn[i]! + z) ** 2; if (d < least) { least = d; best = i; } }
+    return best * this.route.ds;
+  };
+
+  /** Pieces made one by one, in the order in which they lie along the loop. */
+  join(mesh: THREE.Mesh, list: THREE.BufferGeometry[], reach = Infinity): void {
+    mesh.geometry = mergeGeometries(list);
+    this.add(mesh, reach, list.map((g) => g.index!.count));
+  }
+
+  /** `reach`: metres from which on nobody can make it out any more. `sizes`: corners in each piece, if the triangles already lie in a good order. */
+  add(mesh: THREE.Mesh, reach = Infinity, sizes = sorted(mesh.geometry, this.size, this.along)): void {
+    const { geometry } = mesh, at = geometry.getAttribute('position').array, idx = geometry.index!.array, p = new THREE.Vector3();
+    let start = 0;
+    const pieces = sizes.map((count): Piece => {
+      const box = new THREE.Box3();
+      for (let i = start; i < start + count; i++) box.expandByPoint(p.fromArray(at, idx[i]! * 3));
+      start += count;
+      return { start: start - count, count, box, ball: box.getBoundingSphere(new THREE.Sphere()) };
+    });
+    const meshes = Array.from({ length: MOST }, () => {
+      const g = new THREE.BufferGeometry(), m = new THREE.Mesh(g, mesh.material);
+      for (const [name, attribute] of Object.entries(geometry.attributes)) g.setAttribute(name, attribute);
+      g.setIndex(geometry.index);
+      Object.assign(m, { name: mesh.name, castShadow: mesh.castShadow, receiveShadow: mesh.receiveShadow, renderOrder: mesh.renderOrder, matrixAutoUpdate: false, frustumCulled: false });
+      this.object.add(m);
+      return m;
+    });
+    this.shapes.push({ pieces, meshes, reach, on: new Uint8Array(pieces.length) });
+  }
+
+  update(camera: THREE.PerspectiveCamera): void {
+    this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const { pieces, meshes, reach, on } of this.shapes) {
+      const cast = meshes[0]!.castShadow;
+      pieces.forEach(({ box, ball }, i) => {
+        const seen = this.frustum.intersectsSphere(ball), far = seen || cast ? box.distanceToPoint(camera.position) : Infinity;
+        on[i] = (seen && far < reach) || (cast && far < CASTS) ? 1 : 0;
+      });
+      const found = spans(on, pieces.map((p) => p.count), MOST);
+      meshes.forEach((m, k) => {
+        const span = found[k];
+        m.visible = !!span;
+        if (span) { const a = pieces[span[0]]!, b = pieces[span[1]]!; m.geometry.setDrawRange(a.start, b.start + b.count - a.start); }
+      });
+    }
+  }
+}
+/** At most so many stretches of one shape. */
+const MOST = 2;

@@ -1,0 +1,1284 @@
+import './style.css';
+import './home.css';
+import { TOUCH } from './gestures';
+import { TEAM_NAMES, type Team } from '../ride/road-users';
+import { failed, loaded, loading } from '../loading/loader';
+import type { Route } from '../ride/route';
+import type { TrainerState } from '../trainer/types';
+import type { Workout } from '../workouts/parse';
+import { cancelled, clamp, clock, describe, h, icon, message, minutes, svg, type Child } from './dom';
+import { Bunched, PlanBar, ZoneBar } from './gauge';
+import { FastestLaps } from './board';
+import { LoopDrawing, Marker, workoutChart } from './loop';
+import { Panels, type Tool } from './panels';
+import { Pins, type Place } from './pins';
+import type { MapPlace, MapView, RideState, Settings, StravaStatus, Summary, UiActions, UiApi } from './types';
+
+type Screen = 'start' | 'explore' | 'ride' | 'summary' | 'flight';
+
+/** Travelling speeds while looking around the loop, m/s. */
+const PACES = [{ v: 8.4, name: 'Riding pace' }, { v: 34, name: '4× faster' }, { v: 100, name: '12× faster' }];
+
+/** A piece of text that is only written when its number changes. */
+class Readout {
+  readonly el: HTMLElement;
+  private readonly text = document.createTextNode('–');
+  private key: number | null = null;
+  constructor(className: string, private format: (key: number) => string) {
+    this.el = h('b', { className }, this.text);
+  }
+  set(key: number | null) {
+    if (key === this.key) return;
+    this.key = key;
+    this.text.data = key === null ? '–' : this.format(key);
+  }
+}
+
+/** Our sign: the loop's own outline, and a dot where rides start. The same as in public/icon.svg. */
+const mark = () => svg('svg', { viewBox: '0 0 64 64', class: 'mark', 'aria-hidden': 'true' },
+  svg('path', { 'stroke-dasharray': '132.79 16.40', 'stroke-dashoffset': '-81.48', d: 'M16.1 10.0C18.6 8.6 22.4 7.8 25.4 8.0C28.4 8.2 31.3 10.0 34.3 11.2C37.2 12.4 40.4 13.6 43.1 15.1C45.7 16.6 48.7 17.8 50.1 20.3C51.5 22.7 51.0 26.6 51.6 29.7C52.1 32.9 52.9 36.0 53.4 39.2C53.8 42.3 54.9 45.8 54.3 48.6C53.6 51.4 51.5 55.2 49.4 55.8C47.3 56.5 44.2 53.7 41.6 52.2C38.9 50.8 36.4 48.6 33.6 47.2C30.8 45.7 27.7 44.3 24.7 43.6C21.7 42.9 17.7 44.4 15.6 43.0C13.4 41.6 12.7 38.0 11.8 35.1C10.8 32.2 10.0 28.9 9.8 25.7C9.6 22.6 9.4 18.9 10.4 16.3C11.5 13.6 13.6 11.3 16.1 10.0Z' }), svg('circle', { cx: '51.1', cy: '54.7', r: '5.6' }));
+
+/** Phones and tablets: there is no keyboard to name. */
+
+/** Online only the owner of the game uploads straight from here: their browser has once opened it with ?strava. Everybody else takes the file. */
+const OWNER = (() => {
+  try {
+    if (new URLSearchParams(location.search).has('strava')) localStorage.setItem('valakampiai.strava', '1');
+    return localStorage.getItem('valakampiai.strava') === '1';
+  } catch { return false; }
+})();
+
+const cell = (className: string, value: Readout, label: Child) => h('div', { className: `cell ${className}` }, value.el, h('span', {}, label));
+
+/** Where a ride begins unless the rider picks another place: Lizdeikos g., just after the bridge. Metres along the loop. */
+const HOME = 2680;
+
+export class Ui implements UiApi {
+  private readonly settings: Settings;
+  private readonly loop: LoopDrawing;
+  private screen: Screen = 'start';
+
+  private trainer: { state: TrainerState; name: string; note: string } = { state: 'idle', name: '', note: '' };
+  private onKeyboard = false;
+  private heartRateName: string | null = null;
+  private loaded = false;
+  private map: MapView | null = null;
+  private strava: StravaStatus = { running: false, configured: false, connected: false };
+  private workout: Workout | null = null;
+  private workoutFile: File | null = null;
+  private kept = false; // the finished ride was saved or uploaded
+  private uploading = false;
+  private uploadedTo: string | null = null;
+
+  private startAt = 0;
+  private at = 0; // where the view is while looking around
+  private pace = 0;
+  private pick = 1; // chosen entry of PACES
+  private atKey = NaN;
+  private readonly panels = new Panels();
+  private readonly fastest = new FastestLaps((on) => { const b = this.board?.button; if (b) { b.hidden = !on; this.fitMap(); } });
+  private board: Tool | null = null;
+  private readonly pins: Pins;
+  private readonly start: ReturnType<Ui['buildStart']>;
+  private readonly look: ReturnType<Ui['buildLook']>;
+  private readonly hud: ReturnType<Ui['buildHud']>;
+  private readonly band: ReturnType<Ui['buildBand']>;
+  private readonly summary: ReturnType<Ui['buildSummary']>;
+  private readonly toasts = h('div', { className: 'toasts' });
+  private readonly skip = h('p', { className: 'skip', hidden: true }, TOUCH ? 'Tap to skip' : 'Click or press a key to skip');
+
+  // Ride display state
+  private paused = false;
+  private bandMode: 'paused' | 'finish' | 'leave' | null = null;
+  private nextSlow = 0;
+  private readonly powerAt = new Float64Array(256);
+  private readonly powerOf = new Float32Array(256);
+  private powerHead = 0;
+  private street = '';
+  private riderKey = NaN;
+  private ghostKey = NaN;
+  private gapSign = NaN;
+  private lapSeen = 0;
+  private shownWorkout: Workout | null = null;
+  private shownInterval = NaN;
+  private shownTarget: boolean | null = null;
+  private lastState: RideState | null = null;
+
+  constructor(
+    root: HTMLElement, private readonly route: Route, streets: [number, string][],
+    private readonly actions: UiActions, settings: Settings, places: MapPlace[] = [],
+  ) {
+    this.settings = { ...settings };
+    if (this.settings.ghostLap !== null && !route.data.ghost[this.settings.ghostLap]) this.settings.ghostLap = null;
+    this.loop = new LoopDrawing(route, streets);
+    this.pins = new Pins(route, [...places.map((p): Place => ({ name: p.name, e: p.at[0], n: p.at[1], kind: p.kind })), ...this.streetPlaces()], (s) => this.setStart(s));
+    this.start = this.buildStart();
+    this.look = this.buildLook();
+    this.hud = this.buildHud();
+    this.band = this.buildBand();
+    this.summary = this.buildSummary();
+    root.append(h('div', { className: 'ui' }, this.start.el, this.look.el, this.hud.el, this.summary.el, this.band.el, this.skip, this.toasts));
+    // Messages stand below whatever is in the middle just now.
+    const middle = this.hud.el.querySelector<HTMLElement>('.middle')!;
+    new ResizeObserver(() => this.toasts.style.setProperty('--under', `${middle.offsetHeight ? middle.offsetTop + middle.offsetHeight : 0}px`)).observe(middle);
+    addEventListener('keydown', (e) => this.onKey(e));
+    addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 's') this.actions.sprint(false); });
+    addEventListener('blur', () => this.actions.sprint(false));
+    // A file dropped beside the target would otherwise replace the page and lose the ride.
+    const hasFile = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+    addEventListener('dragover', (e) => {
+      if (!hasFile(e)) return;
+      e.preventDefault();
+      if (this.screen === 'start') { this.panels.show('workout'); this.start.drop.classList.add('over'); }
+    });
+    addEventListener('dragleave', (e) => { if (!e.relatedTarget) this.start.drop.classList.remove('over'); });
+    addEventListener('drop', (e) => {
+      if (!hasFile(e)) return;
+      e.preventDefault();
+      this.start.drop.classList.remove('over');
+      const file = e.dataTransfer?.files[0];
+      if (file && this.screen === 'start') void this.openWorkout(file);
+    });
+    // Cards change size with their messages, and the map keeps clear of them.
+    const fit = () => this.fitMap();
+    new ResizeObserver(fit).observe(this.start.card);
+    addEventListener('resize', fit);
+    this.setStart(HOME);
+    this.renderStart();
+    this.renderWorkout();
+    this.renderStrava();
+    this.showStart();
+  }
+
+  // ---------------------------------------------------------------- Start
+
+  /** Each street once, labelled at the middle of its longest stretch. The stretch across the start line counts as one. */
+  private streetPlaces(): Place[] {
+    const L = this.route.length, runs = this.loop.sections.map((s) => ({ ...s }));
+    const last = runs.at(-1);
+    if (runs.length > 1 && last && last.name === runs[0]!.name) { runs[0]!.from = last.from - L; runs.pop(); }
+    const best = new Map<string, (typeof runs)[number]>();
+    for (const r of runs) { const b = best.get(r.name); if (!b || r.to - r.from > b.to - b.from) best.set(r.name, r); }
+    return [...best.values()].map((r) => {
+      const p = this.route.at((r.from + r.to) / 2), from = this.route.wrap(r.from);
+      return { name: r.name, e: p.x, n: p.n, kind: 'street', hint: `Start where ${r.name} begins, at ${this.km(from)} km`, go: () => this.setStart(from) };
+    });
+  }
+
+  private buildStart() {
+    const { data, length } = this.route, [low, high] = this.loop.range;
+
+    // ---- the trainer: the one thing a rider has to do before riding
+    const connect = h('button', { className: 'dark', type: 'button', onclick: () => void this.connectTrainer() }, 'Connect trainer');
+    const keyboard = h('button', { className: 'quiet', type: 'button', onclick: () => void this.chooseKeyboard() }, 'Use the keyboard instead');
+    const connectError = h('p', { className: 'problem', attrs: { role: 'alert' } });
+    const chooseText = h('span');
+    const choose = h('div', { className: 'choose' },
+      h('div', { className: 'device' }, h('i', { className: 'tile' }, icon('trainer')), h('p', {}, h('strong', {}, 'Trainer'), chooseText), connect), connectError, keyboard);
+    const deviceName = h('strong'), deviceState = h('span'), deviceTile = h('i', { className: 'tile' }, icon('trainer'));
+    const change = h('button', { className: 'secondary', type: 'button', onclick: () => void this.connectTrainer() });
+    const chosen = h('div', { className: 'device' }, deviceTile, h('p', {}, deviceName, deviceState), change);
+    const changeError = h('p', { className: 'problem', attrs: { role: 'alert' } });
+
+    // ---- the loop, and where to begin
+    const profile = this.loop.profile(), flag = new Marker('line'), flagDot = new Marker('rider');
+    profile.box.append(flag.el, flagDot.el);
+    this.scrub(profile.box, 'Starting point', (u) => this.setStart(u * length), () => this.startAt);
+    const place = h('b'), street = h('span'), height = h('dd');
+    const figure = (label: string, value: HTMLElement) => h('div', {}, h('dt', {}, label), value);
+    const go = h('button', { className: 'primary go', type: 'button', onclick: () => this.begin() }, h('span', {}, 'Start ride'), icon('go'));
+    const tour = h('button', { className: 'secondary', type: 'button', title: 'Look around the loop from the road before you ride', onclick: () => void this.showExplore() }, icon('preview'), h('span', {}, 'Preview'));
+    const goNote = h('p', { className: 'note', id: 'go-note' });
+    go.setAttribute('aria-describedby', 'go-note');
+    const gear = h('div', { className: 'gear' }, choose, chosen, changeError);
+    const card = h('section', { className: 'card trip', attrs: { 'aria-label': 'Your ride' } },
+      h('header', {}, h('i', { className: 'badge big' }, mark()), h('div', {}, h('h1', {}, data.name), h('p', {}, 'Loop in Vilnius'))),
+      h('p', { className: 'from' }, h('i'), street, place),
+      h('dl', { className: 'figures' }, figure('One lap', h('dd', {}, `${this.km(length)} km`)), figure('Climbing', h('dd', {}, `${Math.round(this.loop.climb())} m`)), figure('Start height', height)),
+      profile.box, h('p', { className: 'axis' }, h('span', {}, 'Drag to choose the start'), h('span', {}, `${Math.round(low)} to ${Math.round(high)} m`)),
+      gear,
+      h('div', { className: 'launch' }, go, tour), goNote);
+
+    // ---- everything that is optional, one button each
+    const strapName = h('strong', {}, 'Heart-rate strap'), strapState = h('span', {}, 'Optional');
+    const strapButton = h('button', { className: 'dark', type: 'button', onclick: () => void this.connectStrap() }, 'Connect');
+    const strapError = h('p', { className: 'problem', attrs: { role: 'alert' } });
+    const strap = h('div', { className: 'device' }, h('p', {}, strapName, strapState), strapButton);
+    const heart = this.panels.add('heart', 'heart', 'Heart rate', strap, strapError);
+
+    const file = h('input', {
+      type: 'file', accept: '.zwo,.erg,.mrc', className: 'unseen',
+      onchange: () => { const f = file.files?.[0]; file.value = ''; if (f) void this.openWorkout(f); },
+    });
+    const drop = h('label', { className: 'drop' }, file,
+      h('span', {}, 'Drop a workout here or ', h('u', {}, 'choose a file')),
+      h('small', {}, '.zwo, .erg or .mrc. In TrainingPeaks, open the workout and choose Export.'));
+    const workoutError = h('p', { className: 'problem', attrs: { role: 'alert' } });
+    const workoutBox = h('div', { className: 'workout' });
+    const work = this.panels.add('workout', 'workout', 'Workout', drop, workoutBox, workoutError);
+    const ghost = this.panels.add('ghost', 'ghost', 'Ghost', this.buildGhosts());
+    // Hidden until the list has answered.
+    this.board = this.panels.add('board', 'board', 'Fastest laps', ...this.fastest.body);
+    this.board.button.hidden = true;
+    this.board.button.addEventListener('click', () => void this.fastest.load());
+
+    const out = (href: string, label: string) => h('a', { href, target: '_blank', rel: 'noreferrer' }, label);
+    const osm = () => out('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors');
+    const stravaNote = h('p', { className: 'note' }), stravaConnect = h('button', { type: 'button', className: 'secondary', onclick: () => void this.connectStrava() }, 'Connect Strava'), stravaLeave = h('button', { type: 'button', className: 'secondary', onclick: () => void this.leaveStrava() }, 'Disconnect Strava'), stravaProblem = h('p', { className: 'problem', attrs: { role: 'alert' } });
+    const credits = h('p', { className: 'credits note', id: 'credits' },
+      'Map data © ', osm(),
+      '. Tree heights: Meta and World Resources Institute, CC BY 4.0, source imagery © 2016 Maxar. Terrain: ', out('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Tilezen and its sources'),
+      '. Textures and plants: ', out('https://polyhaven.com', 'Poly Haven'), '. The view from above is painted from the same data. Land more than 2 km away is partly made up.');
+    this.panels.add('settings', 'settings', 'Settings', this.buildNumbers(), 
+      this.slider('difficulty', 'Trainer difficulty', 'How much of each hill you feel in the pedals. Your speed always follows the real hill.', (v) => `${v}%`),
+      this.slider('sound', 'Sound', 'Tyres, wind, birds and traffic. M switches it off and on while you ride.', (v) => (v ? `${v}%` : 'Off'), true),
+      this.buildQuality(),
+      h('div', { className: 'group' }, h('h3', {}, 'Strava'), stravaNote, stravaConnect, stravaLeave, stravaProblem), h('div', { className: 'group' }, h('h3', {}, 'Credits'), credits));
+
+    // ---- the map's own buttons
+    const tool = (image: 'plus' | 'minus' | 'tilt' | 'centre', label: string, run: (m: MapView) => void) => h('button', { type: 'button', title: label, attrs: { 'aria-label': label }, onclick: () => { if (this.map) run(this.map); } }, icon(image));
+    const needle = h('i', { className: 'needle' }), north = h('button', { type: 'button', title: 'Turn north up', attrs: { 'aria-label': 'Turn north up' }, onclick: () => this.map?.north() }, needle);
+    const tools = h('nav', { className: 'tools', attrs: { 'aria-label': 'Map' } },
+      h('div', { className: 'card' }, north),
+      h('div', { className: 'card' }, tool('plus', 'Zoom in', (m) => m.zoom(0.7)), tool('minus', 'Zoom out', (m) => m.zoom(1.4))),
+      h('div', { className: 'card' }, tool('tilt', 'Change the angle', (m) => m.tilt()), tool('centre', 'Show the whole loop', (m) => m.recentre())));
+    const foot = h('footer', { className: 'foot' }, h('p', { className: 'hint' }, 'Click the line to move the start'),
+      h('p', { className: 'source' }, '© ', osm(), ' ', h('button', { type: 'button', onclick: () => { this.panels.show('settings'); credits.scrollIntoView({ block: 'nearest' }); } }, 'Credits')));
+
+    return {
+      el: h('main', { className: 'home day no-map', hidden: true }, this.pins.el, h('div', { className: 'options' }, this.panels.bar, this.panels.stack), card, tools, foot),
+      card, tools, foot, choose, chooseText, connect, keyboard, connectError, gear, chosen, deviceName, deviceState, deviceTile, change, changeError,
+      heart, work, ghost, strap, strapName, strapState, strapButton, strapError, go, goNote,
+      drop, file, workoutBox, workoutError, profile, flag, flagDot, place, street, height, tour, needle, stravaNote, stravaConnect, stravaLeave, stravaProblem,
+    };
+  }
+
+  /** The picture of the loop from above, once it is there. */
+  attachMap(map: MapView) {
+    this.map = map;
+    this.start.el.classList.remove('no-map');
+    map.onPick = (s) => this.setStart(s);
+    map.onMove = () => { if (this.screen !== 'start') return; this.pins.update(); this.start.needle.style.transform = `rotate(${map.bearing.toFixed(1)}deg)`; };
+    this.pins.attach(map);
+    this.fitMap();
+  }
+
+  /** Tell the map which part of the window the cards leave free. */
+  private fitMap() {
+    if (!this.map || this.screen !== 'start' || !this.start.card.offsetParent) return;
+    const card = this.start.card.getBoundingClientRect(), bar = this.panels.bar.getBoundingClientRect(), tools = this.start.tools.getBoundingClientRect(), wide = innerWidth > 760;
+    this.map.setFree(wide ? { left: card.right, top: bar.bottom, right: tools.left, bottom: this.start.foot.getBoundingClientRect().top || innerHeight - 24 } : { left: 0, top: bar.bottom, right: tools.left, bottom: card.top });
+    this.pins.avoid([this.start.card, this.panels.bar, this.start.foot, ...this.start.tools.children].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0));
+  }
+
+  /** Start, or say what is still missing. */
+  private begin() {
+    if (this.trainer.state === 'connected') { this.actions.start(this.startAt); return; }
+    const s = this.start;
+    if (this.trainer.state === 'reconnecting') { s.changeError.textContent = 'Wait until the trainer is connected again.'; return; }
+    // On a phone, and wherever a web page has no Bluetooth, there is nothing to choose.
+    if (TOUCH || !this.canConnect) { void this.chooseKeyboard().then(() => { if (this.onKeyboard) this.actions.start(this.startAt); }); return; }
+    s.connectError.textContent = 'Connect your trainer first, or use the keyboard.';
+    s.connect.focus();
+  }
+
+  private change(patch: Partial<Settings>) {
+    Object.assign(this.settings, patch);
+    this.actions.settingsChanged({ ...this.settings });
+  }
+
+  private radios<T>(name: string, legend: string, className: string, options: { value: T; body: Child[] }[], current: T, pick: (v: T) => void) {
+    return h('fieldset', { className: `group ${className}` }, h('legend', {}, legend),
+      h('div', { className: 'radios' }, ...options.map((o) => h('label', {},
+        h('input', { type: 'radio', name, className: 'unseen', checked: o.value === current, onchange: () => pick(o.value) }),
+        h('span', {}, ...o.body)))));
+  }
+
+  private buildGhosts() {
+    return this.radios<number | null>('ghost', 'Ride against one of your July laps', 'ghosts', [
+      ...this.route.data.ghost.map((g, i) => ({ value: i, body: [h('b', {}, clock(g.time)), h('small', {}, `${Math.round(g.avgPower)} W`)] })),
+      { value: null, body: [h('small', {}, 'No ghost')] },
+    ], this.settings.ghostLap, (ghostLap) => { this.change({ ghostLap }); this.renderStart(); });
+  }
+
+  private buildQuality() {
+    return this.radios<Settings['quality']>('quality', 'Graphics', 'quality', [
+      { value: 'high', body: ['High'] }, { value: 'medium', body: ['Medium'] }, { value: 'low', body: ['Low'] },
+    ], this.settings.quality, (quality) => this.change({ quality }));
+  }
+
+  private buildNumbers() {
+    const problem = h('p', { className: 'problem', attrs: { role: 'alert' } });
+    const field = (key: 'riderKg' | 'bikeKg' | 'ftp', label: string, unit: string, lo: number, hi: number, step: string) => {
+      const input = h('input', { type: 'number', inputMode: 'decimal', min: String(lo), max: String(hi), step, value: String(this.settings[key]) });
+      input.onchange = () => {
+        const v = input.valueAsNumber;
+        if (!(v >= lo && v <= hi)) {
+          input.value = String(this.settings[key]);
+          problem.textContent = `${label} must be between ${lo} and ${hi} ${unit}. It is still ${this.settings[key]} ${unit}.`;
+          return;
+        }
+        problem.textContent = '';
+        this.change({ [key]: v });
+        // Workout targets are a share of FTP, so the file has to be read again.
+        if (key === 'ftp' && this.workoutFile) void this.openWorkout(this.workoutFile);
+      };
+      return h('label', { className: 'field' }, h('span', {}, label), h('span', { className: 'box' }, input, h('small', {}, unit)));
+    };
+    return h('div', { className: 'group' },
+      h('div', { className: 'fields' },
+        field('riderKg', 'Your weight', 'kg', 30, 200, '0.1'),
+        field('bikeKg', 'Bike weight', 'kg', 3, 40, '0.1'),
+        field('ftp', 'FTP', 'W', 50, 600, '1')),
+      problem);
+  }
+
+  /** A slider from 0 to 100 %. `live`: the change counts while the thumb still moves. */
+  private slider(key: 'difficulty' | 'sound', label: string, hint: string, text: (v: number) => string, live = false) {
+    const value = h('output', {}, text(Math.round(this.settings[key] * 100)));
+    const input = h('input', { type: 'range', id: key, min: '0', max: '100', step: '5' });
+    input.value = String(Math.round(this.settings[key] * 100));
+    const paint = () => { input.style.setProperty('--at', `${input.value}%`); value.textContent = text(Number(input.value)); };
+    const save = () => this.change({ [key]: Number(input.value) / 100 });
+    input.oninput = () => { paint(); if (live) save(); };
+    input.onchange = save;
+    paint();
+    return h('div', { className: 'group slider' }, h('label', { htmlFor: key }, label, value), input, h('small', {}, hint));
+  }
+
+  private km(s: number) { return (s / 1000).toFixed(2); }
+
+  private setStart(s: number) {
+    // Close to the line means the line itself.
+    this.startAt = s < 15 || s > this.route.length - 15 ? 0 : Math.round(s);
+    const { place, street, height, flag, flagDot, profile } = this.start, name = this.loop.streetAt(this.startAt), p = this.route.at(this.startAt);
+    place.textContent = `${this.km(this.startAt)} km`;
+    street.textContent = `Start on ${name}`;
+    height.textContent = `${Math.round(p.z)} m`;
+    flag.move(this.startAt / this.route.length, 0);
+    flagDot.move(this.startAt / this.route.length, this.loop.profileY(p.z));
+    profile.box.setAttribute('aria-valuenow', String(this.startAt));
+    profile.box.setAttribute('aria-valuetext', `${this.km(this.startAt)} km, ${name}`);
+    this.pins.setStart(this.startAt, `Start · ${this.km(this.startAt)} km`);
+    if (this.hud) this.hud.map.setStart(this.startAt);
+    if (this.look) this.renderStart();
+  }
+
+  /** Let a drawing be clicked, dragged and moved with the arrow keys. `go` gets a share of the lap, 0..1. */
+  private scrub(box: HTMLElement, label: string, go: (u: number) => void, now: () => number, share?: (e: PointerEvent, r: DOMRect) => number) {
+    const L = this.route.length;
+    box.classList.add('scrub');
+    if (!share) for (const [k, v] of Object.entries({ role: 'slider', tabindex: '0', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': String(Math.round(L)) })) box.setAttribute(k, v);
+    const move = (e: PointerEvent) => {
+      const r = box.getBoundingClientRect();
+      go(share ? share(e, r) : clamp((e.clientX - r.left) / r.width, 0, 0.99999));
+    };
+    box.addEventListener('pointerdown', (e) => { if (e.button) return; box.setPointerCapture(e.pointerId); move(e); });
+    box.addEventListener('pointermove', (e) => { if (box.hasPointerCapture(e.pointerId)) move(e); });
+    if (!share) box.addEventListener('keydown', (e) => {
+      const step = { ArrowLeft: -25, ArrowDown: -25, ArrowRight: 25, ArrowUp: 25, PageDown: -250, PageUp: 250 }[e.key];
+      if (step === undefined && e.key !== 'Home' && e.key !== 'End') return;
+      e.preventDefault();
+      e.stopPropagation();
+      go(e.key === 'Home' ? 0 : e.key === 'End' ? 0.99999 : (((now() + step! * (e.shiftKey ? 10 : 1)) % L) + L) % L / L);
+    });
+  }
+
+  // ---------------------------------------------------------------- Looking around the loop
+
+  private buildLook() {
+    const map = this.loop.map(), profile = this.loop.profile();
+    const dots = { map: new Marker('rider'), line: new Marker('line'), profile: new Marker('rider') };
+    map.box.append(dots.map.el);
+    profile.box.append(dots.line.el, dots.profile.el);
+    const go = (s: number) => this.jumpTo(s);
+    this.scrub(map.box, 'Map', (u) => go(u * this.route.length), () => this.at, (e, r) => this.loop.nearest((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height) / this.route.length);
+    this.scrub(profile.box, 'Place on the loop', (u) => go(u * this.route.length), () => this.at);
+
+    const km = h('b', { className: 'v-big' }), street = h('strong'), slope = h('span');
+    const play = h('button', { type: 'button', className: 'secondary play', onclick: (e) => { if (e.detail) play.blur(); this.setPace(this.pace ? 0 : PACES[this.pick]!.v); } }, 'Play');
+    const paces = this.radios('pace', 'Preview speed', 'paces', PACES.map((p, i) => ({ value: i, body: [p.name] })), this.pick, (i) => { this.pick = i; this.setPace(PACES[i]!.v); });
+    const ride = h('button', {
+      type: 'button', className: 'primary',
+      onclick: () => {
+        this.setPace(0);
+        this.setStart(this.at);
+        if (this.trainer.state === 'connected') this.actions.start(this.startAt); else void this.leaveExplore().then(() => this.begin());
+      },
+    }, 'Start here');
+    const back = h('button', { type: 'button', className: 'secondary', onclick: () => void this.leaveExplore() }, 'Back to map');
+
+    const el = h('main', { className: 'look day', hidden: true },
+      h('section', { className: 'plate chart-map', attrs: { 'aria-label': 'Map' } }, map.box, h('p', { className: 'note' }, 'Click the map to go there. Drag the picture to look around.')),
+      h('section', { className: 'plate reel', attrs: { 'aria-label': 'Preview' } },
+        h('div', { className: 'where' }, h('p', { className: 'cell' }, km, h('span', {}, 'km')), h('p', { className: 'spot' }, street, slope)),
+        h('div', { className: 'transport' }, play, paces),
+        h('div', { className: 'choice' }, back, ride),
+        h('div', { className: 'track' }, profile.box, this.loop.streetNames())));
+    return { el, map, profile, dots, km, street, slope, play, ride };
+  }
+
+  private async showExplore() {
+    this.at = this.startAt;
+    this.atKey = NaN;
+    await this.actions.explore(true, this.at);
+    this.show('explore');
+    this.setPace(0);
+    this.updateExplore(this.at);
+    this.look.play.focus({ preventScroll: true });
+  }
+
+  private async leaveExplore() {
+    if (this.screen !== 'explore') return;
+    this.setPace(0);
+    await this.actions.explore(false, this.at);
+    this.showStart();
+    this.start.tour.focus({ preventScroll: true });
+  }
+
+  private jumpTo(s: number) {
+    this.at = this.route.wrap(s);
+    this.actions.exploreTo(this.at);
+    this.updateExplore(this.at);
+  }
+
+  private setPace(v: number) {
+    this.pace = v;
+    this.look.play.textContent = v ? 'Stop' : 'Play';
+    this.actions.explorePace(v);
+  }
+
+  updateExplore(s: number) {
+    if (this.screen !== 'explore') return;
+    this.at = s;
+    const key = Math.round(s);
+    if (key === this.atKey) return;
+    this.atKey = key;
+    const { dots, map, profile, km, street, slope } = this.look, name = this.loop.streetAt(s), grade = Math.round(this.route.grade(s) * 1000) / 10;
+    dots.line.move(this.place(s, dots.map, dots.profile), 0);
+    km.textContent = this.km(s);
+    slope.textContent = `${Math.round(this.route.elevation(s))} m high, ${Math.abs(grade) < 0.3 ? 'flat' : `${Math.abs(grade).toFixed(1)}% ${grade > 0 ? 'up' : 'down'}`}`;
+    if (street.textContent !== name) { street.textContent = name; map.setStreet(name); profile.setStreet(name); }
+    profile.box.setAttribute('aria-valuenow', String(key));
+    profile.box.setAttribute('aria-valuetext', `${this.km(s)} km, ${name}`);
+  }
+
+  private get canConnect() { return !!navigator.bluetooth; }
+
+  private renderStart() {
+    const s = this.start;
+    const { state, name, note } = this.trainer;
+    const ready = state === 'connected';
+    const busy = state === 'connecting';
+    const known = ready || state === 'reconnecting';
+
+    s.choose.hidden = known;
+    s.chosen.hidden = !known;
+    // Where a web page has no Bluetooth (every iPhone, and Safari), the trainer and the strap are left out altogether.
+    s.gear.hidden = !this.canConnect;
+    s.chooseText.textContent = busy ? 'Looking for it…' : 'Not connected';
+    s.connect.disabled = busy;
+    s.connect.textContent = busy ? 'Connecting…' : 'Connect trainer';
+    s.keyboard.disabled = busy;
+    s.keyboard.textContent = TOUCH ? 'Ride without a trainer' : 'Use the keyboard instead';
+
+    s.deviceName.textContent = this.onKeyboard ? (TOUCH ? 'No trainer' : 'Keyboard') : name || 'Trainer';
+    s.deviceState.textContent = !ready ? 'Connection lost. Reconnecting…'
+      : this.onKeyboard ? (TOUCH ? 'Swipe up or down to change your power' : 'Arrow keys change your power, hold S to sprint')
+      : note ? `Connected, ${note}` : 'Connected';
+    s.deviceTile.className = ready ? 'tile on' : 'tile';
+    s.change.textContent = this.onKeyboard ? 'Connect trainer' : 'Change';
+    if (ready) s.changeError.textContent = '';
+
+    s.heart.button.hidden = !this.canConnect;
+    s.strapName.textContent = this.heartRateName ?? 'Heart-rate strap';
+    s.strapState.textContent = this.heartRateName ? 'Connected' : 'Optional';
+    s.strapButton.textContent = this.heartRateName ? 'Change' : 'Connect';
+    s.strapButton.className = this.heartRateName ? 'secondary' : 'dark';
+    s.heart.dot.hidden = !this.heartRateName;
+    s.work.dot.hidden = !this.workout;
+    const lap = this.settings.ghostLap === null ? null : this.route.data.ghost[this.settings.ghostLap];
+    s.ghost.label.textContent = lap ? `Ghost ${clock(lap.time)}` : 'No ghost';
+
+    s.el.inert = !this.loaded;
+    this.look.ride.textContent = ready ? 'Ride from here' : 'Start here';
+    s.goNote.hidden = !ready && this.canConnect;
+    s.goNote.textContent = !this.canConnect ? `${TOUCH ? '' : 'You ride with the keyboard. '}For a smart trainer, open this page in Chrome or Edge on a computer.`
+      : TOUCH ? 'While you ride, tap to wave and swipe right for a pee break.' : 'While you ride, all keys are shown at the bottom.';
+  }
+
+  /** The button that was pressed is gone once a device is connected, so focus moves on to the next step. */
+  private focusNextStep() {
+    if (this.screen !== 'start') return;
+    this.start.go.focus();
+  }
+
+  private async connectTrainer() {
+    const before = { ...this.trainer };
+    this.start.connectError.textContent = '';
+    this.trainer = { ...before, state: 'connecting' };
+    this.renderStart();
+    this.renderNotice();
+    try {
+      await this.actions.connectTrainer();
+      this.onKeyboard = false;
+      this.trainer.state = 'connected';
+      this.renderStart();
+      this.focusNextStep();
+    } catch (e) {
+      // Whatever was connected before the attempt still is, unless the caller has said otherwise since.
+      if (this.trainer.state === 'connecting') this.trainer = before.state === 'connecting' ? { ...before, state: 'idle' } : before;
+      const text = cancelled(e) ? 'No trainer chosen. If yours was not listed, turn the pedals to wake it and close other training apps.'
+        : message(e, 'The trainer did not connect. Turn the pedals to wake it, then try again.');
+      if (this.screen === 'start' && this.trainer.state !== 'connected') this.start.connectError.textContent = text;
+      else this.toast(text, 'error');
+      this.renderStart();
+    }
+    this.renderNotice();
+  }
+
+  private async chooseKeyboard() {
+    this.start.connectError.textContent = '';
+    try {
+      await this.actions.useKeyboard();
+      this.onKeyboard = true;
+      this.trainer.state = 'connected';
+      this.renderStart();
+      this.focusNextStep();
+    } catch (e) {
+      this.start.connectError.textContent = message(e, 'The keyboard ride did not start. Reload the page and try again.');
+    }
+  }
+
+  private async connectStrap() {
+    const { strapButton, strapError } = this.start;
+    strapError.textContent = '';
+    strapButton.disabled = true;
+    strapButton.textContent = 'Connecting…';
+    try {
+      await this.actions.connectHeartRate();
+    } catch (e) {
+      strapError.textContent = cancelled(e) ? 'No strap chosen. If yours was not listed, wear it with damp contacts and try again.'
+        : message(e, 'The strap did not connect. Check that you are wearing it, then try again.');
+    }
+    strapButton.disabled = false;
+    this.renderStart();
+  }
+
+  private async openWorkout(file: File) {
+    this.start.workoutError.textContent = '';
+    try {
+      this.workout = await this.actions.loadWorkout(file);
+      this.workoutFile = file;
+      this.renderWorkout();
+    } catch (e) {
+      this.start.workoutError.textContent = message(e, 'This file could not be read. Export the workout again and try once more.');
+    }
+  }
+
+  private renderWorkout() {
+    const w = this.workout;
+    const { workoutBox, drop, file } = this.start;
+    this.start.work.dot.hidden = !w;
+    drop.hidden = !!w;
+    workoutBox.hidden = !w;
+    if (!w) { workoutBox.replaceChildren(); return; }
+    const chart = workoutChart(w, this.settings.ftp);
+    const ftp = h('small', { className: 'ftp-label' }, `FTP ${this.settings.ftp} W`);
+    ftp.style.top = `${chart.ftpShare * 100}%`;
+    chart.box.append(ftp);
+    const remove = h('button', {
+      className: 'quiet', type: 'button',
+      onclick: () => { this.workout = null; this.workoutFile = null; this.actions.clearWorkout(); this.renderWorkout(); file.focus(); },
+    }, 'Remove');
+    workoutBox.replaceChildren(
+      h('div', { className: 'device' },
+        h('p', {}, h('strong', { title: w.name }, w.name),
+          h('span', {}, `${minutes(w.duration)}, ${w.segments.length} ${w.segments.length === 1 ? 'interval' : 'intervals'}`)),
+        remove),
+      chart.box);
+  }
+
+  // ---------------------------------------------------------------- Ride
+
+  private buildHud() {
+    const tenth = (k: number) => (k / 10).toFixed(1);
+    const whole = (k: number) => String(k);
+    const r = {
+      power: new Readout('v-power', whole),
+      cadence: new Readout('', whole),
+      heart: new Readout('', whole),
+      speed: new Readout('v-big', tenth),
+      grade: new Readout('', (k) => (k > 0 ? `+${tenth(k)}` : k < 0 ? `−${tenth(-k)}` : '0.0')),
+      lapTime: new Readout('v-mid', clock),
+      gap: new Readout('v-small', (k) => (Math.abs(k) < 60 ? `${Math.abs(k)} s` : clock(Math.abs(k)))),
+      lastLap: new Readout('v-small', clock),
+      distance: new Readout('', (k) => (k / 100).toFixed(2)),
+      lap: new Readout('', (k) => `lap ${k}`),
+      target: new Readout('v-mid', whole),
+      left: new Readout('v-mid', clock),
+      rep: new Readout('', whole),
+      need: new Readout('v-mid', whole),
+      block: new Readout('v-mid', clock),
+    };
+    // After a mouse click the button gives up focus, so that Space pauses instead of pressing it again.
+    const pressed = (run: () => void) => (e: MouseEvent) => { if (e.detail) (e.currentTarget as HTMLElement).blur(); run(); };
+    /** A key with what it does. It can be clicked as well, and on a phone it is simply a button. */
+    const key = (cap: string | null, label: Child, title: string, run: () => void, className = '') => h('button', { type: 'button', title, className, onclick: pressed(run) }, cap && h('kbd', {}, cap), h('span', {}, label));
+    /** Goes on for as long as it is held down. */
+    const held = (cap: string, label: string, watts: number) => {
+      let timer = 0;
+      const stop = () => clearInterval(timer), b = h('button', { type: 'button', title: `${label}, hold to go on`, onclick: (e) => { if (!e.detail) this.actions.nudge(watts); } }, h('kbd', {}, cap), h('span', {}, label));
+      b.addEventListener('pointerdown', () => { stop(); this.actions.nudge(watts); timer = window.setInterval(() => this.actions.nudge(watts), 160); });
+      for (const kind of ['pointerup', 'pointerleave', 'pointercancel', 'blur'] as const) b.addEventListener(kind, stop);
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+      b.addEventListener('pointerup', () => b.blur());
+      return b;
+    };
+
+    const map = this.loop.map();
+    const profile = this.loop.profile();
+    const dots = {
+      mapGhost: new Marker('ghost'), mapRider: new Marker('rider'),
+      line: new Marker('line'), profileGhost: new Marker('ghost'), profileRider: new Marker('rider'),
+    };
+    map.box.append(dots.mapGhost.el, dots.mapRider.el);
+    profile.box.append(dots.line.el, dots.profileGhost.el, dots.profileRider.el);
+
+    // ---- top left: how hard, how fast
+    const zones = new ZoneBar(), wind = h('p', { className: 'wind', hidden: true });
+    const heartCell = cell('', r.heart, 'bpm');
+
+    const next = h('p', { className: 'next' });
+    const chartSlot = h('div', { className: 'chart-slot' });
+    const targetLabel = document.createTextNode('');
+    const free = h('b', { className: 'v-mid' }, 'Free');
+    const targetCell = h('div', { className: 'cell' }, r.target.el, free, h('span', {}, targetLabel));
+    const leftCell = cell('', r.left, 'left');
+    const progress = new Marker('line');
+    const strip = h('div', { className: 'strip', hidden: true }, chartSlot, targetCell, leftCell, next);
+
+    const effort = h('section', { className: 'plate effort', attrs: { 'aria-label': 'Effort' } },
+      h('div', { className: 'main' }, h('div', { className: 'watts' }, r.power.el, h('span', {}, 'W')), h('div', { className: 'speed' }, r.speed.el, h('span', {}, 'km/h'))),
+      zones.el, h('div', { className: 'side' }, zones.name, cell('', r.cadence, 'rpm'), heartCell, cell('', r.grade, '%')), wind, strip);
+
+    // ---- top right: where on the loop, and how long it takes
+    const gapLabel = document.createTextNode('');
+    const gapCell = h('div', { className: 'cell gap', title: 'The ghost' }, h('i', { className: 'ring' }), r.gap.el, h('span', {}, gapLabel));
+    const lastLapCell = cell('last', r.lastLap, 'last lap');
+    const repCell = cell('rep', r.rep, 'rep');
+    const rivalPlace = h('b'), rivalText = document.createTextNode(''), rival = h('p', { className: 'rival', hidden: true, title: 'This lap against the fastest laps' }, rivalPlace, h('span', {}, rivalText));
+    const place = h('section', { className: 'plate place', attrs: { 'aria-label': 'Map and lap' } }, map.box,
+      h('div', { className: 'laps-now' }, cell('', r.lapTime, r.lap.el), gapCell, lastLapCell, h('div', { className: 'far' }, cell('', r.distance, 'km'), repCell),
+        TOUCH ? h('button', { type: 'button', className: 'hold', title: 'Pause', attrs: { 'aria-label': 'Pause the ride' }, onclick: () => this.setPaused(true) }) : ''), rival);
+
+    // ---- bottom right: the road
+    const street = h('p', { className: 'street' });
+    const road = h('section', { className: 'plate road', attrs: { 'aria-label': 'Road' } }, street, profile.box);
+
+    // ---- top middle: the training with others, or a group that can be joined
+    const task = h('p', { className: 'task' }), state = h('p', { className: 'state' }), hint = h('i', { className: 'hint-to' }), plan = new PlanBar(), bunched = new Bunched();
+    const training = h('section', { className: 'plate company', hidden: true, attrs: { 'aria-label': 'Training together' } },
+      h('div', { className: 'numbers' }, task, r.block.el, h('div', { className: 'cell need' }, r.need.el, h('span', {}, 'W'), hint)),
+      plan.el, h('div', { className: 'foot-line' }, state, bunched.el, key('L', 'Leave', 'Leave the group and ride on alone', () => this.actions.leaveGroup(), 'leave')));
+    const offerWho = h('p', { className: 'task' }), offerWhat = h('p', { className: 'what' }), offerWhere = h('p', { className: 'state' }), joinText = document.createTextNode('Join');
+    const join = key('J', joinText, 'Ride along with this group', () => this.actions.joinGroup(), 'join');
+    // The teams at the bus stop. Each row is a button; 1, 2 and 3 do the same.
+    const stopHead = h('p', { className: 'who' }), stopState = h('p', { className: 'state' });
+    const rows = [0, 1, 2].map((i) => {
+      const name = h('b', { className: 'team' }), what = h('span', { className: 'what' }), watts = document.createTextNode(''), most = h('small'), bar = new PlanBar();
+      const el = h('button', { type: 'button', className: 'row', onclick: pressed(() => this.pickTeam(i)) }, h('kbd', {}, String(i + 1)), h('span', { className: 'team-of' }, name, what), bar.el, h('span', { className: 'watts-of' }, watts, most));
+      return { el, name, what, watts, most, bar };
+    });
+    const pullText = document.createTextNode('Pull in');
+    const pull = key('→', pullText, 'Stop at the bus stop and choose a team in peace', () => this.actions.pullIn(), 'join'), alone = key('←', 'Ride on alone', 'Back onto the road without a team', () => this.actions.rideOn());
+    const stop = h('section', { className: 'plate company stop', hidden: true, attrs: { 'aria-label': 'Teams at the bus stop' } }, h('div', { className: 'head' }, h('div', {}, stopHead, stopState), pull, alone), ...rows.map((q) => q.el));
+    const offer = h('section', { className: 'plate company offer', hidden: true, attrs: { 'aria-label': 'A group to join' } }, h('div', {}, offerWho, offerWhat, offerWhere), join);
+
+    // ---- the bottom row: every key and what it does
+    const power = h('div', { className: 'power', hidden: true }, held('↓', '−10 W', -10), held('↑', '10 W', 10), this.sprinter());
+    // The line folds up by itself. A phone shows none of it (see gestures.ts), only once how to do without.
+    const keys: HTMLElement = h('nav', { className: 'keys', attrs: { 'aria-label': 'Keys' } }, power,
+      key('→', 'Bus stop', 'Pull in at the bus stop, where the teams wait', () => this.actions.pullIn()),
+      key('W', 'Wave', 'Wave to the cyclists nearby. A click on one of them does it too.', () => this.actions.greet()),
+      key('T', 'Turn round', 'Turn round and ride the loop the other way', () => this.actions.turnRound()),
+      key('F', 'Farmer’s Blow', 'Clear the nose towards the verge', () => this.actions.blow()),
+      key('B', 'Pee break', 'A pee break by the trees', () => this.actions.takeBreak()),
+      key('C', 'View', 'Change the view', () => this.actions.nextCamera()),
+      key('M', 'Sound', 'Sound on or off', () => this.actions.mute()),
+      key('Space', 'Pause', 'Pause the ride', () => this.setPaused(true)),
+      key('H', 'Keys', 'Show or hide the keys', () => this.foldKeys(), 'fold'));
+
+    const how = h('p', { className: 'how', hidden: true });
+    const notice = h('p', { className: 'notice', hidden: true, attrs: { role: 'alert' } });
+    const el = h('div', { className: 'hud', hidden: true }, effort, h('div', { className: 'middle' }, notice, training, stop, offer), place, road, TOUCH ? how : keys);
+
+    return { el, r, map, profile, dots, zones, wind, rival, rivalPlace, rivalText, gapCell, gapLabel, heartCell, lastLapCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
+      training, task, state, hint, plan, bunched, offer, offerWho, offerWhat, offerWhere, join, joinText, stop, stopHead, stopState, rows, pull, pullText, alone, power, keys, how, chart: null as ReturnType<typeof workoutChart> | null };
+  }
+
+  private setPaused(paused: boolean) {
+    this.paused = paused;
+    this.actions.sprint(false);
+    this.actions.setPaused(paused);
+    this.renderBand(paused ? 'paused' : null);
+  }
+
+  private askFinish() {
+    this.paused = true;
+    this.actions.setPaused(true);
+    this.renderBand('finish');
+  }
+
+  update(state: RideState) {
+    if (this.screen !== 'ride') return;
+    const now = performance.now();
+    const { r, dots } = this.hud;
+    this.lastState = state;
+
+    if (state.paused !== this.paused) this.paused = state.paused;
+    if (!this.paused && this.bandMode) this.renderBand(null);
+    else if (this.paused && !this.bandMode) this.renderBand('paused');
+
+    this.powerAt[this.powerHead] = now;
+    this.powerOf[this.powerHead] = state.power;
+    this.powerHead = (this.powerHead + 1) & 255;
+
+    // Live numbers change four times a second: faster cannot be read, and flickers.
+    if (now >= this.nextSlow) {
+      this.nextSlow = now + 250;
+      let sum = 0;
+      let n = 0;
+      for (let i = 0; i < 256; i++) {
+        if (now - this.powerAt[i]! <= 1000) { sum += this.powerOf[i]!; n++; }
+      }
+      const watts = Math.round(sum / n);
+      r.power.set(watts);
+      r.cadence.set(Math.round(state.cadence));
+      r.heart.set(state.heartRate === null ? null : Math.round(state.heartRate));
+      this.hud.heartCell.hidden = state.heartRate === null && !this.heartRateName;
+      r.speed.set(Math.round(state.speed * 36));
+      r.grade.set(Math.round(state.grade * 1000) || 0);
+      this.updateCompany(state, watts);
+      this.updateRival(state);
+    }
+
+    r.lapTime.set(Math.floor(state.lapTime));
+    r.lap.set(state.lap);
+    r.distance.set(Math.floor(state.distance / 10));
+    r.rep.set(state.rep);
+    r.lastLap.set(state.lastLap === null ? null : Math.round(state.lastLap));
+    if (state.lap !== this.lapSeen) {
+      this.hud.lastLapCell.classList.toggle('fresh', state.lap === this.lapSeen + 1 && state.lastLap !== null);
+      if (this.lapSeen) void this.fastest.load();
+      this.lapSeen = state.lap;
+    } else if (state.lapTime > 12) this.hud.lastLapCell.classList.remove('fresh');
+
+    const gap = state.ghostGap === null ? null : Math.round(state.ghostGap) || 0;
+    r.gap.set(gap);
+    const sign = gap === null ? 2 : Math.sign(gap);
+    if (sign !== this.gapSign) {
+      this.gapSign = sign;
+      this.hud.gapCell.hidden = gap === null;
+      this.hud.gapLabel.data = sign > 0 ? 'ahead' : sign < 0 ? 'behind' : 'level';
+    }
+
+    // Half a metre is less than a pixel on the map.
+    const riderKey = Math.round(state.lapS * 2);
+    if (riderKey !== this.riderKey) {
+      this.riderKey = riderKey;
+      const at = this.place(state.lapS, dots.mapRider, dots.profileRider);
+      dots.line.move(at, 0);
+    }
+    const ghostKey = state.ghostLapS === null ? -1 : Math.round(state.ghostLapS * 2);
+    if (ghostKey !== this.ghostKey) {
+      this.ghostKey = ghostKey;
+      dots.mapGhost.show(ghostKey >= 0);
+      dots.profileGhost.show(ghostKey >= 0);
+      if (state.ghostLapS !== null) this.place(state.ghostLapS, dots.mapGhost, dots.profileGhost);
+    }
+
+    if (state.street !== this.street) {
+      this.street = state.street;
+      this.hud.street.textContent = state.street;
+      this.hud.map.setStreet(state.street);
+      this.hud.profile.setStreet(state.street);
+    }
+
+    this.updateWorkout(state.workout);
+  }
+
+  /** This lap against the fastest ones. */
+  private updateRival(state: RideState) {
+    const { rival, rivalPlace, rivalText } = this.hud, t = this.fastest.tell(state, this.route.length);
+    rival.hidden = !t;
+    if (!t) return;
+    rival.classList.toggle('fresh', t.fresh);
+    if (rivalPlace.textContent !== t.place) rivalPlace.textContent = t.place;
+    if (rivalText.data !== t.text) rivalText.data = t.text;
+  }
+
+  /** The training with a group, or the group that could be joined, and what the shelter is worth. */
+  private updateCompany({ training: t, offer: o, stop: b, draft, saved, workout }: RideState, watts: number) {
+    const { hud } = this, { r } = hud, put = (el: { textContent: string | null }, text: string) => { if (el.textContent !== text) el.textContent = text; };
+    const sheltered = draft > 0.08, people = (n: number) => (n === 1 ? '1 rider' : `${n} riders`), team = (q: Team | null) => (q ? TEAM_NAMES[q] : 'Another rider');
+    // Their own workout comes first; nobody can hold two numbers at once.
+    hud.zones.set(watts, this.settings.ftp, workout && !workout.done ? workout.target : t && t.place !== 'meet' && t.place !== 'break' ? t.need : null);
+    // In a training the same stands with the group.
+    hud.wind.hidden = !sheltered || !!t;
+    put(hud.wind, `Sheltered, saves ${Math.round(saved)} W`);
+    hud.training.hidden = !t;
+    hud.stop.hidden = !!t || !b;
+    hud.offer.hidden = !!t || !!b || !o;
+    if (t) {
+      const { block, left, count, number } = t.now, waiting = t.place === 'meet' || t.place === 'break', off = watts - t.need;
+      const label = `${t.plan.name} with ${team(t.team)}`;
+      if (hud.training.title !== label) { hud.training.title = label; hud.training.setAttribute('aria-label', label); }
+      put(hud.task, count > 1 ? `${block.name} ${number}/${count}` : block.name);
+      r.block.set(Math.ceil(left));
+      r.need.set(t.need);
+      const way = waiting ? '' : off < -0.08 * t.need ? 'more' : off > 0.12 * t.need ? 'less' : '';
+      if (hud.hint.dataset.way !== way) { hud.hint.dataset.way = way; hud.hint.title = way && (way === 'more' ? 'Push harder' : 'Ease off'); put(hud.hint, way && (way === 'more' ? '↑' : '↓')); }
+      hud.training.dataset.place = t.place;
+      put(hud.state, {
+        meet: t.gap > 3 ? `${team(t.team)}: ${Math.round(t.gap)} m apart` : team(t.team), break: 'They wait for you',
+        front: 'Your turn at the front', wheel: sheltered ? `On the wheel, saves ${Math.round(saved / 5) * 5} W` : 'On the wheel', behind: `Catch the wheel: ${Math.round(t.gap)} m`, ahead: `Riding away: ${Math.round(t.gap)} m`,
+      }[t.place]);
+      hud.plan.set(t.plan, t.clock);
+      hud.bunched.set(t.others);
+    } else if (b) {
+      const stands = b.phase === 'stands' || b.phase === 'count', comes = b.phase === 'asked' || b.phase === 'in', count = Math.ceil(b.left), far = Math.max(0, Math.round(b.off / 5) * 5), mine = b.teams.find((q) => q.asked);
+      hud.stop.dataset.phase = b.phase;
+      hud.stop.classList.toggle('stands', stands);
+      // A phone has little room: while riding up only a line with Pull in, and the teams with their training once the rider stands there.
+      const slim = TOUCH && !stands;
+      hud.stop.classList.toggle('slim', slim);
+      if (slim && !b.reach && !comes) hud.stop.hidden = true;
+      put(hud.stopHead, b.phase === 'count' ? (b.blocked ? 'Letting the traffic by' : mine ? `Rolling out in ${count}` : 'Off you go') : stands ? 'Ride with whom?' : b.teams.length === 1 ? (slim ? `A team${comes ? '' : ` in ${far} m`}` : 'A team at the bus stop') : slim ? `${b.teams.length} teams${comes ? '' : ` in ${far} m`}` : `${b.teams.length} teams at the bus stop`);
+      put(hud.stopState, b.phase === 'count' ? (mine ? `With ${team(mine.team)}. Get ready to pedal.` : 'Start pedalling') : stands ? 'They set off with you' : comes ? 'You slow down by yourself' : `In ${far} m`);
+      hud.pull.hidden = stands || b.phase === 'in' || (!b.reach && !comes);
+      hud.alone.hidden = !stands;
+      put(hud.pullText, comes ? 'Never mind' : 'Pull in');
+      hud.pull.classList.toggle('asked', comes);
+      hud.rows.forEach((row, i) => {
+        const q = b.teams[i];
+        row.el.hidden = !q || slim || (TOUCH && b.phase === 'count' && !q.asked);
+        if (!q) return;
+        put(row.name, team(q.team));
+        // The chosen one says so in place of its training, so that the rows stay where they are.
+        put(row.what, q.asked ? (stands ? 'Riding with you' : 'Rolls out with you') : `${q.plan.name}, ${q.minutes} min`);
+        put(row.watts, `${q.watts} W`);
+        put(row.most, q.most > q.watts * 1.15 ? `up to ${q.most}` : '');
+        row.el.classList.toggle('asked', q.asked);
+        row.el.setAttribute('aria-pressed', String(q.asked));
+        row.bar.set(q.plan, 0);
+      });
+    } else if (o) {
+      put(hud.offerWho, `${team(o.team)}, ${people(o.people)}`);
+      const far = Math.round(Math.abs(o.off) / 5) * 5;
+      put(hud.offerWhat, `${o.plan.name}, ${o.minutes} min, ${o.watts} W${o.most > o.watts * 1.15 ? `, up to ${o.most} W` : ''}`);
+      put(hud.offerWhere, o.asked ? 'They roll out when you get there' : `${o.waits ? 'At the bus stop' : o.off < 0 ? 'Behind you' : 'Ahead of you'}${far ? `, ${far} m` : ''}`);
+      put(hud.joinText, o.asked ? 'Never mind' : 'Join');
+      hud.join.classList.toggle('asked', o.asked);
+    }
+  }
+
+  /** The line of keys: only a small cap with an H, or all of them. */
+  private foldKeys(fold = !this.hud.keys.classList.contains('folded')) { clearTimeout(this.folding); this.hud.keys.classList.toggle('folded', fold); }
+  private folding = 0;
+  private telling = 0;
+
+  /** Sprints for as long as it is held down. */
+  private sprinter() {
+    const b = h('button', { type: 'button', title: 'Hold to sprint', className: 'sprint' }, h('kbd', {}, 'S'), h('span', {}, 'Sprint'));
+    b.addEventListener('pointerdown', () => this.actions.sprint(true));
+    for (const kind of ['pointerup', 'pointerleave', 'pointercancel', 'blur'] as const) b.addEventListener(kind, () => this.actions.sprint(false));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.addEventListener('pointerup', () => b.blur());
+    return b;
+  }
+
+  /** Yes to one of the teams at the stop; asked again, no. */
+  private pickTeam(i: number) {
+    const q = this.lastState?.stop?.teams[i];
+    if (q) this.actions.pickTeam(q.asked ? null : i);
+  }
+
+  private place(s: number, onMap: Marker, onProfile: Marker): number {
+    const p = this.route.at(s);
+    const along = clamp(this.route.wrap(s) / this.route.length, 0, 1);
+    onMap.move(this.loop.mapX(p.x), this.loop.mapY(p.n));
+    onProfile.move(along, this.loop.profileY(p.z));
+    return along;
+  }
+
+  private updateWorkout(w: RideState['workout']) {
+    const { r, strip, chartSlot, free, targetLabel, leftCell, next, progress } = this.hud;
+    const plan = w?.workout ?? null;
+    if (plan !== this.shownWorkout) {
+      this.shownWorkout = plan;
+      this.shownInterval = NaN;
+      this.shownTarget = null;
+      strip.hidden = !plan;
+      this.hud.chart = plan && workoutChart(plan, this.settings.ftp);
+      if (this.hud.chart) {
+        this.hud.chart.box.append(progress.el);
+        chartSlot.replaceChildren(this.hud.chart.box);
+      }
+    }
+    if (!w || !plan) return;
+    progress.move(clamp(w.t / plan.duration, 0, 1), 0);
+    r.left.set(Math.ceil(w.left));
+    r.target.set(w.target === null ? null : Math.round(w.target));
+
+    const interval = w.done ? -1 : w.index;
+    if (interval !== this.shownInterval) {
+      this.shownInterval = interval;
+      this.hud.chart?.setNow(interval);
+      strip.classList.toggle('done', w.done);
+      leftCell.hidden = w.done;
+      const following = plan.segments[w.index + 1];
+      next.textContent = w.done ? 'Workout done. Keep riding, or finish.' : following ? `Next ${describe(following)}` : 'Last interval';
+    }
+    const hasTarget = w.target !== null;
+    if (hasTarget !== this.shownTarget) {
+      this.shownTarget = hasTarget;
+      r.target.el.hidden = !hasTarget;
+      free.hidden = hasTarget;
+      targetLabel.data = hasTarget ? 'target watts' : 'ride, hills on';
+    }
+  }
+
+  private renderNotice() {
+    const { notice } = this.hud;
+    const { state } = this.trainer;
+    notice.hidden = state === 'connected';
+    if (state === 'connecting') notice.replaceChildren('Connecting to the trainer…');
+    if (state === 'reconnecting') notice.replaceChildren('Trainer connection lost. Reconnecting…');
+    if (state === 'idle') {
+      notice.replaceChildren('Trainer disconnected.',
+        h('button', { type: 'button', onclick: () => void this.connectTrainer() }, 'Reconnect'));
+    }
+  }
+
+  // ---------------------------------------------------------------- Pause and confirm
+
+  private buildBand() {
+    const title = h('h2', { id: 'band-title' });
+    const text = h('p', { id: 'band-text' });
+    const buttons = h('div', { className: 'buttons' });
+    const el = h('div', {
+      className: 'band', hidden: true,
+      attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'band-title', 'aria-describedby': 'band-text' },
+    }, h('div', {}, title, text), buttons);
+    return { el, title, text, buttons };
+  }
+
+  private renderBand(mode: Ui['bandMode']) {
+    if (mode === this.bandMode) return;
+    this.bandMode = mode;
+    const { el, title, text, buttons } = this.band;
+    el.classList.toggle('day', mode === 'leave');
+    this.hud.el.inert = this.summary.el.inert = mode !== null;
+    el.hidden = mode === null;
+    if (!mode) return;
+    const button = (className: string, label: string, run: () => void) => h('button', { type: 'button', className, onclick: run }, label);
+    const s = this.lastState;
+    if (mode === 'paused') {
+      title.textContent = 'Paused';
+      text.textContent = 'The clock and the ghost are waiting.';
+      buttons.replaceChildren(
+        button('primary', 'Resume ride', () => this.setPaused(false)),
+        button('secondary', 'Finish ride', () => this.askFinish()));
+    } else if (mode === 'finish') {
+      title.textContent = 'Finish this ride?';
+      text.textContent = `${s ? `You have ridden ${(s.distance / 1000).toFixed(2)} km in ${clock(s.elapsed)}. ` : ''}You can save it on the next screen.`;
+      buttons.replaceChildren(
+        button('primary', 'Keep riding', () => this.setPaused(false)),
+        button('secondary', 'Finish ride', () => { this.renderBand(null); this.actions.finish(); }));
+    } else {
+      title.textContent = 'Leave without saving?';
+      text.textContent = 'This ride has not been saved or uploaded. It will be gone.';
+      buttons.replaceChildren(
+        button('primary', 'Go back', () => this.renderBand(null)),
+        button('secondary', 'Leave without saving', () => { this.renderBand(null); this.actions.newRide(); }));
+    }
+    buttons.querySelector('button')?.focus();
+  }
+
+  private onKey(e: KeyboardEvent) {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (this.bandMode) {
+      if (e.key === 'Escape') { if (this.bandMode === 'leave') this.renderBand(null); else this.setPaused(false); }
+      if (e.key === 'Tab') this.keepFocus(e);
+      return;
+    }
+    if (this.screen === 'start') { if (e.key === 'Escape' && this.panels.isOpen) this.panels.close(true); return; }
+    if (this.screen === 'explore') {
+      const free = !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement);
+      if (e.key === 'Escape') void this.leaveExplore();
+      else if (e.key.toLowerCase() === 'm') this.actions.mute();
+      else if (e.key === ' ' && free) { e.preventDefault(); this.setPace(this.pace ? 0 : PACES[this.pick]!.v); }
+      else if (free && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); this.jumpTo(this.at + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 250 : 25)); }
+      return;
+    }
+    if (this.screen !== 'ride') return;
+    const onButton = e.target instanceof HTMLButtonElement;
+    if (e.key === 'Escape' || (e.key === ' ' && !onButton)) { e.preventDefault(); this.setPaused(true); }
+    else if (e.key === 'h' || e.key === 'H') this.foldKeys();
+    else if (e.key === 'ArrowRight') { e.preventDefault(); this.actions.pullIn(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); if (this.lastState?.stop?.phase === 'asked') this.actions.pullIn(); else this.actions.rideOn(); }
+    else if (e.key >= '1' && e.key <= '3') this.pickTeam(Number(e.key) - 1);
+    else if (e.key.toLowerCase() === 'c') this.actions.nextCamera();
+    else if (e.key.toLowerCase() === 's') this.actions.sprint(true);
+    else if (e.key.toLowerCase() === 'w') this.actions.greet();
+    else if (e.key.toLowerCase() === 't') this.actions.turnRound();
+    else if (e.key.toLowerCase() === 'f') this.actions.blow();
+    else if (e.key.toLowerCase() === 'b') this.actions.takeBreak();
+    else if (e.key.toLowerCase() === 'j') this.actions.joinGroup();
+    else if (e.key.toLowerCase() === 'l') this.actions.leaveGroup();
+    else if (e.key.toLowerCase() === 'm') this.actions.mute();
+  }
+
+  /** Tab stays inside the open question. */
+  private keepFocus(e: KeyboardEvent) {
+    const all = [...this.band.buttons.querySelectorAll('button')];
+    const i = all.indexOf(document.activeElement as HTMLButtonElement);
+    e.preventDefault();
+    all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length]?.focus();
+  }
+
+  // ---------------------------------------------------------------- Summary
+
+  private buildSummary() {
+    const totals = h('dl', { className: 'totals' });
+    const laps = h('ol', { className: 'laps' });
+    const noLaps = h('p', { className: 'note' }, `No full laps this time. One lap is ${(this.route.length / 1000).toFixed(2)} km.`);
+    const save = h('button', { type: 'button', className: 'primary wide', onclick: () => { this.actions.saveFit(); this.kept = true; } }, 'Save FIT file');
+
+    const name = h('input', { type: 'text', maxLength: 120, autocomplete: 'off', oninput: () => this.renderStrava() });
+    const field = h('label', { className: 'field' }, h('span', {}, 'Ride name'), h('span', { className: 'box' }, name));
+    const why = h('p', { className: 'note', id: 'strava-why' });
+    const upload = h('button', { type: 'button', className: 'secondary wide', onclick: () => void this.upload() });
+    upload.setAttribute('aria-describedby', 'strava-why');
+    const connect = h('button', { type: 'button', className: 'secondary wide', onclick: () => void this.connectStrava() }, 'Connect Strava');
+    const link = h('a', { target: '_blank', rel: 'noopener' }, 'View on Strava');
+    const byHand = h('a', { className: 'secondary wide', href: 'https://www.strava.com/upload/select', target: '_blank', rel: 'noopener' }, 'Open Strava\u2019s upload page');
+    const problem = h('p', { className: 'problem', attrs: { role: 'alert' } });
+
+    const again = h('button', {
+      type: 'button', className: 'secondary',
+      onclick: () => (this.kept ? this.actions.newRide() : this.renderBand('leave')),
+    }, 'Back to map');
+
+    return {
+      el: h('main', { className: 'sheet done day', hidden: true },
+        h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), h('p', {}, this.route.data.name)), totals, again),
+        h('section', { className: 'options' },
+          h('div', { className: 'group' }, h('h2', {}, 'Laps'), laps, noLaps),
+          this.fastest.after,
+          h('div', { className: 'group' }, h('h2', {}, 'Save'), save,
+            h('p', { className: 'note' }, 'For TrainingPeaks, save the FIT file and add it there yourself.')),
+          h('div', { className: 'group' }, h('h2', {}, 'Strava'), field, connect, upload, why, byHand, link, problem))),
+      totals, laps, noLaps, save, name, field, why, upload, connect, byHand, link, problem, again,
+    };
+  }
+
+  private renderStrava() {
+    const { why, upload, connect, byHand, link, field, name } = this.summary;
+    const { running, configured, connected, athlete, online, site } = this.strava;
+    const usable = running && configured && connected, byFile = !!online && !OWNER && !connected, { stravaNote, stravaConnect, stravaLeave } = this.start;
+    // Riders online have no terminal and no game folder.
+    const off = running && configured ? null : site ? `Uploads to Strava work only at ${site}`
+      : online ? 'Uploads to Strava are not available right now. You can save the FIT file and upload it on strava.com yourself.' : null;
+    stravaLeave.hidden = !(online && usable);
+    stravaConnect.hidden = byFile || !(running && configured && !connected);
+    stravaNote.textContent = byFile ? 'After a ride, save the FIT file and upload it on Strava. The link is on the screen after the ride.' : off ? off : !running ? 'Not connected. To upload rides, open a terminal in the game folder and run: npm run strava'
+      : !configured ? 'Not connected. The Strava helper has no ID and secret yet. docs/SETUP.md shows how to add them.'
+      : !connected ? 'Not connected. You choose after each ride whether to upload it.'
+      : `${athlete ? `Connected to ${athlete}'s account.` : 'Connected.'} You choose after each ride whether to upload it.`;
+    byHand.hidden = !byFile;
+    field.hidden = byFile || this.uploadedTo !== null;
+    connect.hidden = byFile || !(running && configured && !connected);
+    upload.hidden = byFile || this.uploadedTo !== null;
+    upload.textContent = this.uploading ? 'Uploading…' : 'Upload to Strava';
+    upload.disabled = !usable || this.uploading || !name.value.trim();
+    link.hidden = this.uploadedTo === null;
+    if (this.uploadedTo) link.href = this.uploadedTo;
+    why.textContent = this.uploadedTo !== null ? 'Uploaded.'
+      : byFile ? 'Save the FIT file above, then choose it on Strava\u2019s upload page.'
+      : off ? off
+      : !running ? 'The Strava helper is not running. Open a terminal in the game folder and run: npm run strava'
+      : !configured ? 'The Strava helper has no ID and secret yet. Add them to .env.local in the game folder. docs/SETUP.md shows how.'
+      : !connected ? 'Connect your Strava account first. Nothing is uploaded until you press Upload.'
+      : !name.value.trim() ? 'Give the ride a name first.'
+      : athlete ? `Uploads to ${athlete}'s account.` : 'Uploads to your connected account.';
+  }
+
+  /** The same button stands in the settings and on the screen after a ride. */
+  private async connectStrava() {
+    const spots = [[this.summary.connect, this.summary.problem], [this.start.stravaConnect, this.start.stravaProblem]] as const;
+    for (const [b, p] of spots) { p.textContent = ''; b.disabled = true; b.textContent = 'Connecting…'; }
+    try { await this.actions.connectStrava(); } catch (e) {
+      for (const [, p] of spots) p.textContent = message(e, 'Strava did not connect. Try again.');
+    }
+    for (const [b] of spots) { b.disabled = false; b.textContent = 'Connect Strava'; }
+  }
+
+  private async leaveStrava() {
+    const { stravaLeave: b, stravaProblem: p } = this.start;
+    p.textContent = ''; b.disabled = true;
+    try {
+      if (!(await this.actions.disconnectStrava())) p.textContent = 'Disconnected here, but Strava did not confirm it. Remove the game at strava.com/settings/apps too.';
+    } catch (e) { p.textContent = message(e, 'Strava could not be disconnected. Try again.'); }
+    b.disabled = false;
+  }
+
+  private async upload() {
+    const { name, problem, link } = this.summary;
+    problem.textContent = '';
+    this.uploading = true;
+    this.renderStrava();
+    try {
+      const url = await this.actions.uploadToStrava(name.value.trim());
+      if (!/^https:\/\//.test(url)) throw new Error('Strava took the file but sent back no link. Check your Strava profile before you try again.');
+      this.uploadedTo = url;
+      this.kept = true;
+    } catch (e) {
+      problem.textContent = message(e, 'The upload failed. Your ride is still here: try again, or save the FIT file.');
+    }
+    this.uploading = false;
+    this.renderStrava();
+    if (this.uploadedTo) link.focus();
+  }
+
+  // ---------------------------------------------------------------- UiApi
+
+  private show(screen: Screen) {
+    const was = this.screen, home = this.start.el;
+    this.screen = screen;
+    this.renderBand(null);
+    clearTimeout(this.leaving);
+    home.classList.remove('out');
+    // The cards fade while the camera already moves.
+    if (was === 'start' && screen === 'flight' && !home.hidden) { home.classList.add('out'); this.leaving = window.setTimeout(() => { home.hidden = true; }, 260); } else home.hidden = screen !== 'start';
+    this.look.el.hidden = screen !== 'explore';
+    this.hud.el.hidden = screen !== 'ride';
+    this.summary.el.hidden = screen !== 'summary';
+    this.skip.hidden = screen !== 'flight';
+  }
+  private leaving = 0;
+
+  showStart() {
+    this.show('start');
+    this.fitMap();
+    this.map?.onMove();
+  }
+
+  /** Nothing but the picture while the camera flies between the map and the road. */
+  showFlight() { this.show('flight'); }
+
+  showRide() {
+    this.paused = false;
+    void this.fastest.load();
+    this.lastState = null;
+    this.nextSlow = 0;
+    this.lapSeen = 0;
+    this.powerAt.fill(-Infinity);
+    this.hud.lastLapCell.classList.remove('fresh');
+    this.hud.power.hidden = !this.onKeyboard;
+    this.hud.how.textContent = `Tap to wave. Swipe right for a pee break${this.onKeyboard ? ', up or down for more or fewer watts' : ''}.`;
+    this.hud.how.hidden = false;
+    clearTimeout(this.telling);
+    this.telling = window.setTimeout(() => { this.hud.how.hidden = true; }, 9000);
+    // Long enough to read once, then out of the way.
+    this.foldKeys(false);
+    if (!TOUCH) this.folding = window.setTimeout(() => this.foldKeys(true), 14000);
+    this.show('ride');
+    this.renderNotice();
+    // Leave the Start button behind, so that Space pauses.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
+
+  showSummary(s: Summary) {
+    const { totals, laps, noLaps, name, problem } = this.summary;
+    const row = (value: string, label: string) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
+    totals.replaceChildren(
+      row((s.metres / 1000).toFixed(2), 'km'),
+      row(clock(s.seconds), 'riding time'),
+      row(String(Math.round(s.avgPower)), 'average watts'),
+      row(String(Math.round(s.maxPower)), 'highest watts'),
+      row(s.seconds > 0 ? ((s.metres / s.seconds) * 3.6).toFixed(1) : '0.0', 'average km/h'),
+      row(String(Math.round(s.avgCadence)), 'average rpm'),
+      ...(s.avgHeartRate === null ? [] : [row(String(Math.round(s.avgHeartRate)), 'average bpm')]),
+      row(String(Math.round(s.ascent)), 'metres climbed'),
+      ...(s.rep ? [row(`${s.rep.won < 0 ? '−' : '+'}${Math.abs(s.rep.won)}`, `rep points, ${s.rep.points} in all`)] : []));
+    const best = Math.min(...s.laps);
+    laps.replaceChildren(...s.laps.map((t) =>
+      h('li', {}, h('b', {}, clock(Math.round(t))), t === best && s.laps.length > 1 ? h('small', {}, 'fastest') : null)));
+    laps.hidden = !s.laps.length;
+    noLaps.hidden = !!s.laps.length;
+    name.value = s.laps.length > 1 ? `${this.route.data.name}, ${s.laps.length} laps` : this.route.data.name;
+    problem.textContent = '';
+    this.kept = false;
+    this.uploadedTo = null;
+    this.uploading = false;
+    this.fastest.offer(s.best);
+    this.renderStrava();
+    this.show('summary');
+    this.summary.el.scrollTop = 0;
+    this.summary.save.focus({ preventScroll: true });
+  }
+
+  showRep(by: number, note?: string) {
+    if (by) {
+      const pop = h('i', { className: by > 0 ? 'pop' : 'pop down', attrs: { role: 'status' } }, `${by > 0 ? '+' : '−'}${Math.abs(by)}`);
+      this.hud.repCell.append(pop);
+      setTimeout(() => pop.remove(), 2600);
+    }
+    if (note) this.toast(note);
+  }
+
+  setTrainer(state: TrainerState, name: string, note?: string) {
+    // The trainer reports its protocol ("FTMS") and problems ("The trainer refused…") through the same note.
+    const problem = note !== undefined && /\s/.test(note.trim());
+    if (problem) this.toast(note, 'error');
+    this.trainer = { state, name, note: problem ? '' : note ?? '' };
+    this.renderStart();
+    this.renderNotice();
+  }
+
+  setHeartRateName(name: string | null) {
+    this.heartRateName = name;
+    this.renderStart();
+  }
+
+  setStrava(status: StravaStatus) {
+    this.strava = { ...status };
+    this.renderStrava();
+  }
+
+  setLoading(progress: number, done: boolean, note?: string) {
+    loading(progress, done, note);
+    if (done && !this.loaded) void loaded();
+    if (done === this.loaded) return;
+    this.loaded = done;
+    this.renderStart();
+  }
+
+  /** Loading cannot go on: say so where the rider is looking. */
+  setFailed(text: string) {
+    if (!failed(text, h('button', { type: 'button', onclick: () => location.reload() }, 'Reload'))) this.toast(text, 'error');
+  }
+
+  toast(text: string, kind: 'info' | 'error' = 'info') {
+    // The same message twice is one message, also when only its number has changed.
+    const same = (t: string | null | undefined) => (t ?? '').replace(/\d+/g, '#');
+    for (const t of [...this.toasts.children]) if (same(t.firstChild?.textContent) === same(text)) t.remove();
+    const el = h('div', { className: `toast ${kind}`, attrs: { role: kind === 'error' ? 'alert' : 'status' } }, h('span', {}, text),
+      h('button', { type: 'button', onclick: () => el.remove() }, 'Dismiss'));
+    this.toasts.append(el);
+    while (this.toasts.children.length > 3) this.toasts.firstElementChild!.remove();
+    setTimeout(() => el.remove(), kind === 'error' ? 12000 : 5000);
+  }
+}

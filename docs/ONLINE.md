@@ -1,0 +1,43 @@
+# Putting it online
+
+The game runs on [Vercel](https://vercel.com) as it is: import the repository there and it builds itself. Any other host that serves the `dist` folder from `npm run build` works too, without the leaderboard and the direct Strava upload.
+
+Vercel only sends the files, 10 to 29 MB on the first visit; everything is drawn on the visitor's own device. Phones and weak laptops get smaller pictures and a lighter forest. A phone that closes the page for want of memory gets a lighter version still the next time, for a week.
+
+| Device | Riding | Trainer |
+|---|---|---|
+| Laptop with Chrome or Edge | Yes | Yes |
+| Android phone with Chrome | Yes | Yes, not tried yet |
+| Mac with Safari, any laptop with Firefox | Yes | No, keyboard only |
+| iPhone, iPad | Yes | No, swipe up or down for power |
+
+Where the trainer column says no, the start page leaves the trainer out and **Start ride** starts at once. Apple allows no Bluetooth in web pages on iPhones and iPads, in any of their browsers.
+
+After a ride everybody can save a FIT file and upload it to Strava. Only the owner can upload straight from the game: see [docs/SETUP.md](SETUP.md#5-strava-uploads-in-the-online-version).
+
+After changing the map data or a picture, run `tools/.venv/bin/python tools/shrink.py`, which makes the smaller copies.
+
+## Fastest laps
+
+After a ride with a full lap on a trainer, a rider can put their fastest one on a list that everybody sees: name, time, average watts and day. Each time is kept with its splits on 20 equal parts of the loop, so that every lap is compared with the list while it is ridden: the place so far, and the gap to the next one ahead ([src/board/compare.ts](../src/board/compare.ts)). Laps with the keyboard, with a pause or the other way round don't count, and the server refuses a lap that is quicker than its watts allow ([server/board.mjs](../server/board.mjs)). It can't tell whether somebody made up the watts as well.
+
+The times are in a small Redis database. To have one, add Upstash for Redis to the project at Vercel under Storage; the game finds it through `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without one the game leaves the list out; `npm run dev` has a pretend one that forgets everything when it stops.
+
+To take somebody off, look up their key (`who`) at `/api/board`, open the database at Vercel under Storage, and type into its *CLI*, with the Monday of this week:
+
+```
+ZREM board:all <who>
+ZREM board:week:2026-12-21 <who>
+```
+
+## Links opened inside another app
+
+LinkedIn, Instagram, Facebook and others open links in a small browser of their own, which can close a page as big as this one. There the game first shows a button that opens it in the phone's own browser, and a lighter version for whoever stays ([src/loading/inside.ts](../src/loading/inside.ts)).
+
+## Visitors
+
+Vercel counts visits without cookies: in the project under **Analytics** you see how many people came and from which countries. How long they stayed is under **Events**: "Stayed 05 min" is everybody who stayed at least five minutes ([src/visits.ts](../src/visits.ts)). A copy of the game on your own computer counts nothing.
+
+## Private files
+
+`.env.local` holds a Strava ID and secret, and `.strava-token.json` a Strava connection. Git ignores both. Never share either one.

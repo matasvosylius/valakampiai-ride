@@ -1,0 +1,397 @@
+/** Terrain, road verge and river. */
+import * as THREE from 'three';
+import type { WorldData } from './data';
+import type { Environment } from './environment';
+import { NOISE } from './noise.glsl';
+import { Pieces } from './pieces';
+import { texture } from './textures';
+import type { WorldPart } from './types';
+
+const SPREAD = 9.5; // verge half width, metres from the road's centre line
+
+/** What covers the ground where. One for all who draw it. */
+let cover: THREE.Texture | undefined;
+function coverMap() {
+  if (cover) return cover;
+  cover = new THREE.TextureLoader().load('/data/ground.png');
+  cover.flipY = false;
+  cover.colorSpace = THREE.NoColorSpace;
+  return cover;
+}
+
+export function groundMaterial(env: Environment, data: WorldData, verge: boolean): THREE.MeshStandardMaterial {
+  const info = data.paving.info;
+  const streets = new THREE.Texture(data.paving.image);
+  streets.flipY = false;
+  streets.colorSpace = THREE.NoColorSpace;
+  streets.anisotropy = 8;
+  streets.needsUpdate = true;
+  const u = {
+    uCover: { value: coverMap() },
+    uStreets: { value: streets },
+    uBox: { value: new THREE.Vector4(info.x0, info.n1, 1 / (info.w * info.step), 1 / (info.h * info.step)) },
+    tForest: { value: texture('/assets/tex/forrest_ground_01_diffuse.jpg', 'color') },
+    tForestN: { value: texture('/assets/tex/forrest_ground_01_nor_gl.jpg', 'data') },
+    tGrass: { value: texture('/assets/tex/leafy_grass_diffuse.jpg', 'color') },
+    tGrassN: { value: texture('/assets/tex/leafy_grass_nor_gl.jpg', 'data') },
+    tRoad: { value: texture('/assets/tex/asphalt_clean_diffuse.jpg', 'color') },
+  };
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  env.patch(m, {
+    key: verge ? 'verge' : 'ground',
+    extend: (s) => {
+      Object.assign(s.uniforms, u);
+      if (verge) {
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aEdge; varying float vEdge;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = aEdge;');
+      }
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', `#include <common>\n${NOISE}
+          uniform sampler2D uCover, tForest, tForestN, tGrass, tGrassN, tRoad, uStreets; uniform vec4 uBox;
+          ${verge ? 'varying float vEdge;' : ''}
+          vec2 gBump; float gRough, gHard;
+          float line(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }`)
+        .replace('#include <map_fragment>', /* glsl */ `
+          vec2 p = vWorld.xz;
+          vec2 cuv = p / (2.0 * uInner) + 0.5;
+          vec3 cov = texture2D(uCover, cuv).rgb;
+          vec2 outside = abs(cuv - 0.5);
+          cov = mix(cov, vec3(0.0, 0.9, 0.0), smoothstep(0.485, 0.499, max(outside.x, outside.y)));
+          float n1 = fbm(p * 0.21), n2 = fbm(p * 0.037 + 11.0), n3 = vnoise(p * 1.7);
+          mat2 turn = mat2(0.80, 0.60, -0.60, 0.80);
+          vec2 q1 = p / 2.7, q2 = turn * p / 6.1 + 0.37;
+          float pick = smoothstep(0.35, 0.65, n1);
+          vec3 forest = mix(texture2D(tForest, q1).rgb, texture2D(tForest, q2).rgb, pick);
+          vec3 grass = mix(texture2D(tGrass, q1 * 1.2).rgb, texture2D(tGrass, q2 * 1.3).rgb, pick);
+          float gl = dot(grass, vec3(0.33)), fl = dot(forest, vec3(0.33));
+          // Moss and bilberry over brown needle litter, as under Lithuanian pines.
+          vec3 needles = fl * vec3(0.78, 0.52, 0.33), moss = fl * vec3(0.52, 0.66, 0.22);
+          forest = mix(mix(forest, needles, 0.62), mix(forest, moss, 0.72), smoothstep(0.38, 0.62, n1 * 0.6 + n2 * 0.4)) * 0.80;
+          grass = mix(gl * vec3(0.72, 0.98, 0.34), gl * vec3(0.94, 1.03, 0.43), smoothstep(0.45, 0.75, n2)) * 0.95;
+          vec3 sand = mix(vec3(0.42, 0.33, 0.22), vec3(0.54, 0.45, 0.32), n3) * (0.75 + 0.5 * n1);
+          float wood = smoothstep(0.25, 0.75, cov.g + (n1 - 0.5) * 0.5);
+          vec3 c = mix(grass, forest, wood);
+          // From far away a forest shows its crowns, not its floor.
+          float away = smoothstep(160.0, 420.0, distance(cameraPosition, vWorld));
+          c = mix(c, vec3(0.040, 0.064, 0.022) * (0.55 + 0.9 * vnoise(p * 0.11) * (0.6 + 0.8 * vnoise(p * 0.027))), away * wood * 0.9);
+          float sandy = smoothstep(0.35, 0.65, cov.b + (n1 - 0.5) * 0.4);
+          // Metres inside (+) or outside (-) asphalt, footway and dirt track.
+          vec2 st = vec2(p.x - uBox.x, uBox.y + p.y) * uBox.zw;
+          float inBox = step(0.001, min(min(st.x, st.y), min(1.0 - st.x, 1.0 - st.y)));
+          vec3 sd = mix(vec3(-4.0), (texture2D(uStreets, st).rgb - 0.5) * ${(2 * info.range).toFixed(1)}, inBox);
+          float aa = fwidth(p.x) + fwidth(p.y) + 0.012;
+          float raw = (n3 - 0.5) * 0.07 + (n1 - 0.5) * 0.10;
+          float hard = mix(smoothstep(0.42, 0.58, cov.r), smoothstep(-aa, aa, sd.r + raw), inBox);
+          float path = smoothstep(-aa, aa, sd.g) * (1.0 - hard);
+          sandy = max(sandy * (1.0 - smoothstep(-3.0, -1.0, max(sd.r, sd.g))), smoothstep(-0.35, 0.25, sd.b + (n1 - 0.5) * 0.9 + (n3 - 0.5) * 0.3) * 0.92);
+          vec3 trodden = mix(sand, fl * vec3(0.80, 0.60, 0.42), wood * 0.75);
+          // Beside any paving: a strip of dust and grit, then short worn grass.
+          float beside = max(sd.r, sd.g) + (n3 - 0.5) * 0.25 + (n1 - 0.5) * 0.35;
+          vec3 gritty = mix(fl * vec3(0.66, 0.56, 0.42), vec3(0.32, 0.30, 0.25) * (0.6 + 0.8 * texture2D(tRoad, p / 1.3).r * 3.0), 0.55);
+          vec3 verge_ = mix(0.222, gl, 0.6) * mix(vec3(0.70, 1.20, 0.32), vec3(0.88, 1.24, 0.42), n1);
+          float kept = smoothstep(-4.2, -1.6, beside + (n1 - 0.5) * 1.6);
+          c = mix(c, mix(verge_, c, 0.12 * wood), kept);
+          ${verge ? /* glsl */ `
+          // From the loop's asphalt outward: dust, then worn grass, then whatever grows there.
+          float e = vEdge + (n3 - 0.5) * 0.30 + (n1 - 0.5) * 0.45;
+          vec3 near = mix(verge_, needles * 1.05, smoothstep(0.55, 0.75, n1) * wood * 0.6);
+          c = mix(near, c, smoothstep(1.0, 2.8, e));
+          sandy *= smoothstep(0.7, 1.6, e);
+          kept = max(kept, 1.0 - smoothstep(1.4, 3.2, e));
+          c = mix(c, gritty, 1.0 - smoothstep(0.02, 0.42, e));
+          hard *= smoothstep(-0.02, 0.03, vEdge) * smoothstep(0.05, 0.14, sd.r + vEdge);` : ''}
+          c = mix(c, trodden, sandy);
+          c = mix(c, gritty, smoothstep(-0.30, -0.02, beside) * 0.85);
+          vec2 aq = p / 1.9;
+          vec3 at = mix(texture2D(tRoad, aq).rgb, texture2D(tRoad, mat2(0.6, 0.8, -0.8, 0.6) * aq * 0.63 + 0.3).rgb, 0.45);
+          if (hard > 0.0) {
+            // Older asphalt than the loop's: paler, with cracks, darker mends and dirt along the edges.
+            float age = smoothstep(0.35, 0.65, vnoise(p * 0.021 + 40.0));
+            vec3 as = at * mix(vec3(1.02, 1.03, 1.04), vec3(1.34, 1.31, 1.26), age) * (0.84 + 0.34 * fbm(p * 0.05));
+            float ca = aa * 0.6; if (ca < 0.12) as *= 1.0 - 0.62 * line(cracks(p, 0.20 + 0.25 * age), 0.016, 0.008 + ca) * (0.6 + 0.4 * n3) * min(1.0, 0.045 / (0.016 + ca));
+            vec2 pc = floor(p / 13.0); vec2 pf = p - pc * 13.0; float h1 = hash12(pc), h2 = hash12(pc + 7.0), h3 = hash12(pc + 13.0);
+            vec2 pd = abs(mat2(cos(h3), sin(h3), -sin(h3), cos(h3)) * (pf - 6.5)) - vec2(0.7 + 1.6 * h2, 0.5 + 1.1 * h3);
+            as = mix(as, at * 0.80, line(max(pd.x, pd.y) + (n3 - 0.5) * 0.08, 0.0, aa + 0.01) * step(h1, 0.22) * 0.75);
+            float oil = smoothstep(0.62, 0.80, vnoise(p * 0.55 + 90.0)) * age;
+            as *= 1.0 - 0.13 * oil;
+            float ed = smoothstep(0.42, 0.0, sd.r + (n1 - 0.5) * 0.6 + (n3 - 0.5) * 0.2);
+            as = mix(as, gritty * 1.02, ed * 0.5${verge ? ' * smoothstep(0.3, 1.2, vEdge)' : ''});
+            c = mix(c, as, hard);
+          }
+          if (path > 0.0) {
+            // Concrete slabs, laid in offset rows.
+            vec2 q = mat2(0.94, 0.34, -0.34, 0.94) * p / vec2(0.4, 0.2); q.x += step(1.0, mod(q.y, 2.0)) * 0.5;
+            vec2 qf = abs(fract(q) - 0.5); float ga = aa * 1.6 + 0.004;
+            float joint = max(smoothstep(0.488 - ga, 0.5, qf.x), smoothstep(0.476 - ga, 0.5, qf.y)) * (1.0 - smoothstep(0.05, 0.4, aa));
+            vec3 slab = vec3(0.24, 0.23, 0.215) * (0.80 + 0.28 * hash12(floor(q)) + 0.22 * n1);
+            c = mix(c, mix(slab, slab * 0.5, joint), path);
+          }
+          c *= 0.82 + 0.36 * n2;
+          // Wet sand and silt along the waterline.
+          c *= mix(vec3(0.42, 0.44, 0.42), vec3(1.0), smoothstep(-0.05, 0.42, vWorld.y - ${data.meta.river.level.toFixed(2)} + (n1 - 0.5) * 0.25));
+          diffuseColor.rgb = c;
+          vec3 nf = mix(texture2D(tForestN, q1).xyz, texture2D(tForestN, q2).xyz, pick) * 2.0 - 1.0;
+          vec3 ng = texture2D(tGrassN, q1 * 1.2).xyz * 2.0 - 1.0;
+          gBump = mix(mix(ng.xy * mix(1.1, 0.55, kept), nf.xy * 1.1, wood * (1.0 - 0.9 * kept)), vec2(0.0), max(max(hard, path), sandy * 0.7));
+          gRough = mix(0.97, 0.88, hard); gHard = max(hard, path);`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+          // Grass and soil hardly glare, even with the sun low ahead.
+          material.specularColor *= mix(0.3, 0.8, gHard); material.specularF90 = mix(0.06, 0.40, gHard);`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
+        .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(gBump.x, 0.0, -gBump.y, 0.0)).xyz);');
+    },
+  });
+  return m;
+}
+
+/** Distance from any point to the road's centre line. */
+export class RoadIndex {
+  private cells = new Map<number, number[]>();
+  constructor(private data: WorldData) {
+    data.route.data.x.forEach((x, i) => {
+      const k = this.key(x, data.route.data.n[i]!);
+      const c = this.cells.get(k);
+      if (c) c.push(i); else this.cells.set(k, [i]);
+    });
+  }
+  private key(x: number, n: number) { return Math.floor(x / 24) * 4096 + Math.floor(n / 24); }
+  /** Nearest route index and distance, or null when farther than about 24 m. */
+  nearest(x: number, n: number): { i: number; d: number } | null {
+    let best = Infinity, bi = -1;
+    const { x: rx, n: rn } = this.data.route.data;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      for (const i of this.cells.get(this.key(x + a * 24, n + b * 24)) ?? []) {
+        const d = (rx[i]! - x) ** 2 + (rn[i]! - n) ** 2;
+        if (d < best) { best = d; bi = i; }
+      }
+    }
+    return bi < 0 ? null : { i: bi, d: Math.sqrt(best) };
+  }
+}
+
+const OFFS = [-0.12, 0.1, 0.45, 1.0, 2.0, 3.4];
+
+/** Heights of the ground as it is actually drawn, so kerbs, paint and pavements lie on it. */
+export class Surface {
+  /** The terrain grid, sunk under the road and verge, which have their own finer mesh. */
+  readonly drawn: Float32Array;
+  private rows = new Map<number, { d: number[]; y: number[] }>();
+
+  /** The surveyed ground, before the road's edges were shaped. */
+  private survey: WorldData['heightAt'];
+
+  constructor(private data: WorldData, private roads: RoadIndex) {
+    this.survey = data.heightAt;
+    const { half, step, grid } = data.meta;
+    this.drawn = new Float32Array(data.heights);
+    for (let j = 0; j < grid; j++) for (let i = 0; i < grid; i++) {
+      const r = roads.nearest(i * step - half, half - j * step);
+      if (r && r.d < 7.2) this.drawn[j * grid + i]! -= 0.55;
+    }
+  }
+
+  /** Verge heights from the asphalt outward at route point `i`; side +1 is left of travel. */
+  row(i: number, side: number): { d: number[]; y: number[] } {
+    const { data } = this, { route } = data, k = i * 2 + (side > 0 ? 1 : 0), old = this.rows.get(k);
+    if (old) return old;
+    const s = i * route.ds, p = route.at(s), hw = data.roadHalfAt(s, side), d: number[] = [], y: number[] = [];
+    for (let c = 0; c <= OFFS.length; c++) {
+      const o = c < OFFS.length ? hw + OFFS[c]! : SPREAD, ground = this.survey(p.x - p.dn * side * o, p.n + p.dx * side * o);
+      const t = THREE.MathUtils.smoothstep(o, hw + 0.2, 8);
+      const bump = c > 1 && c < OFFS.length ? 0.05 * Math.sin(s * 0.7 + c * 2) * Math.sin(s * 0.23 + side) : 0;
+      d.push(o);
+      y.push((p.z - 0.055) * (1 - t) + (ground + 0.03) * t + bump - (c === 0 ? 0.05 : 0));
+    }
+    const row = { d, y };
+    this.rows.set(k, row);
+    return row;
+  }
+
+  private terrain(e: number, n: number): number {
+    const { half, step, grid } = this.data.meta, H = this.drawn;
+    const u = Math.min(grid - 1.001, Math.max(0, (e + half) / step)), v = Math.min(grid - 1.001, Math.max(0, (half - n) / step));
+    const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, o = j * grid + i;
+    const a = H[o]!, b = H[o + 1]!, c = H[o + grid]!, d = H[o + grid + 1]!;
+    return fu + fv <= 1 ? a + (b - a) * fu + (c - a) * fv : d + (c - d) * (1 - fu) + (b - d) * (1 - fv);
+  }
+
+  /** Distance along the loop and metres left of its centre line, or null far from it. */
+  locate(e: number, n: number): { s: number; off: number } | null {
+    const hit = this.roads.nearest(e, n);
+    if (!hit) return null;
+    const { route } = this.data, s0 = hit.i * route.ds, p = route.at(s0), dx = e - p.x, dn = n - p.n;
+    const s = s0 + dx * p.dx + dn * p.dn, q = route.at(s);
+    return { s, off: (n - q.n) * q.dx - (e - q.x) * q.dn };
+  }
+
+  at(e: number, n: number): number {
+    const ground = this.terrain(e, n), at = this.locate(e, n);
+    if (!at || Math.abs(at.off) >= SPREAD) return ground;
+    const { route } = this.data, off = Math.abs(at.off), f = route.wrap(at.s) / route.ds, i = Math.floor(f);
+    const hw = this.data.roadHalfAt(at.s, at.off);
+    if (off < hw) return route.elevation(at.s) - off * 0.018;
+    const read = (k: number) => {
+      const { d, y } = this.row(route.wrapIndex(k), at.off > 0 ? 1 : -1);
+      let c = 0;
+      while (c < d.length - 2 && off > d[c + 1]!) c++;
+      return y[c]! + ((y[c + 1]! - y[c]!) * (off - d[c]!)) / (d[c + 1]! - d[c]!);
+    };
+    const a = read(i);
+    return Math.max(ground, a + (read(i + 1) - a) * (f - i));
+  }
+}
+
+/** Metres from which on a block of ground is drawn with a point every 8, 16 and 32 m instead of every 4. */
+const COARSER = [130, 380, 850];
+/** Points along the side of a block, less one. Blocks with fewer points are larger, so that few are needed for the land far away. */
+const CHUNK = 64;
+interface Block { mesh: THREE.Mesh; box: THREE.Box3; level: number; parts: Block[] }
+
+export function buildGround(env: Environment, data: WorldData, surface: Surface): WorldPart {
+  const g = new THREE.Group();
+  const { half, step, grid } = data.meta;
+  const mat = groundMaterial(env, data, false);
+  const H = data.heights;
+  const drawn = surface.drawn;
+  const at = (i: number, j: number) => drawn[Math.min(grid - 1, Math.max(0, j)) * grid + Math.min(grid - 1, Math.max(0, i))]!;
+  const smooth = (i: number, j: number) => H[Math.min(grid - 1, Math.max(0, j)) * grid + Math.min(grid - 1, Math.max(0, i))]!;
+  const v = new THREE.Vector3(), all = Math.floor((grid - 1) / CHUNK) * CHUNK;
+  /** Metres from the loop to the nearest corner of a square of ground. */
+  const road = (ci: number, cj: number, w: number, h: number) => {
+    const x0 = ci * step - half, x1 = x0 + w * step, n1 = half - cj * step, n0 = n1 - h * step, { x, n } = data.route.data;
+    let d = Infinity;
+    for (let k = 0; k < data.route.count; k += 10) d = Math.min(d, Math.hypot(Math.max(x0 - x[k]!, 0, x[k]! - x1), Math.max(n0 - n[k]!, 0, n[k]! - n1)));
+    return d;
+  };
+  const block = (ci: number, cj: number, level: number): Block | null => {
+    const q = 2 ** level, w = Math.min(CHUNK * q, all - ci), h = Math.min(CHUNK * q, all - cj);
+    if (w <= 0 || h <= 0) return null;
+    const nx = w / q + 1, nz = h / q + 1;
+    const ring = 2 * (nx + nz) - 4; // a hanging edge hides cracks between blocks of different detail
+    const pos = new Float32Array((nx * nz + ring) * 3), nor = new Float32Array((nx * nz + ring) * 3);
+    const idx: number[] = [];
+    for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) {
+      const i = ci + a * q, j = cj + b * q, o = (b * nx + a) * 3;
+      pos[o] = i * step - half; pos[o + 1] = at(i, j); pos[o + 2] = j * step - half;
+      v.set(smooth(i - 1, j) - smooth(i + 1, j), 2 * step, smooth(i, j - 1) - smooth(i, j + 1)).normalize().toArray(nor, o);
+      if (a < nx - 1 && b < nz - 1) {
+        const k = b * nx + a;
+        idx.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1);
+      }
+    }
+    const rim: number[] = [];
+    for (let b = 0; b < nz; b++) rim.push(b * nx);
+    for (let a = 1; a < nx; a++) rim.push((nz - 1) * nx + a);
+    for (let b = nz - 2; b >= 0; b--) rim.push(b * nx + nx - 1);
+    for (let a = nx - 2; a > 0; a--) rim.push(a);
+    rim.forEach((k, r) => {
+      const o = (nx * nz + r) * 3, next = rim[(r + 1) % ring]!, low = nx * nz + r, lowNext = nx * nz + ((r + 1) % ring);
+      pos[o] = pos[k * 3]!; pos[o + 1] = pos[k * 3 + 1]! - 2.5 * q; pos[o + 2] = pos[k * 3 + 2]!;
+      nor.copyWithin(o, k * 3, k * 3 + 3);
+      idx.push(k, low, next, next, low, lowNext);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setIndex(idx);
+    geo.computeBoundingBox();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = mesh.visible = false;
+    g.add(mesh);
+    const parts: Block[] = [], small = (CHUNK * q) / 2;
+    // Finer ground only where somebody on the loop ever comes close enough to it.
+    if (level && road(ci, cj, w, h) < COARSER[level - 1]!) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const part = block(ci + a * small, cj + b * small, level - 1); if (part) parts.push(part); }
+    return { mesh, box: geo.boundingBox!, level, parts };
+  };
+  const top = COARSER.length, roots: Block[] = [], wide = CHUNK * 2 ** top;
+  for (let cj = 0; cj < all; cj += wide) for (let ci = 0; ci < all; ci += wide) roots.push(block(ci, cj, top)!);
+  const last = new THREE.Vector3(1e9, 0, 0), hide = (b: Block) => { b.mesh.visible = false; b.parts.forEach(hide); };
+  const show = (b: Block) => {
+    if (b.parts.length && b.box.distanceToPoint(last) < COARSER[b.level - 1]!) { b.mesh.visible = false; b.parts.forEach(show); }
+    else { b.parts.forEach(hide); b.mesh.visible = true; }
+  };
+  const verge = buildVerge(env, data, surface);
+  g.add(verge.object, buildRiver(env, data));
+  const update = (camera: THREE.PerspectiveCamera) => {
+    verge.update(camera);
+    if (last.distanceToSquared(camera.position) < 16) return;
+    last.copy(camera.position);
+    roots.forEach(show);
+  };
+  return { object: g, update };
+}
+
+/** Finely shaped strip on both sides of the asphalt, joining it to the terrain. */
+function buildVerge(env: Environment, data: WorldData, surface: Surface): Pieces {
+  const { route } = data;
+  const pieces = new Pieces('verge', route), strips: THREE.BufferGeometry[] = [];
+  const mat = groundMaterial(env, data, true);
+  const cols = OFFS.length + 2; // the last one is a skirt that closes the gap to the terrain
+  const SEG = 100;
+  for (let start = 0; start < route.count; start += SEG) {
+    const rows = Math.min(SEG, route.count - start) + 1;
+    for (const side of [1, -1]) {
+      const pos: number[] = [], nor: number[] = [], edge: number[] = [], idx: number[] = [];
+      for (let r = 0; r < rows; r++) {
+        const s = (start + r) * route.ds;
+        const p = route.at(s), hw = data.roadHalfAt(s, side);
+        const lx = -p.dn * side, ln = p.dx * side; // outward
+        const row = surface.row(route.wrapIndex(start + r), side);
+        for (let c = 0; c < cols; c++) {
+          const k = Math.min(c, cols - 2), d = row.d[k]!;
+          pos.push(p.x + lx * d, row.y[k]! - (c === cols - 1 ? 0.9 : 0), -(p.n + ln * d));
+          nor.push(0, 1, 0);
+          edge.push(Math.max(0, d - hw));
+          if (r < rows - 1 && c < cols - 1) {
+            const a = r * cols + c, b = a + cols;
+            if (side < 0) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1);
+          }
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      geo.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
+      geo.setIndex(idx);
+      strips.push(geo);
+    }
+  }
+  const mesh = new THREE.Mesh(undefined, mat);
+  mesh.receiveShadow = true;
+  pieces.join(mesh, strips, 900);
+  return pieces;
+}
+
+const waterTime = { value: 0 };
+function buildRiver(env: Environment, data: WorldData): THREE.Object3D {
+  const shapes = data.meta.river.rings.map((r) => new THREE.Shape(r.map(([x, n]) => new THREE.Vector2(x, n))));
+  const geo = new THREE.ShapeGeometry(shapes);
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.MeshStandardMaterial({ color: 0x1a2114, roughness: 0.07, metalness: 0 });
+  env.patch(m, {
+    key: 'river', lift: '0.85',
+    extend: (s) => {
+      s.uniforms.uTime = waterTime;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}\nuniform float uTime;`)
+        .replace('#include <normal_fragment_maps>', /* glsl */ `
+          vec2 w = vWorld.xz; float t = uTime;
+          vec2 a = vec2(vnoise(w * 0.9 + t * 0.35), vnoise(w * 0.9 + 9.0 - t * 0.3)) - 0.5;
+          vec2 b = vec2(vnoise(w * 0.22 + t * 0.12), vnoise(w * 0.22 + 5.0 + t * 0.1)) - 0.5;
+          vec2 r = (a * 0.10 + b * 0.05) / (1.0 + distance(cameraPosition, vWorld) * 0.016);
+          normal = normalize((viewMatrix * vec4(r.x, 1.0, r.y, 0.0)).xyz);`)
+        .replace('#include <opaque_fragment>', /* glsl */ `
+          // The wooded far bank mirrored in the water: low reflected rays meet trees, not sky.
+          vec3 seen = normalize(vWorld - cameraPosition), up_ = normalize(vec3(r.x * 0.7, 1.0, r.y * 0.7)), back = reflect(seen, up_);
+          float ang = atan(back.z, back.x), line_ = 0.085 + 0.05 * vnoise(vec2(ang * 26.0, 3.0)) + 0.025 * vnoise(vec2(ang * 90.0, 8.0));
+          float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(-seen, up_), 0.0, 1.0), 5.0);
+          vec3 bank = vec3(0.030, 0.044, 0.020) + uGlow * 0.05 * pow(max(0.0, dot(back, uSunDir)), 6.0);
+          outgoingLight = mix(outgoingLight, bank * (0.4 + fres), (1.0 - smoothstep(line_ - 0.05, line_ + 0.05, back.y)) * 0.86);
+          #include <opaque_fragment>`);
+    },
+  });
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.position.y = data.meta.river.level;
+  mesh.onBeforeRender = () => { waterTime.value = performance.now() / 1000; };
+  return mesh;
+}
