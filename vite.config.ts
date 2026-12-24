@@ -105,5 +105,5 @@ export default defineConfig(({ command }) => ({
   // Files that carry their own mark in the name go to /app, apart from the pictures in /assets, because browsers may keep them for ever.
   build: { target: 'es2022', chunkSizeWarningLimit: 1500, assetsDir: 'app' },
   // Some tests ride for hours, which takes seconds when several run side by side.
-  test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 30_000 },
+  test: { include: ['tests/**/*.test.ts'], setupFiles: ['tests/setup.ts'], environment: 'node', testTimeout: 30_000 },
 }));
