@@ -188,6 +188,61 @@ describe('following a team', () => {
   });
 });
 
+describe('a sprint while there are watts to hold', () => {
+  const hills = (s: Session) => ({ kind: 'grade', grade: s.grade });
+  it('brings the hills back within a second, and the watts once they have eased off', () => {
+    const { s, on } = rider();
+    s.erg.hold(160, 160);
+    on(20, 160);
+    expect(s.command(1)).toEqual(watts(160));
+    on(0.75, 500, 100);
+    expect(s.command(1)).toEqual(hills(s));
+    expect(s.erg.watts).toBe(160); // the screen still says where it goes back to
+    on(12, 500, 110);
+    expect(s.command(1)).toEqual(hills(s));
+    on(10, 0, 0); // resting legs: the wheel slows down on the hills
+    expect(s.command(1)).toEqual(hills(s));
+    on(2, 150);
+    expect(s.command(1)).toEqual(hills(s));
+    on(1, 150);
+    const first = s.command(1);
+    expect(first.kind === 'power' && first.watts).toBeGreaterThan(145); // begins with what they push
+    on(3, 160);
+    expect(s.command(1)).toEqual(watts(160));
+  });
+  it('takes more than an uneven pedal stroke, one jump of the power meter or a bit too much', () => {
+    const { s, on } = rider();
+    s.erg.hold(200, 200);
+    on(10, 200);
+    for (let i = 0; i < 40; i++) { on(0.25, 330); on(0.75, 180); on(5, 280); expect(s.command(1)).toEqual(watts(200)); }
+  });
+  it('is none when a hard block ends and the legs take a moment to follow', () => {
+    const { s, on } = rider({ name: 'x', duration: 60, segments: [{ duration: 20, from: 400, to: 400 }, { duration: 40, from: 120, to: 120 }] });
+    on(20.25, 400);
+    for (const p of [390, 340, 280, 220, 170, 130]) { on(0.5, p); expect(s.command(1)).toEqual(watts(120)); }
+  });
+  it('works in a workout and with a team, and ends with a pause, a stop and the end of the watts', () => {
+    const w = rider({ name: 'x', duration: 60, segments: [{ duration: 60, from: 180, to: 180 }] });
+    w.on(10, 180); w.on(1, 600);
+    expect(w.s.command(1)).toEqual(hills(w.s));
+    const { s, on } = rider();
+    s.erg.follow(180, 180);
+    on(10, 180); on(1, 600);
+    expect(s.sprint.on).toBe(true);
+    s.paused = true; on(1, 0, 0); s.paused = false;
+    expect(s.sprint.on).toBe(false);
+    on(8, 180); on(1, 600);
+    expect(s.sprint.on).toBe(true);
+    s.hold = true; on(1, 0, 0); s.hold = false;
+    expect(s.sprint.on).toBe(false);
+    on(8, 180); on(1, 600);
+    s.erg.off(); on(1, 600);
+    expect(s.sprint.on).toBe(false);
+    s.erg.hold(200, 200); on(0.25, 200);
+    expect(s.command(1)).toEqual(watts(200));
+  });
+});
+
 describe('a workout and ERG mode', () => {
   const w: Workout = { name: 'x', duration: 60, segments: [{ duration: 20, from: 250, to: 250 }, { duration: 20, from: null, to: null }, { duration: 20, from: 120, to: 120 }] };
   it('the workout leads while it has a number; in its free parts and after it the rider does', () => {

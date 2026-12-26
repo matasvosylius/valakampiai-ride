@@ -5,6 +5,7 @@ import type { Lap, Missed, Summary } from '../ui/types';
 import { workoutAt, type Workout } from '../workouts/parse';
 import { Erg } from './erg';
 import { stepSpeed, type RiderParams } from './physics';
+import { Sprint } from './sprint';
 import { PARTS, partAt } from '../board/compare';
 import { ghostDistance, ghostTime, type GhostLap, type Route } from './route';
 
@@ -64,6 +65,8 @@ export class Session {
   hold = false;
   /** The watts the trainer holds for the rider or for their team, if any, and how it eases off when the legs slow down, in a workout too. */
   readonly erg = new Erg();
+  /** Brings the hills back for as long as they sprint, although there are watts to hold. */
+  readonly sprint = new Sprint();
   /** Metres a second squared the brakes take off. */
   brake = 0;
 
@@ -99,6 +102,8 @@ export class Session {
   get point() { return this.workout ? workoutAt(this.workout, this.elapsed) : null; }
   /** What the workout asks for now. Its free parts and the time after it have no number, and there the rider decides. */
   get workoutWatts() { return this.point?.target ?? null; }
+  /** The watts there are to hold just now: a workout's, a team's or the rider's own. */
+  private get asked() { return this.workoutWatts ?? this.erg.asked; }
 
   /** Drag area behind whoever breaks the wind. */
   get cda() { return this.rider.cda * (1 - this.draft); }
@@ -108,7 +113,7 @@ export class Session {
 
   /** Move time forward, however long the gap was since the last call. */
   advance(dt: number, now: number) {
-    if (this.paused) { this.fair = false; this.erg.letGo(); return; }
+    if (this.paused) { this.fair = false; this.erg.letGo(); this.sprint.end(); return; }
     for (let left = dt; left > 1e-6;) {
       const h = Math.min(STEP, left);
       left -= h;
@@ -120,7 +125,7 @@ export class Session {
       if (this.cap !== null) this.speed = this.speed > this.cap ? Math.max(this.cap, this.speed - (this.sharp ? 6.5 : 2.4) * h) : Math.max(this.speed, Math.min(this.cap - 0.2, this.speed + (this.sharp ? 2.5 : 1.2) * h));
       if (this.most !== null && this.speed > this.most) this.speed = Math.max(this.most, this.speed - 2.2 * h);
       if (this.brake) this.speed = Math.max(0, this.speed - this.brake * h);
-      if (this.hold) { this.speed = 0; this.erg.letGo(); } else this.erg.step(h, this.legs);
+      if (this.hold) { this.speed = 0; this.erg.letGo(); this.sprint.end(); } else { this.erg.step(h, this.legs); this.sprints(h); }
       const before = this.distance - this.lapFrom;
       this.distance += this.speed * h;
       this.base += (Math.cos(this.heading) - 1) * this.speed * h;
@@ -197,11 +202,17 @@ export class Session {
     return laps * g.time + ghostTime(g, this.at - laps * this.route.length) - this.ghostLead - this.elapsed;
   }
 
+  /** After a sprint the trainer begins with the watts they push by then, so that nothing jerks. */
+  private sprints(dt: number) {
+    const { asked, sprint } = this, was = sprint.on;
+    if (sprint.step(dt, this.power, this.pedals ? asked : null) && was && asked !== null) this.erg.resume(asked, this.power);
+  }
+
   /** What the trainer should be doing right now. */
   command(difficulty: number): Command {
     if (this.paused) return { kind: 'grade', grade: 0 };
-    const asked = this.workoutWatts ?? this.erg.asked;
-    if (asked === null) return { kind: 'grade', grade: this.grade * difficulty };
+    const { asked } = this;
+    if (asked === null || this.sprint.on) return { kind: 'grade', grade: this.grade * difficulty };
     const watts = this.pedals ? this.erg.of(asked) : Math.round(asked);
     return watts === null ? { kind: 'grade', grade: 0 } : { kind: 'power', watts };
   }

@@ -35,6 +35,8 @@ export class Erg {
   guide(need: number) { if (this.team !== null) this.team = need; }
   /** The team is gone: back to the rider's own watts, or to the hills. */
   leave() { this.team = null; }
+  /** Hold on after a sprint, a workout's watts too, in the same way. */
+  resume(watts: number, pushed: number) { this.begin(watts, pushed); }
   private begin(watts: number, pushed: number) { this.share = Math.min(1, pushed / Math.max(1, watts)); this.slow = 0; }
   /** Back to the hills. */
   off() { this.own = this.team = null; }
