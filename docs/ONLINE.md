@@ -17,16 +17,20 @@ After a ride everybody can save a FIT file for Strava, Garmin Connect or Trainin
 
 After changing the map data or a picture, run `tools/.venv/bin/python tools/shrink.py`, which makes the smaller copies.
 
-## Fastest laps
+## Leaderboard
 
 After a ride with a full lap on a trainer, a rider can put their fastest one on a list that everybody sees: name, time, average watts and day. Each time is kept with its splits on 20 equal parts of the loop, so that every lap is compared with the list while it is ridden: the place so far, and the gap to the next one ahead ([src/board/compare.ts](../src/board/compare.ts)). Laps with the keyboard, with a pause or the other way round don't count, and the server refuses a lap that is quicker than its watts allow ([server/board.mjs](../server/board.mjs)). It can't tell whether somebody made up the watts as well.
 
 The times are in a small Redis database. To have one, add Upstash for Redis to the project at Vercel under Storage; the game finds it through `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without one the game leaves the list out; `npm run dev` has a pretend one that forgets everything when it stops.
 
+Whoever adds a time also gets on the list of the most kilometres, with all full laps they have ridden on a trainer in that browser. After that the browser adds every further lap by itself. The server can't check these laps, it only refuses more than everybody has ridden together.
+
 To take somebody off, look up their key (`who`) at `/api/board`, open the database at Vercel under Storage, and type into its *CLI*, with the Monday of this week:
 
 ```
 ZREM board:all <who>
+ZREM board:most <who>
+HDEL board:most:notes <who>
 ZREM board:week:2026-12-21 <who>
 ```
 

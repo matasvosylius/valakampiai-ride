@@ -221,7 +221,7 @@ export class Ui implements UiApi {
     const work = this.panels.add('workout', 'workout', 'Workout', drop, workoutBox, workoutError);
     const ghost = this.panels.add('ghost', 'ghost', 'Ghost', this.buildGhosts());
     // Hidden until the list has answered.
-    this.board = this.panels.add('board', 'board', 'Fastest laps', ...this.fastest.body);
+    this.board = this.panels.add('board', 'board', 'Leaderboard', ...this.fastest.body);
     this.board.button.hidden = true;
     this.board.button.addEventListener('click', () => void this.fastest.load());
 
