@@ -166,6 +166,9 @@
 .watts, .speed { display: flex; align-items: baseline; gap: .3em; }
 .watts > span { font: 700 calc(1.9 * var(--u))/1 var(--sign); color: var(--bark); }
 .speed > span { color: var(--bark); }
+/* Push harder or ease off: in the free corner above the W, so that nothing moves */
+.watts > span { position: relative; }
+.way-to { position: absolute; left: 0; right: 0; bottom: 100%; font: 700 calc(2.3 * var(--u))/.8 var(--sign); text-align: center; color: var(--sun); }
 /* ERG mode: the watts the trainer holds */
 .erg { display: flex; align-items: baseline; gap: .35em; font-weight: 600; }
 .erg button:first-of-type { margin-left: auto; }

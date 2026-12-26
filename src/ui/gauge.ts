@@ -36,6 +36,31 @@ export class RecentWatts {
   clear() { this.at.fill(-Infinity); }
 }
 
+export type Way = '' | 'more' | 'less';
+
+/**
+ * Which way to go with the watts. A little off is fine, more so upwards, and an arrow that shows stays until the rider is nearly
+ * there: at the edge it would come and go with every stroke.
+ */
+export class Aim {
+  /** While the trainer holds the watts it needs this long to get there by itself. */
+  static readonly PATIENCE = 6000;
+  private shown: Way = '';
+  private wanted: Way = '';
+  private since = 0;
+
+  /** `now` in milliseconds; `goal` is null while there is nothing to hold. */
+  tell(now: number, watts: number, goal: number | null, held = false): Way {
+    const off = goal === null ? 0 : watts - goal, band = (least: number, share: number) => Math.max(least, share * (goal ?? 0));
+    const way: Way = off < -(this.shown === 'more' ? band(5, 0.04) : band(8, 0.08)) ? 'more' : off > (this.shown === 'less' ? band(8, 0.08) : band(12, 0.12)) ? 'less' : '';
+    if (way !== this.wanted) { this.wanted = way; this.since = now; }
+    if (way === '' || !held || now - this.since >= Aim.PATIENCE) this.shown = way;
+    else if (way !== this.shown) this.shown = '';
+    return this.shown;
+  }
+  clear() { this.shown = this.wanted = ''; }
+}
+
 /** 0 for zone 1, 5 for zone 6. */
 export function zoneOf(share: number): number { return ZONES.findIndex((z) => share < z.to); }
 
