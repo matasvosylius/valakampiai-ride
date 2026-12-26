@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error The server side is plain JavaScript without type declarations.
 import * as server from '../server/board.mjs';
-import { countLap, type Row } from '../src/board/client';
+import { addLap, countLap, type Row } from '../src/board/client';
 import { PARTS, placeOf, standing, timeOver } from '../src/board/compare';
 import { DEFAULT_RIDER, riderOf } from '../src/ride/physics';
 import { Route, type RouteData } from '../src/ride/route';
@@ -85,7 +85,7 @@ describe('the list', () => {
     const ask = async (method: string, given?: object, headers: Record<string, string> = {}) => {
       const seconds = (given as Sent | undefined)?.seconds, body = given && seconds ? { parts: even(seconds), ...given } : given;
       const r = await answer(new Request('https://ride.test/api/board', { method, headers: { host: 'ride.test', origin: 'https://ride.test', 'content-type': 'application/json', 'x-real-ip': '1.2.3.4', ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) }));
-      return { status: r.status, cache: r.headers.get('cache-control'), body: await r.json() as Record<string, never> & { week: { name: string; seconds: number; who: string }[]; all: { name: string }[]; riders: number; laps: number; error: string } };
+      return { status: r.status, cache: r.headers.get('cache-control'), body: await r.json() as Record<string, never> & { week: { name: string; seconds: number; who: string }[]; all: { name: string }[]; most: { name: string; laps: number; km: number }[]; riders: number; laps: number; error: string } };
     };
     return { at, ask, db };
   };
@@ -143,6 +143,51 @@ describe('the list', () => {
     works = true;
     for (let n = 0; n < 3; n++) await countLap();
     expect(sent).toEqual([true, true, false, false].map((first) => ({ rode: true, first })));
+  });
+  it('adds up the laps of whoever is on the list, and of nobody else', async () => {
+    const { ask } = start(), far = async () => (await ask('GET')).body.most.map((r) => [r.name, r.laps, r.km]);
+    const rode = (n: number, laps?: number) => ask('POST', { rode: true, first: false, ...(laps ? { id: ID(n), laps } : {}) }, { 'x-real-ip': `1.1.1.${n}` });
+    for (let i = 0; i < 6; i++) await rode(1);
+    await rode(2, 1);
+    expect(await far()).toEqual([]);
+    expect((await ask('POST', { ...lap, id: ID(1), name: 'Ona', seconds: 600, laps: 4 })).body).toMatchObject({ laps: 4, km: 21 });
+    await ask('POST', { ...lap, id: ID(2), name: 'Jonas', seconds: 580, laps: 2 });
+    expect(await far()).toEqual([['Ona', 4, 21], ['Jonas', 2, 11]]);
+    await rode(2, 1);
+    await rode(2, 2);
+    expect(await far()).toEqual([['Jonas', 5, 26], ['Ona', 4, 21]]);
+    // A new name counts everywhere, and no lap twice.
+    await ask('POST', { ...lap, id: ID(1), name: 'Ona K.', seconds: 640, laps: 0 });
+    expect(await far()).toEqual([['Jonas', 5, 26], ['Ona K.', 4, 21]]);
+    await ask('DELETE', { id: ID(2) });
+    await rode(2, 1);
+    expect(await far()).toEqual([['Ona K.', 4, 21]]);
+  });
+  it('believes nobody who has ridden more than everybody together', async () => {
+    const { ask } = start();
+    for (let i = 0; i < 3; i++) await ask('POST', { rode: true, first: !i });
+    for (const laps of [-5, 1.5, '9', null]) await ask('POST', { ...lap, id: ID(1), name: 'Ona', seconds: 600, laps });
+    expect((await ask('GET')).body.most).toEqual([]);
+    expect((await ask('POST', { ...lap, id: ID(1), name: 'Ona', seconds: 600, laps: 9999 })).body).toMatchObject({ laps: 3 });
+    expect((await ask('POST', { rode: true, id: 'board:all', laps: 1 })).status).toBe(400);
+  });
+  it('remembers the laps until there is a name for them, and sends each one once', async () => {
+    const kept = new Map<string, string>(), sent: { rode?: boolean; laps?: number; id?: string }[] = [];
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
+    let works = true;
+    vi.stubGlobal('fetch', async (_: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body)) as object); return works ? Response.json({ who: 'abc' }) : new Response('no', { status: 502 }); });
+    await countLap();
+    await countLap();
+    expect(sent.every((s) => s.id === undefined && s.laps === undefined)).toBe(true);
+    await addLap({ ...lap, seconds: 600, parts: even(600) }, 'Ona');
+    expect(sent.at(-1)!.laps).toBe(2);
+    works = false;
+    await countLap();
+    works = true;
+    await countLap();
+    await countLap();
+    expect(sent.slice(3).map((s) => s.laps)).toEqual([1, 2, 1]);
+    expect(sent.at(-1)!.id).toBe(sent[2]!.id);
   });
   it('gives nobody’s secret away, and keeps no weight', async () => {
     const { ask } = start();

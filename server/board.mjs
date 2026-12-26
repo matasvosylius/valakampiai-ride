@@ -6,7 +6,7 @@
  * list. Kept are the name, the time with its splits around the loop, the average watts and the day. The weight is only used for the check and then forgotten.
  *
  * It also counts the full laps on a trainer and the people who rode them. After each lap a browser says so, and whether it was its first. Nothing
- * but the two numbers is kept.
+ * but the two numbers is kept, unless the rider has put their name on the list: then their laps are added up as well, for the list of the most km.
  */
 import { createHash } from 'node:crypto';
 
@@ -14,7 +14,7 @@ const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'X-Con
 /** Everybody may see the same answer for a little while, so a busy day costs the database next to nothing. */
 const SHARED = 'public, max-age=0, s-maxage=10';
 const SHOWN = 20, MAX_BYTES = 1500, TRIES = 12, TRY_SECONDS = 600, WEEK_KEPT = 15 * 86_400;
-const ALL = 'board:all', RIDERS = 'board:riders', LAPS = 'board:laps';
+const ALL = 'board:all', RIDERS = 'board:riders', LAPS = 'board:laps', MOST = 'board:most';
 
 // --- is this lap possible? ---
 
@@ -74,11 +74,12 @@ export const redis = (url, token) => async (commands) => {
 /** The same few commands in memory: for tests, and for the game while it is being worked on. */
 export function pretend(now = Date.now) {
   const sets = new Map(), hashes = new Map(), counts = new Map();
-  const get = (m, k) => m.get(k) ?? m.set(k, new Map()).get(k), sorted = (k) => [...get(sets, k)].sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1));
+  const get = (m, k) => m.get(k) ?? m.set(k, new Map()).get(k), sorted = (k, up = true) => { const all = [...get(sets, k)].sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)); return up ? all : all.reverse(); };
   const run = ([c, k, ...a]) => {
     if (c === 'ZADD') { const [, , ms, who] = a, s = get(sets, k), was = s.get(who); if (was !== undefined && was <= ms) return 0; s.set(who, ms); return 1; }
-    if (c === 'ZRANGE') return sorted(k).slice(a[0], a[1] + 1).flatMap(([who, ms]) => [who, String(ms)]);
-    if (c === 'ZRANK') { const i = sorted(k).findIndex(([who]) => who === a[0]); return i < 0 ? null : i; }
+    if (c === 'ZINCRBY') { const n = (get(sets, k).get(a[1]) ?? 0) + a[0]; get(sets, k).set(a[1], n); return String(n); }
+    if (c === 'ZRANGE') return sorted(k, !a.includes('REV')).slice(a[0], a[1] + 1).flatMap(([who, ms]) => [who, String(ms)]);
+    if (c === 'ZRANK' || c === 'ZREVRANK') { const i = sorted(k, c === 'ZRANK').findIndex(([who]) => who === a[0]); return i < 0 ? null : i; }
     if (c === 'ZSCORE') { const v = get(sets, k).get(a[0]); return v === undefined ? null : String(v); }
     if (c === 'ZREM') return Number(get(sets, k).delete(a[0]));
     if (c === 'HSET') { get(hashes, k).set(a[0], a[1]); return 1; }
@@ -110,8 +111,19 @@ export async function best(send, list, n = SHOWN) {
   });
 }
 
+const kmOf = (laps) => Math.round((laps * ROAD.length) / 1000);
+
+/** Who has ridden the most. */
+export async function most(send, n = SHOWN) {
+  const [flat] = await send([['ZRANGE', MOST, 0, n - 1, 'REV', 'WITHSCORES']]), rows = [];
+  for (let i = 0; i < flat.length; i += 2) rows.push({ who: flat[i], laps: Number(flat[i + 1]) });
+  if (!rows.length) return [];
+  const [names] = await send([['HMGET', `${MOST}:notes`, ...rows.map((r) => r.who)]]);
+  return rows.map(({ who, laps }, i) => ({ who, name: names[i] ?? 'Rider', laps, km: kmOf(laps) }));
+}
+
 /** Takes one rider off all lists. */
-export const remove = (send, who, now) => send([ALL, `board:week:${weekOf(now)}`].flatMap((list) => [['ZREM', list, who], ['HDEL', `${list}:notes`, who]]));
+export const remove = (send, who, now) => send([ALL, MOST, `board:week:${weekOf(now)}`].flatMap((list) => [['ZREM', list, who], ['HDEL', `${list}:notes`, who]]));
 
 // --- requests ---
 
@@ -137,6 +149,7 @@ async function sentFrom(request) {
   return o;
 }
 
+/** `who` is what the lists know of a rider. */
 function lapOf(o) {
   if (typeof o.id !== 'string' || !/^[0-9a-f-]{36}$/.test(o.id)) throw new Refused(400, UNREAD);
   return { ...o, who: digest(`rider ${o.id}`, 16) };
@@ -152,10 +165,20 @@ export function createBoard({ send = () => fromEnv(process.env), now = Date.now 
     if (tries > TRIES) throw new Refused(429, 'Too many tries. Wait ten minutes, then try again.');
   }
 
-  async function count(db, request, first) {
+  async function count(db, request, sent) {
+    const who = sent.id === undefined ? null : lapOf(sent).who;
     await knock(db, request, 'counts');
-    await db([['INCR', LAPS], ...(first ? [['INCR', RIDERS]] : [])]);
+    await db([['INCR', LAPS], ...(sent.first === true ? [['INCR', RIDERS]] : [])]);
+    // Only for riders who have put their name on the list and not taken it off since.
+    if (who && (await db([['HMGET', `${MOST}:notes`, who]]))[0][0] !== null) await credit(db, who, sent.laps);
     return { counted: true };
+  }
+
+  /** Nobody has ridden more laps than everybody together. */
+  async function credit(db, who, laps) {
+    if (!Number.isInteger(laps) || laps < 1) return;
+    const [all] = await db([['GET', LAPS]]), n = Math.min(laps, Number(all ?? 0));
+    if (n) await db([['ZINCRBY', MOST, n, who]]);
   }
 
   async function add(db, request, sent) {
@@ -166,8 +189,10 @@ export function createBoard({ send = () => fromEnv(process.env), now = Date.now 
     const week = `board:week:${weekOf(now())}`, lists = [week, ALL], ms = Math.round(lap.seconds * 1000), note = JSON.stringify({ name, watts: Math.round(lap.watts), day: new Date(now()).toISOString().slice(0, 10), parts: lap.parts.map((p) => Math.round(p * 10) / 10) });
     const better = await db(lists.map((list) => ['ZADD', list, 'LT', 'CH', ms, lap.who]));
     await db([...lists.flatMap((list, i) => (better[i] ? [['HSET', `${list}:notes`, lap.who, note]] : [])), ['EXPIRE', week, WEEK_KEPT], ['EXPIRE', `${week}:notes`, WEEK_KEPT]]);
-    const [inWeek, inAll, stands] = await db([['ZRANK', week, lap.who], ['ZRANK', ALL, lap.who], ['ZSCORE', ALL, lap.who]]);
-    return { who: lap.who, week: inWeek + 1, all: inAll + 1, best: Number(stands) / 1000, better: !!better[1] };
+    await db([['HSET', `${MOST}:notes`, lap.who, name]]);
+    await credit(db, lap.who, lap.laps);
+    const [inWeek, inAll, stands, laps] = await db([['ZRANK', week, lap.who], ['ZRANK', ALL, lap.who], ['ZSCORE', ALL, lap.who], ['ZSCORE', MOST, lap.who]]);
+    return { who: lap.who, week: inWeek + 1, all: inAll + 1, best: Number(stands) / 1000, better: !!better[1], laps: Number(laps ?? 0), km: kmOf(Number(laps ?? 0)) };
   }
 
   return async (request) => {
@@ -176,10 +201,10 @@ export function createBoard({ send = () => fromEnv(process.env), now = Date.now 
       if (request.method === 'GET') {
         if (!db) return json(200, { on: false });
         const week = await best(db, `board:week:${weekOf(now())}`), all = await best(db, ALL), [riders, laps] = (await db([['GET', RIDERS], ['GET', LAPS]])).map((n) => Number(n ?? 0));
-        return json(200, { on: true, week, all, riders, laps }, SHARED);
+        return json(200, { on: true, week, all, most: await most(db), riders, laps }, SHARED);
       }
       if (!db) throw new Refused(503, 'The list is not available right now.');
-      if (request.method === 'POST') { const sent = await sentFrom(request); return json(200, await (sent.rode === true ? count(db, request, sent.first === true) : add(db, request, sent))); }
+      if (request.method === 'POST') { const sent = await sentFrom(request); return json(200, await (sent.rode === true ? count(db, request, sent) : add(db, request, sent))); }
       if (request.method === 'DELETE') { await remove(db, lapOf(await sentFrom(request)).who, now()); return json(200, { removed: true }); }
       throw new Refused(405, 'The list doesn’t know that.');
     } catch (e) {
