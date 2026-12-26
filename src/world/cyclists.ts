@@ -332,7 +332,7 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
         // Down on the long bars unless there is a reason to sit up. The teams ride low as well, lowest when they push hard; others only when it goes fast.
         const { smoothstep: from, clamp } = THREE.MathUtils, fast = a.group === 'tri' ? 1 : a.group === 'own' ? 0.45 * from(c.v, 8, 12) : from(c.v, 3.5, 7) * (0.68 + 0.14 * a.trait + 0.3 * from(c.power, 200, 290)) * (1 - 0.55 * c.wave), low = c.rest < 0.05 ? Math.min(1, fast) : 0;
         a.down = clamp(a.down + clamp(low - a.down, -dt / 0.9, dt / 0.9), 0, 1);
-        if (dt > 0) a.saddle.step(dt, c.power / LEGS, c.cadence, ctx.way.grade(c.s) * d, c.v, !c.tri && c.rest < 0.02 && c.wave < 0.1 && !c.blow);
+        if (dt > 0) a.saddle.step(dt, c.power / LEGS, c.cadence, ctx.way.grade(c.s) * d, c.v, !c.tri && c.rest < 0.02 && c.wave < 0.1 && !c.blow && !c.cue);
         rider.update({ up: a.saddle.up, low: a.saddle.low, speed: c.v, cadence: c.cadence, power: c.power, grade: ctx.way.grade(c.s) * d, lean: a.lean, wave: c.wave, gaze: c.gaze, rest: c.rest, way: c.way, blow: c.blow, aero: a.down, ...cueShape(c) }, dt);
         if (c.blow > PUSH && a.blew <= PUSH) drops.puff(rider.object, a.person.size, c.v);
         a.blew = c.blow;
