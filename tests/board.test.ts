@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error The server side is plain JavaScript without type declarations.
 import * as server from '../server/board.mjs';
-import type { Row } from '../src/board/client';
+import { countMe, type Row } from '../src/board/client';
 import { PARTS, placeOf, standing, timeOver } from '../src/board/compare';
 import { DEFAULT_RIDER, riderOf } from '../src/ride/physics';
 import { Route, type RouteData } from '../src/ride/route';
@@ -85,7 +85,7 @@ describe('the list', () => {
     const ask = async (method: string, given?: object, headers: Record<string, string> = {}) => {
       const seconds = (given as Sent | undefined)?.seconds, body = given && seconds ? { parts: even(seconds), ...given } : given;
       const r = await answer(new Request('https://ride.test/api/board', { method, headers: { host: 'ride.test', origin: 'https://ride.test', 'content-type': 'application/json', 'x-real-ip': '1.2.3.4', ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) }));
-      return { status: r.status, cache: r.headers.get('cache-control'), body: await r.json() as Record<string, never> & { week: { name: string; seconds: number; who: string }[]; all: { name: string }[]; error: string } };
+      return { status: r.status, cache: r.headers.get('cache-control'), body: await r.json() as Record<string, never> & { week: { name: string; seconds: number; who: string }[]; all: { name: string }[]; riders: number; error: string } };
     };
     return { at, ask, db };
   };
@@ -115,6 +115,34 @@ describe('the list', () => {
     at.now += 6 * 86_400_000;
     const { body } = await ask('GET');
     expect([body.week.length, body.all.length]).toEqual([0, 1]);
+  });
+  it('counts the people who have ridden the loop, and nothing else about them', async () => {
+    const { ask, db } = start();
+    expect((await ask('GET')).body.riders).toBe(0);
+    for (const n of [1, 2, 3]) expect((await ask('POST', { rode: true }, { 'x-real-ip': `1.1.1.${n}` })).body).toEqual({ riders: n });
+    const { body } = await ask('GET');
+    expect(body.riders).toBe(3);
+    expect([body.week, body.all]).toEqual([[], []]);
+    expect(await db([['GET', 'board:riders']])).toEqual(['3']);
+    expect((await ask('POST', { rode: true }, { origin: 'https://evil.test' })).status).toBe(403);
+    expect((await ask('POST', { rode: 'yes' })).status).toBe(400);
+    const codes: number[] = [];
+    for (let n = 0; n < 14; n++) codes.push((await ask('POST', { rode: true })).status);
+    expect(codes.filter((c) => c === 429).length).toBe(2);
+    expect((await ask('GET')).body.riders).toBe(15);
+    // Being counted doesn't use up the tries for the list.
+    expect((await ask('POST', { ...lap, id: ID(1), name: 'Ona', seconds: 600 })).status).toBe(200);
+  });
+  it('is told once by each browser, and again only if it didn’t arrive', async () => {
+    const kept = new Map<string, string>(), sent: string[] = [];
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
+    let works = false;
+    vi.stubGlobal('fetch', async (_: string, init: RequestInit) => { sent.push(String(init.body)); return works ? Response.json({ riders: 1 }) : new Response('no', { status: 502 }); });
+    await countMe();
+    works = true;
+    await Promise.all([countMe(), countMe()]);
+    await countMe();
+    expect(sent).toEqual(['{"rode":true}', '{"rode":true}']);
   });
   it('gives nobody’s secret away, and keeps no weight', async () => {
     const { ask } = start();

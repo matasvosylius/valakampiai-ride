@@ -4,6 +4,8 @@
  * GET answers with the best of this week and of all time, POST adds a lap, DELETE takes the rider's own times off again. There are no accounts:
  * each browser makes up a secret number once and sends it along. Only a digest of it is kept, which is also what tells a rider's own line in the
  * list. Kept are the name, the time with its splits around the loop, the average watts and the day. The weight is only used for the check and then forgotten.
+ *
+ * It also counts how many people have ridden the loop. A browser says so once, after its first full lap on a trainer, and nothing but the number is kept.
  */
 import { createHash } from 'node:crypto';
 
@@ -11,7 +13,7 @@ const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'X-Con
 /** Everybody may see the same answer for a little while, so a busy day costs the database next to nothing. */
 const SHARED = 'public, max-age=0, s-maxage=10';
 const SHOWN = 20, MAX_BYTES = 1500, TRIES = 12, TRY_SECONDS = 600, WEEK_KEPT = 15 * 86_400;
-const ALL = 'board:all';
+const ALL = 'board:all', RIDERS = 'board:riders';
 
 // --- is this lap possible? ---
 
@@ -82,6 +84,7 @@ export function pretend(now = Date.now) {
     if (c === 'HMGET') return a.map((f) => get(hashes, k).get(f) ?? null);
     if (c === 'HDEL') return Number(get(hashes, k).delete(a[0]));
     if (c === 'INCR') { const was = counts.get(k), n = was && was.until > now() ? was.n + 1 : 1; counts.set(k, { n, until: n === 1 ? Infinity : was.until }); return n; }
+    if (c === 'GET') { const n = counts.get(k); return n && n.until > now() ? String(n.n) : null; }
     if (c === 'EXPIRE') { const n = counts.get(k); if (n && n.until === Infinity) n.until = now() + a[0] * 1000; return 1; }
     throw new Error(`Unknown command ${c}`);
   };
@@ -114,13 +117,14 @@ export const remove = (send, who, now) => send([ALL, `board:week:${weekOf(now)}`
 class Refused extends Error { constructor(status, text) { super(text); this.status = status; } }
 const digest = (text, long) => createHash('sha256').update(text).digest('hex').slice(0, long);
 
+const UNREAD = 'The game sent something the list can’t read. Reload the page and try again.';
 const WRONG = {
   numbers: 'This lap can’t go on the list: its numbers don’t add up.',
   legs: 'This lap can’t go on the list: nobody holds that many watts for their weight. Check your weight in the settings, and calibrate the trainer.',
   time: 'This lap can’t go on the list: it is quicker than those watts allow.',
 };
 
-async function lapOf(request) {
+async function sentFrom(request) {
   // Only the game itself may add times, not another site somebody happens to visit.
   const from = request.headers.get('origin'), host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
   if (!from || !URL.canParse(from) || new URL(from).host !== host || !/^application\/json\b/.test(request.headers.get('content-type') ?? '')) throw new Refused(403, 'Times can only be added from the game.');
@@ -128,7 +132,12 @@ async function lapOf(request) {
   if (text.length > MAX_BYTES) throw new Refused(413, 'That is too much for one lap.');
   let o;
   try { o = JSON.parse(text); } catch { o = null; }
-  if (!o || typeof o !== 'object' || typeof o.id !== 'string' || !/^[0-9a-f-]{36}$/.test(o.id)) throw new Refused(400, 'The game sent something the list can’t read. Reload the page and try again.');
+  if (!o || typeof o !== 'object') throw new Refused(400, UNREAD);
+  return o;
+}
+
+function lapOf(o) {
+  if (typeof o.id !== 'string' || !/^[0-9a-f-]{36}$/.test(o.id)) throw new Refused(400, UNREAD);
   return { ...o, who: digest(`rider ${o.id}`, 16) };
 }
 
@@ -136,13 +145,23 @@ async function lapOf(request) {
 export function createBoard({ send = () => fromEnv(process.env), now = Date.now } = {}) {
   const json = (status, body, cache = 'no-store') => new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, 'Cache-Control': cache } });
 
-  async function add(db, request) {
-    const lap = await lapOf(request), name = cleanName(lap.name), wrong = wrongWith(lap);
+  /** The address is only kept as a digest, and only for these ten minutes. */
+  async function knock(db, request, what) {
+    const door = `board:${what}:${digest(`${weekOf(now())} ${request.headers.get('x-real-ip') ?? ''}`, 24)}`, [tries] = await db([['INCR', door], ['EXPIRE', door, TRY_SECONDS, 'NX']]);
+    if (tries > TRIES) throw new Refused(429, 'Too many tries. Wait ten minutes, then try again.');
+  }
+
+  async function count(db, request) {
+    await knock(db, request, 'counts');
+    const [riders] = await db([['INCR', RIDERS]]);
+    return { riders };
+  }
+
+  async function add(db, request, sent) {
+    const lap = lapOf(sent), name = cleanName(lap.name), wrong = wrongWith(lap);
     if (!name) throw new Refused(400, 'Choose a name of 2 to 20 letters or digits.');
     if (wrong) throw new Refused(422, WRONG[wrong]);
-    // The address is only kept as a digest, and only for these ten minutes.
-    const door = `board:tries:${digest(`${weekOf(now())} ${request.headers.get('x-real-ip') ?? ''}`, 24)}`, [tries] = await db([['INCR', door], ['EXPIRE', door, TRY_SECONDS, 'NX']]);
-    if (tries > TRIES) throw new Refused(429, 'Too many tries. Wait ten minutes, then try again.');
+    await knock(db, request, 'tries');
     const week = `board:week:${weekOf(now())}`, lists = [week, ALL], ms = Math.round(lap.seconds * 1000), note = JSON.stringify({ name, watts: Math.round(lap.watts), day: new Date(now()).toISOString().slice(0, 10), parts: lap.parts.map((p) => Math.round(p * 10) / 10) });
     const better = await db(lists.map((list) => ['ZADD', list, 'LT', 'CH', ms, lap.who]));
     await db([...lists.flatMap((list, i) => (better[i] ? [['HSET', `${list}:notes`, lap.who, note]] : [])), ['EXPIRE', week, WEEK_KEPT], ['EXPIRE', `${week}:notes`, WEEK_KEPT]]);
@@ -153,10 +172,10 @@ export function createBoard({ send = () => fromEnv(process.env), now = Date.now 
   return async (request) => {
     const db = send();
     try {
-      if (request.method === 'GET') return db ? json(200, { on: true, week: await best(db, `board:week:${weekOf(now())}`), all: await best(db, ALL) }, SHARED) : json(200, { on: false });
+      if (request.method === 'GET') return db ? json(200, { on: true, week: await best(db, `board:week:${weekOf(now())}`), all: await best(db, ALL), riders: Number((await db([['GET', RIDERS]]))[0] ?? 0) }, SHARED) : json(200, { on: false });
       if (!db) throw new Refused(503, 'The list is not available right now.');
-      if (request.method === 'POST') return json(200, await add(db, request));
-      if (request.method === 'DELETE') { await remove(db, (await lapOf(request)).who, now()); return json(200, { removed: true }); }
+      if (request.method === 'POST') { const sent = await sentFrom(request); return json(200, await (sent.rode === true ? count(db, request) : add(db, request, sent))); }
+      if (request.method === 'DELETE') { await remove(db, lapOf(await sentFrom(request)).who, now()); return json(200, { removed: true }); }
       throw new Refused(405, 'The list doesn’t know that.');
     } catch (e) {
       if (e instanceof Refused) return json(e.status, { error: e.message });
