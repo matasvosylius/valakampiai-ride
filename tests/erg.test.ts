@@ -140,6 +140,54 @@ describe('when the legs slow down', () => {
   });
 });
 
+describe('following a team', () => {
+  it('holds what the team needs, softly when that changes, and gives the rider their own back', () => {
+    const { s, on } = rider();
+    s.erg.hold(200, 200);
+    on(5, 200);
+    s.erg.follow(150, 200);
+    expect([s.erg.watts, s.erg.follows, s.command(1)]).toEqual([150, true, watts(150)]);
+    s.erg.guide(180); // the front
+    on(0.25, 150);
+    const first = s.command(1);
+    expect(first.kind === 'power' && first.watts).toBeLessThan(160);
+    expect(s.erg.watts).toBe(180); // the screen says at once where it goes
+    on(8, 180);
+    expect(s.command(1)).toEqual(watts(180));
+    s.erg.leave();
+    expect([s.erg.watts, s.erg.follows, s.command(1)]).toEqual([200, false, watts(200)]);
+  });
+  it('begins with the watts pushed just now, and eases off with the legs as always', () => {
+    const { s, on } = rider();
+    on(3, 90);
+    s.erg.follow(180, s.power);
+    expect(s.command(1)).toEqual(watts(90));
+    on(6, 180);
+    expect(s.command(1)).toEqual(watts(180));
+    on(3, 20, 10);
+    expect(s.command(1)).toEqual(FLAT);
+  });
+  it('stops when the rider wants the hills, whatever the team needs afterwards', () => {
+    const { s, on } = rider();
+    s.erg.follow(180, 180);
+    s.erg.off();
+    s.erg.guide(200);
+    on(5, 180);
+    expect(s.erg.watts).toBeNull();
+    expect(s.command(1)).toEqual({ kind: 'grade', grade: s.grade });
+  });
+  it('is not changed by the number of the rider, and waits for a workout', () => {
+    const { s, on } = rider({ name: 'x', duration: 20, segments: [{ duration: 20, from: 250, to: 250 }] });
+    s.erg.follow(180, 180);
+    s.erg.change(50);
+    expect(s.erg.watts).toBe(180);
+    on(10, 200);
+    expect(s.command(1)).toEqual(watts(250));
+    on(12, 200);
+    expect(s.command(1)).toEqual(watts(180));
+  });
+});
+
 describe('a workout and ERG mode', () => {
   const w: Workout = { name: 'x', duration: 60, segments: [{ duration: 20, from: 250, to: 250 }, { duration: 20, from: null, to: null }, { duration: 20, from: 120, to: 120 }] };
   it('the workout leads while it has a number; in its free parts and after it the rider does', () => {

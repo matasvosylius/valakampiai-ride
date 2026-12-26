@@ -8,7 +8,7 @@ import { encodeFit } from './record/fit';
 import { Picture } from './record/picture';
 import { FIRST, holdable } from './ride/erg';
 import { DEFAULT_RIDER, riderOf } from './ride/physics';
-import { LOST } from './ride/packs';
+import { LOST, type Training } from './ride/packs';
 import { TEAM_NAMES } from './ride/road-users';
 import { Route, type RouteData } from './ride/route';
 import { PREVIEW_FROM, RIDE_FROM } from './ride/bus15';
@@ -170,6 +170,7 @@ async function main() {
       }
       // The others ride at the pace this rider holds at those watts, partly sheltered.
       for (const road of ways?.roads ?? []) road.legs(settings.ftp, session.rider);
+      together = false;
       rideClock = owed = 0;
       rep.start();
       halt.reset();
@@ -267,14 +268,17 @@ async function main() {
       const { erg } = session, change = TOUCH ? 'Swipe up or down' : '↑ and ↓';
       if (trainer instanceof SimulatedTrainer) { ui.toast(`ERG mode needs a trainer. ${change} to change your watts.`); return; }
       if (session.workoutWatts !== null) { ui.toast('Your workout sets the watts just now'); return; }
-      if (erg.watts === null) erg.hold(held, session.power); else erg.off();
+      const team = ways?.traffic.training;
+      if (erg.watts !== null) erg.off(); else if (team) erg.follow(team.need, session.power); else erg.hold(held, session.power);
       steer();
-      ui.toast(erg.watts === null ? 'ERG off: you feel the hills again' : `ERG on: the trainer holds ${erg.watts} W. ${change} to change it.`);
+      ui.toast(erg.watts === null ? 'ERG off: you feel the hills again' : erg.follows ? `ERG on: the trainer follows the team’s watts. ${change} for a harder or easier training.` : `ERG on: the trainer holds ${erg.watts} W. ${change} to change it.`);
     },
     nudge(watts) {
       if (mode !== 'ride') return;
       if (trainer instanceof SimulatedTrainer) { trainer.nudge(watts); if (watts > 0) halt.heed(); return; }
       if (!session || session.paused || session.erg.watts === null || session.workoutWatts !== null) return;
+      // With a team the whole training changes, by 5% a step, and everybody stays together.
+      if (session.erg.follows) { ways?.traffic.harder(watts / 200); return; }
       session.erg.change(watts);
       localStorage.setItem(ERG, String(held = session.erg.watts));
       steer();
@@ -480,11 +484,20 @@ async function main() {
   /** Draws everybody who is on the road just now. */
   const showTraffic = (dt: number) => { const all = ways?.traffic.shown; cars?.drive(all?.cars ?? [], dt); buses?.drive(all?.cars ?? [], dt); others?.drive(all?.cyclists ?? [], dt); };
   /** Says what has just happened between the rider and a group. */
+  /** Whether they rode with a group at the last look. */
+  let together = false;
+  /** Whoever rides along on a trainer does the training too: it asks for what the group needs from them, until E brings back the hills. */
+  const follow = (s: Session, t: Training | null) => {
+    if (t && together) s.erg.guide(t.need);
+    else if (t && !(trainer instanceof SimulatedTrainer)) { s.erg.follow(t.need, s.power); steer(); }
+    else if (!t && s.erg.follows) { s.erg.leave(); steer(); }
+    together = !!t;
+  };
   const tellNews = () => {
     for (const { what, team } of ways?.traffic.tell() ?? []) {
       const who = team ? TEAM_NAMES[team] : 'The other rider';
       ui.toast({
-        together: `${who}: you ride together now`,
+        together: `${who}: you ride together now${session?.erg.follows && session.workoutWatts === null ? `. The trainer follows their watts, ${TOUCH ? 'swipe up or down' : '↑ and ↓'} for a harder or easier training.` : ''}`,
         dropped: `${who} dropped you. Get back to them within a few metres and you can join again.`,
         away: `You dropped ${who}: they are more than ${LOST} m behind`,
         done: `Training done. ${who} says goodbye.`,
@@ -558,6 +571,7 @@ async function main() {
         // Everybody else gets as much room as the rider does.
         traffic.update(time, ways.route.wrap(s), v, g === null ? [{ s, v, x: LINE }] : [{ s, v, x: LINE }, { s: g, v: ghostSpeed, x: GHOST_LINE }]);
         line = halt.away ? parked : traffic.across.rider;
+        follow(session, traffic.training);
         tellNews();
         session.draft = traffic.draft;
         if (v > 1) scored(rep.watch(traffic.at, traffic.cyclists, (c) => traffic.mate(c)));
