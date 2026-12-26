@@ -3,7 +3,7 @@
 export type Shape = 'pairs' | 'line';
 export interface Block {
   name: string;
-  /** Share of FTP the rider needs on average, turns at the front and shelter taken together. */
+  /** Share of FTP to hold, at the front as on the wheel. */
   share: number;
   seconds: number;
   shape: Shape;

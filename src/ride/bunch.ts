@@ -25,8 +25,8 @@ export interface Other extends Cyclist {
   itch: number;
   /** Seconds since it came. */
   age: number;
-  /** In the hard parts of a training: how hard, as a share of the FTP. */
-  hard?: number;
+  /** In a training with the rider: the watts of the plan as a share of the FTP. They hold them uphill and downhill. */
+  holds?: number;
 }
 
 /** Everything new riders have in common. */
@@ -41,10 +41,9 @@ export function newcomer(slot: number, dir: 1 | -1, s: number, x: number, pace: 
 export const LEGS = 235;
 /** Legs: how hard and how fast they turn for the speed `v` they want. */
 export function effort(r: Other, grade: number, v: number, dt: number, shelter = 0) {
-  const need = (r.tri ? 0.17 : 0.24) * (1 - shelter) * r.v ** 3 + (0.005 + grade) * 80 * 9.81 * r.v, coast = v < r.v - 0.3 || need < 25 || r.v < 0.5 || r.blow > 0;
-  // Speed alone doesn't tell of a sprint: it takes a while to come.
-  r.power += ((coast ? 0 : clamp(Math.max(need, (r.hard ?? 0) * LEGS), 60, 600)) - r.power) * (1 - Math.exp(-dt * 3));
-  r.cadence = coast ? 0 : clamp(78 + 14 * Math.sin(r.phase) + (r.v - r.pace) * 2.5 + 16 * Math.max(0, (r.hard ?? 0) - 1), 62, 112);
+  const need = r.holds ? r.holds * LEGS : (r.tri ? 0.17 : 0.24) * (1 - shelter) * r.v ** 3 + (0.005 + grade) * 80 * 9.81 * r.v, coast = v < r.v - 0.3 || need < 25 || r.v < 0.5 || r.blow > 0;
+  r.power += ((coast ? 0 : clamp(need, 60, 600)) - r.power) * (1 - Math.exp(-dt * 3));
+  r.cadence = coast ? 0 : clamp(78 + 14 * Math.sin(r.phase) + (r.v - r.pace) * 2.5 + 16 * Math.max(0, (r.holds ?? 0) - 1), 62, 112);
 }
 
 /** Arm and head: waves back, looks at the rider, and now and then clears the nose, away from everybody. `off` is metres ahead of the rider. */

@@ -5,6 +5,7 @@ import { CYCLISTS, Traffic } from '../src/ride/traffic';
 import { Erg } from '../src/ride/erg';
 import { DEFAULT_RIDER, stepSpeed } from '../src/ride/physics';
 import { PLANS } from '../src/ride/plans';
+import { Saddle } from '../src/ride/saddle';
 import { FULL } from './quick-plans';
 import { dice, facts, join, pedal, ride, route, safe } from './traffic-ride';
 
@@ -78,7 +79,7 @@ describe('the teams at the stop by Lizdeikos g. 14', () => {
       leaders.add(front.order[0]);
       if (front.shape === 'pairs') leaders.add(front.order[1]);
       expect(now.team).toBe(mates[0]!.team);
-      expect(now.watts).toBeGreaterThan(90);
+      expect(now.need).toBeGreaterThan(90);
     });
     expect(news).toEqual(['together']);
     expect(looked).toBeGreaterThan(2800);
@@ -117,6 +118,89 @@ describe('a training at its full length', () => {
     pedal(3, total + 120, (t) => t.training?.need ?? 160, (t, _, time) => news.push(...t.tell().map((n): [string, number] => [n.what, time])));
     expect(news.slice(0, 2).map(([what]) => what)).toEqual(['together', 'done']);
     expect(news[1]![1]).toBeGreaterThan(total - 60);
+  });
+});
+
+describe('a team rides steadily', () => {
+  const quick = structuredClone(PLANS);
+  afterEach(() => { for (const name of Object.keys(PLANS) as (keyof typeof PLANS)[]) Object.assign(PLANS[name], { blocks: quick[name].blocks }); });
+  const five = (w: number) => Math.round(w / 5) * 5;
+  it('asks for the watts of the plan and nothing else: uphill, downhill, at the front and on the wheel', () => {
+    const places = new Set<string>(), slopes: number[] = [];
+    for (const seed of [3, 4, 8]) pedal(seed, 700, (t) => t.training?.need ?? 160, (t) => {
+      const now = t.training;
+      if (!now) return;
+      expect(now.need).toBe(five(220 * now.now.block.share));
+      places.add(now.place); slopes.push(route.grade(route.wrap(t.at)));
+    });
+    expect(places).toContain('front'); expect(places).toContain('wheel');
+    expect(Math.min(...slopes)).toBeLessThan(-0.04); expect(Math.max(...slopes)).toBeGreaterThan(0.03);
+  });
+  it('and the others hold them too, also on the way down', () => {
+    let looked = 0;
+    pedal(3, 480, (t) => t.training?.need ?? 160, (t, _, time) => {
+      const now = t.training;
+      if (!now || time < 60 || now.place === 'meet' || route.grade(route.wrap(t.at)) > -0.03 || now.now.left < 5) return;
+      for (const c of mine(t)) if (!c.blow) { looked++; expect(c.power / 235).toBeCloseTo(now.now.block.share, 1); expect(c.cadence).toBeGreaterThan(60); }
+    });
+    expect(looked).toBeGreaterThan(50);
+  });
+  it('whoever loses some watts on the way down, changing gear or resting, still rides with them', () => {
+    for (const seed of [3, 4, 7, 8]) {
+      const news: string[] = [];
+      let far = 0, down = -99, dips = 0;
+      pedal(seed, 600, (t, time) => {
+        if (t.training && time > 60 && time - down > 60 && route.grade(route.wrap(t.at)) < -0.015) { down = time; dips++; }
+        return (t.training?.need ?? 160) * (time - down < 25 ? 0.6 : 1);
+      }, (t) => { news.push(...t.tell().map((n) => n.what)); if (t.training && t.training.place !== 'meet') far = Math.max(far, t.training.gap); });
+      expect(dips).toBeGreaterThan(0); expect(far).toBeLessThan(15);
+      expect(news.slice(0, 2).filter((n) => n !== 'done')).toEqual(['together']);
+    }
+  });
+  it('an easy ride stays easy: 160 W at an FTP of 290, and a rider at 140 to 150 W stays with them down the hill and after it', () => {
+    // It once asked for up to 275 W on the way down, and dropped the rider after four minutes.
+    for (const p of Object.values(PLANS)) Object.assign(p, { blocks: FULL.zone2.blocks });
+    const places = new Set<string>();
+    let steepest = 0;
+    for (const watts of [140, 145, 149, 160]) for (const seed of [3, 5]) {
+      const news: string[] = [];
+      let far = 0;
+      pedal(seed, 560, () => watts, (t) => {
+        news.push(...t.tell().map((n) => n.what));
+        const now = t.training;
+        if (!now) return;
+        expect(now.now.block.name).toBe('Easy'); expect(now.need).toBe(160);
+        places.add(now.place); steepest = Math.min(steepest, route.grade(route.wrap(t.at)));
+        if (now.place !== 'meet') far = Math.max(far, now.gap);
+      }, { ftp: 290 });
+      expect(news).toEqual(['together']); expect(far).toBeLessThan(14);
+    }
+    for (const place of ['front', 'wheel', 'behind']) expect(places).toContain(place);
+    expect(steepest).toBeLessThan(-0.04);
+  });
+  it('and nobody of them stands up or sprints in an easy part, whatever the hill', () => {
+    for (const p of Object.values(PLANS)) Object.assign(p, { blocks: FULL.zone2.blocks });
+    for (const seed of [3, 5]) {
+      const saddles = new Map<number, Saddle>();
+      let most = 0, up = 0, looked = 0;
+      pedal(seed, 700, (t) => (t.training?.need ?? 160) * 0.93, (t) => {
+        if (!t.training) return;
+        for (const c of mine(t)) if (c.x < 4 && c.v > 4) {
+          const saddle = saddles.get(c.slot) ?? new Saddle();
+          saddles.set(c.slot, saddle);
+          saddle.step(0.1, c.power / 235, c.cadence, route.grade(route.wrap(c.s)), c.v);
+          if (t.training.place !== 'meet') { looked++; most = Math.max(most, c.power / 235); up = Math.max(up, saddle.up); }
+        }
+      }, { ftp: 290 });
+      expect(looked).toBeGreaterThan(5000); expect(most).toBeLessThan(0.75); expect(up).toBe(0);
+    }
+  });
+  it('lets the rider in again after their turn at the front, instead of rolling beside them', () => {
+    for (const seed of [4, 5, 8]) {
+      let beside = 0, most = 0;
+      pedal(seed, 600, (t) => t.training?.need ?? 160, (t) => { beside = t.training && t.training.place !== 'meet' && t.training.now.block.shape === 'line' && t.rider.x > 1.9 ? beside + 0.1 : 0; most = Math.max(most, beside); });
+      expect(most).toBeLessThan(40);
+    }
   });
 });
 
@@ -195,7 +279,7 @@ describe('a trainer that follows the team', () => {
       if (now && was) erg.guide(now.need); else if (now && !news.includes('done')) { erg.follow(now.need, power); t.harder(level - 1); } else if (!now && was) erg.leave();
       was = !!now;
       erg.step(1 / 30, 85);
-      if (time - last >= 1) { last = time; asked = erg.target ?? 160; if (now) { sum += now.watts; n++; } }
+      if (time - last >= 1) { last = time; asked = erg.target ?? 160; if (now) { sum += now.need; n++; } }
       power += (asked - power) / 45;
       return power * (1 + 0.06 * Math.sin(time * 7));
     }, (t) => { news.push(...t.tell().map((k) => k.what)); if (t.training && t.training.place !== 'meet') far = Math.max(far, t.training.gap); }, { ftp });
@@ -209,7 +293,7 @@ describe('a trainer that follows the team', () => {
   });
   it('also a strong rider and a weak one', () => { for (const [ftp, level] of [[330, 1.2], [150, 0.6]] as const) for (const plan of ['intervals', 'sprints'] as const) expect(follow(5, plan, level, ftp).news).toEqual(['together', 'done']); });
   it('goes from easy to a little harder than the plan and no further', () => {
-    const t = pedal(3, 60, (q) => q.training?.need ?? 160), plain = t.training!.watts, at = (by: number) => { t.harder(by); return t.training!.watts / plain; };
+    const t = pedal(3, 60, (q) => q.training?.need ?? 160), plain = t.training!.need, at = (by: number) => { t.harder(by); return t.training!.need / plain; };
     expect(at(-0.05)).toBeCloseTo(0.95, 1);
     expect(at(-5)).toBeCloseTo(0.6, 1);
     expect(at(5)).toBeCloseTo(1.2, 1);

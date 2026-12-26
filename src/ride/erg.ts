@@ -11,7 +11,7 @@ export const holdable = (watts: number) => Math.min(MOST, Math.max(LEAST, Math.r
 const SLOW = 50, STILL = 25;
 /** Seconds the legs may rest before that begins, and seconds until all the watts are back. */
 const PATIENCE = 1.5, BACK = 6;
-/** Seconds in which the watts of a team reach the pedals for the most part, so that nothing jerks when somebody changes places. */
+/** Seconds in which the watts of a team reach the pedals for the most part, so that nothing jerks when a new block begins. */
 const SOFT = 1.5;
 
 export class Erg {
