@@ -42,6 +42,14 @@ export function resistance(v: number, grade: number, p: RiderParams): number {
   return m * G * (grade * c + p.crr * c) + 0.5 * p.rho * p.cda * v * v;
 }
 
+/**
+ * What there is to spare for getting faster, by the pedals and by the hill, as a slope: on the road the rider pushes their own weight and the
+ * bike up to speed, and feels it in the pedals as if the road went up by this much. Never less than nothing.
+ */
+export function gathering(v: number, watts: number, grade: number, p: RiderParams): number {
+  return Math.max(0, (Math.max(0, watts) * p.efficiency) / Math.max(v, 1.2) - resistance(v, grade, p)) / ((p.riderKg + p.bikeKg) * G);
+}
+
 /** Speed after dt seconds of constant power. */
 export function stepSpeed(v: number, watts: number, grade: number, dt: number, p: RiderParams): number {
   const m = p.riderKg + p.bikeKg + WHEEL_KG;

@@ -8,6 +8,8 @@ import type { Workout } from '../src/workouts/parse';
 
 const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData);
 const FLAT = { kind: 'grade', grade: 0 };
+/** The slope and the rider's own weight getting faster, see downhill.test.ts. */
+const hills = (s: Session, part = 1) => ({ kind: 'grade', grade: (s.grade + s.weight) * part });
 const watts = (w: number) => ({ kind: 'power', watts: w });
 
 /** A ride that can be carried on, with a word from the trainer every quarter of a second. */
@@ -42,13 +44,13 @@ describe('the trainer in ERG mode', () => {
   it('holds the watts on every slope, and feels the hills again afterwards', () => {
     const { s, on } = rider();
     on(20, 200);
-    expect(s.command(1)).toEqual({ kind: 'grade', grade: s.grade });
+    expect(s.command(1)).toEqual(hills(s));
     s.erg.hold(200, s.power);
     const slopes = new Set<number>();
     for (let i = 0; i < 60; i++) { on(10, 200, 60 + (i % 5) * 10); slopes.add(Math.round(s.grade * 100)); expect(s.command(1)).toEqual(watts(200)); }
     expect(slopes.size).toBeGreaterThan(4);
     s.erg.off();
-    expect(s.command(0.5)).toEqual({ kind: 'grade', grade: s.grade * 0.5 });
+    expect(s.command(0.5)).toEqual(hills(s, 0.5));
   });
   it('leaves the speed to the watts and the road', () => {
     const a = rider(), b = rider();
@@ -174,7 +176,7 @@ describe('following a team', () => {
     s.erg.guide(200);
     on(5, 180);
     expect(s.erg.watts).toBeNull();
-    expect(s.command(1)).toEqual({ kind: 'grade', grade: s.grade });
+    expect(s.command(1)).toEqual(hills(s));
   });
   it('is not changed by the number of the rider, and waits for a workout', () => {
     const { s, on } = rider({ name: 'x', duration: 20, segments: [{ duration: 20, from: 250, to: 250 }] });
@@ -189,7 +191,6 @@ describe('following a team', () => {
 });
 
 describe('a sprint while there are watts to hold', () => {
-  const hills = (s: Session) => ({ kind: 'grade', grade: s.grade });
   it('brings the hills back within a second, and the watts once they have eased off', () => {
     const { s, on } = rider();
     s.erg.hold(160, 160);
@@ -298,6 +299,6 @@ describe('a workout and ERG mode', () => {
   it('without it, the hills are on there as before', () => {
     const { s, on } = rider(w);
     on(30, 180);
-    expect(s.command(1)).toEqual({ kind: 'grade', grade: s.grade });
+    expect(s.command(1)).toEqual(hills(s));
   });
 });

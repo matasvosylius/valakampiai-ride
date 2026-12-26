@@ -70,7 +70,7 @@ describe('session', () => {
 
   it('asks for hills without a workout, watts with one, and eases off when paused', () => {
     const s = ride(100, 180);
-    expect(s.command(0.5)).toEqual({ kind: 'grade', grade: s.grade * 0.5 });
+    expect(s.command(0.5)).toEqual({ kind: 'grade', grade: (s.grade + s.weight) * 0.5 });
     const w: Workout = { name: 'x', duration: 100, segments: [{ duration: 100, from: 210, to: 210 }] };
     const t = ride(20, 180, { workout: w });
     expect(t.command(1)).toEqual({ kind: 'power', watts: 210 });
