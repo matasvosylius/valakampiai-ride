@@ -27,7 +27,7 @@ ground.receiveShadow = true;
 scene.add(ground);
 const t0 = performance.now(), cyclists = await buildCyclists(ctx, 8), built = Math.round(performance.now() - t0);
 scene.add(cyclists.object);
-const list: Cyclist[] = Array.from({ length: 8 }, (_, i) => ({ slot: i, dir: 1, s: 0, x: (i - 3.5) * 1.1, v: 8, drift: 0, look: (i + 0.5) / 8, power: 180, cadence: 86, wave: 0, gaze: 0, team: null, tri: false, rest: 0, way: 0, turn: 0, blow: 0 }));
+const list: Cyclist[] = Array.from({ length: 8 }, (_, i) => ({ slot: i, dir: 1, s: 0, x: (i - 3.5) * 1.1, v: 8, drift: 0, look: (i + 0.5) / 8, power: 180, cadence: 86, wave: 0, gaze: 0, team: null, tri: false, rest: 0, way: 0, turn: 0, blow: 0, cue: 0, how: 'fingers' }));
 let some = 8;
 const focus = new THREE.Vector3(e0, y0, -n0);
 const draw = () => { camera.updateMatrixWorld(); env.update(focus); cyclists.update?.(camera, 0, 0); renderer.render(scene, camera); };
@@ -39,7 +39,7 @@ const look = (from: [number, number, number], to: [number, number, number] = [0,
   return { calls: r.calls, tris: r.triangles };
 };
 /** Lines them up side by side; `change` alters each of them, `sec` lets them ride on that long. */
-const row = (gap = 1.1, change: (c: Cyclist, i: number) => void = () => {}, sec = 1) => { list.forEach((c, i) => { Object.assign(c, { s: 0, x: (i - (some - 1) / 2) * gap, wave: 0, gaze: 0, rest: 0, way: 0, turn: 0, blow: 0, v: 8, cadence: 86, power: 180 }); change(c, i); }); for (let t = 0; t < sec; t += 1 / 30) cyclists.drive(list.slice(0, some), 1 / 30); draw(); };
+const row = (gap = 1.1, change: (c: Cyclist, i: number) => void = () => {}, sec = 1) => { list.forEach((c, i) => { Object.assign(c, { s: 0, x: (i - (some - 1) / 2) * gap, wave: 0, gaze: 0, rest: 0, way: 0, turn: 0, blow: 0, cue: 0, v: 8, cadence: 86, power: 180 }); change(c, i); }); for (let t = 0; t < sec; t += 1 / 30) cyclists.drive(list.slice(0, some), 1 / 30); draw(); };
 const who = (kind: Cyclist['team'] | 'tri') => { const tri = kind === 'tri'; some = tri ? 3 : kind ? 4 : 7; list.forEach((c, i) => Object.assign(c, { tri, team: tri ? null : kind, look: ((i + 0.5) / some) % 1 + ['energus', 'siandien', 'colibri', 'topteam', 'kalve', 'tri'].indexOf(kind ?? '') * 1e-4 })); row(); };
 const fit = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); draw(); };
 addEventListener('resize', fit);

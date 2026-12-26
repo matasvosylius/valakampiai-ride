@@ -6,6 +6,7 @@
  * counted on past the start line; x is metres right of the centre line, seen by the rider. Inside `flow` everything is
  * seen from the drivers' own seat instead: `at` grows the way they drive, `right` is metres to their right.
  */
+import type { Cueing } from './cue';
 import { shelter } from './draft';
 import { ahead, HALT, joins, LINES, planned, RIDE_FROM, ROLL, SHORT, type Line } from './bus15';
 import { Bunch, CYCLISTS, type Other, type Seen } from './bunch';
@@ -136,6 +137,8 @@ export class Traffic {
   get cyclists(): readonly Cyclist[] { return this.bunch.riders; }
   /** What the group the rider belongs to is doing, or null when they ride alone. */
   get training() { return this.bunch.packs.training(this.me); }
+  /** How the rider tells the group that they are done at the front. */
+  get cue(): Cueing { return this.bunch.packs.cue; }
   /** The training of the rider's group harder or easier by this share of it. */
   harder(by: number) { this.bunch.packs.harder(by); }
   /** The rider's FTP, and what they and their bike are like: that sets the pace of a training. */

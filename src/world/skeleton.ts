@@ -44,8 +44,8 @@ export const ME: Build = { ...MAN, shoulders: 0.975, waist: 0.92, hips: 0.965, a
 /** Bones from R on are the right side; the left ones follow in the same order. */
 export const B = { frame: 0, steer: 1, wheelF: 2, wheelR: 3, crank: 4, pelvis: 5, spine: 6, chest: 7, head: 8, uarm: 9, farm: 10, thigh: 11, shank: 12, foot: 13 } as const;
 export const RIGHT = 9, SIDE = 5;
-/** Both hands can let go of the bars. Bones for the left one, its wrist, the turned end of the forearm, the shoulder, and three for each digit; the right hand is one piece. */
-export const HAND = 19, CUFF = 20, TWIST = 21, CAP = 22, DIGIT = 23, HAND_R = DIGIT + 15, BONES = HAND_R + 1;
+/** Both hands can let go of the bars. Bones for the left one, its wrist, the turned end of the forearm, the shoulder, and three for each digit; the right hand and three for each of its digits. */
+export const HAND = 19, CUFF = 20, TWIST = 21, CAP = 22, DIGIT = 23, HAND_R = DIGIT + 15, DIGIT_R = HAND_R + 1, BONES = DIGIT_R + 15;
 
 /** A foot or a hand away from the bike. */
 export interface Limb {
@@ -77,12 +77,14 @@ export interface Drive {
   headRoll: number; headYaw: number; headPitch: number; breath: number;
   /** The greeting: how far the arm is up, the trunk's answer to it, the hand's sway, and whether the rider's own eyes are looking. */
   wave: number; rise: number; turn: number; swing: number; own: number;
+  /** Before a change of places: how far the left elbow is out, and how far the four fingers of both hands are off the bars. */
+  elbow: number; fingers: number;
   /** The other posture, how much of it, and the right hand on its way to the nose. */
   stance: Stance | null; k: number; nose: number;
   /** Where the bike and the person are when they are not simply on the road, or null. */
   bike: THREE.Matrix4 | null; body: THREE.Matrix4 | null;
 }
-export const REST: Drive = { right: PI / 2, left: PI / 2, level: 0, steer: 0, wheel: 0, roll: 0, yaw: 0, sway: 0, chestRoll: 0, chestSway: 0, dip: 0, headRoll: 0, headYaw: 0, headPitch: 0, breath: 0, wave: 0, rise: 0, turn: 0, swing: 0, own: 0, stance: null, k: 0, nose: 0, bike: null, body: null };
+export const REST: Drive = { right: PI / 2, left: PI / 2, level: 0, steer: 0, wheel: 0, roll: 0, yaw: 0, sway: 0, chestRoll: 0, chestSway: 0, dip: 0, headRoll: 0, headYaw: 0, headPitch: 0, breath: 0, wave: 0, rise: 0, turn: 0, swing: 0, own: 0, elbow: 0, fingers: 0, stance: null, k: 0, nose: 0, bike: null, body: null };
 
 /** Toe-down angle through the stroke: heel lowest on the downstroke, highest coming back up. */
 export const anklePitch = (a: number, level: number) => lerp(0.30 - 0.17 * Math.sin(a) - 0.075 * Math.cos(a), 0.1, level);
@@ -115,11 +117,17 @@ export const OPEN: { fan: number[]; bend: number[]; shift: [number, number]; lon
   { fan: [10, 9, 8], bend: [2, 7, 12], shift: [0.0045, -0.012], long: 1.08 }, { fan: [2, 1.5, 1], bend: [1, 6, 11], shift: [0.0015, 0], long: 1.2 },
   { fan: [-6, -5, -4], bend: [2, 7, 12], shift: [-0.003, 0.003], long: 1.22 }, { fan: [-16, -14, -12], bend: [4, 9, 14], shift: [-0.007, 0.006], long: 1.18 },
   { fan: [42, 46, 38], bend: [16, 12, 10], shift: [0.003, 0], long: 1.06 }];
-export const OPENED = OPEN.map((o, i) => o.fan.map((fan, j) => {
-  const a = (fan * PI) / 180, b = (o.bend[j]! * PI) / 180;
+const straight = (i: number, j: number, fan: number, bend: number) => {
+  const a = (fan * PI) / 180, b = (bend * PI) / 180;
   const to = ALONG.clone().multiplyScalar(Math.cos(a)).addScaledVector(ACROSS, Math.sin(a)).multiplyScalar(Math.cos(b)).addScaledVector(PALM, Math.sin(b));
   return new THREE.Quaternion().setFromUnitVectors(JOINTS[i]![j + 1]!.clone().sub(JOINTS[i]![j]!).normalize(), to.normalize());
-}));
+};
+export const OPENED = OPEN.map((o, i) => o.fan.map((fan, j) => straight(i, j, fan, o.bend[j]!)));
+/** The four fingers off the bars and spread away from them, while the thumb holds on. */
+const SPREAD = [13, 4, -6, -17].map((fan, i) => [-22, -31, -35].map((bend, j) => straight(i, j, fan, bend)));
+/** The same for the other hand. */
+const flipped = (q: THREE.Quaternion) => new THREE.Quaternion(q.x, -q.y, -q.z, q.w), across = (v: V3) => V(-v.x, v.y, v.z);
+const RIGHT_HAND = { joints: JOINTS.map((d) => d.map(across)), along: across(ALONG), across: across(ACROSS), spread: SPREAD.map((f) => f.map(flipped)) };
 /** Turns the left hand from the bars so that its fingers point along `along` and the palm faces `palm`. */
 export function handTurn(along: V3, palm: V3): THREE.Quaternion {
   const a = along.clone().normalize(), n = palm.clone().addScaledVector(a, -palm.dot(a)).normalize();
@@ -185,7 +193,7 @@ export class Rig {
   /** Puts the bones of the left hand at the end of its arm; `turn` is how the hand stands. */
   private pose(d: Drive, turn: THREE.Quaternion, wrist: V3) {
     const b = this.bones, farm = b[B.farm + SIDE]!, uarm = b[B.uarm + SIDE]!, hand = b[HAND]!, cuff = b[CUFF]!, twist = b[TWIST]!, cap = b[CAP]!;
-    const on = smooth(0, 0.12, d.wave), open = smooth(0, 0.5, d.wave);
+    const on = Math.max(smooth(0, 0.12, d.wave), d.elbow), open = smooth(0, 0.5, d.wave);
     hand.position.copy(wrist); hand.quaternion.copy(turn);
     cuff.position.copy(wrist); cuff.quaternion.copy(turn);
     twist.position.copy(farm.position); twist.quaternion.copy(farm.quaternion);
@@ -198,14 +206,19 @@ export class Rig {
       q1.copy(twist.quaternion).multiply(q2.copy(this.farm0).invert());
       cuff.quaternion.slerp(q1, 0.5 * on);
     }
+    if (open > 0 || !d.fingers) this.digits(DIGIT, JOINTS, ALONG, ACROSS, OPENED, turn, wrist, open, 5); else this.digits(DIGIT, JOINTS, ALONG, ACROSS, SPREAD, turn, wrist, d.fingers, 4);
+  }
+
+  /** The fingers of one hand, the first `many` of them as far on the way from the bars to `to` as `open` says. */
+  private digits(first: number, joints: V3[][], along: V3, across: V3, to: THREE.Quaternion[][], turn: THREE.Quaternion, wrist: V3, much: number, many: number) {
     for (let i = 0; i < 5; i++) {
-      const p = JOINTS[i]!, o = OPEN[i]!, stretch = 1 + (o.long - 1) * open;
-      const at = h1.copy(p[0]!).addScaledVector(ACROSS, o.shift[0] * open).addScaledVector(ALONG, o.shift[1] * open).applyQuaternion(turn).add(wrist);
+      const open = i < many ? much : 0, p = joints[i]!, o = OPEN[i]!, stretch = 1 + (o.long - 1) * open;
+      const at = h1.copy(p[0]!).addScaledVector(across, o.shift[0] * open).addScaledVector(along, o.shift[1] * open).applyQuaternion(turn).add(wrist);
       for (let j = 0; j < 3; j++) {
-        const bone = b[DIGIT + i * 3 + j]!;
+        const bone = this.bones[first + i * 3 + j]!;
         bone.position.copy(at);
         bone.quaternion.copy(turn);
-        if (open > 0) bone.quaternion.multiply(q1.identity().slerp(OPENED[i]![j]!, open));
+        if (open > 0) bone.quaternion.multiply(q1.identity().slerp(to[i]![j]!, open));
         at.add(h2.subVectors(p[j + 1]!, p[j]!).multiplyScalar(stretch).applyQuaternion(bone.quaternion));
       }
     }
@@ -312,6 +325,7 @@ export class Rig {
         }
         pole = h2;
       }
+      if (side && d.elbow > 0) pole = h2.copy(pole).lerp(h3.set(-1, 0.22, 0.05), d.elbow);
       if (side && d.wave > 0) {
         const turn = smooth(0.1, 0.92, d.wave);
         h4.copy(root);
@@ -332,7 +346,11 @@ export class Rig {
       }
       h4.copy(farm.position).addScaledVector(h3.set(0, 1, 0).applyQuaternion(farm.quaternion), -FOREARM);
       if (side) this.pose(d, q3, off > 0 ? h4 : h4.copy(tip));
-      else { const hand = b[HAND_R]!; hand.position.copy(off > 0 ? h4 : tip); hand.quaternion.copy(q3); }
+      else {
+        const hand = b[HAND_R]!, r = RIGHT_HAND;
+        hand.position.copy(off > 0 ? h4 : tip); hand.quaternion.copy(q3);
+        this.digits(DIGIT_R, r.joints, r.along, r.across, r.spread, hand.quaternion, hand.position, d.fingers, 4);
+      }
     }
     const frame = b[B.frame]!;
     frame.position.set(0, 0, 0); frame.quaternion.identity();

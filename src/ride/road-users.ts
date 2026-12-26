@@ -1,4 +1,5 @@
 /** Everyone the rider can meet on the loop, as the drawing code sees them. Distances are metres along the loop, `x` is metres right of the centre line as the rider sees it. */
+import type { Cueing } from './cue';
 
 interface Moving {
   /** Which of the drawn vehicles or people this is. */
@@ -32,7 +33,7 @@ export interface Vehicle extends Moving {
   sign: string;
 }
 
-export interface Cyclist extends Moving {
+export interface Cyclist extends Moving, Cueing {
   /** Watts and turns a minute; both 0 while coasting. */
   power: number;
   cadence: number;

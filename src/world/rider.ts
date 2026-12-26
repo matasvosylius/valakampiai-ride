@@ -43,6 +43,9 @@ export interface RiderPose {
   low?: number;
   /** Clears the nose: rises from 0 to 1 while it lasts. */
   blow?: number;
+  /** Tells those behind that they are about to change places: how far the left elbow is out, and how far the fingers are off the bars (see ride/cue.ts). */
+  elbow?: number;
+  fingers?: number;
   /** Off the bike, and the height of the ground there against the road under the bike, metres right and forward of it. */
   away?: Away | null;
   ground?: (right: number, forward: number) => number;
@@ -318,6 +321,12 @@ export class Rider {
       d.sway += 0.005 * up;
       d.swing = 0.085 * Math.sin((this.waving += dt * 6.4)) * smooth(0.6, 1, d.wave);
     } else this.waving = 0;
+    // With an arm in the air there is no hand left for it.
+    const free = this.ghostly || d.wave > 0 || pose.away ? 0 : 1;
+    // The rider's own eyes see no upper arm, so there the elbow stays lower.
+    d.elbow = free * clamp(pose.elbow ?? 0, 0, 1) * (d.own ? 0.3 : 1); d.fingers = free * clamp(pose.fingers ?? 0, 0, 1);
+    // The shoulder gives way, or the arm would be too straight for the elbow to go anywhere.
+    if (d.elbow > 0) { d.dip -= 0.03 * d.elbow; d.chestRoll += 0.05 * d.elbow; d.chestSway -= 0.012 * d.elbow; }
     if (pose.gaze) d.headYaw -= clamp(pose.gaze, -1, 1) * 0.72;
     this.posture(pose, rest, dt);
     this.rig.solve(d);

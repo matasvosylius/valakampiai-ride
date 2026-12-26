@@ -7,6 +7,7 @@
  * Triathletes pass alone. No drawing here; see traffic.ts for how distances count.
  */
 import { ALONG, CYCLISTS, effort, manners, newcomer, type Other, type Seen } from './bunch';
+import { cueing, give, NOTICE, type Cueing } from './cue';
 import { shelter } from './draft';
 import { Formation, LEFT, RIGHT, type Seat } from './formation';
 import type { Passing } from './passing';
@@ -40,6 +41,8 @@ interface Pack {
   /** Together with the rider: seconds into the plan and since the last change of places, and the order they ride in. */
   clock: number;
   turn: number;
+  /** Whoever leaves the front next has given a cue. */
+  told: boolean;
   form: Formation<Mate>;
   /** Where the front of the group belongs just now and how fast that goes; `pace` is what the plan wants. */
   at: number;
@@ -150,6 +153,8 @@ export class Packs {
   /** The rider's FTP, and the build that everybody's pace is reckoned with: the group rolls like somebody of that build in some shelter. */
   ftp = 220;
   set legs(rider: RiderParams) { this.rider = rider; this.sheltered = { ...rider, cda: rider.cda * (1 - SHARE), pickup: 1 }; }
+  /** The rider's own cue at the end of their turn at the front. */
+  readonly cue: Cueing = { cue: 0, how: 'fingers' };
   /** What the rider saves of the air just now, see traffic.ts. */
   draft = 0;
   private rider: RiderParams = DEFAULT_RIDER;
@@ -311,7 +316,7 @@ export class Packs {
   }
   private pick(...plans: Plan[]) { return plans[Math.floor(this.random() * plans.length)]!; }
   private pack(kind: Pack['kind'], mode: Mode, t: number, pace: number, plan: Plan, mates: Mate[]) {
-    this.packs.push({ kind, mode, t, pace, plan, level: 1, mates, go: false, stuck: 0, clock: 0, turn: 0, form: new Formation<Mate>([...mates, null]), at: 0, v: 0, meet: 0, asked: false, over: false, fast: 0, slow: 0, past: 0, yields: 0, breather: 0 });
+    this.packs.push({ kind, mode, t, pace, plan, level: 1, mates, go: false, stuck: 0, clock: 0, turn: 0, told: false, form: new Formation<Mate>([...mates, null]), at: 0, v: 0, meet: 0, asked: false, over: false, fast: 0, slow: 0, past: 0, yields: 0, breather: 0 });
     return true;
   }
   /** The teams take turns. One group is always one team: they don't ride mixed. */
@@ -347,6 +352,7 @@ export class Packs {
 
   // ---- how they ride
   move(dt: number, me: number, rider: Seen | null, vehicles: readonly Vehicle[], sizes: Sizes, rush: ReadonlyMap<number, number>, passing: Passing) {
+    cueing(this.cue, dt);
     const all = this.riders;
     this.busy = !!passing.claim || !rider || rider.v < 2;
     // The rider has moved on already in this step; here everybody looks at where the others were at its start, and then all move at once.
@@ -362,7 +368,7 @@ export class Packs {
 
   /** From now on they ride with the rider. */
   private begin(p: Pack, form: Formation<Mate>) {
-    Object.assign(p, { mode: 'with', turn: 0, fast: 0, slow: 0, past: 0, yields: 0, breather: 0, stuck: 0, go: false, meet: MEETING, asked: false, form });
+    Object.assign(p, { mode: 'with', turn: 0, told: false, fast: 0, slow: 0, past: 0, yields: 0, breather: 0, stuck: 0, go: false, meet: MEETING, asked: false, form });
     // Whoever comes back finds the training where it is by now.
     if (!p.over) p.clock = 0;
   }
@@ -589,7 +595,15 @@ export class Packs {
     // Whoever comes up beside the rider needs a moment for it.
     if (form.shape !== now.block.shape) { this.change(p, () => form.become(now.block.shape)); p.yields = 12; return; }
     const spell = form.shape === 'pairs' ? 55 : now.block.hard ? 16 : now.block.share > 0.8 ? 32 : 45;
-    if (p.turn > spell * (0.8 + 0.4 * by[0]!.look)) next();
+    const due = p.turn - spell * (0.8 + 0.4 * by[0]!.look);
+    if (due <= -NOTICE) { p.told = false; return; }
+    if (!p.told) {
+      // Whoever goes first says so before they move, unless a hand is busy.
+      const first = form.order[0]!, who = first ?? this.cue;
+      p.told = true;
+      if (!first || (first.wave < 0.05 && !first.blow)) give(who, Math.sin(p.clock * 7.3) > 0 ? 'elbow' : 'fingers');
+    }
+    if (due > 0) next();
   }
 
   /** Moves one of them, never into anybody. */
