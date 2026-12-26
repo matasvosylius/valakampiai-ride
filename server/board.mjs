@@ -5,7 +5,8 @@
  * each browser makes up a secret number once and sends it along. Only a digest of it is kept, which is also what tells a rider's own line in the
  * list. Kept are the name, the time with its splits around the loop, the average watts and the day. The weight is only used for the check and then forgotten.
  *
- * It also counts how many people have ridden the loop. A browser says so once, after its first full lap on a trainer, and nothing but the number is kept.
+ * It also counts the full laps on a trainer and the people who rode them. After each lap a browser says so, and whether it was its first. Nothing
+ * but the two numbers is kept.
  */
 import { createHash } from 'node:crypto';
 
@@ -13,7 +14,7 @@ const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'X-Con
 /** Everybody may see the same answer for a little while, so a busy day costs the database next to nothing. */
 const SHARED = 'public, max-age=0, s-maxage=10';
 const SHOWN = 20, MAX_BYTES = 1500, TRIES = 12, TRY_SECONDS = 600, WEEK_KEPT = 15 * 86_400;
-const ALL = 'board:all', RIDERS = 'board:riders';
+const ALL = 'board:all', RIDERS = 'board:riders', LAPS = 'board:laps';
 
 // --- is this lap possible? ---
 
@@ -151,10 +152,10 @@ export function createBoard({ send = () => fromEnv(process.env), now = Date.now 
     if (tries > TRIES) throw new Refused(429, 'Too many tries. Wait ten minutes, then try again.');
   }
 
-  async function count(db, request) {
+  async function count(db, request, first) {
     await knock(db, request, 'counts');
-    const [riders] = await db([['INCR', RIDERS]]);
-    return { riders };
+    await db([['INCR', LAPS], ...(first ? [['INCR', RIDERS]] : [])]);
+    return { counted: true };
   }
 
   async function add(db, request, sent) {
@@ -172,9 +173,13 @@ export function createBoard({ send = () => fromEnv(process.env), now = Date.now 
   return async (request) => {
     const db = send();
     try {
-      if (request.method === 'GET') return db ? json(200, { on: true, week: await best(db, `board:week:${weekOf(now())}`), all: await best(db, ALL), riders: Number((await db([['GET', RIDERS]]))[0] ?? 0) }, SHARED) : json(200, { on: false });
+      if (request.method === 'GET') {
+        if (!db) return json(200, { on: false });
+        const week = await best(db, `board:week:${weekOf(now())}`), all = await best(db, ALL), [riders, laps] = (await db([['GET', RIDERS], ['GET', LAPS]])).map((n) => Number(n ?? 0));
+        return json(200, { on: true, week, all, riders, laps }, SHARED);
+      }
       if (!db) throw new Refused(503, 'The list is not available right now.');
-      if (request.method === 'POST') { const sent = await sentFrom(request); return json(200, await (sent.rode === true ? count(db, request) : add(db, request, sent))); }
+      if (request.method === 'POST') { const sent = await sentFrom(request); return json(200, await (sent.rode === true ? count(db, request, sent.first === true) : add(db, request, sent))); }
       if (request.method === 'DELETE') { await remove(db, lapOf(await sentFrom(request)).who, now()); return json(200, { removed: true }); }
       throw new Refused(405, 'The list doesn’t know that.');
     } catch (e) {

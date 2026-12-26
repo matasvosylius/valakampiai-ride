@@ -1,6 +1,6 @@
 /** Valakampių žiedas: ties the world, the trainer, the ride and the screens together. */
 import * as THREE from 'three';
-import { countMe } from './board/client';
+import { countLap } from './board/client';
 import { CameraMan } from './cameras';
 import { Relief, fetchOverview } from './overview/relief';
 import { Overview, type Landing } from './overview/view';
@@ -336,7 +336,7 @@ async function main() {
     rest(dt);
     const laps = session.laps.length;
     session.advance(dt, rideClock);
-    if (session.laps.length > laps && !(trainer instanceof SimulatedTrainer)) void countMe();
+    if (session.laps.length > laps && !(trainer instanceof SimulatedTrainer)) void countLap();
     if (now - steerAt > 1000) { steerAt = now; steer(); }
   };
   setInterval(() => { if (document.hidden || !world) tick(); }, 500);

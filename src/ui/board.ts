@@ -32,8 +32,8 @@ export class FastestLaps {
   private readonly problem = h('p', { className: 'problem', attrs: { role: 'alert' } });
   readonly after = h('div', { className: 'group', hidden: true }, h('h2', {}, 'Fastest laps'), this.time, this.field, this.add, this.why, this.problem);
 
-  /** `shown` hears whether there is a list at all, without which the game doesn't mention it, and how many people have ridden the loop. */
-  constructor(private readonly shown: (on: boolean, riders: number) => void) { void this.load(); }
+  /** `shown` hears whether there is a list at all, without which the game doesn't mention it, and how many people have ridden how many laps. */
+  constructor(private readonly shown: (on: boolean, riders: number, laps: number) => void) { void this.load(); }
 
   /** Reads the list again, though not more often than it can have changed. */
   async load() {
@@ -43,7 +43,7 @@ export class FastestLaps {
       const b = await board();
       this.on = b !== null;
       this.rows = b;
-      this.shown(this.on, b?.riders ?? 0);
+      this.shown(this.on, b?.riders ?? 0, b?.laps ?? 0);
     } catch (e) { if (this.on) this.say.textContent = message(e, ''); return; }
     this.draw();
     this.offer(this.lap);

@@ -72,11 +72,12 @@ export class Ui implements UiApi {
   private pick = 1; // chosen entry of PACES
   private atKey = NaN;
   private readonly panels = new Panels();
-  private readonly fastest = new FastestLaps((on, riders) => {
+  private readonly fastest = new FastestLaps((on, riders, laps) => {
     const b = this.board?.button;
     if (!b) return;
     b.hidden = !on;
-    this.start.where.textContent = riders ? `Loop in Vilnius, ridden by ${riders.toLocaleString('en')} ${riders === 1 ? 'person' : 'people'}` : 'Loop in Vilnius';
+    const km = Math.round((laps * this.route.length) / 1000);
+    this.start.where.textContent = riders ? `Loop in Vilnius · ${riders.toLocaleString('en')} ${riders === 1 ? 'person' : 'people'} rode ${km.toLocaleString('en')} km` : 'Loop in Vilnius';
     this.fitMap();
   });
   private board: Tool | null = null;
