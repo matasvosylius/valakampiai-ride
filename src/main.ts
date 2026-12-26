@@ -491,7 +491,7 @@ async function main() {
     if (t && together) s.erg.guide(t.need);
     else if (t && !(trainer instanceof SimulatedTrainer)) { s.erg.follow(t.need, s.power); steer(); }
     else if (!t && s.erg.follows) { s.erg.leave(); steer(); }
-    together = !!t;
+    s.grouped = together = !!t;
   };
   const tellNews = () => {
     for (const { what, team } of ways?.traffic.tell() ?? []) {

@@ -5,6 +5,8 @@ import { Route, ghostDistance, type GhostLap, type RouteData } from '../src/ride
 
 const data = JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData;
 const route = new Route(data);
+/** The road to the letter, for comparing with real laps. */
+const ROAD: RiderParams = { ...DEFAULT_RIDER, pickup: 1 };
 
 /** Ride one lap on the recorded power and return the predicted time. */
 function lapTime(lap: GhostLap, p: RiderParams): number {
@@ -47,11 +49,11 @@ describe('physics', () => {
     // Tune drag on laps 1 and 2 only.
     let best = { err: Infinity, cda: 0 };
     for (let cda = 0.18; cda <= 0.5; cda += 0.005) {
-      const p = { ...DEFAULT_RIDER, cda };
+      const p = { ...ROAD, cda };
       const err = data.ghost.slice(0, 2).reduce((e, l) => e + (lapTime(l, p) / l.time - 1) ** 2, 0);
       if (err < best.err) best = { err, cda };
     }
-    const fitted = { ...DEFAULT_RIDER, cda: best.cda };
+    const fitted = { ...ROAD, cda: best.cda };
     const errs = data.ghost.map((l) => lapTime(l, fitted) / l.time - 1);
     console.log('fitted CdA', best.cda.toFixed(3), 'lap errors %', errs.map((e) => (e * 100).toFixed(2)).join(', '));
     expect(best.cda).toBeGreaterThan(0.22);
@@ -70,7 +72,7 @@ describe('physics', () => {
       let s = 0, i = 0, v = (lap.s[5]! - lap.s[0]!) / (lap.t[5]! - lap.t[0]!);
       while (s < route.length) {
         while (i < lap.s.length - 1 && lap.s[i]! < s) i++;
-        v = stepSpeed(v, lap.w[Math.min(i, lap.w.length - 1)]!, route.grade(s), 0.1, DEFAULT_RIDER);
+        v = stepSpeed(v, lap.w[Math.min(i, lap.w.length - 1)]!, route.grade(s), 0.1, ROAD);
         s += v * 0.1;
         game[Math.min(n, Math.floor(s / B))]! += 0.1;
       }
@@ -78,6 +80,22 @@ describe('physics', () => {
       expect(Math.sqrt(off.reduce((a, d) => a + d * d, 0) / n)).toBeLessThan(1.8);
       expect(Math.max(...off.map(Math.abs))).toBeLessThan(5);
     }
+  });
+  it('picks up speed 1.5 times as fast when pushed, and loses it as slowly as on the road', () => {
+    const after = (from: number, to: number, seconds: number, p: RiderParams) => { let v = steadySpeed(from, 0, p); const was = v; for (let t = 0; t < seconds - 1e-9; t += 0.1) v = stepSpeed(v, to, 0, 0.1, p); return (v - was) * 3.6; };
+    for (const to of [300, 500, 700]) {
+      expect(after(200, to, 1, DEFAULT_RIDER) / after(200, to, 1, ROAD)).toBeGreaterThan(1.4);
+      expect(after(200, to, 1, DEFAULT_RIDER) / after(200, to, 1, ROAD)).toBeLessThan(1.5);
+      expect(after(200, to, 200, DEFAULT_RIDER)).toBeCloseTo(after(200, to, 200, ROAD), 1);
+    }
+    for (const to of [0, 100]) for (const s of [2, 10, 60]) expect(after(300, to, s, DEFAULT_RIDER)).toBeCloseTo(after(300, to, s, ROAD), 9);
+    // Nobody gets anything out of it by rolling downhill.
+    let a = 5, b = 5;
+    for (let i = 0; i < 100; i++) { a = stepSpeed(a, 0, -0.04, 0.1, DEFAULT_RIDER); b = stepSpeed(b, 0, -0.04, 0.1, ROAD); }
+    expect(a).toBe(b);
+  });
+  it('is worth a second or two in a hundred over a real lap, not more', () => {
+    for (const lap of data.ghost) { const gain = 1 - lapTime(lap, DEFAULT_RIDER) / lapTime(lap, ROAD); expect(gain).toBeGreaterThan(0.005); expect(gain).toBeLessThan(0.02); expect(Math.abs(lapTime(lap, DEFAULT_RIDER) / lap.time - 1)).toBeLessThan(0.03); }
   });
   it('gives the speeds riders know from the road', () => {
     const flat = (w: number, p = DEFAULT_RIDER) => steadySpeed(w, 0, p) * 3.6;

@@ -38,7 +38,7 @@ From about 1.6 times your FTP you get out of the saddle and sprint, and you do t
 
 ## Watts and speed
 
-Speed comes from your watts, your weight and the bike's, the slope, the air and the tyres. A heavier rider is also a little bigger in the wind. Against four real laps the game was within about 1% on lap time. On the flat, 200 W is about 32 km/h and 300 W about 38 km/h for 75 kg, alone.
+Speed comes from your watts, your weight and the bike's, the slope, the air and the tyres. A heavier rider is also a little bigger in the wind. When you push harder, your speed picks up 1.5 times as fast as real weight would allow, because a trainer reports a push a little late. With a team everybody picks up speed as on the road, so that you stay together. When you ease off, you roll on as on the road, and the speed you reach in the end is the real one. Against four real laps the game was within about 2.5% on lap time. On the flat, 200 W is about 32 km/h and 300 W about 38 km/h for 75 kg, alone.
 
 The watts on the screen are the mean of the last three seconds, as on most bike computers, so they don't jump with every push. The speed, the leaderboard and the ride file use the watts as the trainer sends them.
 

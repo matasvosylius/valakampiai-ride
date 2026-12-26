@@ -109,7 +109,7 @@ export function pedal(seed: number, seconds: number, watts: (t: Traffic, time: n
   t.legs(ftp, DEFAULT_RIDER);
   let s = start, v = 0;
   for (let k = 0; k < seconds / dt; k++) {
-    v = stepSpeed(v, watts(t, k * dt), route.grade(s), dt, { ...DEFAULT_RIDER, cda: DEFAULT_RIDER.cda * (1 - t.draft) });
+    v = stepSpeed(v, watts(t, k * dt), route.grade(s), dt, { ...DEFAULT_RIDER, cda: DEFAULT_RIDER.cda * (1 - t.draft), pickup: t.training ? 1 : DEFAULT_RIDER.pickup });
     s += v * dt;
     t.update(dt, route.wrap(s), v, [{ s: route.wrap(s), v, x: t.rider.x }]);
     if (accept) join(t, seed);

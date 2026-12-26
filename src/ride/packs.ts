@@ -147,9 +147,9 @@ export class Packs {
   stay = false;
   /** The rider's FTP, and the build that everybody's pace is reckoned with: the group rolls like somebody of that build in some shelter. */
   ftp = 220;
-  set legs(rider: RiderParams) { this.rider = rider; this.sheltered = { ...rider, cda: rider.cda * (1 - SHARE) }; }
+  set legs(rider: RiderParams) { this.rider = rider; this.sheltered = { ...rider, cda: rider.cda * (1 - SHARE), pickup: 1 }; }
   private rider: RiderParams = DEFAULT_RIDER;
-  private sheltered: RiderParams = { ...DEFAULT_RIDER, cda: DEFAULT_RIDER.cda * (1 - SHARE) };
+  private sheltered: RiderParams = { ...DEFAULT_RIDER, cda: DEFAULT_RIDER.cda * (1 - SHARE), pickup: 1 };
   /** The rider takes a break by the roadside: they wait. */
   pause = false;
   /** The rider is on the way round a bus, or stands: nobody can sort themselves out just then. */
@@ -192,8 +192,8 @@ export class Packs {
     const shelter = place === 'front' || place === 'ahead' || place === 'behind' ? 0 : p.form.shape === 'line' && ahead.filter((d) => d < 12).length > 1 ? WHEEL_OF_MORE : WHEEL_OF_ONE;
     return {
       team: p.mates[0]?.team ?? null, plan: p.plan, clock: p.clock, now, place, others, watts: five(watts),
-      // Getting back to a wheel takes more than staying on it.
-      need: five((watts + (SHARE - shelter) * 0.5 * this.rider.rho * this.rider.cda * p.pace ** 3) * (place === 'behind' ? 1.08 : 1)),
+      // Getting back to a wheel takes more than staying on it, and whoever is ahead of everybody eases off until they are there.
+      need: five((watts + (SHARE - shelter) * 0.5 * this.rider.rho * this.rider.cda * p.pace ** 3) * (place === 'behind' ? 1.08 : place === 'ahead' ? 0.85 : 1)),
       gap: place === 'ahead' ? -first - 1.8 : place === 'meet' || place === 'break' ? Math.max(0, Math.min(...others.map(Math.abs)) - 1.8) : Math.max(0, (next ?? 1.8) - 1.8),
     };
   }
