@@ -9,7 +9,7 @@ type List = Timed | 'most';
 
 const NOTES = { times: 'Full laps on a smart trainer count, ridden clockwise and without a pause. Add your name once, and your later laps go on by themselves.', most: 'Every full lap on a smart trainer counts. Add a time after a ride to join, and your later laps are added by themselves.' };
 const MISSED = { pause: 'No time for the list: a lap with a pause doesn’t count.', back: 'No time for the list: laps the other way round don’t count.', short: 'One full lap without a pause gets you on the list.' };
-const SEEN = 'Everybody can see the name, the time, the average watts and the kilometres you ride here. Later laps go on by themselves.';
+const SEEN = 'Everybody can see the name, the time, the average watts and the kilometres you ride here.';
 const km = (n: number) => `${n.toLocaleString('en')} km`;
 
 export class FastestLaps {
@@ -126,7 +126,7 @@ export class FastestLaps {
     }
     this.time.replaceChildren(h('b', {}, tenths(lap.seconds)), ` at ${Math.round(lap.watts)} W`);
     this.name.value = me()?.name ?? '';
-    const ask = () => { if (this.lap !== lap) return; this.field.hidden = this.add.hidden = false; this.why.textContent = SEEN; this.ready(); };
+    const ask = () => { if (this.lap !== lap) return; this.field.hidden = this.add.hidden = false; this.why.textContent = this.atHome ? SEEN : `${SEEN} Later laps go on by themselves.`; this.ready(); };
     if (!me()?.who) { ask(); return; }
     this.field.hidden = this.add.hidden = true;
     this.why.textContent = 'Adding your time…';
