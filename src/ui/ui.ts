@@ -6,6 +6,7 @@ import { failed, loaded, loading } from '../loading/loader';
 import type { Route } from '../ride/route';
 import type { TrainerState } from '../trainer/types';
 import type { Workout } from '../workouts/parse';
+import { LEAST, MOST } from '../ride/erg';
 import { cancelled, clamp, clock, describe, h, icon, lasts, message, minutes, svg, type Child } from './dom';
 import { Bunched, PlanBar, ZoneBar } from './gauge';
 import { FastestLaps } from './board';
@@ -62,6 +63,8 @@ export class Ui implements UiApi {
   private strava: StravaStatus = { running: false, configured: false, connected: false };
   private workout: Workout | null = null;
   private workoutFile: File | null = null;
+  /** Watts to hold all the way, for whoever has no file. */
+  private steady: number | null = null;
   private kept = false; // the finished ride was saved or uploaded
   private uploading = false;
   private uploadedTo: string | null = null;
@@ -215,9 +218,16 @@ export class Ui implements UiApi {
     const drop = h('label', { className: 'drop' }, file,
       h('span', {}, 'Drop a workout here or ', h('u', {}, 'choose a file')),
       h('small', {}, '.zwo, .erg or .mrc. In TrainingPeaks, open the workout and choose Export.'));
+    const watts = h('input', { type: 'number', inputMode: 'numeric', min: String(LEAST), max: String(MOST), step: '5', placeholder: 'e.g. 200' });
+    const fits = () => watts.valueAsNumber >= LEAST && watts.valueAsNumber <= MOST;
+    watts.oninput = () => { workoutError.textContent = ''; this.holdWatts(fits() ? Math.round(watts.valueAsNumber) : null); };
+    watts.onchange = () => { if (!fits() && (watts.value || watts.validity.badInput)) { watts.value = ''; workoutError.textContent = `Between ${LEAST} and ${MOST} W, please.`; } };
+    const simple = h('div', { className: 'group' },
+      h('label', { className: 'field steady' }, h('span', {}, 'Or just hold'), h('span', { className: 'box' }, watts, h('small', {}, 'W'))),
+      h('p', { className: 'note' }, `From the start, uphill and downhill. ${TOUCH ? 'Swipe up or down' : '↑ and ↓'} to change it while you ride.`));
     const workoutError = h('p', { className: 'problem', attrs: { role: 'alert' } });
     const workoutBox = h('div', { className: 'workout' });
-    const work = this.panels.add('workout', 'workout', 'Workout', drop, workoutBox, workoutError);
+    const work = this.panels.add('workout', 'workout', 'Workout', drop, simple, workoutBox, workoutError);
     const ghost = this.panels.add('ghost', 'ghost', 'Ghost', this.buildGhosts());
     // Hidden until the list has answered.
     this.board = this.panels.add('board', 'board', 'Leaderboard', ...this.fastest.body);
@@ -249,7 +259,7 @@ export class Ui implements UiApi {
       el: h('main', { className: 'home day no-map', hidden: true }, this.pins.el, h('div', { className: 'options' }, this.panels.bar, this.panels.stack), card, tools, foot),
       card, where, tools, foot, choose, chooseText, connect, keyboard, connectError, gear, chosen, deviceName, deviceState, deviceTile, change, changeError,
       heart, work, ghost, strap, strapName, strapState, strapButton, strapError, go, goNote,
-      drop, file, workoutBox, workoutError, profile, flag, flagDot, place, street, height, tour, needle, stravaNote, stravaConnect, stravaLeave, stravaProblem,
+      drop, file, simple, watts, workoutBox, workoutError, profile, flag, flagDot, place, street, height, tour, needle, stravaNote, stravaConnect, stravaLeave, stravaProblem,
     };
   }
 
@@ -496,7 +506,7 @@ export class Ui implements UiApi {
     s.strapButton.textContent = this.heartRateName ? 'Change' : 'Connect';
     s.strapButton.className = this.heartRateName ? 'secondary' : 'dark';
     s.heart.dot.hidden = !this.heartRateName;
-    s.work.dot.hidden = !this.workout;
+    s.work.dot.hidden = !this.workout && this.steady === null;
     const lap = this.settings.ghostLap === null ? null : this.route.data.ghost[this.settings.ghostLap];
     s.ghost.label.textContent = lap ? `Ghost ${clock(lap.time)}` : 'No ghost';
 
@@ -570,17 +580,28 @@ export class Ui implements UiApi {
     try {
       this.workout = await this.actions.loadWorkout(file);
       this.workoutFile = file;
+      // One or the other.
+      this.start.watts.value = '';
+      this.holdWatts(null);
       this.renderWorkout();
     } catch (e) {
       this.start.workoutError.textContent = message(e, 'This file could not be read. Export the workout again and try once more.');
     }
   }
 
+  private holdWatts(watts: number | null) {
+    if (watts === this.steady) return;
+    this.steady = watts;
+    this.actions.holdWatts(watts);
+    this.renderWorkout();
+  }
+
   private renderWorkout() {
     const w = this.workout;
-    const { workoutBox, drop, file } = this.start;
-    this.start.work.dot.hidden = !w;
-    drop.hidden = !!w;
+    const { workoutBox, drop, simple, file, work } = this.start;
+    work.dot.hidden = !w && this.steady === null;
+    work.label.textContent = this.steady === null ? 'Workout' : `Hold ${this.steady} W`;
+    drop.hidden = simple.hidden = !!w;
     workoutBox.hidden = !w;
     if (!w) { workoutBox.replaceChildren(); return; }
     const chart = workoutChart(w, this.settings.ftp);

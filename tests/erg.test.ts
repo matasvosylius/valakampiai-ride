@@ -66,6 +66,15 @@ describe('the trainer in ERG mode', () => {
     on(3, 180);
     expect(s.command(1)).toEqual(watts(200));
   });
+  it('chosen before the start, waits for the legs and is there within six seconds', () => {
+    const { s, on } = rider();
+    s.erg.hold(210, 0);
+    expect(s.command(1)).toEqual({ kind: 'grade', grade: 0 });
+    on(3, 100);
+    expect(s.command(1)).toEqual(watts(105));
+    on(4, 190);
+    expect(s.command(1)).toEqual(watts(210));
+  });
   it('holds them for riders whose trainer sends no cadence', () => {
     const { s } = rider();
     s.erg.hold(200, 200);

@@ -57,6 +57,7 @@ const ui: Ui = new Ui(document.getElementById('ui')!, route, streets, {
   finish() { end(); },
   async loadWorkout(file) { workout = parseWorkout(file.name, await file.text(), settings.ftp); return workout; },
   clearWorkout() { workout = null; },
+  holdWatts(watts) { console.info('hold', watts); },
   settingsChanged(n) { Object.assign(settings, n); console.info('settings', JSON.stringify(n)); },
   nextCamera() { ui.toast('Camera changed'); },
   greet() { ui.showRep(5); },
