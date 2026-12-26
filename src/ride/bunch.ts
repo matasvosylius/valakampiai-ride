@@ -2,6 +2,7 @@
  * Other cyclists on the loop: a few come the other way, now and then one rides the rider's way and keeps them company.
  * They keep right, slow down behind cars and buses, and greet. No drawing here; see traffic.ts for how distances count.
  */
+import { cueing } from './cue';
 import { BLOW } from './nose';
 import { FAR, Packs } from './packs';
 import type { Passing } from './passing';
@@ -33,7 +34,7 @@ export interface Other extends Cyclist {
 export function newcomer(slot: number, dir: 1 | -1, s: number, x: number, pace: number, random: () => number): Other {
   return {
     slot, dir, s, x, v: pace, drift: 0, look: random(), power: 150, cadence: 85, wave: 0, gaze: 0, pace, friendly: random() < 0.55, delay: 0, up: 0, greeted: false,
-    phase: random() * 6, itch: 12 + random() * 200, team: null, tri: false, age: 0, rest: 0, way: 0, turn: 0, blow: 0,
+    phase: random() * 6, itch: 12 + random() * 200, team: null, tri: false, age: 0, rest: 0, way: 0, turn: 0, blow: 0, cue: 0, how: 'fingers',
   };
 }
 
@@ -53,6 +54,7 @@ export function manners(r: Other, off: number, dt: number, random: () => number)
   if (r.delay > 0) r.delay -= dt; else if (r.up > 0) { r.up -= dt; want = 1; }
   r.wave += clamp(want - r.wave, -dt / 0.55, dt / 0.45);
   r.age += dt;
+  cueing(r, dt);
   // Looks at the rider while greeting, and glances over when they meet.
   const near = Math.abs(off) < (r.up > 0 || r.wave > 0.1 ? 60 : r.dir < 0 ? 22 : (r.age + r.phase * 3) % 13 < 2 ? 5 : 0), side = r.dir < 0 ? -1 : r.x > 1.2 ? -1 : 1;
   const turn = near ? side * clamp(r.dir < 0 ? 0.25 + 6 / Math.max(6, off) * 0.5 : 0.55, 0, 0.8) : 0;
@@ -60,7 +62,7 @@ export function manners(r: Other, off: number, dt: number, random: () => number)
   // Only while rolling steadily with both hands on the bars, and where the rider gets to see it.
   if (r.blow > 0) { r.blow += dt / BLOW; if (r.blow >= 1) { r.blow = 0; r.itch = 70 + random() * 160; } } else {
     r.itch -= dt;
-    if (r.itch < 0) { if (r.v > 4 && r.wave === 0 && r.up <= 0 && r.rest === 0 && !r.tri && off > 3.5 && off < 45) r.blow = 1e-6; else r.itch = 1.5; }
+    if (r.itch < 0) { if (r.v > 4 && r.wave === 0 && r.cue === 0 && r.up <= 0 && r.rest === 0 && !r.tri && off > 3.5 && off < 45) r.blow = 1e-6; else r.itch = 1.5; }
   }
 }
 

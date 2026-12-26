@@ -8,6 +8,7 @@ import { encodeFit } from './record/fit';
 import { compress } from './record/compress';
 import { Album } from './record/picture';
 import { screenshot } from './record/screenshot';
+import { cueShape } from './ride/cue';
 import { FIRST, holdable } from './ride/erg';
 import { DEFAULT_RIDER, riderOf } from './ride/physics';
 import { LOST, type Training } from './ride/packs';
@@ -594,7 +595,7 @@ async function main() {
         rider.object.visible = true;
         rider.setFirstPerson(cameras.view === 'eyes' && !halt.away);
         if (!session.paused) { movePalm(s, dt); saddle.step(dt, session.power / settings.ftp, session.legs, session.grade, v, palm.up < 0.05 && !nose.busy && halt.foot < 0.02 && !halt.away && !turn && !ways?.pull.busy); }
-        rider.update({ speed: v, cadence: session.legs, power: session.power, grade: session.grade, lean, wave: palm.up, blow: nose.at, up: saddle.up, low: saddle.low, gaze: palm.gaze, rest: halt.foot, way: halt.way, away: halt.away, ground }, session.paused ? 0 : dt);
+        rider.update({ speed: v, cadence: session.legs, power: session.power, grade: session.grade, lean, wave: palm.up, blow: nose.at, up: saddle.up, low: saddle.low, gaze: palm.gaze, rest: halt.foot, way: halt.way, away: halt.away, ground, ...(ways && cueShape(ways.traffic.cue)) }, session.paused ? 0 : dt);
         rider.object.updateMatrixWorld(true);
         if (!session.paused) { stream?.step(dt, halt.away, ground); if (nose.step(dt)) others?.puff(rider.object, v); }
       }

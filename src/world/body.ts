@@ -1,7 +1,7 @@
 /** The body, its clothes, helmet and glasses, generated in code in the riding position. */
 import * as THREE from 'three';
 import { clothUV, turnOf } from './cloth';
-import { ANKLE, B, CUFF, DIGIT, DIGITS, ELBOW_POLE, F, FOREARM, HAND, HAND_R, PI, RIGHT, Rig, SIDE, THIGH, TWIST, V, WRIST, WRIST_IN, X, Y, clamp, lerp, q1, smooth, t1, t4, type Build, type V3 } from './skeleton';
+import { ANKLE, B, CUFF, DIGIT, DIGITS, DIGIT_R, ELBOW_POLE, F, FOREARM, HAND, HAND_R, PI, RIGHT, Rig, SIDE, THIGH, TWIST, V, WRIST, WRIST_IN, X, Y, clamp, lerp, q1, smooth, t1, t4, type Build, type V3 } from './skeleton';
 import { Bucket, Loft, both, cone, cut, ellipsoid, fieldNormals, flipped, from, moved, place, skinOf, smax, smin, st, tube, type Bind, type Field, type Mesh, type Station, type Tint } from './solid';
 
 export const SKIN: [number, number, number] = [0.41, 0.2, 0.122];
@@ -244,7 +244,7 @@ export function buildBody(build: Build, rig: Rig, { torso: torsoCloth, cloth, sk
   [mitt] = cut(mitt, (x, y, z) => past(P.set(x, y, z), cuffEnd, farmDir), glove, 0.003);
   // On the left the palm bends at the wrist, and each finger's stub goes with its finger.
   const nearWrist = wrist.clone().addScaledVector(farmDir, -0.004);
-  const mittBind: Bind = (x, y, z) => {
+  const mittBind = (x: number, y: number, z: number): [number, number][] => {
     P.set(x, y, z);
     const w = smooth(0.016, -0.014, past(P, nearWrist, farmDir));
     let best = 0.012, who = -1;
@@ -260,11 +260,13 @@ export function buildBody(build: Build, rig: Rig, { torso: torsoCloth, cloth, sk
     }
     return [...out.map(([b, q]) => [b, q * (1 - w)] as [number, number]), [CUFF, w]];
   };
+  /** The right hand bends in the same places, but it has no wrist of its own. */
+  const onRight = (left: (x: number, y: number, z: number) => [number, number][]): Bind => (x, y, z) => left(x, y, z).map(([b, w]) => [b >= DIGIT ? b - DIGIT + DIGIT_R : HAND_R, w]);
   const palmTint: Tint = (x, y, z, nx, ny, nz) => { const a = handTint(x, y, z, nx, ny, nz)[0]; return [SKIN[0] * lerp(0.5, 1, a), SKIN[1] * lerp(0.28, 1, a) * 0.97, SKIN[2] * lerp(0.2, 1, a) * 0.95]; };
-  (build.bare ? skin : gloves).add(fieldNormals(mitt, glove, 0.0015), build.bare ? { bone: HAND_R, left: mittBind, mirror: true, uv: () => [0, 0], tint: palmTint } : { bone: HAND_R, left: mittBind, paint: 'glove', mirror: true, tint: handTint });
+  (build.bare ? skin : gloves).add(fieldNormals(mitt, glove, 0.0015), build.bare ? { bone: onRight(mittBind), left: mittBind, mirror: true, uv: () => [0, 0], tint: palmTint } : { bone: onRight(mittBind), left: mittBind, paint: 'glove', mirror: true, tint: handTint });
   const fingerTint: Tint = (x, y, z, nx, ny, nz) => { const k = 0.006, a = clamp(0.3 + 0.7 * Math.min(1, Math.max(0, glove(x + nx * k, y + ny * k, z + nz * k)) / k), 0.3, 1) * clamp(0.8 + ny * 0.3, 0.5, 1); return [SKIN[0] * a * 1.02, SKIN[1] * a * 0.94, SKIN[2] * a * 0.92]; };
   for (const [who, f] of DIGITS.entries()) {
-    const digitBind: Bind = (x, y, z) => {
+    const digitBind = (x: number, y: number, z: number): [number, number][] => {
       P.set(x, y, z);
       const c = f.path.map(pt), at = (j: number) => smooth(-0.006, 0.006, past(P, c[j]!, dir(c[j - 1]!, c[j]!).add(dir(c[j]!, c[j + 1]!)).normalize()));
       const k1 = at(1), k2 = at(2) * k1;
@@ -275,8 +277,8 @@ export function buildBody(build: Build, rig: Rig, { torso: torsoCloth, cloth, sk
     const beads: [V3, number][] = f === thumb ? [[mid(k1, k2, 0.1), 1], [k2, 1.04], [mid(k2, k3), 0.96], [k3, 0.84]]
       : [[mid(k0, k1, 0.25), 1], [mid(k0, k1, 0.65), 0.95], [k1, 1.05], [mid(k1, k2), 0.93], [k2, 0.97], [mid(k2, k3), 0.92], [k3, 0.82]];
     const l = new Loft(beads.map(([at, e]) => st(at, r * e, r * e)), 14, X, true);
-    if (!build.bare) gloves.add(tube(l, { segs: 8, rings: 2, from: 0.06, to: f === thumb ? 0.24 : 0.34, grow: 0.0024 }), { bone: HAND_R, left: digitBind, paint: 'glove', mirror: true });
-    skin.add(tube(l, { segs: 8, rings: 9, capB: r * 0.95 }), { bone: HAND_R, left: digitBind, mirror: true, uv: () => [0, 0], tint: fingerTint });
+    if (!build.bare) gloves.add(tube(l, { segs: 8, rings: 2, from: 0.06, to: f === thumb ? 0.24 : 0.34, grow: 0.0024 }), { bone: onRight(digitBind), left: digitBind, paint: 'glove', mirror: true });
+    skin.add(tube(l, { segs: 8, rings: 9, capB: r * 0.95 }), { bone: onRight(digitBind), left: digitBind, mirror: true, uv: () => [0, 0], tint: fingerTint });
   }
 
   if (build.watch) {
