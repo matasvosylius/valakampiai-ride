@@ -129,7 +129,7 @@ export function createStravaHandler({ config, tokenFile, hosts, origins, pollMs 
     const expiry = states.get(state);
     states.delete(state);
     if (!expiry || expiry < Date.now()) {
-      return page(res, 400, 'Not connected', 'This sign-in link is not valid any more. Close this window and press Connect Strava in the game again.');
+      return page(res, 400, 'Not connected', 'This sign-in link is not valid any more. Close this window and press Connect with Strava in the game again.');
     }
     await saveTokens(await finishSignIn(requireConfig(), query));
     page(res, 200, 'Connected', 'Strava is connected. You can close this window.');

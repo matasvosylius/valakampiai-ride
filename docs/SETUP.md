@@ -50,7 +50,7 @@ Strava asks everyone who builds their own tool to register it. You need a paid S
 
 6. Paste the two values after the `=` signs and save. Do this yourself, and don't send the secret to anyone or paste it into a chat.
 7. Run `npm run strava` and leave that window open.
-8. After a ride, press **Connect Strava**, sign in and leave the upload permission ticked. You only do this once.
+8. After a ride, press **Connect with Strava**, sign in and leave the upload permission ticked. You only do this once.
 
 Nothing is uploaded until you press **Upload to Strava**. The game asks Strava only for the upload permission, not the one for reading your rides.
 
@@ -80,21 +80,26 @@ TrainingPeaks [doesn't open its connection to personal projects](https://help.tr
 
 ## 5. Strava uploads in the online version
 
-The game works for everyone without any of this. After a ride, anybody can press **Save FIT file** and upload the file at https://www.strava.com/upload/select ([Strava's help](https://support.strava.com/en-us/articles/15402066-how-do-i-get-my-activities-to-strava)).
+Without any of this, riders save the FIT file and add it to Strava, Garmin Connect or TrainingPeaks themselves. The links are on the screen after a ride.
 
-The steps below are only for you, the owner, so that your own rides upload straight from the game. Strava lets a new app serve one person, and that is you.
+With a Strava app of its own, the game shows **Connect with Strava** to everybody. A new app serves one person, which you can raise to 10 yourself; for more, Strava reviews the game first ([Strava's rules](https://developers.strava.com/docs/rate-limits/)). Whoever comes after that still has the file.
 
 1. Open https://www.strava.com/settings/api. If you already have a Strava app, this page shows it, and you use that one: Strava allows [one app per account](https://communityhub.strava.com/developers-api-7/how-to-request-an-additional-client-id-for-developing-a-second-app-11335). If not, make one as in section 2.
-2. Set **Authorization Callback Domain** to the address of the game without `https://`, for example `your-game.vercel.app`. This breaks anything else online that uses the same Strava app. `npm run strava` on your Mac keeps working.
-3. In Vercel, open the project, go to **Environment Variables** and add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` for **Production**, with the values from the Strava page. Enter them yourself, and don't send them to anyone or paste them into a chat.
-4. Redeploy, because Vercel uses new values only in new deployments.
-5. Open the game once with `?strava` at the end of its address, for example `https://your-game.vercel.app/?strava`. From then on this browser shows the **Connect Strava** button. All others only get the file.
+2. Set **Authorization Callback Domain** to the address of the game without `https://`, for example `valakampiuziedas.lt`. This breaks anything else online that uses the same Strava app. `npm run strava` on your Mac keeps working.
+3. Raise the number of athletes to 10 on the same page.
+4. In Vercel, open the project, go to **Environment Variables** and add these for **Production**. Enter the secret yourself, and don't send it to anyone or paste it into a chat.
+   - `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET`, from the Strava page
+   - `STRAVA_SITE_URL`, the address riders use, for example `https://valakampiuziedas.lt`. Uploads work only there.
+5. Redeploy, because Vercel uses new values only in new deployments.
+6. Connect your own account first, before others take the places.
+
+What the game does with a rider's Strava connection is in [public/privacy.html](../public/privacy.html). Change the name and contact there if you run a copy of your own.
 
 **If it doesn't work:** look in the project's **Logs** on Vercel for "Strava uploads are off". That line says what is missing.
 
 **Later changes:** each needs a redeploy.
 
-- New address for the game: change the callback domain and `STRAVA_SITE_URL`, which was set when the game was put online.
+- New address for the game: change the callback domain and `STRAVA_SITE_URL`.
 - New Client Secret: put it into Vercel. You then connect again.
 - Between 4 January and 1 June 2027: add `STRAVA_API_BASE` with the value `https://api-v3.strava.com`.
-- Optional: `STRAVA_ATHLETE_ID`, the number in the address of your Strava profile, makes the game refuse every other account.
+- Optional: `STRAVA_ATHLETE_ID`, the number in the address of your Strava profile, makes the game refuse every other account, so leave it out if others should connect.

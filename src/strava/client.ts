@@ -62,7 +62,7 @@ export async function stravaConnect(timeoutMs = 5 * 60_000, pollMs = 1000): Prom
     // Some sign-in pages cut the link to this window and then look closed while still open.
     // So the window only counts as closed once the rider is back on this page too.
     gone = win.closed && document.hasFocus() ? gone + 1 : 0;
-    if (gone >= 3) throw new Error('The Strava window was closed before the connection was made.');
+    if (gone >= 3) throw new Error(online() ? `Strava is not connected. It lets only a few riders connect to this game for now. ${BY_HAND}` : 'The Strava window was closed before the connection was made.');
   }
   win.close();
   throw new Error('Connecting to Strava took too long. Try again.');

@@ -40,13 +40,9 @@ const mark = () => svg('svg', { viewBox: '0 0 64 64', class: 'mark', 'aria-hidde
 
 /** Phones and tablets: there is no keyboard to name. */
 
-/** Online only the owner of the game uploads straight from here: their browser has once opened it with ?strava. Everybody else takes the file. */
-const OWNER = (() => {
-  try {
-    if (new URLSearchParams(location.search).has('strava')) localStorage.setItem('valakampiai.strava', '1');
-    return localStorage.getItem('valakampiai.strava') === '1';
-  } catch { return false; }
-})();
+/** A link to another page, which never takes the game away. */
+const out = (href: string, label: string) => h('a', { href, target: '_blank', rel: 'noreferrer' }, label);
+const privacy = () => out('/privacy.html', 'Privacy');
 
 const cell = (className: string, value: Readout, label: Child) => h('div', { className: `cell ${className}` }, value.el, h('span', {}, label));
 
@@ -222,9 +218,8 @@ export class Ui implements UiApi {
     this.board.button.hidden = true;
     this.board.button.addEventListener('click', () => void this.fastest.load());
 
-    const out = (href: string, label: string) => h('a', { href, target: '_blank', rel: 'noreferrer' }, label);
     const osm = () => out('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors');
-    const stravaNote = h('p', { className: 'note' }), stravaConnect = h('button', { type: 'button', className: 'secondary', onclick: () => void this.connectStrava() }, 'Connect Strava'), stravaLeave = h('button', { type: 'button', className: 'secondary', onclick: () => void this.leaveStrava() }, 'Disconnect Strava'), stravaProblem = h('p', { className: 'problem', attrs: { role: 'alert' } });
+    const stravaNote = h('p', { className: 'note' }), stravaConnect = h('button', { type: 'button', className: 'secondary', onclick: () => void this.connectStrava() }, 'Connect with Strava'), stravaLeave = h('button', { type: 'button', className: 'secondary', onclick: () => void this.leaveStrava() }, 'Disconnect Strava'), stravaProblem = h('p', { className: 'problem', attrs: { role: 'alert' } });
     const credits = h('p', { className: 'credits note', id: 'credits' },
       'Map data © ', osm(),
       '. Tree heights: Meta and World Resources Institute, CC BY 4.0, source imagery © 2016 Maxar. Terrain: ', out('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Tilezen and its sources'),
@@ -243,7 +238,7 @@ export class Ui implements UiApi {
       h('div', { className: 'card' }, tool('plus', 'Zoom in', (m) => m.zoom(0.7)), tool('minus', 'Zoom out', (m) => m.zoom(1.4))),
       h('div', { className: 'card' }, tool('tilt', 'Change the angle', (m) => m.tilt()), tool('centre', 'Show the whole loop', (m) => m.recentre())));
     const foot = h('footer', { className: 'foot' }, h('p', { className: 'hint' }, 'Click the line to move the start'),
-      h('p', { className: 'source' }, '© ', osm(), ' ', h('button', { type: 'button', onclick: () => { this.panels.show('settings'); credits.scrollIntoView({ block: 'nearest' }); } }, 'Credits')));
+      h('p', { className: 'source' }, '© ', osm(), ' ', h('button', { type: 'button', onclick: () => { this.panels.show('settings'); credits.scrollIntoView({ block: 'nearest' }); } }, 'Credits'), ' ', privacy()));
 
     return {
       el: h('main', { className: 'home day no-map', hidden: true }, this.pins.el, h('div', { className: 'options' }, this.panels.bar, this.panels.stack), card, tools, foot),
@@ -1061,10 +1056,10 @@ export class Ui implements UiApi {
     const why = h('p', { className: 'note', id: 'strava-why' });
     const upload = h('button', { type: 'button', className: 'secondary wide', onclick: () => void this.upload() });
     upload.setAttribute('aria-describedby', 'strava-why');
-    const connect = h('button', { type: 'button', className: 'secondary wide', onclick: () => void this.connectStrava() }, 'Connect Strava');
+    const connect = h('button', { type: 'button', className: 'secondary wide', onclick: () => void this.connectStrava() }, 'Connect with Strava');
     const link = h('a', { target: '_blank', rel: 'noopener' }, 'View on Strava');
-    const byHand = h('a', { className: 'secondary wide', href: 'https://www.strava.com/upload/select', target: '_blank', rel: 'noopener' }, 'Open Strava\u2019s upload page');
     const problem = h('p', { className: 'problem', attrs: { role: 'alert' } });
+    const strava = h('div', { className: 'group' }, h('h2', {}, 'Strava'), field, connect, upload, why, link, problem);
 
     const again = h('button', {
       type: 'button', className: 'secondary',
@@ -1078,41 +1073,39 @@ export class Ui implements UiApi {
           h('div', { className: 'group' }, h('h2', {}, 'Laps'), laps, noLaps),
           this.fastest.after,
           h('div', { className: 'group' }, h('h2', {}, 'Save'), save,
-            h('p', { className: 'note' }, 'For TrainingPeaks, save the FIT file and add it there yourself.')),
-          h('div', { className: 'group' }, h('h2', {}, 'Strava'), field, connect, upload, why, byHand, link, problem))),
-      totals, laps, noLaps, save, name, field, why, upload, connect, byHand, link, problem, again,
+            h('p', { className: 'note' }, 'Then add the file at ', out('https://www.strava.com/upload/select', 'Strava'), ', ', out('https://connect.garmin.com/app/import-data', 'Garmin Connect'),
+              ' or ', out('https://app.trainingpeaks.com/', 'TrainingPeaks'), '.')),
+          strava)),
+      totals, laps, noLaps, save, name, field, why, upload, connect, strava, link, problem, again,
     };
   }
 
   private renderStrava() {
-    const { why, upload, connect, byHand, link, field, name } = this.summary;
+    const { why, upload, connect, strava, link, field, name } = this.summary, { stravaNote, stravaConnect, stravaLeave } = this.start;
     const { running, configured, connected, athlete, online, site } = this.strava;
-    const usable = running && configured && connected, byFile = !!online && !OWNER && !connected, { stravaNote, stravaConnect, stravaLeave } = this.start;
-    // Riders online have no terminal and no game folder.
-    const off = running && configured ? null : site ? `Uploads to Strava work only at ${site}`
-      : online ? 'Uploads to Strava are not available right now. You can save the FIT file and upload it on strava.com yourself.' : null;
+    const ready = running && configured, usable = ready && connected, sent = this.uploadedTo !== null;
+    // Riders online have no terminal and no game folder. Where the game has no Strava app of its own, the file is the way, and nothing else is shown.
+    const off = ready || !online ? null : site ? `Uploads to Strava work only at ${site}` : 'After a ride, save the FIT file and add it on Strava. The link is on the screen after the ride.';
+    const ask = online ? ['Sends rides straight to your Strava. The game can only add rides, not read yours. ', privacy()] : null;
     stravaLeave.hidden = !(online && usable);
-    stravaConnect.hidden = byFile || !(running && configured && !connected);
-    stravaNote.textContent = byFile ? 'After a ride, save the FIT file and upload it on Strava. The link is on the screen after the ride.' : off ? off : !running ? 'Not connected. To upload rides, open a terminal in the game folder and run: npm run strava'
-      : !configured ? 'Not connected. The Strava helper has no ID and secret yet. docs/SETUP.md shows how to add them.'
-      : !connected ? 'Not connected. You choose after each ride whether to upload it.'
-      : `${athlete ? `Connected to ${athlete}'s account.` : 'Connected.'} You choose after each ride whether to upload it.`;
-    byHand.hidden = !byFile;
-    field.hidden = byFile || this.uploadedTo !== null;
-    connect.hidden = byFile || !(running && configured && !connected);
-    upload.hidden = byFile || this.uploadedTo !== null;
+    stravaConnect.hidden = connect.hidden = !ready || connected;
+    stravaNote.replaceChildren(...(off ? [off] : !running ? ['Not connected. To upload rides, open a terminal in the game folder and run: npm run strava']
+      : !configured ? ['Not connected. The Strava helper has no ID and secret yet. docs/SETUP.md shows how to add them.']
+      : !connected ? ask ?? ['Not connected. You choose after each ride whether to upload it.']
+      : [`${athlete ? `Connected to ${athlete}'s account.` : 'Connected.'} You choose after each ride whether to upload it.`]));
+    strava.hidden = !!off && !site;
+    field.hidden = upload.hidden = !usable || sent;
     upload.textContent = this.uploading ? 'Uploading…' : 'Upload to Strava';
     upload.disabled = !usable || this.uploading || !name.value.trim();
-    link.hidden = this.uploadedTo === null;
+    link.hidden = !sent;
     if (this.uploadedTo) link.href = this.uploadedTo;
-    why.textContent = this.uploadedTo !== null ? 'Uploaded.'
-      : byFile ? 'Save the FIT file above, then choose it on Strava\u2019s upload page.'
-      : off ? off
-      : !running ? 'The Strava helper is not running. Open a terminal in the game folder and run: npm run strava'
-      : !configured ? 'The Strava helper has no ID and secret yet. Add them to .env.local in the game folder. docs/SETUP.md shows how.'
-      : !connected ? 'Connect your Strava account first. Nothing is uploaded until you press Upload.'
-      : !name.value.trim() ? 'Give the ride a name first.'
-      : athlete ? `Uploads to ${athlete}'s account.` : 'Uploads to your connected account.';
+    why.replaceChildren(...(sent ? ['Uploaded.']
+      : off ? [off]
+      : !running ? ['The Strava helper is not running. Open a terminal in the game folder and run: npm run strava']
+      : !configured ? ['The Strava helper has no ID and secret yet. Add them to .env.local in the game folder. docs/SETUP.md shows how.']
+      : !connected ? ask ?? ['Connect your Strava account first. Nothing is uploaded until you press Upload.']
+      : !name.value.trim() ? ['Give the ride a name first.']
+      : [athlete ? `Uploads to ${athlete}'s account.` : 'Uploads to your connected account.']));
   }
 
   /** The same button stands in the settings and on the screen after a ride. */
@@ -1122,14 +1115,16 @@ export class Ui implements UiApi {
     try { await this.actions.connectStrava(); } catch (e) {
       for (const [, p] of spots) p.textContent = message(e, 'Strava did not connect. Try again.');
     }
-    for (const [b] of spots) { b.disabled = false; b.textContent = 'Connect Strava'; }
+    for (const [b] of spots) { b.disabled = false; b.textContent = 'Connect with Strava'; }
   }
 
   private async leaveStrava() {
     const { stravaLeave: b, stravaProblem: p } = this.start;
     p.textContent = ''; b.disabled = true;
     try {
-      if (!(await this.actions.disconnectStrava())) p.textContent = 'Disconnected here, but Strava did not confirm it. Remove the game at strava.com/settings/apps too.';
+      const gone = await this.actions.disconnectStrava();
+      if (gone) this.start.stravaNote.textContent = 'Disconnected. The game has deleted its connection to your Strava account.';
+      else p.textContent = 'Disconnected here, but Strava did not confirm it. Remove the game at strava.com/settings/apps too.';
     } catch (e) { p.textContent = message(e, 'Strava could not be disconnected. Try again.'); }
     b.disabled = false;
   }
