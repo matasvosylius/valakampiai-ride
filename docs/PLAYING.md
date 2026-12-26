@@ -43,6 +43,10 @@ Speed comes from your watts, your weight and the bike's, the slope, the air and 
 
 The watts on the screen are the mean of the last three seconds, as on most bike computers, so they don't jump with every push. The speed, the leaderboard and the ride file use the watts as the trainer sends them.
 
+## Pictures from the ride
+
+The game takes a few screenshots by itself, with your watts, speed, lap and training on them: with the team, at your hardest push, at your top speed and after your fastest lap. After the ride, choose one and press **Save picture**, as often as you like. One of them comes without numbers. They stay in your browser until you save them, and are gone once you go back to the map.
+
 ## Keys
 
 The line of keys at the bottom folds away after a few seconds. **H** brings it back. On a phone there are no buttons but Pause: a tap raises the hand, a swipe to the right is a pee break, a swipe to the left switches ERG on or off with a trainer, and a swipe up or down changes your watts by 20 W. Riding up to the bus stop it shows only **Pull in**; the teams and their training appear once you stand there.

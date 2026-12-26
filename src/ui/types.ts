@@ -66,8 +66,8 @@ export interface Summary {
   best: Lap | null;
   /** Why there is none, if a trainer was there: a pause in the lap, the other way round, or not a full lap. */
   missed: Missed;
-  /** A picture from the ride, if there is one. */
-  picture?: Blob | null;
+  /** Pictures from the ride to choose from, the best first. */
+  pictures?: { label: string; picture: Promise<Blob> }[];
   /** Points for greeting: won on this ride (or lost), and altogether. */
   rep?: { won: number; points: number; greeted: number };
 }
@@ -124,7 +124,7 @@ export interface UiActions {
   /** Sound off, or on again. */
   mute(): void;
   saveFit(): void;
-  savePicture(): void;
+  savePicture(picture: Blob): void;
   /** Uploads the finished ride. Resolves with the Strava activity address. */
   uploadToStrava(name: string): Promise<string>;
   connectStrava(): Promise<void>;
@@ -160,6 +160,8 @@ export interface UiApi {
   showStart(): void;
   showRide(): void;
   update(state: RideState): void; // called every frame; must be cheap
+  /** A copy of the ride display as it stands, for a picture. */
+  display(): { el: Element; width: number; height: number };
   /** Where the view is while looking around; called every frame. */
   updateExplore(s: number): void;
   showSummary(s: Summary): void;

@@ -128,9 +128,15 @@
 .totals div:nth-child(-n+2) dd { font-size: 4.4rem; line-height: 1; }
 .totals dt { font-size: .933rem; color: var(--bark); }
 .done .lead > button { margin-top: auto; align-self: flex-start; }
-.shot { position: relative; flex: 0 1 17rem; min-height: 8rem; margin: 0; border-radius: .9rem; overflow: hidden; }
-.shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.shot button { position: absolute; right: .7rem; top: .7rem; }
+/* The pictures from the ride: the chosen one large, all of them small below */
+.shots { align-items: flex-start; gap: .7rem; }
+.shots .big { display: block; max-width: 100%; max-height: 17rem; min-height: 8rem; border-radius: .9rem; }
+.film { display: flex; gap: .5rem; width: 100%; }
+.film label { flex: 0 1 5.2rem; min-width: 0; cursor: pointer; }
+.film span { display: block; height: 3.2rem; border-radius: .5rem; overflow: hidden; background: var(--hair); }
+.film img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.film :checked + span { outline: 3px solid var(--sun); outline-offset: 1px; }
+.pick { display: flex; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; font-weight: 600; }
 .laps { list-style: none; counter-reset: lap; display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0 1.5rem; }
 .laps li { counter-increment: lap; display: flex; align-items: baseline; gap: .7rem; padding: .35rem 0; border-bottom: 1px solid var(--hair); }
 .laps li::before { content: counter(lap); width: 1.2rem; color: var(--bark); }
@@ -387,6 +393,7 @@ kbd { display: grid; place-items: center; min-width: 1.75em; height: 1.75em; pad
   .choice button { flex: 1; }
   .paces .radios label > span { white-space: normal; padding: .4rem; }
   .hud:not([hidden]) ~ .toasts { top: 45% !important; padding-inline: .5rem; }
+  .shots .big { max-height: 26rem; }
 }
 
 /* A phone has no keys: for the first seconds of a ride it says what a finger does, and only Pause can be pressed. */
