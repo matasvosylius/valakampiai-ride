@@ -225,17 +225,17 @@ export class Ui implements UiApi {
     this.board.button.hidden = true;
     this.board.button.addEventListener('click', () => void this.fastest.load());
 
-    const osm = () => out('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors');
     const stravaNote = h('p', { className: 'note' }), stravaConnect = h('button', { type: 'button', className: 'secondary', onclick: () => void this.connectStrava() }, 'Connect with Strava'), stravaLeave = h('button', { type: 'button', className: 'secondary', onclick: () => void this.leaveStrava() }, 'Disconnect Strava'), stravaProblem = h('p', { className: 'problem', attrs: { role: 'alert' } });
+    // OpenStreetMap asks for its credit in a game's menu at least: https://osmfoundation.org/wiki/Licence/Attribution_Guidelines
     const credits = h('p', { className: 'credits note', id: 'credits' },
-      'Map data © ', osm(),
+      'Map data © ', out('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors'),
       '. Tree heights: Meta and World Resources Institute, CC BY 4.0, source imagery © 2016 Maxar. Terrain: ', out('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Tilezen and its sources'),
       '. Textures and plants: ', out('https://polyhaven.com', 'Poly Haven'), '. The view from above is painted from the same data. Land more than 2 km away is partly made up.');
     this.panels.add('settings', 'settings', 'Settings', this.buildNumbers(), 
       this.slider('difficulty', 'Trainer difficulty', 'How much of each hill you feel in the pedals. Your speed always follows the real hill.', (v) => `${v}%`),
       this.slider('sound', 'Sound', 'Tyres, wind, birds and traffic. M switches it off and on while you ride.', (v) => (v ? `${v}%` : 'Off'), true),
       this.buildQuality(),
-      h('div', { className: 'group' }, h('h3', {}, 'Strava'), stravaNote, stravaConnect, stravaLeave, stravaProblem), h('div', { className: 'group' }, h('h3', {}, 'Credits'), credits));
+      h('div', { className: 'group' }, h('h3', {}, 'Strava'), stravaNote, stravaConnect, stravaLeave, stravaProblem), h('div', { className: 'group' }, h('h3', {}, 'Credits'), credits, h('p', { className: 'note' }, privacy())));
 
     // ---- the map's own buttons
     const tool = (image: 'plus' | 'minus' | 'tilt' | 'centre', label: string, run: (m: MapView) => void) => h('button', { type: 'button', title: label, attrs: { 'aria-label': label }, onclick: () => { if (this.map) run(this.map); } }, icon(image));
@@ -244,8 +244,7 @@ export class Ui implements UiApi {
       h('div', { className: 'card' }, north),
       h('div', { className: 'card' }, tool('plus', 'Zoom in', (m) => m.zoom(0.7)), tool('minus', 'Zoom out', (m) => m.zoom(1.4))),
       h('div', { className: 'card' }, tool('tilt', 'Change the angle', (m) => m.tilt()), tool('centre', 'Show the whole loop', (m) => m.recentre())));
-    const foot = h('footer', { className: 'foot' }, h('p', { className: 'hint' }, 'Click the line to move the start'),
-      h('p', { className: 'source' }, '© ', osm(), ' ', h('button', { type: 'button', onclick: () => { this.panels.show('settings'); credits.scrollIntoView({ block: 'nearest' }); } }, 'Credits'), ' ', privacy()));
+    const foot = h('footer', { className: 'foot' }, h('p', { className: 'hint' }, 'Click the line to move the start'));
 
     return {
       el: h('main', { className: 'home day no-map', hidden: true }, this.pins.el, h('div', { className: 'options' }, this.panels.bar, this.panels.stack), card, tools, foot),
