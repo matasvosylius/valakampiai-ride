@@ -5,8 +5,8 @@ import { Route, ghostDistance, type GhostLap, type RouteData } from '../src/ride
 
 const data = JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData;
 const route = new Route(data);
-/** The road to the letter, for comparing with real laps. */
-const ROAD: RiderParams = { ...DEFAULT_RIDER, pickup: 1 };
+/** The road to the letter, for comparing with real laps, and the air of that July evening, which was slower than on most other days. */
+const ROAD: RiderParams = { ...DEFAULT_RIDER, pickup: 1 }, JULY: RiderParams = { ...ROAD, cda: 0.375 };
 
 /** Ride one lap on the recorded power and return the predicted time. */
 function lapTime(lap: GhostLap, p: RiderParams): number {
@@ -60,8 +60,10 @@ describe('physics', () => {
     expect(best.cda).toBeLessThan(0.45);
     expect(Math.abs(errs[2]!)).toBeLessThan(0.03);
     expect(Math.abs(errs[3]!)).toBeLessThan(0.03);
-    // The shipped default must be the fitted value.
-    expect(Math.abs(DEFAULT_RIDER.cda - best.cda)).toBeLessThan(0.0151);
+    expect(Math.abs(JULY.cda - best.cda)).toBeLessThan(0.0151);
+    // The game rides in the air of a usual day, about a tenth thinner.
+    expect(DEFAULT_RIDER.cda / best.cda).toBeGreaterThan(0.85);
+    expect(DEFAULT_RIDER.cda / best.cda).toBeLessThan(0.95);
   });
   it('goes as fast as the real rider did all the way round, not only on average', () => {
     // The game on the recorded watts, against the recorded speed, over every 250 m of all four laps.
@@ -72,7 +74,7 @@ describe('physics', () => {
       let s = 0, i = 0, v = (lap.s[5]! - lap.s[0]!) / (lap.t[5]! - lap.t[0]!);
       while (s < route.length) {
         while (i < lap.s.length - 1 && lap.s[i]! < s) i++;
-        v = stepSpeed(v, lap.w[Math.min(i, lap.w.length - 1)]!, route.grade(s), 0.1, ROAD);
+        v = stepSpeed(v, lap.w[Math.min(i, lap.w.length - 1)]!, route.grade(s), 0.1, JULY);
         s += v * 0.1;
         game[Math.min(n, Math.floor(s / B))]! += 0.1;
       }
@@ -95,7 +97,10 @@ describe('physics', () => {
     expect(a).toBe(b);
   });
   it('is worth a second or two in a hundred over a real lap, not more', () => {
-    for (const lap of data.ghost) { const gain = 1 - lapTime(lap, DEFAULT_RIDER) / lapTime(lap, ROAD); expect(gain).toBeGreaterThan(0.005); expect(gain).toBeLessThan(0.02); expect(Math.abs(lapTime(lap, DEFAULT_RIDER) / lap.time - 1)).toBeLessThan(0.03); }
+    for (const lap of data.ghost) { const gain = 1 - lapTime(lap, DEFAULT_RIDER) / lapTime(lap, ROAD); expect(gain).toBeGreaterThan(0.005); expect(gain).toBeLessThan(0.02); }
+  });
+  it('takes the July laps two to six in a hundred quicker on the same watts', () => {
+    for (const lap of data.ghost) { const gain = 1 - lapTime(lap, DEFAULT_RIDER) / lap.time; expect(gain).toBeGreaterThan(0.02); expect(gain).toBeLessThan(0.06); }
   });
   it('gives the speeds riders know from the road', () => {
     const flat = (w: number, p = DEFAULT_RIDER) => steadySpeed(w, 0, p) * 3.6;

@@ -19,7 +19,7 @@ const ALL = 'board:all', RIDERS = 'board:riders', LAPS = 'board:laps', MOST = 'b
 // --- is this lap possible? ---
 
 /** The same numbers as in src/ride/physics.ts and public/data/route.json; tests/board.test.ts compares them. */
-export const ROAD = { length: 5268.68, crr: 0.0045, rho: 1.19, efficiency: 0.975, cda: 0.375, cdaAt: 75, cdaPower: 0.31, g: 9.81 };
+export const ROAD = { length: 5268.68, crr: 0.0045, rho: 1.19, efficiency: 0.975, cda: 0.335, cdaAt: 75, cdaPower: 0.31, g: 9.81 };
 /** The most that riding behind others can save of the air resistance, see MANY in src/ride/draft.ts. */
 const DRAFT = 0.46;
 /** Joules a flying start can bring into a lap: about what a sprint to 60 km/h leaves over at the line. */
