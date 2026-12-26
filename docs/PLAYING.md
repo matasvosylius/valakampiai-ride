@@ -30,7 +30,7 @@ With a trainer you can switch from the hills to a fixed number of watts. Press *
 - Your speed still comes from your watts and the real slope.
 - If your legs turn slower than 50 a minute, the trainer eases off, and near a standstill it lets go. The watts come back within six seconds. It does the same after a pause, a pee break and the bus stop.
 - With a team your own number stays. The panel shows what the team needs, and you change yours to match.
-- A workout file goes first. In its free parts and after its end, **E** works as usual.
+- A workout file goes first, and eases off in the same way. In its free parts and after its end, **E** works as usual.
 
 ## Sprinting
 

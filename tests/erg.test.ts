@@ -148,6 +148,50 @@ describe('a workout and ERG mode', () => {
     for (let i = 0; i < 4; i++) { on(10, 180); said.push([s.workoutWatts, s.command(1)]); on(10, 180); }
     expect(said).toEqual([[250, watts(250)], [null, watts(180)], [120, watts(120)], [null, watts(180)]]);
   });
+  it('eases off when the legs slow down, lets go near a stand, and is back within six seconds', () => {
+    const { s, on } = rider({ ...w, segments: [{ duration: 60, from: 250, to: 250 }] });
+    on(10, 250);
+    expect(s.command(1)).toEqual(watts(250));
+    on(1, 0, 0); // a short rest changes nothing
+    expect(s.command(1)).toEqual(watts(250));
+    on(5, 250); on(3, 180, 40);
+    expect(s.command(1)).toEqual(watts(160));
+    on(3, 20, 15);
+    expect(s.command(1)).toEqual(FLAT);
+    on(3, 100);
+    expect(s.command(1)).toEqual(watts(125));
+    on(3, 200);
+    expect(s.command(1)).toEqual(watts(250));
+  });
+  it('comes back gently after a pause and a stop, and begins gently', () => {
+    const { s, on } = rider({ ...w, segments: [{ duration: 60, from: 300, to: 300 }] }), gently = () => {
+      expect(s.command(1)).toEqual(FLAT);
+      on(3, 100);
+      expect(s.command(1)).toEqual(watts(150));
+      on(3, 250);
+      expect(s.command(1)).toEqual(watts(300));
+    };
+    gently();
+    s.paused = true; on(5, 0, 0); s.paused = false;
+    gently();
+    s.hold = true; on(5, 0, 0); s.hold = false;
+    gently();
+  });
+  it('asks for all of a sprint and for no more than an easy part, beyond what the rider can choose', () => {
+    const { s, on } = rider({ ...w, segments: [{ duration: 20, from: 900, to: 900 }, { duration: 20, from: 30, to: 30 }, { duration: 20, from: 0, to: 0 }] });
+    on(10, 900);
+    expect(s.command(1)).toEqual(watts(900));
+    on(20, 30);
+    expect(s.command(1)).toEqual(watts(30));
+    on(2, 20, 40);
+    expect(s.command(1)).toEqual(watts(30));
+    on(18, 5); // the legs still turn
+    expect(s.command(1)).toEqual(watts(0));
+  });
+  it('leads the keyboard rider as before, who has no pedals to get too heavy', () => {
+    const s = new Session(route, DEFAULT_RIDER, null, w, 1_750_000_000);
+    for (let t = 1; t < 10; t++) { s.reading({ power: 0, cadence: 0 }); s.advance(1, t); expect(s.command(1)).toEqual(watts(250)); }
+  });
   it('without it, the hills are on there as before', () => {
     const { s, on } = rider(w);
     on(30, 180);
