@@ -2,12 +2,12 @@
 import type { Lap } from '../ui/types';
 
 export interface Row { who: string; name: string; seconds: number; watts: number | null; day: string | null; parts: number[] | null }
-export interface Board { week: Row[]; all: Row[] }
+export interface Board { week: Row[]; all: Row[]; /** How many people have ridden the whole loop, and how many laps altogether. */ riders: number; laps: number }
 export interface Place { who: string; week: number; all: number; /** The time that stands, which may be from an earlier day. */ best: number; better: boolean }
 /** `id` stays between this browser and the server: whoever has it can change the entry. `who` is what the list shows of it. */
 interface Me { id: string; name: string; who?: string }
 
-const KEPT = 'valakampiai-board', URL = '/api/board';
+const KEPT = 'valakampiai-board', COUNTED = 'valakampiai-counted', URL = '/api/board';
 const AWAY = 'The list can’t be reached. Check the internet connection and try again.';
 
 export function me(): Me | null {
@@ -33,6 +33,15 @@ export async function addLap(lap: Lap, name: string): Promise<Place> {
   const id = me()?.id ?? crypto.randomUUID(), place = await ask<Place>('POST', { ...lap, parts: lap.parts.map((p) => Math.round(p * 100) / 100), id, name });
   keep({ id, name, who: place.who });
   return place;
+}
+
+/** After every full lap on a trainer: one more lap ridden by everybody together, and once for each browser one more person. */
+export async function countLap(): Promise<void> {
+  try {
+    const first = !localStorage.getItem(COUNTED);
+    await ask('POST', { rode: true, first });
+    if (first) localStorage.setItem(COUNTED, '1');
+  } catch { /* nothing the rider has to know about */ }
 }
 
 export async function takeOff(): Promise<void> {

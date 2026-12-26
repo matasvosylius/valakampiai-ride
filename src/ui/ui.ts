@@ -72,7 +72,14 @@ export class Ui implements UiApi {
   private pick = 1; // chosen entry of PACES
   private atKey = NaN;
   private readonly panels = new Panels();
-  private readonly fastest = new FastestLaps((on) => { const b = this.board?.button; if (b) { b.hidden = !on; this.fitMap(); } });
+  private readonly fastest = new FastestLaps((on, riders, laps) => {
+    const b = this.board?.button;
+    if (!b) return;
+    b.hidden = !on;
+    const km = Math.round((laps * this.route.length) / 1000);
+    this.start.where.textContent = riders ? `Loop in Vilnius · ${riders.toLocaleString('en')} ${riders === 1 ? 'person' : 'people'} rode ${km.toLocaleString('en')} km` : 'Loop in Vilnius';
+    this.fitMap();
+  });
   private board: Tool | null = null;
   private readonly pins: Pins;
   private readonly start: ReturnType<Ui['buildStart']>;
@@ -162,7 +169,7 @@ export class Ui implements UiApi {
   }
 
   private buildStart() {
-    const { data, length } = this.route, [low, high] = this.loop.range;
+    const { data, length } = this.route, [low, high] = this.loop.range, where = h('p', {}, 'Loop in Vilnius');
 
     // ---- the trainer: the one thing a rider has to do before riding
     const connect = h('button', { className: 'dark', type: 'button', onclick: () => void this.connectTrainer() }, 'Connect trainer');
@@ -188,7 +195,7 @@ export class Ui implements UiApi {
     go.setAttribute('aria-describedby', 'go-note');
     const gear = h('div', { className: 'gear' }, choose, chosen, changeError);
     const card = h('section', { className: 'card trip', attrs: { 'aria-label': 'Your ride' } },
-      h('header', {}, h('i', { className: 'badge big' }, mark()), h('div', {}, h('h1', {}, data.name), h('p', {}, 'Loop in Vilnius'))),
+      h('header', {}, h('i', { className: 'badge big' }, mark()), h('div', {}, h('h1', {}, data.name), where)),
       h('p', { className: 'from' }, h('i'), street, place),
       h('dl', { className: 'figures' }, figure('One lap', h('dd', {}, `${this.km(length)} km`)), figure('Climbing', h('dd', {}, `${Math.round(this.loop.climb())} m`)), figure('Start height', height)),
       profile.box, h('p', { className: 'axis' }, h('span', {}, 'Drag to choose the start'), h('span', {}, `${Math.round(low)} to ${Math.round(high)} m`)),
@@ -242,7 +249,7 @@ export class Ui implements UiApi {
 
     return {
       el: h('main', { className: 'home day no-map', hidden: true }, this.pins.el, h('div', { className: 'options' }, this.panels.bar, this.panels.stack), card, tools, foot),
-      card, tools, foot, choose, chooseText, connect, keyboard, connectError, gear, chosen, deviceName, deviceState, deviceTile, change, changeError,
+      card, where, tools, foot, choose, chooseText, connect, keyboard, connectError, gear, chosen, deviceName, deviceState, deviceTile, change, changeError,
       heart, work, ghost, strap, strapName, strapState, strapButton, strapError, go, goNote,
       drop, file, workoutBox, workoutError, profile, flag, flagDot, place, street, height, tour, needle, stravaNote, stravaConnect, stravaLeave, stravaProblem,
     };
@@ -1169,6 +1176,7 @@ export class Ui implements UiApi {
 
   showStart() {
     this.show('start');
+    void this.fastest.load();
     this.fitMap();
     this.map?.onMove();
   }

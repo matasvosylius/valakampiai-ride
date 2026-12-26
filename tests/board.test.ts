@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error The server side is plain JavaScript without type declarations.
 import * as server from '../server/board.mjs';
-import type { Row } from '../src/board/client';
+import { countLap, type Row } from '../src/board/client';
 import { PARTS, placeOf, standing, timeOver } from '../src/board/compare';
 import { DEFAULT_RIDER, riderOf } from '../src/ride/physics';
 import { Route, type RouteData } from '../src/ride/route';
@@ -85,7 +85,7 @@ describe('the list', () => {
     const ask = async (method: string, given?: object, headers: Record<string, string> = {}) => {
       const seconds = (given as Sent | undefined)?.seconds, body = given && seconds ? { parts: even(seconds), ...given } : given;
       const r = await answer(new Request('https://ride.test/api/board', { method, headers: { host: 'ride.test', origin: 'https://ride.test', 'content-type': 'application/json', 'x-real-ip': '1.2.3.4', ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) }));
-      return { status: r.status, cache: r.headers.get('cache-control'), body: await r.json() as Record<string, never> & { week: { name: string; seconds: number; who: string }[]; all: { name: string }[]; error: string } };
+      return { status: r.status, cache: r.headers.get('cache-control'), body: await r.json() as Record<string, never> & { week: { name: string; seconds: number; who: string }[]; all: { name: string }[]; riders: number; laps: number; error: string } };
     };
     return { at, ask, db };
   };
@@ -115,6 +115,34 @@ describe('the list', () => {
     at.now += 6 * 86_400_000;
     const { body } = await ask('GET');
     expect([body.week.length, body.all.length]).toEqual([0, 1]);
+  });
+  it('counts the laps and the people who rode them, and nothing else about them', async () => {
+    const { ask, db } = start(), counts = async () => { const { riders, laps } = (await ask('GET')).body; return [riders, laps]; };
+    expect(await counts()).toEqual([0, 0]);
+    for (const n of [1, 2, 3]) expect((await ask('POST', { rode: true, first: true }, { 'x-real-ip': `1.1.1.${n}` })).body).toEqual({ counted: true });
+    for (const n of [1, 2]) await ask('POST', { rode: true, first: false }, { 'x-real-ip': `1.1.1.${n}` });
+    expect(await counts()).toEqual([3, 5]);
+    const { body } = await ask('GET');
+    expect([body.week, body.all]).toEqual([[], []]);
+    expect(await db([['GET', 'board:riders'], ['GET', 'board:laps']])).toEqual(['3', '5']);
+    expect((await ask('POST', { rode: true, first: true }, { origin: 'https://evil.test' })).status).toBe(403);
+    expect((await ask('POST', { rode: 'yes' })).status).toBe(400);
+    const codes: number[] = [];
+    for (let n = 0; n < 14; n++) codes.push((await ask('POST', { rode: true, first: false })).status);
+    expect(codes.filter((c) => c === 429).length).toBe(2);
+    expect(await counts()).toEqual([3, 17]);
+    // Being counted doesn't use up the tries for the list.
+    expect((await ask('POST', { ...lap, id: ID(1), name: 'Ona', seconds: 600 })).status).toBe(200);
+  });
+  it('hears of every lap, and of each browser’s first until that has arrived', async () => {
+    const kept = new Map<string, string>(), sent: unknown[] = [];
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
+    let works = false;
+    vi.stubGlobal('fetch', async (_: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body))); return works ? Response.json({ counted: true }) : new Response('no', { status: 502 }); });
+    await countLap();
+    works = true;
+    for (let n = 0; n < 3; n++) await countLap();
+    expect(sent).toEqual([true, true, false, false].map((first) => ({ rode: true, first })));
   });
   it('gives nobody’s secret away, and keeps no weight', async () => {
     const { ask } = start();

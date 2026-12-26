@@ -30,6 +30,8 @@ ZREM board:all <who>
 ZREM board:week:2026-12-21 <who>
 ```
 
+The start page also says how many people have ridden the loop, and how many kilometres altogether. After every full lap on a trainer a browser adds one lap, and after its first also one person, without saying who it is, so somebody with two computers counts twice. The numbers are `board:riders` and `board:laps` in the same database.
+
 ## Links opened inside another app
 
 LinkedIn, Instagram, Facebook and others open links in a small browser of their own, which can close a page as big as this one. There the game first shows a button that opens it in the phone's own browser, and a lighter version for whoever stays ([src/loading/inside.ts](../src/loading/inside.ts)).
