@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error The server side is plain JavaScript without type declarations.
 import * as server from '../server/board.mjs';
-import { addLap, countLap, type Row } from '../src/board/client';
+import { addLap, lapDone, settle, takeOff, waiting, type Row } from '../src/board/client';
 import { PARTS, placeOf, standing, timeOver } from '../src/board/compare';
 import { DEFAULT_RIDER, riderOf } from '../src/ride/physics';
 import { Route, type RouteData } from '../src/ride/route';
@@ -30,6 +30,14 @@ describe('the lap for the list', () => {
     expect(s.best!.seconds).toBe(Math.min(...s.laps));
     expect(s.best!.watts).toBeCloseTo(230, 0);
     expect(s.summary().best).toMatchObject({ riderKg: 75, bikeKg: 9 });
+  });
+  it('is missed for a reason, which a rider on a trainer hears', () => {
+    const missed = (o: Parameters<typeof ride>[1]) => ride(() => 200, o).summary().missed;
+    expect(missed({})).toBeNull();
+    expect(missed({ laps: 0 })).toBe('short');
+    expect(missed({ at: (s, t) => { if (t === 100) { s.paused = true; s.advance(60, t); s.paused = false; } } })).toBe('pause');
+    expect(missed({ at: (q, t) => { if (t === 5) q.reverse(route); } })).toBe('back');
+    expect(missed({ real: false })).toBeNull();
   });
   it('is not one with the keyboard, not even for a second', () => {
     expect(ride(() => 200, { real: false }).best).toBeNull();
@@ -139,9 +147,9 @@ describe('the list', () => {
     vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
     let works = false;
     vi.stubGlobal('fetch', async (_: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body))); return works ? Response.json({ counted: true }) : new Response('no', { status: 502 }); });
-    await countLap();
+    await lapDone(null);
     works = true;
-    for (let n = 0; n < 3; n++) await countLap();
+    for (let n = 0; n < 3; n++) await lapDone(null);
     expect(sent).toEqual([true, true, false, false].map((first) => ({ rode: true, first })));
   });
   it('adds up the laps of whoever is on the list, and of nobody else', async () => {
@@ -176,18 +184,64 @@ describe('the list', () => {
     vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
     let works = true;
     vi.stubGlobal('fetch', async (_: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body)) as object); return works ? Response.json({ who: 'abc' }) : new Response('no', { status: 502 }); });
-    await countLap();
-    await countLap();
+    await lapDone(null);
+    await lapDone(null);
     expect(sent.every((s) => s.id === undefined && s.laps === undefined)).toBe(true);
     await addLap({ ...lap, seconds: 600, parts: even(600) }, 'Ona');
     expect(sent.at(-1)!.laps).toBe(2);
     works = false;
-    await countLap();
+    await lapDone(null);
     works = true;
-    await countLap();
-    await countLap();
+    await lapDone(null);
+    await lapDone(null);
     expect(sent.slice(3).map((s) => s.laps)).toEqual([1, 2, 1]);
     expect(sent.at(-1)!.id).toBe(sent[2]!.id);
+  });
+  it('gets the lap of whoever closed the page, and the later ones by themselves', async () => {
+    const { at, ask } = start(), kept = new Map<string, string>(); let works = true;
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+      if (!works) throw new Error('offline');
+      const r = await ask(init.method!, JSON.parse(String(init.body)) as object);
+      return Response.json(r.body, { status: r.status });
+    });
+    const times = async () => { at.now += 11 * 60_000; const { all, most } = (await ask('GET')).body as unknown as { all: Row[]; most: { laps: number }[] }; return [all.map((r) => [r.name, r.seconds]), most.map((r) => r.laps)]; };
+    const of = (seconds: number, watts = 230) => ({ ...lap, watts, seconds, parts: even(seconds) });
+    // No name yet: the fastest lap waits, however many come after it.
+    await lapDone(of(640)); await lapDone(of(610)); await lapDone(null);
+    expect(waiting()!.seconds).toBe(610);
+    expect(await settle()).toBeNull();
+    expect(await times()).toEqual([[], []]);
+    await addLap(waiting()!, 'Ona');
+    expect(waiting()).toBeNull();
+    expect(await times()).toEqual([[['Ona', 610]], [3]]);
+    // From now on by themselves, also when the connection was gone for a while. Nothing is added twice.
+    await lapDone(of(600));
+    expect(await settle()).toMatchObject({ best: 600, week: 1, laps: 4 });
+    works = false;
+    await lapDone(of(590));
+    expect(waiting()!.seconds).toBe(590);
+    works = true;
+    expect(await settle()).toMatchObject({ best: 590, laps: 5 });
+    expect(await times()).toEqual([[['Ona', 590]], [5]]);
+    // One the list will never take doesn't stay in the way.
+    await lapDone(of(400, 60));
+    expect([waiting(), await settle()]).toEqual([null, null]);
+    await lapDone(of(585));
+    await takeOff();
+    await lapDone(null);
+    expect(await times()).toEqual([[], []]);
+  });
+  it('forgets a lap nobody wanted after a week', async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    vi.stubGlobal('fetch', async () => Response.json({ counted: true }));
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+    try {
+      await lapDone({ ...lap, seconds: 600, parts: even(600) });
+      vi.setSystemTime(NOW + 6 * 86_400_000); expect(waiting()?.seconds).toBe(600);
+      vi.setSystemTime(NOW + 8 * 86_400_000); expect(waiting()).toBeNull();
+    } finally { vi.useRealTimers(); }
   });
   it('gives nobody’s secret away, and keeps no weight', async () => {
     const { ask } = start();

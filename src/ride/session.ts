@@ -1,7 +1,7 @@
 /** One ride: distance, speed, laps, ghost, workout and the once-a-second record. No drawing and no Bluetooth. */
 import type { LapMark, Sample } from '../record/fit';
 import type { Reading } from '../trainer/codec';
-import type { Summary } from '../ui/types';
+import type { Lap, Missed, Summary } from '../ui/types';
 import { workoutAt, type Workout } from '../workouts/parse';
 import { Erg } from './erg';
 import { stepSpeed, type RiderParams } from './physics';
@@ -35,6 +35,8 @@ export class Session {
   lapCounted = false;
   /** Nothing has happened on this lap so far that keeps it off the list, and the joules pushed on it. */
   private fair = true;
+  /** What kept the last full lap off the list. */
+  private spoilt: Missed = null;
   private work = 0;
   /** Seconds spent on each part of the loop on this lap. */
   private parts = new Array<number>(PARTS).fill(0);
@@ -134,6 +136,7 @@ export class Session {
         this.laps.push(seconds);
         this.parts[part]! -= this.elapsed - at;
         this.lapCounted = this.fair && !this.back;
+        this.spoilt = this.lapCounted || !this.pedals ? null : this.back ? 'back' : 'pause';
         if (this.lapCounted && seconds < (this.best?.seconds ?? Infinity)) this.best = { seconds, watts: (this.work - over) / seconds, parts: this.parts };
         this.parts = new Array<number>(PARTS).fill(0);
         this.parts[part] = this.elapsed - at;
@@ -203,6 +206,9 @@ export class Session {
     return watts === null ? { kind: 'grade', grade: 0 } : { kind: 'power', watts };
   }
 
+  /** Their fastest lap that may go on the list. */
+  get bestLap(): Lap | null { return this.best && { ...this.best, riderKg: this.rider.riderKg, bikeKg: this.rider.bikeKg }; }
+
   summary(): Summary {
     const n = Math.max(1, this.samples.length), avg = (f: (s: Sample) => number) => this.samples.reduce((a, s) => a + f(s), 0) / n;
     const hr = this.samples.filter((s) => s.heartRate !== null), turning = this.samples.filter((s) => s.cadence > 0);
@@ -212,7 +218,7 @@ export class Session {
       avgHeartRate: hr.length ? hr.reduce((a, s) => a + s.heartRate!, 0) / hr.length : null,
       avgCadence: turning.length ? turning.reduce((a, s) => a + s.cadence, 0) / turning.length : 0,
       ascent: this.ascent, laps: this.laps,
-      best: this.best && { ...this.best, riderKg: this.rider.riderKg, bikeKg: this.rider.bikeKg },
+      best: this.bestLap, missed: this.best ? null : this.laps.length ? this.spoilt : this.pedals ? 'short' : null,
     };
   }
 }

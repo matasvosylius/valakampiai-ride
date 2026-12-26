@@ -64,6 +64,8 @@ export interface Summary {
   laps: number[]; // seconds each
   /** The fastest lap that may go on the list of all riders. */
   best: Lap | null;
+  /** Why there is none, if a trainer was there: a pause in the lap, the other way round, or not a full lap. */
+  missed: Missed;
   /** A picture from the ride, if there is one. */
   picture?: Blob | null;
   /** Points for greeting: won on this ride (or lost), and altogether. */
@@ -71,6 +73,7 @@ export interface Summary {
 }
 
 /** A lap as the list of the fastest checks it. */
+export type Missed = 'pause' | 'back' | 'short' | null;
 export interface Lap { seconds: number; watts: number; riderKg: number; bikeKg: number; /** Seconds on each part of the loop, see src/board/compare.ts. */ parts: number[] }
 
 export interface UiActions {
