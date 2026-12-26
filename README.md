@@ -8,7 +8,7 @@ An indoor cycling game in the browser: the real 5.27 km Valakampiai loop in Viln
 
 - **A real place.** The road, hills, junctions, houses and forest are built from open map data and checked by eye against the real loop. [What is real and what is guessed](docs/MAP-DATA.md#what-is-real-in-the-game-today).
 - **Your own watts.** Speed comes from your power, weight, the slope, the air and the shelter of others. Against four real laps it was within about 1% on lap time.
-- **Your trainer.** Feels the hills and holds the watts of a workout, over Bluetooth in Chrome or Edge. Made with a Wahoo KICKR CORE; others that speak the same standard (FTMS) should work, but haven't been tried.
+- **Your trainer.** Feels the hills, or holds the watts you choose (ERG mode) or those of a workout, over Bluetooth in Chrome or Edge. Made with a Wahoo KICKR CORE; others that speak the same standard (FTMS) should work, but haven't been tried.
 - **Company.** Vilnius teams that train with you, city bus 15 on its real timetable, cars, and other cyclists to wave at.
 - **A leaderboard.** Every lap is compared with the fastest ones while you ride it.
 - **Workouts and files.** Opens .zwo, .erg and .mrc files, and saves every ride as a FIT file for Strava or TrainingPeaks, with a picture from the ride.

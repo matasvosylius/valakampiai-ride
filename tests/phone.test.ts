@@ -7,6 +7,7 @@ describe('riding with a finger', () => {
   it('tells a tap from the swipes', () => {
     expect(gesture(2, -3, 90)).toBe('tap');
     expect(gesture(160, 20, 220)).toBe('right');
+    expect(gesture(-160, 10, 200)).toBe('left');
     expect(gesture(-10, -150, 250)).toBe('up');
     expect(gesture(12, 150, 250)).toBe('down');
   });
@@ -14,7 +15,6 @@ describe('riding with a finger', () => {
     expect(gesture(0, 0, 900)).toBeNull(); // a finger resting on the glass
     expect(gesture(25, 5, 100)).toBeNull(); // slipped
     expect(gesture(100, 95, 200)).toBeNull(); // in between
-    expect(gesture(-160, 10, 200)).toBeNull(); // left has no meaning
     expect(gesture(200, 0, 3000)).toBeNull(); // pushed about slowly
   });
 });

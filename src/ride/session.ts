@@ -3,6 +3,7 @@ import type { LapMark, Sample } from '../record/fit';
 import type { Reading } from '../trainer/codec';
 import type { Summary } from '../ui/types';
 import { workoutAt, type Workout } from '../workouts/parse';
+import { Erg } from './erg';
 import { stepSpeed, type RiderParams } from './physics';
 import { PARTS, partAt } from '../board/compare';
 import { ghostDistance, ghostTime, type GhostLap, type Route } from './route';
@@ -57,6 +58,8 @@ export class Session {
   most: number | null = null;
   /** Stands still whatever the pedals do, until they sit on the bike again. */
   hold = false;
+  /** The watts the rider has the trainer hold, if any. */
+  readonly erg = new Erg();
   /** Metres a second squared the brakes take off. */
   brake = 0;
 
@@ -87,6 +90,8 @@ export class Session {
   get lapMetres() { return (this.distance - this.lapFrom) % this.route.length; }
   get lapTime() { return this.elapsed - this.lapStart; }
   get point() { return this.workout ? workoutAt(this.workout, this.elapsed) : null; }
+  /** What the workout asks for now. Its free parts and the time after it have no number, and there the rider decides. */
+  get workoutWatts() { return this.point?.target ?? null; }
 
   /** Drag area behind whoever breaks the wind. */
   get cda() { return this.rider.cda * (1 - this.draft); }
@@ -96,7 +101,7 @@ export class Session {
 
   /** Move time forward, however long the gap was since the last call. */
   advance(dt: number, now: number) {
-    if (this.paused) { this.fair = false; return; }
+    if (this.paused) { this.fair = false; this.erg.letGo(); return; }
     for (let left = dt; left > 1e-6;) {
       const h = Math.min(STEP, left);
       left -= h;
@@ -108,7 +113,7 @@ export class Session {
       if (this.cap !== null) this.speed = this.speed > this.cap ? Math.max(this.cap, this.speed - (this.sharp ? 6.5 : 2.4) * h) : Math.max(this.speed, Math.min(this.cap - 0.2, this.speed + (this.sharp ? 2.5 : 1.2) * h));
       if (this.most !== null && this.speed > this.most) this.speed = Math.max(this.most, this.speed - 2.2 * h);
       if (this.brake) this.speed = Math.max(0, this.speed - this.brake * h);
-      if (this.hold) this.speed = 0;
+      if (this.hold) { this.speed = 0; this.erg.letGo(); } else this.erg.step(h, this.legs);
       const before = this.distance - this.lapFrom;
       this.distance += this.speed * h;
       this.base += (Math.cos(this.heading) - 1) * this.speed * h;
@@ -187,8 +192,8 @@ export class Session {
   /** What the trainer should be doing right now. */
   command(difficulty: number): Command {
     if (this.paused) return { kind: 'grade', grade: 0 };
-    const p = this.point;
-    if (p && !p.done && p.target !== null) return { kind: 'power', watts: Math.round(p.target) };
+    if (this.workoutWatts !== null) return { kind: 'power', watts: Math.round(this.workoutWatts) };
+    if (this.erg.watts !== null) return this.erg.target === null ? { kind: 'grade', grade: 0 } : { kind: 'power', watts: this.erg.target };
     return { kind: 'grade', grade: this.grade * difficulty };
   }
 

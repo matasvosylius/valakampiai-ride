@@ -164,6 +164,12 @@
 .watts, .speed { display: flex; align-items: baseline; gap: .3em; }
 .watts > span { font: 700 calc(1.9 * var(--u))/1 var(--sign); color: var(--bark); }
 .speed > span { color: var(--bark); }
+/* ERG mode: the watts the trainer holds */
+.erg { display: flex; align-items: baseline; gap: .35em; font-weight: 600; }
+.erg button:first-of-type { margin-left: auto; }
+.hud .erg button { align-self: center; padding: .15em; }
+.hud .erg button:hover kbd { background: #fff; }
+.erg button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .zones { position: relative; height: calc(.7 * var(--u)); }
 .zone-bar { display: flex; gap: 2px; height: 100%; }
 .zone-bar i { flex: 1 1 0; opacity: .5; }
@@ -380,8 +386,8 @@ kbd { display: grid; place-items: center; min-width: 1.75em; height: 1.75em; pad
 
 /* A phone has no keys: for the first seconds of a ride it says what a finger does, and only Pause can be pressed. */
 .how { position: absolute; left: 0; right: 0; bottom: calc(var(--rim) + .5rem); font-size: 1rem; font-weight: 600; text-align: center; text-wrap: balance; text-shadow: 0 0 .5em rgb(0 0 0 / .8), 0 1px 2px rgb(0 0 0 / .7); }
-.hud .hold { position: relative; align-self: center; justify-self: end; width: 1.5rem; height: 1.25rem; padding: 0; background: linear-gradient(90deg, currentColor 34%, transparent 34% 66%, currentColor 66%) center / .8rem 1rem no-repeat; }
-.hud .hold::after { content: ''; position: absolute; inset: -.8rem; } /* room for a thumb */
+.hud button.hold { position: relative; align-self: center; justify-self: end; width: 1.5rem; height: 1.25rem; padding: 0; background: linear-gradient(90deg, currentColor 34%, transparent 34% 66%, currentColor 66%) center / .8rem 1rem no-repeat; }
+.hud button.hold::after { content: ''; position: absolute; inset: -.8rem; } /* room for a thumb */
 
 /* Fingers instead of keys: no caps, and room to hit them */
 @media (pointer: coarse) {

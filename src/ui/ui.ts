@@ -104,7 +104,6 @@ export class Ui implements UiApi {
   private lapSeen = 0;
   private shownWorkout: Workout | null = null;
   private shownInterval = NaN;
-  private shownTarget: boolean | null = null;
   private lastState: RideState | null = null;
 
   constructor(
@@ -621,6 +620,7 @@ export class Ui implements UiApi {
       rep: new Readout('', whole),
       need: new Readout('v-mid', whole),
       block: new Readout('v-mid', clock),
+      erg: new Readout('v-small', whole),
     };
     // After a mouse click the button gives up focus, so that Space pauses instead of pressing it again.
     const pressed = (run: () => void) => (e: MouseEvent) => { if (e.detail) (e.currentTarget as HTMLElement).blur(); run(); };
@@ -649,6 +649,8 @@ export class Ui implements UiApi {
     // ---- top left: how hard, how fast
     const zones = new ZoneBar(), wind = h('p', { className: 'wind', hidden: true });
     const heartCell = cell('', r.heart, 'bpm');
+    // The watts the trainer holds, only while it does. A phone changes them with a finger.
+    const erg = h('div', { className: 'erg', hidden: true, title: 'ERG mode: the trainer holds these watts' }, h('span', {}, 'Hold'), r.erg.el, h('span', {}, 'W'), ...(TOUCH ? [] : [held('−', '10 W less', -10), held('+', '10 W more', 10)]));
 
     const next = h('p', { className: 'next' });
     const chartSlot = h('div', { className: 'chart-slot' });
@@ -661,7 +663,7 @@ export class Ui implements UiApi {
 
     const effort = h('section', { className: 'plate effort', attrs: { 'aria-label': 'Effort' } },
       h('div', { className: 'main' }, h('div', { className: 'watts' }, r.power.el, h('span', {}, 'W')), h('div', { className: 'speed' }, r.speed.el, h('span', {}, 'km/h'))),
-      zones.el, h('div', { className: 'side' }, zones.name, cell('', r.cadence, 'rpm'), heartCell, cell('', r.grade, '%')), wind, strip);
+      erg, zones.el, h('div', { className: 'side' }, zones.name, cell('', r.cadence, 'rpm'), heartCell, cell('', r.grade, '%')), wind, strip);
 
     // ---- top right: where on the loop, and how long it takes
     const gapLabel = document.createTextNode('');
@@ -698,8 +700,9 @@ export class Ui implements UiApi {
 
     // ---- the bottom row: every key and what it does
     const power = h('div', { className: 'power', hidden: true }, held('↓', '−10 W', -10), held('↑', '10 W', 10), this.sprinter());
+    const ergText = document.createTextNode(''), ergKey = key('E', ergText, 'ERG mode: the trainer holds the watts you choose, whatever the hill', () => this.actions.toggleErg());
     // The line folds up by itself. A phone shows none of it (see gestures.ts), only once how to do without.
-    const keys: HTMLElement = h('nav', { className: 'keys', attrs: { 'aria-label': 'Keys' } }, power,
+    const keys: HTMLElement = h('nav', { className: 'keys', attrs: { 'aria-label': 'Keys' } }, power, ergKey,
       key('→', 'Bus stop', 'Pull in at the bus stop, where the teams wait', () => this.actions.pullIn()),
       key('W', 'Wave', 'Wave to the cyclists nearby. A click on one of them does it too.', () => this.actions.greet()),
       key('T', 'Turn round', 'Turn round and ride the loop the other way', () => this.actions.turnRound()),
@@ -715,7 +718,7 @@ export class Ui implements UiApi {
     const el = h('div', { className: 'hud', hidden: true }, effort, h('div', { className: 'middle' }, notice, training, stop, offer), place, road, TOUCH ? how : keys);
 
     return { el, r, map, profile, dots, zones, wind, rival, rivalPlace, rivalText, gapCell, gapLabel, heartCell, lastLapCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
-      training, task, state, hint, plan, bunched, offer, offerWho, offerWhat, offerWhere, join, joinText, stop, stopHead, stopState, rows, pull, pullText, alone, power, keys, how, chart: null as ReturnType<typeof workoutChart> | null };
+      training, task, state, hint, plan, bunched, offer, offerWho, offerWhat, offerWhere, join, joinText, stop, stopHead, stopState, rows, pull, pullText, alone, power, erg, ergKey, ergText, keys, how, chart: null as ReturnType<typeof workoutChart> | null };
   }
 
   private setPaused(paused: boolean) {
@@ -806,7 +809,16 @@ export class Ui implements UiApi {
       this.hud.profile.setStreet(state.street);
     }
 
-    this.updateWorkout(state.workout);
+    this.updateErg(state.erg);
+    this.updateWorkout(state.workout, state.erg);
+  }
+
+  /** The watts the trainer holds for the rider, or null. */
+  private updateErg(watts: number | null) {
+    const { r, erg, ergText } = this.hud, label = watts === null ? 'Hold watts (ERG)' : 'Back to hills';
+    r.erg.set(watts);
+    erg.hidden = watts === null;
+    if (ergText.data !== label) ergText.data = label;
   }
 
   /** This lap against the fastest ones. */
@@ -820,11 +832,11 @@ export class Ui implements UiApi {
   }
 
   /** The training with a group, or the group that could be joined, and what the shelter is worth. */
-  private updateCompany({ training: t, offer: o, stop: b, draft, saved, workout }: RideState, watts: number) {
+  private updateCompany({ training: t, offer: o, stop: b, draft, saved, workout, erg }: RideState, watts: number) {
     const { hud } = this, { r } = hud, put = (el: { textContent: string | null }, text: string) => { if (el.textContent !== text) el.textContent = text; };
     const sheltered = draft > 0.08, people = (n: number) => (n === 1 ? '1 rider' : `${n} riders`), team = (q: Team | null) => (q ? TEAM_NAMES[q] : 'Another rider');
     // Their own workout comes first; nobody can hold two numbers at once.
-    hud.zones.set(watts, this.settings.ftp, workout && !workout.done ? workout.target : t && t.place !== 'meet' && t.place !== 'break' ? t.need : null);
+    hud.zones.set(watts, this.settings.ftp, workout && !workout.done ? workout.target : t && t.place !== 'meet' && t.place !== 'break' ? t.need : erg);
     // In a training the same stands with the group.
     hud.wind.hidden = !sheltered || !!t;
     put(hud.wind, `Sheltered, saves ${Math.round(saved)} W`);
@@ -913,13 +925,12 @@ export class Ui implements UiApi {
     return along;
   }
 
-  private updateWorkout(w: RideState['workout']) {
+  private updateWorkout(w: RideState['workout'], erg: number | null) {
     const { r, strip, chartSlot, free, targetLabel, leftCell, next, progress } = this.hud;
     const plan = w?.workout ?? null;
     if (plan !== this.shownWorkout) {
       this.shownWorkout = plan;
       this.shownInterval = NaN;
-      this.shownTarget = null;
       strip.hidden = !plan;
       this.hud.chart = plan && workoutChart(plan, this.settings.ftp);
       if (this.hud.chart) {
@@ -941,12 +952,11 @@ export class Ui implements UiApi {
       const following = plan.segments[w.index + 1];
       next.textContent = w.done ? 'Workout done. Keep riding, or finish.' : following ? `Next ${describe(following)}` : 'Last interval';
     }
-    const hasTarget = w.target !== null;
-    if (hasTarget !== this.shownTarget) {
-      this.shownTarget = hasTarget;
+    const hasTarget = w.target !== null, label = hasTarget ? 'target watts' : erg === null ? 'ride, hills on' : 'ride, your watts';
+    if (label !== targetLabel.data) {
       r.target.el.hidden = !hasTarget;
       free.hidden = hasTarget;
-      targetLabel.data = hasTarget ? 'target watts' : 'ride, hills on';
+      targetLabel.data = label;
     }
   }
 
@@ -1032,6 +1042,7 @@ export class Ui implements UiApi {
     else if (e.key >= '1' && e.key <= '3') this.pickTeam(Number(e.key) - 1);
     else if (e.key.toLowerCase() === 'c') this.actions.nextCamera();
     else if (e.key.toLowerCase() === 's') this.actions.sprint(true);
+    else if (e.key.toLowerCase() === 'e') this.actions.toggleErg();
     else if (e.key.toLowerCase() === 'w') this.actions.greet();
     else if (e.key.toLowerCase() === 't') this.actions.turnRound();
     else if (e.key.toLowerCase() === 'f') this.actions.blow();
@@ -1192,7 +1203,8 @@ export class Ui implements UiApi {
     this.powerAt.fill(-Infinity);
     this.hud.lastLapCell.classList.remove('fresh');
     this.hud.power.hidden = !this.onKeyboard;
-    this.hud.how.textContent = `Tap to wave. Swipe right for a pee break${this.onKeyboard ? ', up or down for more or fewer watts' : ''}.`;
+    this.hud.ergKey.hidden = this.onKeyboard;
+    this.hud.how.textContent = `Tap to wave. Swipe right for a pee break${this.onKeyboard ? ', up or down for more or fewer watts' : ', left to hold your watts (ERG)'}.`;
     this.hud.how.hidden = false;
     clearTimeout(this.telling);
     this.telling = window.setTimeout(() => { this.hud.how.hidden = true; }, 9000);

@@ -6,6 +6,7 @@ import { Relief, fetchOverview } from './overview/relief';
 import { Overview, type Landing } from './overview/view';
 import { encodeFit } from './record/fit';
 import { Picture } from './record/picture';
+import { FIRST, holdable } from './ride/erg';
 import { DEFAULT_RIDER, riderOf } from './ride/physics';
 import { LOST } from './ride/packs';
 import { TEAM_NAMES } from './ride/road-users';
@@ -53,7 +54,7 @@ import { Verges } from './world/verge';
 import { World } from './world/world';
 
 const STORE = 'valakampiai-settings', REP = 'valakampiai-rep';
-const HILLS = 'valakampiai-hills';
+const HILLS = 'valakampiai-hills', ERG = 'valakampiai-erg';
 const DEFAULTS: Settings = { riderKg: DEFAULT_RIDER.riderKg, bikeKg: DEFAULT_RIDER.bikeKg, ftp: 220, difficulty: 1, ghostLap: 0, quality: 'high', sound: 0.5 };
 
 function loadSettings(): Settings {
@@ -94,6 +95,8 @@ async function main() {
   /** The rider's own greeting: seconds the arm still stays up, how far up it is, whom they look at (slot), and how far the head has turned. */
   const palm = { left: 0, up: 0, to: null as number | null, gaze: 0 };
   const rep = new Rep(Math.max(0, Math.round(Number(localStorage.getItem(REP)) || 0)));
+  /** The watts the trainer held last time, and will hold when asked again. */
+  let held = holdable(Number(localStorage.getItem(ERG)) || FIRST);
   /** The points have changed: remember and show them. */
   const scored = (c: RepChange | null) => {
     if (!c || (!c.by && c.why === 'greeted')) return;
@@ -252,7 +255,23 @@ async function main() {
       if (on) halt.heed();
       trainer.sprint(on && mode === 'ride' && session && !session.paused ? Math.round(settings.ftp * 2.6) : 0);
     },
-    nudge(watts) { if (mode === 'ride' && trainer instanceof SimulatedTrainer) { trainer.nudge(watts); if (watts > 0) halt.heed(); } },
+    toggleErg() {
+      if (mode !== 'ride' || !session || session.paused) return;
+      const { erg } = session, change = TOUCH ? 'Swipe up or down' : '↑ and ↓';
+      if (trainer instanceof SimulatedTrainer) { ui.toast(`ERG mode needs a trainer. ${change} to change your watts.`); return; }
+      if (session.workoutWatts !== null) { ui.toast('Your workout sets the watts just now'); return; }
+      if (erg.watts === null) erg.hold(held, session.power); else erg.off();
+      steer();
+      ui.toast(erg.watts === null ? 'ERG off: you feel the hills again' : `ERG on: the trainer holds ${erg.watts} W. ${change} to change it.`);
+    },
+    nudge(watts) {
+      if (mode !== 'ride') return;
+      if (trainer instanceof SimulatedTrainer) { trainer.nudge(watts); if (watts > 0) halt.heed(); return; }
+      if (!session || session.paused || session.erg.watts === null || session.workoutWatts !== null) return;
+      session.erg.change(watts);
+      localStorage.setItem(ERG, String(held = session.erg.watts));
+      steer();
+    },
     takeBreak() {
       if (mode !== 'ride' || !ways || !session || session.paused || ways.turn.phase !== 'off' || ways.pull.busy) return;
       halt.ask();
@@ -292,9 +311,14 @@ async function main() {
     else trainer.setGrade({ grade: c.grade, crr: p.crr, wind: 0.5 * p.rho * session.cda, massKg: p.riderKg + p.bikeKg });
   }
 
+  let nudged = 0;
   addEventListener('keydown', (e) => {
-    if (mode !== 'ride' || !(trainer instanceof SimulatedTrainer)) return;
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); actions.nudge(e.key === 'ArrowUp' ? 10 : -10); }
+    if (mode !== 'ride' || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    // Held down, a key repeats faster than a rider on a trainer would like.
+    if (e.repeat && !(trainer instanceof SimulatedTrainer) && e.timeStamp - nudged < 160) return;
+    nudged = e.timeStamp;
+    actions.nudge(e.key === 'ArrowUp' ? 10 : -10);
   });
   addEventListener('beforeunload', (e) => { if (mode === 'ride' && session && session.elapsed > 30) e.preventDefault(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'ride') void keepAwake(); });
@@ -313,6 +337,7 @@ async function main() {
     const meant = gesture(e.clientX - from.x, e.clientY - from.y, e.timeStamp - from.t);
     if (meant === 'tap') actions.greet();
     else if (meant === 'right') actions.takeBreak();
+    else if (meant === 'left') actions.toggleErg();
     else if (meant) actions.nudge(meant === 'up' ? 20 : -20);
   });
   view.addEventListener('pointercancel', () => { pressed = null; });
@@ -382,7 +407,7 @@ async function main() {
     return { offer: offer?.waits ? null : offer, stop: meet && pull.phase !== 'out' ? { ...meet, phase: pull.phase, left: pull.left, blocked: pull.blocked, reach: PullIn.reaches(meet.off, s.speed) } : null };
   };
   const state = (s: Session): RideState => {
-    const p = s.point, lapS = onMap(s.at), g = s.ghostAt();
+    const p = s.point, erg = s.workoutWatts === null ? s.erg.watts : null, lapS = onMap(s.at), g = s.ghostAt();
     let street = meta.streets.at(-1)![1];
     for (const [at, name] of meta.streets) if (lapS >= at) street = name;
     return {
@@ -390,7 +415,7 @@ async function main() {
       distance: s.distance, lapS, lap: s.laps.length + 1, lapTime: s.lapTime, elapsed: s.elapsed, lastLap: s.laps.at(-1) ?? null,
       race: s.back ? null : { from: s.lapBegan, metres: s.lapMetres, counted: s.lapCounted },
       ghostGap: s.ghostGap(), ghostLapS: g === null ? null : route.wrap(g), street,
-      mode: p && !p.done && p.target !== null ? 'target' : 'hills',
+      mode: s.workoutWatts !== null || erg !== null ? 'target' : 'hills', erg,
       workout: p && s.workout ? { workout: s.workout, t: s.elapsed, index: p.index, target: p.target, left: p.left, done: p.done } : null,
       paused: s.paused, draft: s.draft, saved: s.saved, training: ways?.traffic.training ?? null, ...near(s), rep: rep.points,
     };
