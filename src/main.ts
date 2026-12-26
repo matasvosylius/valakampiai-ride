@@ -382,10 +382,10 @@ async function main() {
     rideClock += dt;
     if (!session.paused) owed += dt;
     rest(dt);
-    const laps = session.laps.length;
+    const laps = session.laps.length, sprinting = session.sprint.on;
     session.advance(dt, rideClock);
     if (session.laps.length > laps && !(trainer instanceof SimulatedTrainer)) void lapDone(session.laps.at(-1) === session.best?.seconds ? session.bestLap : null);
-    if (now - steerAt > 1000) { steerAt = now; steer(); }
+    if (now - steerAt > 1000 || session.sprint.on !== sprinting) { steerAt = now; steer(); }
   };
   setInterval(() => { if (document.hidden || !world) tick(); }, 500);
 
