@@ -1,0 +1,147 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { Erg, FIRST, LEAST, MOST, holdable } from '../src/ride/erg';
+import { DEFAULT_RIDER } from '../src/ride/physics';
+import { Route, type RouteData } from '../src/ride/route';
+import { Session } from '../src/ride/session';
+import type { Workout } from '../src/workouts/parse';
+
+const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData);
+const FLAT = { kind: 'grade', grade: 0 };
+const watts = (w: number) => ({ kind: 'power', watts: w });
+
+/** A ride that can be carried on, with a word from the trainer every quarter of a second. */
+const rider = (workout: Workout | null = null) => {
+  const s = new Session(route, DEFAULT_RIDER, null, workout, 1_750_000_000);
+  let t = 0;
+  const on = (seconds: number, power: number, cadence: number | undefined = 85) => { for (const end = t + seconds; t < end - 1e-9;) { t += 0.25; s.reading({ power, ...(cadence === undefined ? {} : { cadence }) }, true); s.advance(0.25, t); } };
+  return { s, on };
+};
+const asks = (e: Erg, seconds: number, rpm: number) => { for (let t = 0; t < seconds - 1e-9; t += 0.1) e.step(0.1, rpm); return e.target; };
+
+describe('watts to hold', () => {
+  it('stay within what makes sense, and begin at 200', () => {
+    expect(FIRST).toBe(200);
+    expect([10, 204.6, 5000].map(holdable)).toEqual([LEAST, 205, MOST]);
+  });
+  it('go up and down in steps, as far as the limits', () => {
+    const e = new Erg();
+    e.change(10);
+    expect(e.watts).toBeNull(); // the hills have no number to change
+    e.hold(200, 200);
+    e.change(10); e.change(20); e.change(-10);
+    expect([e.watts, e.target]).toEqual([220, 220]);
+    for (let i = 0; i < 99; i++) e.change(20);
+    expect(e.watts).toBe(MOST);
+    for (let i = 0; i < 99; i++) e.change(-10);
+    expect(e.watts).toBe(LEAST);
+  });
+});
+
+describe('the trainer in ERG mode', () => {
+  it('holds the watts on every slope, and feels the hills again afterwards', () => {
+    const { s, on } = rider();
+    on(20, 200);
+    expect(s.command(1)).toEqual({ kind: 'grade', grade: s.grade });
+    s.erg.hold(200, s.power);
+    const slopes = new Set<number>();
+    for (let i = 0; i < 60; i++) { on(10, 200, 60 + (i % 5) * 10); slopes.add(Math.round(s.grade * 100)); expect(s.command(1)).toEqual(watts(200)); }
+    expect(slopes.size).toBeGreaterThan(4);
+    s.erg.off();
+    expect(s.command(0.5)).toEqual({ kind: 'grade', grade: s.grade * 0.5 });
+  });
+  it('leaves the speed to the watts and the road', () => {
+    const a = rider(), b = rider();
+    b.s.erg.hold(200, 0);
+    a.on(300, 200); b.on(300, 200);
+    expect(b.s.distance).toBe(a.s.distance);
+  });
+  it('begins with the watts pushed just now, and comes to its own in a few seconds', () => {
+    const { s, on } = rider();
+    on(20, 100);
+    s.erg.hold(200, s.power);
+    expect(s.command(1)).toEqual(watts(100));
+    on(1, 110);
+    expect(s.command(1)).toEqual(watts(133));
+    on(3, 180);
+    expect(s.command(1)).toEqual(watts(200));
+  });
+  it('holds them for riders whose trainer sends no cadence', () => {
+    const { s } = rider();
+    s.erg.hold(200, 200);
+    for (let t = 1; t < 30; t++) { s.reading({ power: 200 }, true); s.advance(1, t); }
+    expect(s.command(1)).toEqual(watts(200));
+  });
+  it('lets go in a pause and while they stand, and comes back gently', () => {
+    const { s, on } = rider(), back = () => {
+      expect(s.command(1)).toEqual(FLAT);
+      on(1, 60);
+      const first = s.command(1);
+      expect(first.kind === 'power' && first.watts).toBeLessThan(80);
+      on(6, 150);
+      expect(s.command(1)).toEqual(watts(200));
+    };
+    s.erg.hold(200, 0);
+    on(20, 200);
+    s.paused = true;
+    expect(s.command(1)).toEqual(FLAT);
+    on(5, 0, 0);
+    s.paused = false;
+    back();
+    s.hold = true; // the bus stop, or a pee
+    on(5, 200); // the pedals may still turn
+    s.hold = false;
+    back();
+  });
+});
+
+describe('when the legs slow down', () => {
+  it('holds on down to 50 rpm, and through a short rest', () => {
+    const e = new Erg();
+    e.hold(250, 250);
+    expect(asks(e, 60, 50)).toBe(250);
+    expect(asks(e, 1.4, 0)).toBe(250);
+    expect(asks(e, 5, 80)).toBe(250);
+  });
+  it('never asks for more force than at 50 rpm, less and less below, and lets go near a stand', () => {
+    const e = new Erg();
+    e.hold(250, 250);
+    asks(e, 2, 49);
+    let force = 250 / 50;
+    for (let rpm = 48; rpm >= 25; rpm--) {
+      const now = asks(e, 0.5, rpm)! / rpm;
+      expect(now).toBeLessThan(force);
+      force = now;
+    }
+    expect(asks(e, 0.5, 20)).toBeNull();
+  });
+  it('comes back within six seconds, without a jump', () => {
+    const e = new Erg();
+    e.hold(300, 300);
+    asks(e, 3, 0);
+    expect(e.target).toBeNull();
+    let last = LEAST;
+    for (let t = 0; t < 6; t++) { const now = asks(e, 1, 85)!; expect(now - last).toBeLessThanOrEqual(51); expect(now).toBeGreaterThanOrEqual(last); last = now; }
+    expect(last).toBe(300);
+  });
+  it('never asks for fewer watts than a trainer can hold', () => {
+    const e = new Erg();
+    e.hold(LEAST, 0);
+    expect(asks(e, 1, 85)).toBe(LEAST);
+  });
+});
+
+describe('a workout and ERG mode', () => {
+  const w: Workout = { name: 'x', duration: 60, segments: [{ duration: 20, from: 250, to: 250 }, { duration: 20, from: null, to: null }, { duration: 20, from: 120, to: 120 }] };
+  it('the workout leads while it has a number; in its free parts and after it the rider does', () => {
+    const { s, on } = rider(w), said: unknown[] = [];
+    s.erg.hold(180, 0);
+    for (let i = 0; i < 4; i++) { on(10, 180); said.push([s.workoutWatts, s.command(1)]); on(10, 180); }
+    expect(said).toEqual([[250, watts(250)], [null, watts(180)], [120, watts(120)], [null, watts(180)]]);
+  });
+  it('without it, the hills are on there as before', () => {
+    const { s, on } = rider(w);
+    on(30, 180);
+    expect(s.command(1)).toEqual({ kind: 'grade', grade: s.grade });
+  });
+});

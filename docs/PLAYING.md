@@ -22,6 +22,15 @@ They train with you for one to two hours: Zone 2 (2 h), an easy spin (1 h), temp
 
 Behind another rider you save up to about a third of the air resistance, and close to half behind several. You go faster for the same watts, and the panel shows how many watts you save.
 
+## Holding your watts (ERG)
+
+With a trainer you can switch from the hills to a fixed number of watts. Press **E** and the trainer holds 200 W, or what you held last time, whatever the hill, the gear and the cadence. **↑** and **↓**, or **−** and **+** under your watts, change it by 10 W, from 50 to 600 W. **E** again brings the hills back. On a phone, swipe left to switch it on and off, and up or down to change it by 20 W.
+
+- Every ride begins with the hills. Your speed still comes from your watts and the real slope.
+- If your legs turn slower than 50 a minute, the trainer eases off, and near a standstill it lets go. The watts come back within six seconds. It does the same after a pause, a pee break and the bus stop.
+- With a team your own number stays. The panel shows what the team needs, and you change yours to match.
+- A workout file goes first. In its free parts and after its end, **E** works as usual.
+
 ## Sprinting
 
 From about 1.6 times your FTP you get out of the saddle and sprint, and you do the same on the steep parts and when setting off hard. The others do too. After about 24 seconds you sit down again. Without a trainer, hold **S**.
@@ -32,7 +41,7 @@ Speed comes from your watts, your weight and the bike's, the slope, the air and 
 
 ## Keys
 
-The line of keys at the bottom folds away after a few seconds. **H** brings it back. On a phone there are no buttons but Pause: a tap raises the hand, a swipe to the right is a pee break, and a swipe up or down changes your power by 20 W. Riding up to the bus stop it shows only **Pull in**; the teams and their training appear once you stand there.
+The line of keys at the bottom folds away after a few seconds. **H** brings it back. On a phone there are no buttons but Pause: a tap raises the hand, a swipe to the right is a pee break, a swipe to the left switches ERG on or off with a trainer, and a swipe up or down changes your watts by 20 W. Riding up to the bus stop it shows only **Pull in**; the teams and their training appear once you stand there.
 
 | Key | Button | What it does |
 |---|---|---|
@@ -40,7 +49,8 @@ The line of keys at the bottom folds away after a few seconds. **H** brings it b
 | **←** | Ride on alone | Back onto the road from the bus stop |
 | **1 2 3** | | Picks a team at the bus stop |
 | **J**, **L** | Join, Leave | Joins the group near you, or leaves it |
-| **↑ ↓** | ±10 W | Only without a trainer |
+| **E** | Hold watts (ERG) | The trainer holds the watts you choose, or goes back to the hills |
+| **↑ ↓** | ±10 W | In ERG mode, or without a trainer |
 | **S** | Sprint | Hold it, only without a trainer |
 | **W** | Wave | Greets whoever is just ahead, up to 70 m. You can also click the cyclist you mean |
 | **T** | Turn round | Turns round at once: you brake, swing round and ride the loop the other way. Cars and cyclists stop for you; only one that is too close to stop goes by first. The ghost rides only the usual way |

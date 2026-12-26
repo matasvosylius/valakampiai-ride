@@ -36,6 +36,8 @@ export interface RideState {
   ghostLapS: number | null;
   street: string;
   mode: 'hills' | 'target';
+  /** The watts the trainer holds because the rider said so (ERG mode), or null. */
+  erg: number | null;
   workout: { workout: Workout; t: number; index: number; target: number | null; left: number; done: boolean } | null;
   paused: boolean;
   /** Share of the air resistance saved behind others, 0..1, and how many watts that is. */
@@ -104,7 +106,9 @@ export interface UiActions {
   pickTeam(team: number | null): void;
   /** From the stop back onto the road, alone. */
   rideOn(): void;
-  /** Without a trainer: this many watts more or less. */
+  /** The trainer holds the rider's watts, or goes back to the hills. */
+  toggleErg(): void;
+  /** This many watts more or less, for the trainer to hold or, without one, to ride with. */
   nudge(watts: number): void;
   /** The keyboard rider sprints for as long as this is on. */
   sprint(on: boolean): void;

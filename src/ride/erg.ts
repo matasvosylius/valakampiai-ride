@@ -1,0 +1,43 @@
+/** ERG mode: the trainer holds the watts the rider chose, whatever the hill, the gear and the cadence. No drawing and no Bluetooth. */
+export const FIRST = 200, LEAST = 50, MOST = 600;
+
+/** A number of watts that can be held. */
+export const holdable = (watts: number) => Math.min(MOST, Math.max(LEAST, Math.round(watts)));
+
+/**
+ * The slower the legs turn, the more force the same watts take, until nobody can push them any more. So below SLOW rpm the
+ * trainer asks for less, quicker than the legs slow down, and below STILL it lets go.
+ */
+const SLOW = 50, STILL = 25;
+/** Seconds the legs may rest before that begins, and seconds until all the watts are back. */
+const PATIENCE = 1.5, BACK = 6;
+
+export class Erg {
+  /** The watts to hold, or null for the feel of the hills. */
+  watts: number | null = null;
+  /** How much of them the trainer is asked for just now, 0..1. */
+  private share = 0;
+  private slow = 0;
+
+  /** Hold these watts, beginning with those the rider pushes just now, so that nothing jerks. */
+  hold(watts: number, pushed: number) {
+    this.watts = holdable(watts);
+    this.share = Math.min(1, pushed / this.watts);
+    this.slow = 0;
+  }
+  /** Back to the hills. */
+  off() { this.watts = null; }
+  change(by: number) { if (this.watts !== null) this.watts = holdable(this.watts + by); }
+
+  step(dt: number, rpm: number) {
+    this.slow = rpm < SLOW ? this.slow + dt : 0;
+    const room = rpm < STILL ? 0 : Math.min(1, (rpm / SLOW) ** 2);
+    if (room >= this.share) this.share = Math.min(room, this.share + dt / BACK);
+    else if (this.slow > PATIENCE) this.share = room;
+  }
+  /** At once, for a pause or a stop. Afterwards the watts come back gently. */
+  letGo() { this.share = 0; }
+
+  /** Watts for the trainer, or null while it lets go. */
+  get target(): number | null { return this.watts === null || this.share <= 0 ? null : Math.max(LEAST, Math.round(this.watts * this.share)); }
+}
