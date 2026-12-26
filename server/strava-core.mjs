@@ -75,7 +75,7 @@ export function signInAddress(cfg, state, redirectUri) {
 export async function finishSignIn(cfg, query) {
   if (query.get('error')) throw new Problem(400, 'Strava access was not granted. Close this window. You can try again from the game.');
   const allowed = (scope) => scope.split(/[\s,]+/).includes(SCOPE);
-  const noPermission = () => new Problem(400, 'The upload permission was left unticked. Close this window, press Connect Strava again and keep it ticked.');
+  const noPermission = () => new Problem(400, 'The upload permission was left unticked. Close this window, press Connect with Strava again and keep it ticked.');
   if (!allowed(query.get('scope') ?? '')) throw noPermission();
   const r = await requestToken(cfg, { grant_type: 'authorization_code', code: query.get('code') ?? '' });
   if (!r.ok || !r.data.access_token || !r.data.refresh_token) throw new Problem(502, cfg.texts.refused(r.status));

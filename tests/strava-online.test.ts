@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -229,6 +230,19 @@ describe('a game with one owner', () => {
   });
 });
 
+describe('the privacy page', () => {
+  const page = readFileSync(new URL('../public/privacy.html', import.meta.url), 'utf8');
+  it('says what the server does', async () => {
+    const { headers, set } = await call('GET', '/strava/auth/start');
+    expect(new URL(headers.get('location')!).searchParams.get('scope')).toBe('activity:write');
+    expect(page).toContain('can’t read the rides');
+    expect(Object.values(set).join()).toMatch(/HttpOnly; Secure/);
+    const code = readFileSync(new URL('../server/strava-online.mjs', import.meta.url), 'utf8');
+    const days = Number(/'__Host-strava', seconds: (\d+) \* 86_400/.exec(code)![1]);
+    expect(page).toContain(`up to ${days} days`);
+  });
+});
+
 describe('the cookie', () => {
   it('counts for nothing when changed, foreign, swapped or too old', async () => {
     const good = rider();
@@ -441,6 +455,14 @@ describe('browser side, online', () => {
     expect(await stravaDisconnect()).toBe(true);
     expect((await stravaStatus()).connected).toBe(false);
     expect(turns).toEqual(['strava', 'strava']);
+  });
+  it('points a rider whom Strava turned away to the file', async () => {
+    // Strava may refuse on its own page, so the game only sees that the window was closed.
+    vi.stubGlobal('window', { open: () => ({ closed: true, location: { href: '' }, close() {} }) });
+    vi.stubGlobal('document', { hasFocus: () => true });
+    const error = await stravaConnect(5000, 5).catch((e: Error) => e.message);
+    expect(error).toMatch(/few riders/);
+    expect(error).toContain('save the FIT file');
   });
   it('stops asking after a while, or when Strava found something wrong', async () => {
     cookies.set(TOKENS.name, rider().slice(TOKENS.name.length + 1));

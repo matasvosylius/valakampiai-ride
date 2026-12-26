@@ -13,7 +13,7 @@ Vercel only sends the files, 10 to 29 MB on the first visit; everything is drawn
 
 Where the trainer column says no, the start page leaves the trainer out and **Start ride** starts at once. Apple allows no Bluetooth in web pages on iPhones and iPads, in any of their browsers.
 
-After a ride everybody can save a FIT file and upload it to Strava. Only the owner can upload straight from the game: see [docs/SETUP.md](SETUP.md#5-strava-uploads-in-the-online-version).
+After a ride everybody can save a FIT file for Strava, Garmin Connect or TrainingPeaks. To let riders send rides straight to Strava, see [docs/SETUP.md](SETUP.md#5-strava-uploads-in-the-online-version).
 
 After changing the map data or a picture, run `tools/.venv/bin/python tools/shrink.py`, which makes the smaller copies.
 
