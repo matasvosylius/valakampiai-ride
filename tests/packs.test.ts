@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { TEAMS, type Cyclist } from '../src/ride/road-users';
 import { YARD } from '../src/ride/packs';
 import { CYCLISTS, Traffic } from '../src/ride/traffic';
 import { DEFAULT_RIDER, stepSpeed } from '../src/ride/physics';
+import { PLANS } from '../src/ride/plans';
+import { FULL } from './quick-plans';
 import { dice, facts, join, pedal, ride, route, safe } from './traffic-ride';
 
 /** Rides on at `v` and looks at everybody once a second. */
@@ -101,6 +103,19 @@ describe('the teams at the stop by Lizdeikos g. 14', () => {
     pedal(3, 960, (q) => q.training?.need ?? 160, (now, _, time) => { if (now.training) blocks.add(now.training.now.block.name); if (time < 700) news.push(...now.tell().map((n) => n.what)); });
     expect(blocks.size).toBeGreaterThan(0);
     expect(news.slice(0, 2)).toEqual(['together', 'done']);
+  });
+});
+
+describe('a training at its full length', () => {
+  const quick = structuredClone(PLANS);
+  afterEach(() => { for (const name of Object.keys(PLANS) as (keyof typeof PLANS)[]) Object.assign(PLANS[name], { blocks: quick[name].blocks }); });
+  it('is ridden together from the first minute to the last', () => {
+    const { blocks } = FULL.intervals, total = blocks.reduce((a, b) => a + b.seconds, 0), news: [string, number][] = [];
+    // Whichever team they join, it does the intervals.
+    for (const p of Object.values(PLANS)) Object.assign(p, { blocks });
+    pedal(3, total + 120, (t) => t.training?.need ?? 160, (t, _, time) => news.push(...t.tell().map((n): [string, number] => [n.what, time])));
+    expect(news.slice(0, 2).map(([what]) => what)).toEqual(['together', 'done']);
+    expect(news[1]![1]).toBeGreaterThan(total - 60);
   });
 });
 

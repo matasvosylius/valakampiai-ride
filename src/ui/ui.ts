@@ -6,7 +6,7 @@ import { failed, loaded, loading } from '../loading/loader';
 import type { Route } from '../ride/route';
 import type { TrainerState } from '../trainer/types';
 import type { Workout } from '../workouts/parse';
-import { cancelled, clamp, clock, describe, h, icon, message, minutes, svg, type Child } from './dom';
+import { cancelled, clamp, clock, describe, h, icon, lasts, message, minutes, svg, type Child } from './dom';
 import { Bunched, PlanBar, ZoneBar } from './gauge';
 import { FastestLaps } from './board';
 import { LoopDrawing, Marker, workoutChart } from './loop';
@@ -867,7 +867,7 @@ export class Ui implements UiApi {
         if (!q) return;
         put(row.name, team(q.team));
         // The chosen one says so in place of its training, so that the rows stay where they are.
-        put(row.what, q.asked ? (stands ? 'Riding with you' : 'Rolls out with you') : `${q.plan.name}, ${q.minutes} min`);
+        put(row.what, q.asked ? (stands ? 'Riding with you' : 'Rolls out with you') : `${q.plan.name}, ${lasts(q.minutes)}`);
         put(row.watts, `${q.watts} W`);
         put(row.most, q.most > q.watts * 1.15 ? `up to ${q.most}` : '');
         row.el.classList.toggle('asked', q.asked);
@@ -877,7 +877,7 @@ export class Ui implements UiApi {
     } else if (o) {
       put(hud.offerWho, `${team(o.team)}, ${people(o.people)}`);
       const far = Math.round(Math.abs(o.off) / 5) * 5;
-      put(hud.offerWhat, `${o.plan.name}, ${o.minutes} min, ${o.watts} W${o.most > o.watts * 1.15 ? `, up to ${o.most} W` : ''}`);
+      put(hud.offerWhat, `${o.plan.name}, ${lasts(o.minutes)}, ${o.watts} W${o.most > o.watts * 1.15 ? `, up to ${o.most} W` : ''}`);
       put(hud.offerWhere, o.asked ? 'They roll out when you get there' : `${o.waits ? 'At the bus stop' : o.off < 0 ? 'Behind you' : 'Ahead of you'}${far ? `, ${far} m` : ''}`);
       put(hud.joinText, o.asked ? 'Never mind' : 'Join');
       hud.join.classList.toggle('asked', o.asked);

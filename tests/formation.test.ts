@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Formation, LEFT, RIGHT, ROW, WHEEL } from '../src/ride/formation';
-import { planAt, PLANS } from '../src/ride/plans';
+import { planAt } from '../src/ride/plans';
+import { lasts } from '../src/ui/dom';
+import { FULL } from './quick-plans';
 
 const people = (n: number) => Array.from({ length: n - 1 }, (_, i) => ({ name: 'abc'[i]! }));
 type P = { name: string };
@@ -36,17 +38,18 @@ describe('places in a small group', () => {
 });
 
 describe('trainings', () => {
-  it('last between six and twenty minutes, warm up before anything hard, and ask for something a rider can do', () => {
-    for (const plan of Object.values(PLANS)) {
+  it('last one to two hours, warm up before anything hard, and ask for something a rider can do', () => {
+    for (const plan of Object.values(FULL)) {
       const total = plan.blocks.reduce((a, b) => a + b.seconds, 0), mean = plan.blocks.reduce((a, b) => a + b.seconds * b.share, 0) / total;
-      expect(total).toBeGreaterThan(360); expect(total).toBeLessThan(1200);
+      expect(total).toBeGreaterThanOrEqual(3600); expect(total).toBeLessThanOrEqual(7200);
       expect(plan.blocks[0]!.share).toBeLessThan(0.7);
       expect(mean).toBeGreaterThan(0.45); expect(mean).toBeLessThan(0.9);
     }
   });
+  it('say how long they last in hours', () => { expect([1, 59, 60, 65, 90, 120].map(lasts)).toEqual(['1 min', '59 min', '1 h', '1 h 05', '1 h 30', '2 h']); });
   it('know which interval it is and what is left of it', () => {
-    const p = PLANS.intervals, now = planAt(p, 60 + 60 + 80 + 15);
-    expect(now).toMatchObject({ number: 2, count: 4, left: 45, done: false });
+    const p = FULL.intervals, now = planAt(p, 900 + 60 + 60 + 15);
+    expect(now).toMatchObject({ number: 2, count: 20, left: 45, done: false });
     expect(now.block.name).toBe('Hard');
     expect(planAt(p, 1e5)).toMatchObject({ left: 0, done: true });
   });
