@@ -120,7 +120,7 @@ function step(now: number, dt: number) {
       street: streets.filter(([from]) => from <= route.wrap(s.distance)).at(-1)?.[1] ?? '', mode: plan?.target != null ? 'target' : 'hills',
       workout: plan && workout ? { workout, t: s.wt, index: plan.index, target: plan.target, left: plan.left, done: plan.done } : null, paused: s.paused,
       rep: 85, draft: q.has('group') ? (q.get('group') === 'lead' ? 0.02 : 0.34) : 0, saved: 47,
-      training: q.has('group') ? { name: PLANS.tempo.name, team: 'topteam', now: planAt(PLANS.tempo, 90 + s.t), watts: 185, leads: q.get('group') === 'lead', gap: 0 } : null,
+      training: q.has('group') ? { name: PLANS.tempo.name, team: 'topteam', now: planAt(PLANS.tempo, 930 + s.t), watts: 185, leads: q.get('group') === 'lead', gap: 0 } : null,
     };
     const a = performance.now();
     ui.update(state);

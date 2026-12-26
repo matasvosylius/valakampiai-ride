@@ -30,6 +30,9 @@ export function clock(seconds: number): string {
   return m < 60 ? `${m}:${two(t % 60)}` : `${Math.floor(m / 60)}:${two(m % 60)}:${two(t % 60)}`;
 }
 
+/** 45 -> 45 min, 75 -> 1 h 15, 120 -> 2 h. */
+export const lasts = (minutes: number) => minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${String(minutes % 60).padStart(2, '0')}` : ''}`;
+
 /** 598.34 -> 9:58.3, for times that may lie close together. */
 export const tenths = (seconds: number) => { const t = Math.round(seconds * 10); return `${clock(t / 10)}.${t % 10}`; };
 

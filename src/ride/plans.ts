@@ -12,16 +12,24 @@ export interface Block {
 }
 export interface Plan { name: string; blocks: Block[] }
 
-const easy = (seconds: number, share = 0.55): Block => ({ name: 'Easy', share, seconds, shape: 'pairs' });
+const MIN = 60;
+const easy = (minutes: number, share = 0.55): Block => ({ name: 'Easy', share, seconds: minutes * MIN, shape: 'pairs' });
 const times = (n: number, ...blocks: Block[]) => Array.from({ length: n }, () => blocks).flat();
 
+/** One to two hours each, warming up and riding home included. The tests ride them in short, see tests/quick-plans.ts. */
 export const PLANS = {
-  zone2: { name: 'Zone 2', blocks: [{ name: 'Steady', share: 0.67, seconds: 600, shape: 'pairs' }] },
-  recovery: { name: 'Easy spin', blocks: [easy(480, 0.52)] },
-  tempo: { name: 'Tempo', blocks: [easy(60), ...times(2, { name: 'Tempo', share: 0.84, seconds: 210, shape: 'line' }, easy(75))] },
-  sweet: { name: 'Sweet spot', blocks: [easy(60), { name: 'Sweet spot', share: 0.91, seconds: 360, shape: 'line' }, easy(90)] },
-  intervals: { name: '1-minute intervals', blocks: [easy(60), ...times(4, { name: 'Hard', share: 1.12, seconds: 60, shape: 'line', hard: true }, easy(80, 0.5))] },
-  sprints: { name: 'Sprints', blocks: times(5, { name: 'Steady', share: 0.62, seconds: 85, shape: 'pairs' }, { name: 'Sprint', share: 1.9, seconds: 12, shape: 'line', hard: true }) },
+  /** 2 h */
+  zone2: { name: 'Zone 2', blocks: [easy(10), { name: 'Steady', share: 0.67, seconds: 105 * MIN, shape: 'pairs' }, easy(5)] },
+  /** 1 h */
+  recovery: { name: 'Easy spin', blocks: [easy(60, 0.52)] },
+  /** 1 h 30 */
+  tempo: { name: 'Tempo', blocks: [easy(15), ...times(3, { name: 'Tempo', share: 0.84, seconds: 20 * MIN, shape: 'line' }, easy(5))] },
+  /** 1 h 15 */
+  sweet: { name: 'Sweet spot', blocks: [easy(15), ...times(3, { name: 'Sweet spot', share: 0.91, seconds: 15 * MIN, shape: 'line' }, easy(5))] },
+  /** 1 h 10 */
+  intervals: { name: '1-minute intervals', blocks: [easy(15), ...times(2, ...times(10, { name: 'Hard', share: 1.12, seconds: MIN, shape: 'line', hard: true }, easy(1, 0.5)), easy(5)), easy(5)] },
+  /** 1 h 30 */
+  sprints: { name: 'Sprints', blocks: [...times(14, { name: 'Steady', share: 0.62, seconds: 6 * MIN - 12, shape: 'pairs' }, { name: 'Sprint', share: 1.9, seconds: 12, shape: 'line', hard: true }), easy(6)] },
 } satisfies Record<string, Plan>;
 
 export interface Now {
