@@ -1061,6 +1061,9 @@ export class Ui implements UiApi {
     const problem = h('p', { className: 'problem', attrs: { role: 'alert' } });
     const strava = h('div', { className: 'group' }, h('h2', {}, 'Strava'), field, connect, upload, why, link, problem);
 
+    const shot = h('img', { alt: 'A picture from your ride' });
+    const picture = h('figure', { className: 'shot', hidden: true }, shot, h('button', { type: 'button', className: 'secondary', onclick: () => this.actions.savePicture() }, 'Save picture'));
+
     const again = h('button', {
       type: 'button', className: 'secondary',
       onclick: () => (this.kept ? this.actions.newRide() : this.renderBand('leave')),
@@ -1068,7 +1071,7 @@ export class Ui implements UiApi {
 
     return {
       el: h('main', { className: 'sheet done day', hidden: true },
-        h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), h('p', {}, this.route.data.name)), totals, again),
+        h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), h('p', {}, this.route.data.name)), totals, picture, again),
         h('section', { className: 'options' },
           h('div', { className: 'group' }, h('h2', {}, 'Laps'), laps, noLaps),
           this.fastest.after,
@@ -1076,7 +1079,7 @@ export class Ui implements UiApi {
             h('p', { className: 'note' }, 'Then add the file at ', out('https://www.strava.com/upload/select', 'Strava'), ', ', out('https://connect.garmin.com/app/import-data', 'Garmin Connect'),
               ' or ', out('https://app.trainingpeaks.com/', 'TrainingPeaks'), '.')),
           strava)),
-      totals, laps, noLaps, save, name, field, why, upload, connect, strava, link, problem, again,
+      totals, shot, picture, laps, noLaps, save, name, field, why, upload, connect, strava, link, problem, again,
     };
   }
 
@@ -1099,7 +1102,7 @@ export class Ui implements UiApi {
     upload.disabled = !usable || this.uploading || !name.value.trim();
     link.hidden = !sent;
     if (this.uploadedTo) link.href = this.uploadedTo;
-    why.replaceChildren(...(sent ? ['Uploaded.']
+    why.replaceChildren(...(sent ? [this.summary.picture.hidden ? 'Uploaded.' : 'Uploaded. To show the picture there, save it and add it to the ride.']
       : off ? [off]
       : !running ? ['The Strava helper is not running. Open a terminal in the game folder and run: npm run strava']
       : !configured ? ['The Strava helper has no ID and secret yet. Add them to .env.local in the game folder. docs/SETUP.md shows how.']
@@ -1196,7 +1199,7 @@ export class Ui implements UiApi {
   }
 
   showSummary(s: Summary) {
-    const { totals, laps, noLaps, name, problem } = this.summary;
+    const { totals, shot, picture, laps, noLaps, name, problem } = this.summary;
     const row = (value: string, label: string) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
     totals.replaceChildren(
       row((s.metres / 1000).toFixed(2), 'km'),
@@ -1214,6 +1217,9 @@ export class Ui implements UiApi {
     laps.hidden = !s.laps.length;
     noLaps.hidden = !!s.laps.length;
     name.value = s.laps.length > 1 ? `${this.route.data.name}, ${s.laps.length} laps` : this.route.data.name;
+    if (shot.src) URL.revokeObjectURL(shot.src);
+    if (s.picture) shot.src = URL.createObjectURL(s.picture); else shot.removeAttribute('src');
+    picture.hidden = !s.picture;
     problem.textContent = '';
     this.kept = false;
     this.uploadedTo = null;

@@ -64,6 +64,7 @@ const ui: Ui = new Ui(document.getElementById('ui')!, route, streets, {
   takeBreak() { ui.toast('Stopping for a pee'); },
   mute() { ui.toast('Sound off'); },
   saveFit() { ui.toast('Saved valakampiai.fit'); },
+  savePicture() { ui.toast('Saved valakampiai.jpg'); },
   async uploadToStrava(name) {
     await wait(900);
     if (q.has('fail')) throw new Error('Strava says this ride is already there. Open your Strava profile to check.');

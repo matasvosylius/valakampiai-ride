@@ -178,9 +178,10 @@ describe('upload', () => {
     expect(r.json()).toEqual({ url: 'https://www.strava.com/activities/12345678901234567891' });
     const sent = Buffer.from(seen[0]!.body, 'latin1').toString();
     expect(seen[0]!.auth).toBe('Bearer access-1');
-    for (const [k, v] of [['data_type', 'fit'], ['sport_type', 'VirtualRide'], ['trainer', '1'], ['name', 'Valakampių žiedas']]) {
+    for (const [k, v] of [['data_type', 'fit'], ['sport_type', 'VirtualRide'], ['name', 'Valakampių žiedas']]) {
       expect(sent).toContain(`name="${k}"\r\n\r\n${v}\r\n`);
     }
+    expect(sent).not.toContain('name="trainer"'); // Strava would hide the map
     expect(sent).toMatch(/name="file"; filename="ride-[0-9a-f]{16}\.fit"/);
     expect(sent).toContain('.FIT');
     expect(seen).toHaveLength(3);

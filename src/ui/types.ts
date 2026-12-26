@@ -62,6 +62,8 @@ export interface Summary {
   laps: number[]; // seconds each
   /** The fastest lap that may go on the list of all riders. */
   best: Lap | null;
+  /** A picture from the ride, if there is one. */
+  picture?: Blob | null;
   /** Points for greeting: won on this ride (or lost), and altogether. */
   rep?: { won: number; points: number; greeted: number };
 }
@@ -113,6 +115,7 @@ export interface UiActions {
   /** Sound off, or on again. */
   mute(): void;
   saveFit(): void;
+  savePicture(): void;
   /** Uploads the finished ride. Resolves with the Strava activity address. */
   uploadToStrava(name: string): Promise<string>;
   connectStrava(): Promise<void>;
