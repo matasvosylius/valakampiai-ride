@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import type { Plugin } from 'vite';
+import type { Connect, Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { PACKED, pack } from './src/world/pack';
 
@@ -36,22 +36,25 @@ function sorted(trees: Uint8Array): Uint8Array {
   return out;
 }
 
-/** While the game is being worked on, the list of the fastest laps lives in this process and is empty again after the next start. */
-const board = (): Plugin => ({
-  name: 'board',
-  async configureServer(server) {
+/** What Vercel runs from api/: here it lives in this process, with a database in memory that is empty again after the next start. For `npm run dev`, and for trying out the finished site with `vite preview`. */
+const servers = (): Plugin => {
+  type Answer = (r: Request) => Promise<Response>;
+  const serve = async (middlewares: Connect.Server) => {
     // @ts-expect-error The server side is plain JavaScript without type declarations.
-    const { createBoard, pretend } = await import('./server/board.mjs') as { createBoard(o: { send: () => unknown }): (r: Request) => Promise<Response>; pretend(): unknown };
-    const kept = pretend(), answer = createBoard({ send: () => kept });
-    server.middlewares.use('/api/board', (req, res) => void (async () => {
+    const { createBoard, pretend } = await import('./server/board.mjs') as { createBoard(o: { send: () => unknown }): Answer; pretend(): unknown };
+    // @ts-expect-error The same.
+    const { createFriends } = await import('./server/friends.mjs') as { createFriends(o: { send: () => unknown }): Answer };
+    const kept = pretend(), send = () => kept;
+    for (const [url, answer] of [['/api/board', createBoard({ send })], ['/api/friends', createFriends({ send })]] as const) middlewares.use(url, (req, res) => void (async () => {
       const parts: Buffer[] = [];
       for await (const p of req) parts.push(p as Buffer);
-      const r = await answer(new Request(`http://${req.headers.host}/api/board`, { method: req.method, headers: req.headers as Record<string, string>, ...(parts.length ? { body: Buffer.concat(parts) } : {}) }));
+      const r = await answer(new Request(`http://${req.headers.host}${url}`, { method: req.method, headers: req.headers as Record<string, string>, ...(parts.length ? { body: Buffer.concat(parts) } : {}) }));
       res.writeHead(r.status, Object.fromEntries(r.headers));
       res.end(await r.text());
     })());
-  },
-});
+  };
+  return { name: 'servers', configureServer: (s) => serve(s.middlewares), configurePreviewServer: (s) => serve(s.middlewares) };
+};
 
 interface Rule { source: string; has?: { type: string; key: string }[]; headers: { key: string; value: string }[] }
 
@@ -78,7 +81,7 @@ const site = (): Plugin => ({
 });
 
 export default defineConfig(({ command }) => ({
-  plugins: [site(), board()],
+  plugins: [site(), servers()],
   define: { __FILES__: JSON.stringify(addresses(command === 'build')) },
   server: {
     host: 'localhost',
