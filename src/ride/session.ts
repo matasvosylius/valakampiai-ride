@@ -58,7 +58,7 @@ export class Session {
   most: number | null = null;
   /** Stands still whatever the pedals do, until they sit on the bike again. */
   hold = false;
-  /** The watts the rider has the trainer hold, if any. */
+  /** The watts the rider has the trainer hold, if any, and how it eases off when the legs slow down, in a workout too. */
   readonly erg = new Erg();
   /** Metres a second squared the brakes take off. */
   brake = 0;
@@ -69,8 +69,11 @@ export class Session {
     this.ghostLead = ghost ? ghostTime(ghost, route.wrap(from)) : 0;
   }
 
+  /** Whether there are pedals to push. On the keyboard nothing gets too heavy, and the watts are simply followed. */
+  private pedals = true;
   /** `real`: from a trainer, not from the keyboard. */
   reading(r: Reading, real = false) {
+    this.pedals = real;
     if (!real) this.fair = false;
     if (r.power !== undefined) { this.power = Math.max(0, r.power); this.age = 0; }
     if (r.cadence !== undefined) { this.cadence = r.cadence; this.counted ||= r.cadence > 0; }
@@ -192,9 +195,10 @@ export class Session {
   /** What the trainer should be doing right now. */
   command(difficulty: number): Command {
     if (this.paused) return { kind: 'grade', grade: 0 };
-    if (this.workoutWatts !== null) return { kind: 'power', watts: Math.round(this.workoutWatts) };
-    if (this.erg.watts !== null) return this.erg.target === null ? { kind: 'grade', grade: 0 } : { kind: 'power', watts: this.erg.target };
-    return { kind: 'grade', grade: this.grade * difficulty };
+    const asked = this.workoutWatts ?? this.erg.watts;
+    if (asked === null) return { kind: 'grade', grade: this.grade * difficulty };
+    const watts = this.pedals ? this.erg.of(asked) : Math.round(asked);
+    return watts === null ? { kind: 'grade', grade: 0 } : { kind: 'power', watts };
   }
 
   summary(): Summary {

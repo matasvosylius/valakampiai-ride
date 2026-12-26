@@ -38,6 +38,7 @@ export class Erg {
   /** At once, for a pause or a stop. Afterwards the watts come back gently. */
   letGo() { this.share = 0; }
 
-  /** Watts for the trainer, or null while it lets go. */
-  get target(): number | null { return this.watts === null || this.share <= 0 ? null : Math.max(LEAST, Math.round(this.watts * this.share)); }
+  /** As many of these watts, the rider's own or a workout's, as the trainer is asked for just now, or null while it lets go. */
+  of(watts: number): number | null { return this.share <= 0 ? null : Math.round(Math.max(Math.min(LEAST, watts), watts * this.share)); }
+  get target() { return this.watts === null ? null : this.of(this.watts); }
 }
