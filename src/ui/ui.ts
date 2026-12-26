@@ -1207,6 +1207,7 @@ export class Ui implements UiApi {
 
   showStart() {
     this.show('start');
+    this.fastest.home();
     void this.fastest.load();
     this.fitMap();
     this.map?.onMove();
@@ -1265,7 +1266,7 @@ export class Ui implements UiApi {
     this.kept = false;
     this.uploadedTo = null;
     this.uploading = false;
-    this.fastest.offer(s.best);
+    this.fastest.offer(s.best, s.missed);
     this.renderStrava();
     this.show('summary');
     this.summary.el.scrollTop = 0;
