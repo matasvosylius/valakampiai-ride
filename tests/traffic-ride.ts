@@ -26,6 +26,8 @@ const isVehicle = (b: Being): b is Vehicle => 'kind' in b;
 /** Rides on for some minutes and writes down everything that matters. Distances are the smallest gaps seen, in metres. Three riders in four say yes to every group they come near. */
 export function ride(seed: number, minutes: number, pace: (t: number, s: number) => number, ghost: number | null = null, start = 2680, clock?: number, watch?: (what: string, gap: number, t: number, traffic: Traffic, s: number, v: number) => void) {
   const t = new Traffic(route, facts, dice(seed));
+  // These rides are remembered for what happened in them, and that depends on how fast the groups roll. So they keep the air they were first ridden in.
+  t.legs(220, { ...DEFAULT_RIDER, cda: 0.375 });
   if (clock !== undefined) t.clear(clock);
   const gap = { rider: Infinity, ghost: Infinity, cyclist: Infinity, bumper: Infinity, meeting: Infinity, elbow: Infinity, wheel: Infinity, edge: Infinity, squeeze: Infinity, pop: Infinity };
   const out = { gap, met: 0, overtaken: 0, most: 0, jolt: 0, fastest: 0, junction: 0, cyclistsMet: 0, along: 0, company: 0, buses: 0, halts: 0, skipped: 0, crew: 0, draft: 0, teams: new Set<string>(), blows: 0, tris: 0, passed: 0, waited: 0, mostCyclists: 0 };

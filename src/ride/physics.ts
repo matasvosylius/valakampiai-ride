@@ -3,7 +3,7 @@ export interface RiderParams {
   riderKg: number;
   /** Bike plus bottles, shoes and clothing. */
   bikeKg: number;
-  /** Drag area in m². Fitted to the July laps, see tests/physics.test.ts. */
+  /** Drag area in m². A tenth less than the July laps alone would say: that was a slow evening, and most other laps with a power meter went quicker. See tests/physics.test.ts. */
   cda: number;
   crr: number;
   /** Air density in kg/m³. */
@@ -20,7 +20,7 @@ export interface RiderParams {
 export const DEFAULT_RIDER: RiderParams = {
   riderKg: 75,
   bikeKg: 9,
-  cda: 0.375,
+  cda: 0.335,
   crr: 0.0045,
   rho: 1.19,
   efficiency: 0.975,
