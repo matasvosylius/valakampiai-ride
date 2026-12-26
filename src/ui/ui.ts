@@ -8,7 +8,7 @@ import type { TrainerState } from '../trainer/types';
 import type { Workout } from '../workouts/parse';
 import { LEAST, MOST } from '../ride/erg';
 import { cancelled, clamp, clock, describe, h, icon, lasts, message, minutes, svg, type Child } from './dom';
-import { Bunched, PlanBar, RecentWatts, ZoneBar } from './gauge';
+import { Aim, Bunched, PlanBar, RecentWatts, ZoneBar, type Way } from './gauge';
 import { FastestLaps } from './board';
 import { LoopDrawing, Marker, workoutChart } from './loop';
 import { Panels, type Tool } from './panels';
@@ -98,6 +98,7 @@ export class Ui implements UiApi {
   private bandMode: 'paused' | 'finish' | 'leave' | null = null;
   private nextSlow = 0;
   private readonly recent = new RecentWatts();
+  private readonly aim = new Aim();
   private street = '';
   private riderKey = NaN;
   private ghostKey = NaN;
@@ -666,7 +667,7 @@ export class Ui implements UiApi {
     profile.box.append(dots.line.el, dots.profileGhost.el, dots.profileRider.el);
 
     // ---- top left: how hard, how fast
-    const zones = new ZoneBar(), wind = h('p', { className: 'wind', hidden: true });
+    const zones = new ZoneBar(), way = h('i', { className: 'way-to' }), wind = h('p', { className: 'wind', hidden: true });
     const heartCell = cell('', r.heart, 'bpm');
     // The watts the trainer holds, only while it does. A phone changes them with a finger.
     const ergWhose = document.createTextNode('Hold');
@@ -682,7 +683,7 @@ export class Ui implements UiApi {
     const strip = h('div', { className: 'strip', hidden: true }, chartSlot, targetCell, leftCell, next);
 
     const effort = h('section', { className: 'plate effort', attrs: { 'aria-label': 'Effort' } },
-      h('div', { className: 'main' }, h('div', { className: 'watts', title: 'Your watts, the mean of the last 3 seconds' }, r.power.el, h('span', {}, 'W')), h('div', { className: 'speed' }, r.speed.el, h('span', {}, 'km/h'))),
+      h('div', { className: 'main' }, h('div', { className: 'watts', title: 'Your watts, the mean of the last 3 seconds' }, r.power.el, h('span', {}, way, 'W')), h('div', { className: 'speed' }, r.speed.el, h('span', {}, 'km/h'))),
       erg, zones.el, h('div', { className: 'side' }, zones.name, cell('', r.cadence, 'rpm'), heartCell, cell('', r.grade, '%')), wind, strip);
 
     // ---- top right: where on the loop, and how long it takes
@@ -737,7 +738,7 @@ export class Ui implements UiApi {
     const notice = h('p', { className: 'notice', hidden: true, attrs: { role: 'alert' } });
     const el = h('div', { className: 'hud', hidden: true }, effort, h('div', { className: 'middle' }, notice, training, stop, offer), place, road, TOUCH ? how : keys);
 
-    return { el, r, map, profile, dots, zones, wind, rival, rivalPlace, rivalText, gapCell, gapLabel, heartCell, lastLapCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
+    return { el, r, map, profile, dots, zones, way, wind, rival, rivalPlace, rivalText, gapCell, gapLabel, heartCell, lastLapCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
       training, task, state, hint, plan, bunched, offer, offerWho, offerWhat, offerWhere, join, joinText, stop, stopHead, stopState, rows, pull, pullText, alone, power, erg, ergWhose, ergKey, ergText, keys, how, chart: null as ReturnType<typeof workoutChart> | null };
   }
 
@@ -776,7 +777,7 @@ export class Ui implements UiApi {
       this.hud.heartCell.hidden = state.heartRate === null && !this.heartRateName;
       r.speed.set(Math.round(state.speed * 36));
       r.grade.set(Math.round(state.grade * 1000) || 0);
-      this.updateCompany(state, watts);
+      this.updateCompany(state, watts, now);
       this.updateRival(state);
     }
 
@@ -846,11 +847,18 @@ export class Ui implements UiApi {
   }
 
   /** The training with a group, or the group that could be joined, and what the shelter is worth. */
-  private updateCompany({ training: t, offer: o, stop: b, draft, saved, workout, erg }: RideState, watts: number) {
+  private updateCompany({ training: t, offer: o, stop: b, draft, saved, workout, erg, speed, paused }: RideState, watts: number, now: number) {
     const { hud } = this, { r } = hud, put = (el: { textContent: string | null }, text: string) => { if (el.textContent !== text) el.textContent = text; };
     const sheltered = draft > 0.08, people = (n: number) => (n === 1 ? '1 rider' : `${n} riders`), team = (q: Team | null) => (q ? TEAM_NAMES[q] : 'Another rider');
     // Their own workout comes first; nobody can hold two numbers at once.
-    hud.zones.set(watts, this.settings.ftp, workout && !workout.done ? workout.target : t && t.place !== 'meet' && t.place !== 'break' ? t.need : erg);
+    const own = !!workout && !workout.done, along = !!t && t.place !== 'meet' && t.place !== 'break', goal = own ? workout.target ?? erg : along ? t.need : erg;
+    hud.zones.set(watts, this.settings.ftp, goal);
+    // Whoever stands still is having a break.
+    const way = this.aim.tell(now, watts, paused || speed < 1 ? null : goal, !this.onKeyboard && (erg !== null || own)), point = (el: HTMLElement, to: Way) => {
+      if ((el.dataset.way ?? '') === to) return;
+      el.dataset.way = to; el.title = to && (to === 'more' ? 'Push harder' : 'Ease off'); el.textContent = to && (to === 'more' ? '↑' : '↓');
+    };
+    point(hud.way, way);
     // In a training the same stands with the group.
     hud.wind.hidden = !sheltered || !!t;
     put(hud.wind, `Sheltered, saves ${Math.round(saved)} W`);
@@ -858,15 +866,13 @@ export class Ui implements UiApi {
     hud.stop.hidden = !!t || !b;
     hud.offer.hidden = !!t || !!b || !o;
     if (t) {
-      const { block, left, count, number } = t.now, waiting = t.place === 'meet' || t.place === 'break', off = watts - t.need;
+      const { block, left, count, number } = t.now;
       const label = `${t.plan.name} with ${team(t.team)}`;
       if (hud.training.title !== label) { hud.training.title = label; hud.training.setAttribute('aria-label', label); }
       put(hud.task, count > 1 ? `${block.name} ${number}/${count}` : block.name);
       r.block.set(Math.ceil(left));
       r.need.set(t.need);
-      // In ERG mode the trainer does that for them.
-      const way = waiting || erg !== null ? '' : off < -0.08 * t.need ? 'more' : off > 0.12 * t.need ? 'less' : '';
-      if (hud.hint.dataset.way !== way) { hud.hint.dataset.way = way; hud.hint.title = way && (way === 'more' ? 'Push harder' : 'Ease off'); put(hud.hint, way && (way === 'more' ? '↑' : '↓')); }
+      point(hud.hint, own || !along ? '' : way);
       hud.training.dataset.place = t.place;
       put(hud.state, {
         meet: t.gap > 3 ? `${team(t.team)}: ${Math.round(t.gap)} m apart` : team(t.team), break: 'They wait for you',
@@ -1216,6 +1222,7 @@ export class Ui implements UiApi {
     this.nextSlow = 0;
     this.lapSeen = 0;
     this.recent.clear();
+    this.aim.clear();
     this.hud.lastLapCell.classList.remove('fresh');
     this.hud.power.hidden = !this.onKeyboard;
     this.hud.ergKey.hidden = this.onKeyboard;
