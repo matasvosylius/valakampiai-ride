@@ -4,7 +4,7 @@ import type { Reading } from '../trainer/codec';
 import type { Lap, Missed, Summary } from '../ui/types';
 import { workoutAt, type Workout } from '../workouts/parse';
 import { Erg } from './erg';
-import { stepSpeed, type RiderParams } from './physics';
+import { gathering, stepSpeed, type RiderParams } from './physics';
 import { Sprint } from './sprint';
 import { PARTS, partAt } from '../board/compare';
 import { ghostDistance, ghostTime, type GhostLap, type Route } from './route';
@@ -12,6 +12,8 @@ import { ghostDistance, ghostTime, type GhostLap, type Route } from './route';
 /** Without news from the trainer for this long, assume the rider stopped pedalling. */
 const STALE = 3;
 const STEP = 0.1;
+/** The share of the weight that a trainer's own wheel lacks, the most slope that stands for it, and the seconds it is evened out over. */
+const WHEEL = 0.7, HEAVIEST = 0.06, EVEN = 1.2;
 
 export type Command = { kind: 'grade'; grade: number } | { kind: 'power'; watts: number };
 
@@ -69,6 +71,8 @@ export class Session {
   readonly sprint = new Sprint();
   /** Metres a second squared the brakes take off. */
   brake = 0;
+  /** The weight that gets faster just now, as a slope the trainer adds, see `gathers`. */
+  weight = 0;
 
   constructor(private route: Route, readonly rider: RiderParams, readonly ghost: GhostLap | null, readonly workout: Workout | null, private startedAt: number, readonly from = 0) {
     this.top = route.elevation(from);
@@ -113,13 +117,14 @@ export class Session {
 
   /** Move time forward, however long the gap was since the last call. */
   advance(dt: number, now: number) {
-    if (this.paused) { this.fair = false; this.erg.letGo(); this.sprint.end(); return; }
+    if (this.paused) { this.fair = false; this.weight = 0; this.erg.letGo(); this.sprint.end(); return; }
     for (let left = dt; left > 1e-6;) {
       const h = Math.min(STEP, left);
       left -= h;
       this.age += h;
       this.heartAge += h;
       if (this.age > STALE) { this.power = 0; this.cadence = 0; }
+      this.gathers(h);
       if (this.heartAge > 8) this.heartRate = null;
       this.speed = stepSpeed(this.speed, this.power, this.grade, h, { ...this.rider, cda: this.cda, pickup: this.grouped ? 1 : this.rider.pickup });
       if (this.cap !== null) this.speed = this.speed > this.cap ? Math.max(this.cap, this.speed - (this.sharp ? 6.5 : 2.4) * h) : Math.max(this.speed, Math.min(this.cap - 0.2, this.speed + (this.sharp ? 2.5 : 1.2) * h));
@@ -208,11 +213,21 @@ export class Session {
     if (sprint.step(dt, this.power, this.pedals ? asked : null) && was && asked !== null) this.erg.resume(asked, this.power);
   }
 
+  /**
+   * The wheel of a trainer weighs a fraction of a rider with a bike. With nothing but the slope it runs up to speed far quicker than they do, and
+   * downhill or after a sprint the legs can't follow it, not even in the last gear. So it is told of the weight as well, and its wheel stays as fast as the bike on the road.
+   */
+  private gathers(dt: number) {
+    const held = this.hold || this.brake > 0 || this.cap !== null || this.most !== null, { speed } = this;
+    const want = held ? 0 : Math.min(HEAVIEST, WHEEL * gathering(speed, this.power, this.grade, { ...this.rider, cda: this.cda })) * Math.min(1, Math.max(0, (speed - 4) / 4));
+    this.weight += (want - this.weight) * (1 - Math.exp(-dt / EVEN));
+  }
+
   /** What the trainer should be doing right now. */
   command(difficulty: number): Command {
     if (this.paused) return { kind: 'grade', grade: 0 };
     const { asked } = this;
-    if (asked === null || this.sprint.on) return { kind: 'grade', grade: this.grade * difficulty };
+    if (asked === null || this.sprint.on) return { kind: 'grade', grade: (this.grade + this.weight) * difficulty };
     const watts = this.pedals ? this.erg.of(asked) : Math.round(asked);
     return watts === null ? { kind: 'grade', grade: 0 } : { kind: 'power', watts };
   }
