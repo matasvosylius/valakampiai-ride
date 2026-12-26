@@ -10,6 +10,11 @@ export interface RiderParams {
   rho: number;
   /** Share of measured power that reaches the road. */
   efficiency: number;
+  /**
+   * How much quicker than on the scales the speed picks up when the pedals push harder; 1 is the road to the letter. Trainers tell of a
+   * push a little late, and by the letter it feels as if nothing happens. The speed that is reached in the end, and how it is lost again, stay the same.
+   */
+  pickup: number;
 }
 
 export const DEFAULT_RIDER: RiderParams = {
@@ -19,6 +24,7 @@ export const DEFAULT_RIDER: RiderParams = {
   crr: 0.0045,
   rho: 1.19,
   efficiency: 0.975,
+  pickup: 1.5,
 };
 
 /** Bigger riders push more air aside, though less than their weight suggests: drag area grows with body mass to the power 0.31 (Heil 2001). */
@@ -45,7 +51,9 @@ export function stepSpeed(v: number, watts: number, grade: number, dt: number, p
     left -= h;
     // Below walking pace the pedals can only push so hard, so cap the drive force.
     const drive = (Math.max(0, watts) * p.efficiency) / Math.max(v, 1.2);
-    v = Math.max(0, v + ((drive - resistance(v, grade, p)) / m) * h);
+    // Only what the pedals have to spare is worth more, never the hill.
+    const net = drive - resistance(v, grade, p), spare = Math.min(drive, Math.max(0, net));
+    v = Math.max(0, v + ((net + (p.pickup - 1) * spare) / m) * h);
   }
   return v;
 }
