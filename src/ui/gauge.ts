@@ -11,6 +11,31 @@ export const ZONES = [
 /** The bar ends at this share of the FTP. */
 const TOP = 1.5;
 
+/**
+ * The watts as bike computers show them: the mean of the last three seconds. Nobody pushes evenly, and the watts of the moment
+ * jump with every stroke. Only for the screen: the speed, the record and the leaderboard take the watts as they come.
+ */
+export class RecentWatts {
+  static readonly SPAN = 3000;
+  /** One for every picture, enough for 240 a second. */
+  private readonly at = new Float64Array(1024).fill(-Infinity);
+  private readonly watts = new Float32Array(1024);
+  private head = 0;
+
+  /** `now` in milliseconds. */
+  add(now: number, watts: number) {
+    this.at[this.head] = now;
+    this.watts[this.head] = watts;
+    this.head = (this.head + 1) % this.at.length;
+  }
+  mean(now: number): number {
+    let sum = 0, n = 0;
+    for (let i = 0; i < this.at.length; i++) if (now - this.at[i]! < RecentWatts.SPAN) { sum += this.watts[i]!; n++; }
+    return n ? sum / n : 0;
+  }
+  clear() { this.at.fill(-Infinity); }
+}
+
 /** 0 for zone 1, 5 for zone 6. */
 export function zoneOf(share: number): number { return ZONES.findIndex((z) => share < z.to); }
 
