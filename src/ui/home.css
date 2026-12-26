@@ -154,8 +154,6 @@
 .foot { right: var(--gap); bottom: calc(var(--gap) * .7); display: grid; justify-items: end; gap: .1rem; pointer-events: none; }
 .foot p { color: #fff; text-shadow: 0 0 3px rgb(12 34 25 / .9), 0 0 10px rgb(12 34 25 / .75); }
 .hint { font-weight: 650; font-size: 1rem; }
-.source { pointer-events: auto; font-size: .82rem; font-weight: 550; }
-.source button { padding: 0; margin-left: .4rem; text-decoration: underline; text-underline-offset: .2em; border-radius: 3px; }
 .home:has([aria-expanded=true]) :is(.tools, .foot) { visibility: hidden; }
 
 /* Without the picture from above there is nothing to turn or click. */
@@ -234,7 +232,6 @@
   .tools .card { padding: .2rem; border-radius: .95rem; }
   .tools button { width: 2.3rem; height: 2.3rem; }
   .tools button + button { margin-top: 0; }
-  .foot { top: 4.2rem; bottom: auto; right: auto; left: var(--gap); justify-items: start; }
   .name, .day button.name { font-size: .88rem; }
   .look.day .chart-map { top: .6rem; right: .6rem; }
   .look.day .reel { left: .6rem; right: .6rem; bottom: .6rem; }
