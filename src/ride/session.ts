@@ -25,6 +25,8 @@ export class Session {
   heartRate: number | null = null;
   /** Share of the air resistance that others take off the rider; a little below 0 right beside somebody. */
   draft = 0;
+  /** Rides with a group. There everybody picks up speed as on the road, or whoever pushes harder would be gone before the others get going. */
+  grouped = false;
   readonly samples: Sample[] = [];
   readonly laps: number[] = [];
   /** The fastest lap that may go on the list: on a real trainer from line to line, the usual way round, without a pause. */
@@ -112,7 +114,7 @@ export class Session {
       this.heartAge += h;
       if (this.age > STALE) { this.power = 0; this.cadence = 0; }
       if (this.heartAge > 8) this.heartRate = null;
-      this.speed = stepSpeed(this.speed, this.power, this.grade, h, { ...this.rider, cda: this.cda });
+      this.speed = stepSpeed(this.speed, this.power, this.grade, h, { ...this.rider, cda: this.cda, pickup: this.grouped ? 1 : this.rider.pickup });
       if (this.cap !== null) this.speed = this.speed > this.cap ? Math.max(this.cap, this.speed - (this.sharp ? 6.5 : 2.4) * h) : Math.max(this.speed, Math.min(this.cap - 0.2, this.speed + (this.sharp ? 2.5 : 1.2) * h));
       if (this.most !== null && this.speed > this.most) this.speed = Math.max(this.most, this.speed - 2.2 * h);
       if (this.brake) this.speed = Math.max(0, this.speed - this.brake * h);

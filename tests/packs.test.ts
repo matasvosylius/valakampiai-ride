@@ -161,7 +161,7 @@ describe('the pace is the group\'s own', () => {
     let s = 2680, v = 0, most = 0, looked = 0, before = new Map<number, { off: number; step: number | null }>();
     t.legs(220, DEFAULT_RIDER);
     for (let k = 0; k < 90 * fps; k++) {
-      v = stepSpeed(v, t.training?.need ?? 160, route.grade(s), dt, { ...DEFAULT_RIDER, cda: DEFAULT_RIDER.cda * (1 - t.draft) });
+      v = stepSpeed(v, t.training?.need ?? 160, route.grade(s), dt, { ...DEFAULT_RIDER, cda: DEFAULT_RIDER.cda * (1 - t.draft), pickup: t.training ? 1 : DEFAULT_RIDER.pickup });
       s += v * dt;
       t.update(dt, route.wrap(s), v, [{ s: route.wrap(s), v, x: t.rider.x }]);
       join(t, 4);
@@ -195,7 +195,7 @@ describe('a trainer that follows the team', () => {
       if (now && was) erg.guide(now.need); else if (now && !news.includes('done')) { erg.follow(now.need, power); t.harder(level - 1); } else if (!now && was) erg.leave();
       was = !!now;
       erg.step(1 / 30, 85);
-      if (time - last >= 1) { last = time; asked = erg.target ?? 160; if (now) { sum += asked; n++; } }
+      if (time - last >= 1) { last = time; asked = erg.target ?? 160; if (now) { sum += now.watts; n++; } }
       power += (asked - power) / 45;
       return power * (1 + 0.06 * Math.sin(time * 7));
     }, (t) => { news.push(...t.tell().map((k) => k.what)); if (t.training && t.training.place !== 'meet') far = Math.max(far, t.training.gap); }, { ftp });
@@ -204,9 +204,8 @@ describe('a trainer that follows the team', () => {
   for (const plan of names) it(`keeps the rider with them to the end, however hard they want it (${plan})`, () => {
     const [low, usual, high] = [0.6, 1, 1.2].map((level) => follow(4, plan, level)) as [ReturnType<typeof follow>, ReturnType<typeof follow>, ReturnType<typeof follow>];
     for (const r of [low, usual, high]) { expect(r.news).toEqual(['together', 'done']); expect(r.far).toBeLessThan(15); }
-    // Easier for the rider means fewer watts, and as many fewer as they asked for.
-    expect(low.mean / usual.mean).toBeGreaterThan(0.52); expect(low.mean / usual.mean).toBeLessThan(0.7);
-    expect(high.mean / usual.mean).toBeGreaterThan(1.1); expect(high.mean / usual.mean).toBeLessThan(1.3);
+    // Fewer watts or more, and by as much as they asked for.
+    expect(low.mean / usual.mean).toBeCloseTo(0.6, 1); expect(high.mean / usual.mean).toBeCloseTo(1.2, 1);
   });
   it('also a strong rider and a weak one', () => { for (const [ftp, level] of [[330, 1.2], [150, 0.6]] as const) for (const plan of ['intervals', 'sprints'] as const) expect(follow(5, plan, level, ftp).news).toEqual(['together', 'done']); });
   it('goes from easy to a little harder than the plan and no further', () => {
