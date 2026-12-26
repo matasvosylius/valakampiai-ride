@@ -8,7 +8,7 @@ import type { TrainerState } from '../trainer/types';
 import type { Workout } from '../workouts/parse';
 import { LEAST, MOST } from '../ride/erg';
 import { cancelled, clamp, clock, describe, h, icon, lasts, message, minutes, svg, type Child } from './dom';
-import { Bunched, PlanBar, ZoneBar } from './gauge';
+import { Bunched, PlanBar, RecentWatts, ZoneBar } from './gauge';
 import { FastestLaps } from './board';
 import { LoopDrawing, Marker, workoutChart } from './loop';
 import { Panels, type Tool } from './panels';
@@ -97,9 +97,7 @@ export class Ui implements UiApi {
   private paused = false;
   private bandMode: 'paused' | 'finish' | 'leave' | null = null;
   private nextSlow = 0;
-  private readonly powerAt = new Float64Array(256);
-  private readonly powerOf = new Float32Array(256);
-  private powerHead = 0;
+  private readonly recent = new RecentWatts();
   private street = '';
   private riderKey = NaN;
   private ghostKey = NaN;
@@ -683,7 +681,7 @@ export class Ui implements UiApi {
     const strip = h('div', { className: 'strip', hidden: true }, chartSlot, targetCell, leftCell, next);
 
     const effort = h('section', { className: 'plate effort', attrs: { 'aria-label': 'Effort' } },
-      h('div', { className: 'main' }, h('div', { className: 'watts' }, r.power.el, h('span', {}, 'W')), h('div', { className: 'speed' }, r.speed.el, h('span', {}, 'km/h'))),
+      h('div', { className: 'main' }, h('div', { className: 'watts', title: 'Your watts, the mean of the last 3 seconds' }, r.power.el, h('span', {}, 'W')), h('div', { className: 'speed' }, r.speed.el, h('span', {}, 'km/h'))),
       erg, zones.el, h('div', { className: 'side' }, zones.name, cell('', r.cadence, 'rpm'), heartCell, cell('', r.grade, '%')), wind, strip);
 
     // ---- top right: where on the loop, and how long it takes
@@ -765,19 +763,12 @@ export class Ui implements UiApi {
     if (!this.paused && this.bandMode) this.renderBand(null);
     else if (this.paused && !this.bandMode) this.renderBand('paused');
 
-    this.powerAt[this.powerHead] = now;
-    this.powerOf[this.powerHead] = state.power;
-    this.powerHead = (this.powerHead + 1) & 255;
+    this.recent.add(now, state.power);
 
     // Live numbers change four times a second: faster cannot be read, and flickers.
     if (now >= this.nextSlow) {
       this.nextSlow = now + 250;
-      let sum = 0;
-      let n = 0;
-      for (let i = 0; i < 256; i++) {
-        if (now - this.powerAt[i]! <= 1000) { sum += this.powerOf[i]!; n++; }
-      }
-      const watts = Math.round(sum / n);
+      const watts = Math.round(this.recent.mean(now));
       r.power.set(watts);
       r.cadence.set(Math.round(state.cadence));
       r.heart.set(state.heartRate === null ? null : Math.round(state.heartRate));
@@ -1221,7 +1212,7 @@ export class Ui implements UiApi {
     this.lastState = null;
     this.nextSlow = 0;
     this.lapSeen = 0;
-    this.powerAt.fill(-Infinity);
+    this.recent.clear();
     this.hud.lastLapCell.classList.remove('fresh');
     this.hud.power.hidden = !this.onKeyboard;
     this.hud.ergKey.hidden = this.onKeyboard;

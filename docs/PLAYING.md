@@ -40,6 +40,8 @@ From about 1.6 times your FTP you get out of the saddle and sprint, and you do t
 
 Speed comes from your watts, your weight and the bike's, the slope, the air and the tyres. A heavier rider is also a little bigger in the wind. Against four real laps the game was within about 1% on lap time. On the flat, 200 W is about 32 km/h and 300 W about 38 km/h for 75 kg, alone.
 
+The watts on the screen are the mean of the last three seconds, as on most bike computers, so they don't jump with every push. The speed, the leaderboard and the ride file use the watts as the trainer sends them.
+
 ## Keys
 
 The line of keys at the bottom folds away after a few seconds. **H** brings it back. On a phone there are no buttons but Pause: a tap raises the hand, a swipe to the right is a pee break, a swipe to the left switches ERG on or off with a trainer, and a swipe up or down changes your watts by 20 W. Riding up to the bus stop it shows only **Pull in**; the teams and their training appear once you stand there.
