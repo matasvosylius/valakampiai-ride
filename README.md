@@ -11,7 +11,7 @@ An indoor cycling game in the browser: the real 5.27 km Valakampiai loop in Viln
 - **Your trainer.** Feels the hills and holds the watts of a workout, over Bluetooth in Chrome or Edge. Made with a Wahoo KICKR CORE; others that speak the same standard (FTMS) should work, but haven't been tried.
 - **Company.** Vilnius teams that train with you, city bus 15 on its real timetable, cars, and other cyclists to wave at.
 - **A leaderboard.** Every lap is compared with the fastest ones while you ride it.
-- **Workouts and files.** Opens .zwo, .erg and .mrc files, and saves every ride as a FIT file for Strava or TrainingPeaks.
+- **Workouts and files.** Opens .zwo, .erg and .mrc files, and saves every ride as a FIT file for Strava or TrainingPeaks, with a picture from the ride.
 - **No trainer?** Ride with the arrow keys, or on a phone.
 
 ![Riding through the pine forest, 3rd on the leaderboard and 11 seconds behind](docs/leaderboard/riding.jpg)

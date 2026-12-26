@@ -159,7 +159,7 @@ export async function sendRide(cfg, tokens, fit, name) {
   const form = new FormData();
   form.set('data_type', 'fit');
   form.set('sport_type', 'VirtualRide');
-  form.set('trainer', '1');
+  // Not `trainer`: that marks the ride as indoor, and Strava hides the map of those. The sport says already that it is virtual.
   form.set('name', name || 'Virtual ride');
   form.set('external_id', file);
   form.set('file', new Blob([fit], { type: 'application/octet-stream' }), `${file}.fit`);

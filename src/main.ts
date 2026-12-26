@@ -4,6 +4,7 @@ import { CameraMan } from './cameras';
 import { Relief, fetchOverview } from './overview/relief';
 import { Overview, type Landing } from './overview/view';
 import { encodeFit } from './record/fit';
+import { Picture } from './record/picture';
 import { DEFAULT_RIDER, riderOf } from './ride/physics';
 import { LOST } from './ride/packs';
 import { TEAM_NAMES } from './ride/road-users';
@@ -103,6 +104,7 @@ async function main() {
   /** Out of the saddle, by the rider's own watts. */
   const saddle = new Saddle();
   const nose = new Nose();
+  const picture = new Picture();
   let verges: Verges | null = null, parked = 0;
   let land: Land | null = null;
   const sound = new Sound(settings.sound);
@@ -132,6 +134,19 @@ async function main() {
     return encodeFit(session.samples, session.lapMarks(), -new Date().getTimezoneOffset() * 60);
   };
 
+  /** Hands the rider a file, named after the day and the minute. */
+  const save = (file: Blob, kind: 'fit' | 'jpg') => {
+    const d = new Date(), two = (n: number) => String(n).padStart(2, '0'), a = document.createElement('a');
+    const name = `valakampiu-ziedas-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.${kind}`;
+    // On a phone a picture belongs with the other photos, and the phone's own menu can put it there.
+    const files = [new File([file], name, { type: file.type })];
+    if (kind === 'jpg' && TOUCH && navigator.canShare?.({ files })) { navigator.share({ files }).catch(() => { /* they changed their mind */ }); return; }
+    a.href = URL.createObjectURL(file);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  };
+
   const actions: UiActions = {
     async connectTrainer() { await attach(await BleTrainer.choose()); },
     async connectHeartRate() { ui.setHeartRateName(await connectHeartRate((bpm) => session?.heart(bpm))); },
@@ -152,6 +167,7 @@ async function main() {
       legsRest(false);
       saddle.reset();
       nose.reset();
+      picture.reset();
       standing.ghost = 1;
       mode = 'ride';
       emptyRoad(RIDE_FROM);
@@ -169,7 +185,7 @@ async function main() {
       mode = 'summary';
       glide = onMap(session.at);
       cameras?.jump();
-      ui.showSummary({ ...session.summary(), rep: { won: rep.won, points: rep.points, greeted: rep.greeted } });
+      ui.showSummary({ ...session.summary(), picture: picture.kept, rep: { won: rep.won, points: rep.points, greeted: rep.greeted } });
       void wake?.release();
       void stravaStatus().then((s) => ui.setStrava(s));
     },
@@ -252,14 +268,8 @@ async function main() {
       if (halt.asked) { halt.ask(); halt.heed(); legsRest(false); }
       ways.ask();
     },
-    saveFit() {
-      const d = new Date(), two = (n: number) => String(n).padStart(2, '0');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([fit()], { type: 'application/octet-stream' }));
-      a.download = `valakampiu-ziedas-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.fit`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-    },
+    saveFit() { save(new Blob([fit()], { type: 'application/octet-stream' }), 'fit'); },
+    savePicture() { if (picture.kept) save(picture.kept, 'jpg'); },
     // Asked again afterwards: a failed upload can mean that Strava ended the connection.
     uploadToStrava: (name) => stravaUpload(fit(), name).finally(() => void stravaStatus().then((s) => ui.setStrava(s))),
     disconnectStrava: () => stravaDisconnect().finally(async () => ui.setStrava(await stravaStatus())),
@@ -564,6 +574,10 @@ async function main() {
     focus.copy(world.camera.position).addScaledVector(dir, 30);
     ghost?.look(world.camera);
     world.render(focus, dt);
+    if (mode === 'ride' && session && !session.paused && !halt.away && ways && !ways.turn.busy && !world.gone) {
+      const at = session.at;
+      picture.look(world.renderer.domElement, { elapsed: session.elapsed, speed: session.speed, company: ways.traffic.cyclists.filter((c) => c.s - at > 3 && c.s - at < 35).length });
+    }
     return true;
   };
   
