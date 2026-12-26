@@ -594,7 +594,7 @@ async function main() {
         lean += (THREE.MathUtils.clamp((v * v * (bend || road)) / 9.81, -0.5, 0.5) - lean) * (1 - Math.exp(-dt * 4));
         rider.object.visible = true;
         rider.setFirstPerson(cameras.view === 'eyes' && !halt.away);
-        if (!session.paused) { movePalm(s, dt); saddle.step(dt, session.power / settings.ftp, session.legs, session.grade, v, palm.up < 0.05 && !nose.busy && halt.foot < 0.02 && !halt.away && !turn && !ways?.pull.busy); }
+        if (!session.paused) { movePalm(s, dt); saddle.step(dt, session.power / settings.ftp, session.legs, session.grade, v, palm.up < 0.05 && !nose.busy && !ways?.traffic.cue.cue && halt.foot < 0.02 && !halt.away && !turn && !ways?.pull.busy); }
         rider.update({ speed: v, cadence: session.legs, power: session.power, grade: session.grade, lean, wave: palm.up, blow: nose.at, up: saddle.up, low: saddle.low, gaze: palm.gaze, rest: halt.foot, way: halt.way, away: halt.away, ground, ...(ways && cueShape(ways.traffic.cue)) }, session.paused ? 0 : dt);
         rider.object.updateMatrixWorld(true);
         if (!session.paused) { stream?.step(dt, halt.away, ground); if (nose.step(dt)) others?.puff(rider.object, v); }

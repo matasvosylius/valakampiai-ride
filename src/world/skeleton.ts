@@ -79,12 +79,14 @@ export interface Drive {
   wave: number; rise: number; turn: number; swing: number; own: number;
   /** Before a change of places: how far the left elbow is out, and how far the four fingers of both hands are off the bars. */
   elbow: number; fingers: number;
+  /** Before something in the way: how far the right hand is behind the back, and where on its sweep from right, 1, to left, -1. */
+  sweep: number; brush: number;
   /** The other posture, how much of it, and the right hand on its way to the nose. */
   stance: Stance | null; k: number; nose: number;
   /** Where the bike and the person are when they are not simply on the road, or null. */
   bike: THREE.Matrix4 | null; body: THREE.Matrix4 | null;
 }
-export const REST: Drive = { right: PI / 2, left: PI / 2, level: 0, steer: 0, wheel: 0, roll: 0, yaw: 0, sway: 0, chestRoll: 0, chestSway: 0, dip: 0, headRoll: 0, headYaw: 0, headPitch: 0, breath: 0, wave: 0, rise: 0, turn: 0, swing: 0, own: 0, elbow: 0, fingers: 0, stance: null, k: 0, nose: 0, bike: null, body: null };
+export const REST: Drive = { right: PI / 2, left: PI / 2, level: 0, steer: 0, wheel: 0, roll: 0, yaw: 0, sway: 0, chestRoll: 0, chestSway: 0, dip: 0, headRoll: 0, headYaw: 0, headPitch: 0, breath: 0, wave: 0, rise: 0, turn: 0, swing: 0, own: 0, elbow: 0, fingers: 0, sweep: 0, brush: 0, stance: null, k: 0, nose: 0, bike: null, body: null };
 
 /** Toe-down angle through the stroke: heel lowest on the downstroke, highest coming back up. */
 export const anklePitch = (a: number, level: number) => lerp(0.30 - 0.17 * Math.sin(a) - 0.075 * Math.cos(a), 0.1, level);
@@ -127,7 +129,7 @@ export const OPENED = OPEN.map((o, i) => o.fan.map((fan, j) => straight(i, j, fa
 const SPREAD = [13, 4, -6, -17].map((fan, i) => [-22, -31, -35].map((bend, j) => straight(i, j, fan, bend)));
 /** The same for the other hand. */
 const flipped = (q: THREE.Quaternion) => new THREE.Quaternion(q.x, -q.y, -q.z, q.w), across = (v: V3) => V(-v.x, v.y, v.z);
-const RIGHT_HAND = { joints: JOINTS.map((d) => d.map(across)), along: across(ALONG), across: across(ACROSS), spread: SPREAD.map((f) => f.map(flipped)) };
+const RIGHT_HAND = { joints: JOINTS.map((d) => d.map(across)), along: across(ALONG), across: across(ACROSS), spread: SPREAD.map((f) => f.map(flipped)), opened: OPENED.map((f) => f.map(flipped)) };
 /** Turns the left hand from the bars so that its fingers point along `along` and the palm faces `palm`. */
 export function handTurn(along: V3, palm: V3): THREE.Quaternion {
   const a = along.clone().normalize(), n = palm.clone().addScaledVector(a, -palm.dot(a)).normalize();
@@ -139,6 +141,8 @@ export const GREETING = {
   seen: { wrist: F(0.28, 1.765, -0.52), hand: handTurn(F(-0.02, 1, -0.2), F(1, 0, 0.12)), pole: V(-0.5, -0.8, 0.3) },
   own: { wrist: F(0.44, 1.345, -0.3), hand: handTurn(F(0.3, 1, 0.2), F(1, -0.3, 0.1)), pole: V(-0.42, -0.9, 0.02) },
 };
+/** Right wrist and hand behind the small of the back, fingers to the left and the palm out, all of it in the riding position. */
+export const SWEEP = { wrist: F(-0.335, 1.255, 0.13), hand: flipped(handTurn(across(F(-0.12, -0.05, -1)), across(F(-0.8, 0.6, 0)))), out: F(-0.8, 0.6, 0), pole: V(0.85, 0.02, 0.4) };
 /** Right wrist while a finger of that hand closes the nose, seen in the riding position. */
 const AT_NOSE = F(0.37, 1.475, 0.075);
 export const OWN_SHOULDER = F(-0.17, -0.1, -0.05);
@@ -298,7 +302,7 @@ export class Rig {
       root.sub(PELVIS).applyQuaternion(pelvis.quaternion).add(pelvis.position);
       this.limb(THIGH, SHANK, knee, b[B.thigh + o]!, b[B.shank + o]!);
 
-      const hold = stance?.hands[side], off = Math.max(hold ? hold.k * k : 0, side ? 0 : d.nose);
+      const hold = stance?.hands[side], off = Math.max(hold ? hold.k * k : 0, side ? 0 : Math.max(d.nose, d.sweep));
       tip.copy(WRIST); tip.x *= m;
       tip.sub(HEAD_TOP).applyQuaternion(steer.quaternion).add(HEAD_TOP);
       ELBOW_POLE.x = m * Math.abs(ELBOW_POLE.x);
@@ -314,6 +318,14 @@ export class Rig {
           const w = hold.k * k;
           tip.lerp(hold.at, w); h2.lerp(h3.subVectors(hold.bend, root).normalize(), w);
           bent = hold.pitch * w; rolled = hold.out * w; grip = hold.grip;
+        }
+        if (!side && d.sweep > 0) {
+          // Off the hood, round the hip, and flat across the back, wherever that is just now.
+          const w = d.sweep, round = Math.sin(PI * w);
+          h3.copy(SWEEP.wrist); h3.x += 0.055 * d.brush;
+          tip.lerp(h3.sub(SPINE).applyQuaternion(spine.quaternion).add(spine.position), w);
+          tip.x += 0.15 * round; tip.y -= 0.03 * round;
+          h2.lerp(SWEEP.pole, w);
         }
         if (!side && d.nose > 0) {
           // The back of a finger against the nose, wherever the head is just now; the elbow stays out of the way.
@@ -344,12 +356,14 @@ export class Rig {
         if (grip > 0) q4.slerp(q2.copy(q3).multiply(q1.setFromAxisAngle(X, bent)), grip);
         q3.slerp(q4, loose);
       }
+      if (!side && d.sweep > 0) q3.slerp(q4.copy(spine.quaternion).multiply(q1.setFromAxisAngle(SWEEP.out, -0.42 * d.brush)).multiply(SWEEP.hand), smooth(0.45, 1, d.sweep));
       h4.copy(farm.position).addScaledVector(h3.set(0, 1, 0).applyQuaternion(farm.quaternion), -FOREARM);
       if (side) this.pose(d, q3, off > 0 ? h4 : h4.copy(tip));
       else {
         const hand = b[HAND_R]!, r = RIGHT_HAND;
         hand.position.copy(off > 0 ? h4 : tip); hand.quaternion.copy(q3);
-        this.digits(DIGIT_R, r.joints, r.along, r.across, r.spread, hand.quaternion, hand.position, d.fingers, 4);
+        if (d.sweep > 0) this.digits(DIGIT_R, r.joints, r.along, r.across, r.opened, hand.quaternion, hand.position, smooth(0.1, 0.7, d.sweep), 5);
+        else this.digits(DIGIT_R, r.joints, r.along, r.across, r.spread, hand.quaternion, hand.position, d.fingers, 4);
       }
     }
     const frame = b[B.frame]!;

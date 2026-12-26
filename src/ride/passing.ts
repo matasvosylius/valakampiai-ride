@@ -3,6 +3,7 @@
  * bus at its stop, or one that creeps along, and whatever waits behind it. The stretch of the other lane they need is
  * claimed early, so that oncoming drivers hold back before it. Distances and x as in traffic.ts.
  */
+import { WARNING } from './cue';
 import type { Cyclist, Vehicle } from './road-users';
 
 /** Metres right of the centre line when nobody is in the way. */
@@ -39,6 +40,8 @@ export class Passing {
   /** What is being passed, from the nearest to the farthest. */
   row: Slow[] = [];
   private ids = 0;
+  /** About to swing out, or on the way out: time to tell those behind. */
+  near = false;
   /** On the way past slower bikes, within the lane. */
   by = false;
   /** Seconds they have been waiting for somebody to come by. */
@@ -59,7 +62,7 @@ export class Passing {
 
   constructor(private line = LINE) { this.x = line; }
 
-  reset() { this.x = this.line; this.drift = 0; this.out = false; this.claim = null; this.row = []; this.held = 0; this.by = false; this.aim = this.fixed = null; this.veer = 0; }
+  reset() { this.x = this.line; this.drift = 0; this.out = this.near = false; this.claim = null; this.row = []; this.held = 0; this.by = false; this.aim = this.fixed = null; this.veer = 0; }
 
   /** Metres before the first of them at which a bike starts to swing out. */
   static lead(closing: number) { return 2.6 + Math.max(0, closing) * 2.5; }
@@ -69,10 +72,11 @@ export class Passing {
    * lane meanwhile. `tight`: somebody comes towards them after all. `nose` and `tail` are the first and the last of the rider's group.
    */
   step(dt: number, me: number, v: number, slow: Slow[], mates: readonly Mate[], free: (to: number) => boolean, tight = false, nose = me, tail = me) {
-    if (this.fixed !== null) { this.x = this.fixed; this.drift = this.veer; this.out = this.by = false; this.claim = null; this.row = []; return; }
+    if (this.fixed !== null) { this.x = this.fixed; this.drift = this.veer; this.out = this.by = this.near = false; this.claim = null; this.row = []; return; }
     // Whoever is behind everybody by now is done with.
     this.row = slow.filter((q) => q.front > Math.min(me, tail) - 2.6);
     let want = this.among(me, v, mates);
+    this.near = false;
     const first = this.row.find((q) => q.front > me - 2.6), last = this.row.at(-1);
     if (first && last) {
       const closing = v - first.v, gap = first.rear - me - 0.9, eta = Math.min(gap / Math.max(closing, 0.5), first.halts === null ? Infinity : (gap + first.halts) / Math.max(v, 1));
@@ -89,6 +93,7 @@ export class Passing {
       // Somebody comes along just now: whoever drives on in front keeps ahead for a moment longer, a bus that stops can't.
       this.held = !this.out && !!this.claim && gap < swing(first) + 6 + nose - me && !free(this.claim.to) ? this.held + dt : 0;
       if (!this.out && this.claim && gap < swing(first) + 6 + nose - me && (!this.held || (gap < swing(first) - 2 && (this.held > 9 || (first.halts !== null && first.halts < 60))))) this.out = true;
+      this.near = !!this.claim && gap > 0 && gap < swing(first) + 6 + nose - me + v * WARNING;
       if (this.out) want = Math.min(want, this.at(me, v));
     } else if (last && this.out && this.claim) this.claim.to = Math.max(me + 6, last.front + 4); // the rest of the group is still on its way
     else { this.out = false; this.claim = null; this.held = 0; }

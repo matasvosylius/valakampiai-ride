@@ -46,6 +46,9 @@ export interface RiderPose {
   /** Tells those behind that they are about to change places: how far the left elbow is out, and how far the fingers are off the bars (see ride/cue.ts). */
   elbow?: number;
   fingers?: number;
+  /** Warns them of something in the way: how far the right hand is behind the back, and where it is on its sweep from 1, right, to -1, left. */
+  sweep?: number;
+  brush?: number;
   /** Off the bike, and the height of the ground there against the road under the bike, metres right and forward of it. */
   away?: Away | null;
   ground?: (right: number, forward: number) => number;
@@ -325,6 +328,9 @@ export class Rider {
     const free = this.ghostly || d.wave > 0 || pose.away ? 0 : 1;
     // The rider's own eyes see no upper arm, so there the elbow stays lower.
     d.elbow = free * clamp(pose.elbow ?? 0, 0, 1) * (d.own ? 0.3 : 1); d.fingers = free * clamp(pose.fingers ?? 0, 0, 1);
+    d.sweep = pose.away ? 0 : clamp(pose.sweep ?? 0, 0, 1) * (1 - smooth(0, 0.3, d.wave)); d.brush = pose.brush ?? 0;
+    // That shoulder goes back with the arm.
+    if (d.sweep > 0) { d.turn -= 0.13 * d.sweep; d.chestRoll += 0.05 * d.sweep; d.chestSway -= 0.01 * d.sweep; }
     // The shoulder gives way, or the arm would be too straight for the elbow to go anywhere.
     if (d.elbow > 0) { d.dip -= 0.03 * d.elbow; d.chestRoll += 0.05 * d.elbow; d.chestSway -= 0.012 * d.elbow; }
     if (pose.gaze) d.headYaw -= clamp(pose.gaze, -1, 1) * 0.72;

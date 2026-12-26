@@ -7,7 +7,7 @@
  * Triathletes pass alone. No drawing here; see traffic.ts for how distances count.
  */
 import { ALONG, CYCLISTS, effort, manners, newcomer, type Other, type Seen } from './bunch';
-import { cueing, give, NOTICE, type Cueing } from './cue';
+import { cueing, give, NOTICE, type Cue, type Cueing } from './cue';
 import { shelter } from './draft';
 import { Formation, LEFT, RIGHT, type Seat } from './formation';
 import type { Passing } from './passing';
@@ -43,6 +43,8 @@ interface Pack {
   turn: number;
   /** Whoever leaves the front next has given a cue. */
   told: boolean;
+  /** Seconds until whoever is in front may warn of the next thing in the way. */
+  warned: number;
   form: Formation<Mate>;
   /** Where the front of the group belongs just now and how fast that goes; `pace` is what the plan wants. */
   at: number;
@@ -316,7 +318,7 @@ export class Packs {
   }
   private pick(...plans: Plan[]) { return plans[Math.floor(this.random() * plans.length)]!; }
   private pack(kind: Pack['kind'], mode: Mode, t: number, pace: number, plan: Plan, mates: Mate[]) {
-    this.packs.push({ kind, mode, t, pace, plan, level: 1, mates, go: false, stuck: 0, clock: 0, turn: 0, told: false, form: new Formation<Mate>([...mates, null]), at: 0, v: 0, meet: 0, asked: false, over: false, fast: 0, slow: 0, past: 0, yields: 0, breather: 0 });
+    this.packs.push({ kind, mode, t, pace, plan, level: 1, mates, go: false, stuck: 0, clock: 0, turn: 0, told: false, warned: 0, form: new Formation<Mate>([...mates, null]), at: 0, v: 0, meet: 0, asked: false, over: false, fast: 0, slow: 0, past: 0, yields: 0, breather: 0 });
     return true;
   }
   /** The teams take turns. One group is always one team: they don't ride mixed. */
@@ -558,14 +560,24 @@ export class Packs {
   /** Changes places around the rider: they stay where they are, the others move. */
   private change(p: Pack, how: () => void) { const was = p.form.seat(null)[0]; how(); p.at += p.form.seat(null)[0] - was; p.turn = 0; p.fast = p.slow = p.past = 0; }
 
+  /** Gives a cue, null for the rider, unless a hand is busy. */
+  private signal(first: Mate | null, how: Cue): boolean {
+    const who = first ?? this.cue, free = who.cue === 0 && (!first || (first.wave < 0.05 && !first.blow));
+    if (free) give(who, how);
+    return free;
+  }
+
   /** Who changes places, and when. `by`: the others, the foremost first. */
   private order(p: Pack, now: Now, dt: number, me: number, rider: Seen, most: number, passing: Passing, by: Mate[]) {
     const { form } = p;
+    p.warned = Math.max(0, p.warned - dt);
     if (passing.claim) {
       // One behind the other round a bus: whoever is in front stays there, and so does whoever rides on the rider's left, or in front of them on the right. The others fall in behind.
       p.turn = 0;
       const first = (m: Mate) => (m.x < 2 ? m.s - me > (m.x < rider.x - 0.6 ? -1.2 : 1.9) : rider.x > 1.9 && m.s - me > 1.9), from = by.filter(first).sort((a, b) => Number(a.x > 2) - Number(b.x > 2)), order = [...from, null, ...by.filter((m) => !from.includes(m))];
       if (form.shape === 'pairs' || form.step || order.some((o, i) => o !== form.order[i])) this.change(p, () => form.file(order));
+      // Something stands there: whoever is in front warns the others, once for all of it.
+      if (passing.near && !p.warned && rider.v > 3 && this.signal(form.order[0]!, 'sweep')) p.warned = 20;
       return;
     }
     const mine = form.seat(null), i = form.rider, last = form.order.length - 1, miss = p.at - mine[0] - me;
@@ -599,9 +611,8 @@ export class Packs {
     if (due <= -NOTICE) { p.told = false; return; }
     if (!p.told) {
       // Whoever goes first says so before they move, unless a hand is busy.
-      const first = form.order[0]!, who = first ?? this.cue;
       p.told = true;
-      if (!first || (first.wave < 0.05 && !first.blow)) give(who, Math.sin(p.clock * 7.3) > 0 ? 'elbow' : 'fingers');
+      this.signal(form.order[0]!, Math.sin(p.clock * 7.3) > 0 ? 'elbow' : 'fingers');
     }
     if (due > 0) next();
   }
