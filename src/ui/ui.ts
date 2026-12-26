@@ -1099,8 +1099,9 @@ export class Ui implements UiApi {
     const problem = h('p', { className: 'problem', attrs: { role: 'alert' } });
     const strava = h('div', { className: 'group' }, h('h2', {}, 'Strava'), field, connect, upload, why, link, problem);
 
-    const shot = h('img', { alt: 'A picture from your ride' });
-    const picture = h('figure', { className: 'shot', hidden: true }, shot, h('button', { type: 'button', className: 'secondary', onclick: () => this.actions.savePicture() }, 'Save picture'));
+    const shot = h('img', { className: 'big', alt: 'A picture from your ride' }), film = h('div', { className: 'film', attrs: { role: 'radiogroup', 'aria-label': 'Pictures from your ride' } });
+    const what = h('span', { attrs: { role: 'status' } }), savePicture = h('button', { type: 'button', className: 'secondary', onclick: () => { if (this.chosen) this.actions.savePicture(this.chosen); } }, 'Save picture');
+    const picture = h('div', { className: 'group shots', hidden: true }, h('h2', {}, 'Pictures'), shot, film, h('div', { className: 'pick' }, what, savePicture));
 
     const again = h('button', {
       type: 'button', className: 'secondary',
@@ -1109,15 +1110,16 @@ export class Ui implements UiApi {
 
     return {
       el: h('main', { className: 'sheet done day', hidden: true },
-        h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), h('p', {}, this.route.data.name)), totals, picture, again),
+        h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), h('p', {}, this.route.data.name)), totals, again),
         h('section', { className: 'options' },
           h('div', { className: 'group' }, h('h2', {}, 'Laps'), laps, noLaps),
           this.fastest.after,
           h('div', { className: 'group' }, h('h2', {}, 'Save'), save,
             h('p', { className: 'note' }, 'Then add the file at ', out('https://www.strava.com/upload/select', 'Strava'), ', ', out('https://connect.garmin.com/app/import-data', 'Garmin Connect'),
               ' or ', out('https://app.trainingpeaks.com/', 'TrainingPeaks'), '.')),
-          strava)),
-      totals, shot, picture, laps, noLaps, save, name, field, why, upload, connect, strava, link, problem, again,
+          strava,
+          picture)),
+      totals, shot, film, what, savePicture, picture, laps, noLaps, save, name, field, why, upload, connect, strava, link, problem, again,
     };
   }
 
@@ -1206,6 +1208,7 @@ export class Ui implements UiApi {
   private leaving = 0;
 
   showStart() {
+    this.drop();
     this.show('start');
     this.fastest.home();
     void this.fastest.load();
@@ -1241,7 +1244,7 @@ export class Ui implements UiApi {
   }
 
   showSummary(s: Summary) {
-    const { totals, shot, picture, laps, noLaps, name, problem } = this.summary;
+    const { totals, laps, noLaps, name, problem } = this.summary;
     const row = (value: string, label: string) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
     totals.replaceChildren(
       row((s.metres / 1000).toFixed(2), 'km'),
@@ -1259,9 +1262,7 @@ export class Ui implements UiApi {
     laps.hidden = !s.laps.length;
     noLaps.hidden = !!s.laps.length;
     name.value = s.laps.length > 1 ? `${this.route.data.name}, ${s.laps.length} laps` : this.route.data.name;
-    if (shot.src) URL.revokeObjectURL(shot.src);
-    if (s.picture) shot.src = URL.createObjectURL(s.picture); else shot.removeAttribute('src');
-    picture.hidden = !s.picture;
+    this.showPictures(s.pictures ?? []);
     problem.textContent = '';
     this.kept = false;
     this.uploadedTo = null;
@@ -1271,6 +1272,56 @@ export class Ui implements UiApi {
     this.show('summary');
     this.summary.el.scrollTop = 0;
     this.summary.save.focus({ preventScroll: true });
+  }
+
+  /** The picture that Save saves. */
+  private chosen: Blob | null = null;
+  private drop = () => {};
+
+  /** One large and all of them small below, to choose from. */
+  private showPictures(pictures: NonNullable<Summary['pictures']>) {
+    this.drop();
+    const { shot, film, what, savePicture, picture } = this.summary, urls: string[] = [];
+    let gone = false;
+    this.drop = () => {
+      gone = true;
+      this.chosen = null;
+      for (const u of urls) URL.revokeObjectURL(u);
+      shot.removeAttribute('src');
+      film.replaceChildren();
+    };
+    this.chosen = null;
+    savePicture.disabled = true;
+    picture.hidden = !pictures.length;
+    film.hidden = pictures.length < 2;
+    let pick = 0;
+    const made: { blob: Blob; url: string }[] = [], show = () => {
+      const m = made[pick];
+      what.textContent = pictures[pick]!.label;
+      savePicture.disabled = !m;
+      this.chosen = m?.blob ?? null;
+      if (m) { shot.src = m.url; shot.alt = `A picture from your ride: ${pictures[pick]!.label}`; }
+    };
+    film.replaceChildren(...pictures.map(({ label, picture: coming }, i) => {
+      const small = h('img', { alt: '' });
+      void coming.then((blob) => {
+        if (gone) return;
+        const url = URL.createObjectURL(blob);
+        urls.push(url);
+        made[i] = { blob, url };
+        small.src = url;
+        if (i === pick) show();
+      });
+      return h('label', { title: label }, h('input', { type: 'radio', name: 'picture', className: 'unseen', checked: i === 0, attrs: { 'aria-label': label }, onchange: () => { pick = i; show(); } }), h('span', {}, small));
+    }));
+    if (pictures.length) show();
+  }
+
+  /** The ride display as it stands: the numbers, without what only matters at the moment or can be pressed. */
+  display() {
+    const el = this.hud.el.cloneNode(true) as HTMLElement;
+    for (const x of el.querySelectorAll('.keys, .how, .notice, .stop, .offer, .pop, button, [hidden]')) x.remove();
+    return { el, width: innerWidth, height: innerHeight };
   }
 
   showRep(by: number, note?: string) {

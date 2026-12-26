@@ -5,7 +5,9 @@ import { CameraMan } from './cameras';
 import { Relief, fetchOverview } from './overview/relief';
 import { Overview, type Landing } from './overview/view';
 import { encodeFit } from './record/fit';
-import { Picture } from './record/picture';
+import { compress } from './record/compress';
+import { Album } from './record/picture';
+import { screenshot } from './record/screenshot';
 import { FIRST, holdable } from './ride/erg';
 import { DEFAULT_RIDER, riderOf } from './ride/physics';
 import { LOST, type Training } from './ride/packs';
@@ -28,7 +30,7 @@ import { stravaConnect, stravaDisconnect, stravaStatus, stravaUpload } from './s
 import { BleTrainer, connectHeartRate } from './trainer/ble';
 import { SimulatedTrainer } from './trainer/simulated';
 import type { Trainer } from './trainer/types';
-import type { MapPlace, RideState, Settings, UiActions } from './ui/types';
+import type { MapPlace, RideState, Settings, Summary, UiActions } from './ui/types';
 import { Ui } from './ui/ui';
 import { parseWorkout, type Workout } from './workouts/parse';
 import { buildBuildings } from './world/buildings';
@@ -110,7 +112,7 @@ async function main() {
   /** Out of the saddle, by the rider's own watts. */
   const saddle = new Saddle();
   const nose = new Nose();
-  const picture = new Picture();
+  const album = new Album(compress);
   let verges: Verges | null = null, parked = 0;
   let land: Land | null = null;
   const sound = new Sound(settings.sound);
@@ -153,6 +155,16 @@ async function main() {
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   };
 
+  /** The pictures from the ride, made one after the other, as each takes a moment. The last one is without the display. */
+  const develop = (): NonNullable<Summary['pictures']> => {
+    const { shots, plain } = album.shots;
+    let last: Promise<unknown> = Promise.resolve();
+    return [
+      ...shots.map((s) => { const made = last.then(() => screenshot(s)); last = made; return { label: s.label, picture: made }; }),
+      ...(plain ? [{ label: 'Without numbers', picture: last.then(() => plain.drawn) }] : []),
+    ];
+  };
+
   const actions: UiActions = {
     async connectTrainer() { await attach(await BleTrainer.choose()); },
     async connectHeartRate() { ui.setHeartRateName(await connectHeartRate((bpm) => session?.heart(bpm))); },
@@ -178,7 +190,7 @@ async function main() {
       legsRest(false);
       saddle.reset();
       nose.reset();
-      picture.reset();
+      album.reset();
       standing.ghost = 1;
       mode = 'ride';
       emptyRoad(RIDE_FROM);
@@ -196,7 +208,7 @@ async function main() {
       mode = 'summary';
       glide = onMap(session.at);
       cameras?.jump();
-      ui.showSummary({ ...session.summary(), picture: picture.kept, rep: { won: rep.won, points: rep.points, greeted: rep.greeted } });
+      ui.showSummary({ ...session.summary(), pictures: develop(), rep: { won: rep.won, points: rep.points, greeted: rep.greeted } });
       void wake?.release();
       void stravaStatus().then((s) => ui.setStrava(s));
     },
@@ -300,12 +312,12 @@ async function main() {
       ways.ask();
     },
     saveFit() { save(new Blob([fit()], { type: 'application/octet-stream' }), 'fit'); },
-    savePicture() { if (picture.kept) save(picture.kept, 'jpg'); },
+    savePicture(picture) { save(picture, 'jpg'); },
     // Asked again afterwards: a failed upload can mean that Strava ended the connection.
     uploadToStrava: (name) => stravaUpload(fit(), name).finally(() => void stravaStatus().then((s) => ui.setStrava(s))),
     disconnectStrava: () => stravaDisconnect().finally(async () => ui.setStrava(await stravaStatus())),
     connectStrava: () => stravaConnect().then(async () => ui.setStrava(await stravaStatus())),
-    async newRide() { if (world?.gone) { location.reload(); return; } session = null; void wake?.release(); await toMap(); mode = 'menu'; ui.showStart(); },
+    async newRide() { if (world?.gone) { location.reload(); return; } session = null; album.reset(); void wake?.release(); await toMap(); mode = 'menu'; ui.showStart(); },
   };
   const places: MapPlace[] = (await above)?.meta.places ?? [];
   const ui = new Ui(document.getElementById('ui')!, route, meta.streets, actions, settings, places);
@@ -624,8 +636,12 @@ async function main() {
     ghost?.look(world.camera);
     world.render(focus, dt);
     if (mode === 'ride' && session && !session.paused && !halt.away && ways && !ways.turn.busy && !world.gone) {
-      const at = session.at;
-      picture.look(world.renderer.domElement, { elapsed: session.elapsed, speed: session.speed, company: ways.traffic.cyclists.filter((c) => c.s - at > 3 && c.s - at < 35).length });
+      const at = session.at, { traffic } = ways, together = !['meet', 'break', undefined].includes(traffic.training?.place);
+      album.look(world.renderer.domElement, {
+        elapsed: session.elapsed, speed: session.speed, power: session.power, laps: session.laps, together,
+        // Near enough to be seen. The team also shows beside the rider.
+        company: traffic.cyclists.filter((c) => c.s - at < 25 && c.s - at > (together && traffic.mate(c) ? -1 : 3)).length,
+      }, () => ui.display());
     }
     return true;
   };
