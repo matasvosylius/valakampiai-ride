@@ -2,7 +2,8 @@
  * Cyclists who go the rider's way: two to four in a group, the rider counted in. At the bus stop by Lizdeikos g. 14 up to three
  * teams wait, each for a training of its own; a small group ahead can be caught, and a few from a team who do intervals storm past.
  * Whoever comes near one is asked whether they want to ride along, and whoever pulls in at the stop (pull-in.ts) picks a team there. Together they follow a plan (see plans.ts) and take turns at the
- * front (formation.ts), at the group's own pace: it doesn't wait for a rider who can't hold it, nor chase one who rides away.
+ * front (formation.ts). Everybody holds the watts of the plan, the same uphill, downhill, at the front and on the wheel, and the group
+ * rolls as fast as that takes the rider. It eases off or catches up a little, but it doesn't wait for a rider who can't hold them, nor chase one who rides away.
  * Triathletes pass alone. No drawing here; see traffic.ts for how distances count.
  */
 import { ALONG, CYCLISTS, effort, manners, newcomer, type Other, type Seen } from './bunch';
@@ -68,8 +69,7 @@ export interface Training {
   /** Seconds into the plan. */
   clock: number;
   now: Now;
-  /** Watts the block asks for, turns and shelter taken together, and those that hold the group's pace at the rider's place in it. */
-  watts: number;
+  /** Watts to hold: those of the block, whatever the slope and the place in the group. */
   need: number;
   /** On the way to each other, waiting during a break, breaking the wind, sheltered, losing the wheel, or riding away from them. */
   place: 'meet' | 'break' | 'front' | 'wheel' | 'behind' | 'ahead';
@@ -101,12 +101,14 @@ export interface News { what: 'together' | 'dropped' | 'away' | 'done' | 'missed
 
 /** Metres between the rider and the nearest of them at which it is over. */
 export const LOST = 40;
-/** Shelter that the pace of a plan reckons with, taken over all turns, and a little less than the wheel of one and of several gives, so that the watts shown are enough. */
-const SHARE = 0.22, WHEEL_OF_ONE = 0.27, WHEEL_OF_MORE = 0.33;
+/** Shelter that the pace of a group reckons with while the rider is not among them. */
+const SHARE = 0.22;
 /** How much easier or harder than the plan the rider may make it. */
 const EASIEST = 0.6, HARDEST = 1.2;
-/** How much slower or faster than their pace the rider may lead them. */
-const SLOWEST = 0.86, QUICKEST = 1.06;
+/** How much slower or faster than their pace the rider may lead them, and how much of it they give away or add for somebody who has fallen back or is ahead. */
+const SLOWEST = 0.86, QUICKEST = 1.06, WAITS = 0.07, CHASES = 0.05;
+/** Watts are given in steps of five. */
+const five = (w: number) => Math.max(0, Math.round(w / 5) * 5);
 /** Longest that a group goes by the rider's speed while they find together, in seconds. */
 const MEETING = 45;
 const HALF = 0.9, FASTEST = 13.4, clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -148,6 +150,8 @@ export class Packs {
   /** The rider's FTP, and the build that everybody's pace is reckoned with: the group rolls like somebody of that build in some shelter. */
   ftp = 220;
   set legs(rider: RiderParams) { this.rider = rider; this.sheltered = { ...rider, cda: rider.cda * (1 - SHARE), pickup: 1 }; }
+  /** What the rider saves of the air just now, see traffic.ts. */
+  draft = 0;
   private rider: RiderParams = DEFAULT_RIDER;
   private sheltered: RiderParams = { ...DEFAULT_RIDER, cda: DEFAULT_RIDER.cda * (1 - SHARE), pickup: 1 };
   /** The rider takes a break by the roadside: they wait. */
@@ -186,17 +190,17 @@ export class Packs {
   training(me: number): Training | null {
     const p = this.mine;
     if (!p) return null;
-    const now = planAt(p.plan, p.clock), others = p.mates.map((m) => m.s - me).sort((a, b) => b - a), ahead = others.filter((d) => d > 1.5), watts = this.ftp * p.level * now.block.share, five = (w: number) => Math.max(0, Math.round(w / 5) * 5);
+    const now = planAt(p.plan, p.clock), others = p.mates.map((m) => m.s - me).sort((a, b) => b - a), ahead = others.filter((d) => d > 1.5);
     const next = ahead.length ? ahead.at(-1)! : null, first = others[0]!, leads = p.form.leads && !(next !== null && next < 6 && p.form.shape === 'line');
     const place = this.pause ? 'break' : p.meet > 0 ? 'meet' : next === null && first < -7 ? 'ahead' : leads ? 'front' : next !== null && next > 5.6 ? 'behind' : 'wheel';
-    const shelter = place === 'front' || place === 'ahead' || place === 'behind' ? 0 : p.form.shape === 'line' && ahead.filter((d) => d < 12).length > 1 ? WHEEL_OF_MORE : WHEEL_OF_ONE;
     return {
-      team: p.mates[0]?.team ?? null, plan: p.plan, clock: p.clock, now, place, others, watts: five(watts),
-      // Getting back to a wheel takes more than staying on it, and whoever is ahead of everybody eases off until they are there.
-      need: five((watts + (SHARE - shelter) * 0.5 * this.rider.rho * this.rider.cda * p.pace ** 3) * (place === 'behind' ? 1.08 : place === 'ahead' ? 0.85 : 1)),
+      team: p.mates[0]?.team ?? null, plan: p.plan, clock: p.clock, now, place, others, need: this.watts(p, now),
       gap: place === 'ahead' ? -first - 1.8 : place === 'meet' || place === 'break' ? Math.max(0, Math.min(...others.map(Math.abs)) - 1.8) : Math.max(0, (next ?? 1.8) - 1.8),
     };
   }
+
+  /** What everybody holds in this block. */
+  private watts(p: Pack, now: Now) { return five(this.ftp * p.level * now.block.share); }
 
   // ---- the rider's answer
   /** The group nearest to the rider that they could ride along with. */
@@ -229,10 +233,10 @@ export class Packs {
   /** Picks one of the teams at the stop, or none of them. */
   choose(team: number | null) { this.waiting.forEach((p, i) => { p.asked = i === team; }); }
   private describe(p: Pack, me: number): Offer {
-    const blocks = p.plan.blocks, all = blocks.reduce((a, b) => a + b.seconds, 0), five = (share: number) => Math.round((this.ftp * p.level * share) / 5) * 5, off = p.mates.map((m) => m.s - me);
+    const blocks = p.plan.blocks, all = blocks.reduce((a, b) => a + b.seconds, 0), watts = (share: number) => five(this.ftp * p.level * share), off = p.mates.map((m) => m.s - me);
     return {
       team: p.mates[0]!.team, people: p.mates.length, plan: p.plan, minutes: Math.max(1, Math.round((all - p.clock) / 60)),
-      watts: five(blocks.reduce((a, b) => a + b.share * b.seconds, 0) / all), most: five(Math.max(...blocks.map((b) => b.share))),
+      watts: watts(blocks.reduce((a, b) => a + b.share * b.seconds, 0) / all), most: watts(Math.max(...blocks.map((b) => b.share))),
       off: Math.min(...off) > 0 ? Math.min(...off) : Math.max(...off) < 0 ? Math.max(...off) : 0, waits: p.mode === 'wait', asked: p.asked,
     };
   }
@@ -349,8 +353,8 @@ export class Packs {
     if (rider) { rider = { ...rider, s: rider.s - rider.v * dt }; me -= rider.v * dt; }
     for (const p of this.packs) {
       const goals = p.kind === 'crew' || p.mode === 'with' || p.mode === 'leave' ? this.company(p, dt, me, rider, vehicles, sizes, passing, all) : this.column(p, dt, me, rider, vehicles, sizes, rush, passing);
-      const share = p.mode === 'with' && p.meet <= 0 ? planAt(p.plan, p.clock).block.share : 0;
-      p.mates.forEach((m, i) => { m.hard = share > 1.25 && m.v > 4 ? share : 0; this.roll(m, goals[i]!, p, dt, rider, vehicles, sizes, rush, all, p.mode === 'with' && passing.claim ? passing : null); this.body(m, goals[i]!.v, dt, me, rider, all); });
+      const share = p.mode === 'with' && !this.pause ? p.level * planAt(p.plan, p.clock).block.share : 0;
+      p.mates.forEach((m, i) => { m.holds = m.v > 4 ? share : 0; this.roll(m, goals[i]!, p, dt, rider, vehicles, sizes, rush, all, p.mode === 'with' && passing.claim ? passing : null); this.body(m, goals[i]!.v, dt, me, rider, all); });
     }
     for (const m of all) { m.s += m.v * dt; m.x += m.drift * dt; }
     for (const p of this.packs) if (p.mode === 'with') p.at += p.v * dt;
@@ -507,7 +511,8 @@ export class Packs {
 
   /**
    * Where the group belongs and how fast it goes. Before everybody has found together, while the rider takes a break and round a bus
-   * it goes by the rider; the return value says so. Otherwise it keeps the pace of its plan, whatever the rider does.
+   * it goes by the rider; the return value says so. Otherwise it goes as fast as the watts of the plan take the rider on this slope and in
+   * this shelter: whoever holds them stays with the others, and what they do instead changes the group's speed only a little.
    */
   private lead(p: Pack, dt: number, me: number, rider: Seen, most: number, passing: Passing): boolean {
     const { form } = p, by = [...p.mates].sort((a, b) => b.s - a.s), seat = () => form.seat(null)[0], was = planAt(p.plan, p.clock);
@@ -517,7 +522,7 @@ export class Packs {
     const now = planAt(p.plan, p.clock);
     p.breather = was.block.hard && !now.block.hard ? 40 : Math.max(0, p.breather - dt);
     if (now.done && !passing.claim) { this.say('done', p); this.leave(p, me); return tied; }
-    p.pace = p.meet > 0 ? Math.max(rider.v, 2) : Math.min(most, stepSpeed(p.pace, this.ftp * p.level * now.block.share, this.route.grade(p.at - 2), dt, this.sheltered));
+    p.pace = p.meet > 0 ? Math.max(rider.v, 2) : stepSpeed(p.pace, this.watts(p, now), this.route.grade(me), dt, { ...this.rider, cda: this.rider.cda * (1 - this.draft), pickup: 1 });
     if (tied) {
       p.v = rider.v; p.at = me + seat();
       this.order(p, now, dt, me, rider, most, passing, by);
@@ -526,9 +531,11 @@ export class Packs {
       if (!this.pause) p.meet = there ? 0 : Math.max(0, p.meet - dt);
       return true;
     }
-    // Whoever is in front sets the pace, within reason.
-    const miss = p.at - seat() - me, leads = form.leads && miss < 3 && miss > -8;
-    const v = leads ? clamp(rider.v - clamp(miss * 0.5, -1, 1), p.pace * SLOWEST, p.pace * QUICKEST) : p.breather > 0 && miss > 3 ? p.pace * SLOWEST : p.pace;
+    // Whoever is in front sets the pace, within reason. Otherwise they make up for a gap, as far as they are willing to; a surge or two is none of their business.
+    const miss = p.at - seat() - me, leads = form.leads && miss < 3 && miss > -8, waits = p.breather > 0 && miss > 3 ? 1 - SLOWEST : WAITS;
+    // Somebody who is beside the others on the way back from the front has to get past them, though.
+    const calm = Math.abs(rider.x - form.seat(null)[1]) < 0.35 ? 0.8 : 0;
+    const v = leads ? clamp(rider.v - clamp(miss * 0.5, -1, 1), p.pace * SLOWEST, p.pace * QUICKEST) : p.pace - clamp((miss - clamp(miss, -calm, calm)) * 0.12, -CHASES * p.pace, waits * p.pace);
     // Gently: the rider can't brake, and needs time to go round.
     p.v += clamp(v - p.v, -0.6 * dt, (now.block.hard ? 1.6 : 0.9) * dt);
     this.order(p, now, dt, me, rider, most, passing, by);
@@ -594,7 +601,8 @@ export class Packs {
       const gap = o.s - m.s - 2 * HALF;
       // Somebody who waits behind the bus that all of them go round.
       if (along?.row.some((q) => q.c === o) && gap > (m.v - o.v) * ((m.x + 0.8 - o.x) / 1.1 + 0.35) + 1) continue;
-      if (gap > -HALF && gap < 30) follow(gap, o.v, 0.55);
+      // Far enough ahead to slow down gently: the rider close behind can't brake, and needs time to go round.
+      if (gap > -HALF && gap < 60) follow(gap, o.v, 0.55);
     }
     if (rider && (road || rider.x > 4.2)) {
       const gap = rider.s - m.s - 2 * HALF, beside = Math.abs(rider.x - m.x) < 0.78;

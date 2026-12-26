@@ -321,6 +321,7 @@ export class Traffic {
       this.clock += STEP;
       const was = this.swing && new Map(this.around().map(({ o }) => [o as object, { s: o.s, v: o.v, x: o.x }]));
       this.steer(STEP, here);
+      this.bunch.packs.draft = this.draft;
       this.bunch.move(STEP, this.me, here[0] ?? null, this.cars, sizeOf, this.rush, this.rider);
       // Beside the lane, on the wide part by the stop, only buses mind the rider. Whoever rolls back onto the road is seen in time.
       const x = this.rider.fixed ?? 0, off = this.offRoad || x > 6.9, aside = off || x > (this.tame ? 3.6 : 5.2), all = [...(aside ? here.slice(1) : here), ...this.bunch.seen()];

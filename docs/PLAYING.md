@@ -30,7 +30,7 @@ With a trainer you can switch from the hills to a fixed number of watts. Press *
 - Your speed still comes from your watts and the real slope.
 - An orange **↑** beside your watts means push harder, **↓** means ease off. It shows whenever there are watts to hold: with ERG, in a workout and with a team.
 - If your legs turn slower than 50 a minute, the trainer eases off, and near a standstill it lets go. The watts come back within six seconds. It does the same after a pause, a pee break and the bus stop.
-- With a team the trainer follows the training as soon as you join: it asks for what the team needs from you, more at the front and less on the wheel. **↑** and **↓** make the whole training 5% harder or easier, and the team rides at your pace. **E** brings the hills back, and your own number returns when the training ends.
+- With a team the trainer follows the training as soon as you join: it holds the watts of the plan, the same uphill, downhill, at the front and on the wheel. **↑** and **↓** make the whole training 5% harder or easier, and the team rides at your pace. **E** brings the hills back, and your own number returns when the training ends.
 - A workout file goes first, and eases off in the same way. In its free parts and after its end, **E** works as usual.
 
 ## Sprinting
