@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { TEAMS, type Cyclist } from '../src/ride/road-users';
 import { YARD } from '../src/ride/packs';
 import { CYCLISTS, Traffic } from '../src/ride/traffic';
+import { Erg } from '../src/ride/erg';
 import { DEFAULT_RIDER, stepSpeed } from '../src/ride/physics';
 import { PLANS } from '../src/ride/plans';
 import { FULL } from './quick-plans';
@@ -177,6 +178,42 @@ describe('the pace is the group\'s own', () => {
     expect(looked).toBeGreaterThan(1000);
     // It was 0.3 m.
     expect(most).toBeLessThan(0.012);
+  });
+});
+
+describe('a trainer that follows the team', () => {
+  const quick = structuredClone(PLANS), names = Object.keys(PLANS) as (keyof typeof PLANS)[];
+  afterEach(() => { for (const name of names) Object.assign(PLANS[name], { blocks: quick[name].blocks }); });
+  /** Rides a whole training as the game does it: the trainer hears once a second what to hold, needs a moment for it, and nobody pushes evenly. */
+  const follow = (seed: number, plan: keyof typeof PLANS, level: number, ftp = 220) => {
+    const { blocks } = quick[plan], erg = new Erg(), news: string[] = [];
+    // Whichever team they join, it does this one.
+    for (const name of names) Object.assign(PLANS[name], { blocks });
+    let power = 160, asked = 160, last = 0, was = false, far = 0, sum = 0, n = 0;
+    pedal(seed, blocks.reduce((a, b) => a + b.seconds, 0) + 40, (t, time) => {
+      const now = t.training;
+      if (now && was) erg.guide(now.need); else if (now && !news.includes('done')) { erg.follow(now.need, power); t.harder(level - 1); } else if (!now && was) erg.leave();
+      was = !!now;
+      erg.step(1 / 30, 85);
+      if (time - last >= 1) { last = time; asked = erg.target ?? 160; if (now) { sum += asked; n++; } }
+      power += (asked - power) / 45;
+      return power * (1 + 0.06 * Math.sin(time * 7));
+    }, (t) => { news.push(...t.tell().map((k) => k.what)); if (t.training && t.training.place !== 'meet') far = Math.max(far, t.training.gap); }, { ftp });
+    return { news: news.slice(0, 2), far, mean: sum / n };
+  };
+  for (const plan of names) it(`keeps the rider with them to the end, however hard they want it (${plan})`, () => {
+    const [low, usual, high] = [0.6, 1, 1.2].map((level) => follow(4, plan, level)) as [ReturnType<typeof follow>, ReturnType<typeof follow>, ReturnType<typeof follow>];
+    for (const r of [low, usual, high]) { expect(r.news).toEqual(['together', 'done']); expect(r.far).toBeLessThan(15); }
+    // Easier for the rider means fewer watts, and as many fewer as they asked for.
+    expect(low.mean / usual.mean).toBeGreaterThan(0.52); expect(low.mean / usual.mean).toBeLessThan(0.7);
+    expect(high.mean / usual.mean).toBeGreaterThan(1.1); expect(high.mean / usual.mean).toBeLessThan(1.3);
+  });
+  it('also a strong rider and a weak one', () => { for (const [ftp, level] of [[330, 1.2], [150, 0.6]] as const) for (const plan of ['intervals', 'sprints'] as const) expect(follow(5, plan, level, ftp).news).toEqual(['together', 'done']); });
+  it('goes from easy to a little harder than the plan and no further', () => {
+    const t = pedal(3, 60, (q) => q.training?.need ?? 160), plain = t.training!.watts, at = (by: number) => { t.harder(by); return t.training!.watts / plain; };
+    expect(at(-0.05)).toBeCloseTo(0.95, 1);
+    expect(at(-5)).toBeCloseTo(0.6, 1);
+    expect(at(5)).toBeCloseTo(1.2, 1);
   });
 });
 

@@ -11,25 +11,37 @@ export const holdable = (watts: number) => Math.min(MOST, Math.max(LEAST, Math.r
 const SLOW = 50, STILL = 25;
 /** Seconds the legs may rest before that begins, and seconds until all the watts are back. */
 const PATIENCE = 1.5, BACK = 6;
+/** Seconds in which the watts of a team reach the pedals for the most part, so that nothing jerks when somebody changes places. */
+const SOFT = 1.5;
 
 export class Erg {
-  /** The watts to hold, or null for the feel of the hills. */
-  watts: number | null = null;
+  /** The watts the rider chose. They wait while the trainer follows a team. */
+  private own: number | null = null;
+  /** What a team needs from the rider just now, while the trainer follows it, and how much of that has reached the pedals. */
+  private team: number | null = null;
+  private soft = 0;
   /** How much of them the trainer is asked for just now, 0..1. */
   private share = 0;
   private slow = 0;
 
+  /** The watts to hold, or null for the feel of the hills. */
+  get watts(): number | null { return this.team ?? this.own; }
+  get follows() { return this.team !== null; }
+
   /** Hold these watts, beginning with those the rider pushes just now, so that nothing jerks. */
-  hold(watts: number, pushed: number) {
-    this.watts = holdable(watts);
-    this.share = Math.min(1, pushed / this.watts);
-    this.slow = 0;
-  }
+  hold(watts: number, pushed: number) { this.begin(this.own = holdable(watts), pushed); }
+  /** Hold what a team needs, in the same way. From then on `guide` tells how much that is. */
+  follow(need: number, pushed: number) { this.begin(this.team = this.soft = need, pushed); }
+  guide(need: number) { if (this.team !== null) this.team = need; }
+  /** The team is gone: back to the rider's own watts, or to the hills. */
+  leave() { this.team = null; }
+  private begin(watts: number, pushed: number) { this.share = Math.min(1, pushed / Math.max(1, watts)); this.slow = 0; }
   /** Back to the hills. */
-  off() { this.watts = null; }
-  change(by: number) { if (this.watts !== null) this.watts = holdable(this.watts + by); }
+  off() { this.own = this.team = null; }
+  change(by: number) { if (this.own !== null) this.own = holdable(this.own + by); }
 
   step(dt: number, rpm: number) {
+    if (this.team !== null) this.soft += (this.team - this.soft) * (1 - Math.exp(-dt / SOFT));
     this.slow = rpm < SLOW ? this.slow + dt : 0;
     const room = rpm < STILL ? 0 : Math.min(1, (rpm / SLOW) ** 2);
     if (room >= this.share) this.share = Math.min(room, this.share + dt / BACK);
@@ -40,5 +52,7 @@ export class Erg {
 
   /** As many of these watts, the rider's own or a workout's, as the trainer is asked for just now, or null while it lets go. */
   of(watts: number): number | null { return this.share <= 0 ? null : Math.round(Math.max(Math.min(LEAST, watts), watts * this.share)); }
-  get target() { return this.watts === null ? null : this.of(this.watts); }
+  /** What there is to hold at this moment, and what the trainer is asked for. */
+  get asked() { return this.team === null ? this.own : this.soft; }
+  get target() { return this.asked === null ? null : this.of(this.asked); }
 }

@@ -58,7 +58,7 @@ export class Session {
   most: number | null = null;
   /** Stands still whatever the pedals do, until they sit on the bike again. */
   hold = false;
-  /** The watts the rider has the trainer hold, if any, and how it eases off when the legs slow down, in a workout too. */
+  /** The watts the trainer holds for the rider or for their team, if any, and how it eases off when the legs slow down, in a workout too. */
   readonly erg = new Erg();
   /** Metres a second squared the brakes take off. */
   brake = 0;
@@ -195,7 +195,7 @@ export class Session {
   /** What the trainer should be doing right now. */
   command(difficulty: number): Command {
     if (this.paused) return { kind: 'grade', grade: 0 };
-    const asked = this.workoutWatts ?? this.erg.watts;
+    const asked = this.workoutWatts ?? this.erg.asked;
     if (asked === null) return { kind: 'grade', grade: this.grade * difficulty };
     const watts = this.pedals ? this.erg.of(asked) : Math.round(asked);
     return watts === null ? { kind: 'grade', grade: 0 } : { kind: 'power', watts };

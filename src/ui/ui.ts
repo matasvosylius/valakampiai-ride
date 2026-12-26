@@ -669,7 +669,8 @@ export class Ui implements UiApi {
     const zones = new ZoneBar(), wind = h('p', { className: 'wind', hidden: true });
     const heartCell = cell('', r.heart, 'bpm');
     // The watts the trainer holds, only while it does. A phone changes them with a finger.
-    const erg = h('div', { className: 'erg', hidden: true, title: 'ERG mode: the trainer holds these watts' }, h('span', {}, 'Hold'), r.erg.el, h('span', {}, 'W'), ...(TOUCH ? [] : [held('−', '10 W less', -10), held('+', '10 W more', 10)]));
+    const ergWhose = document.createTextNode('Hold');
+    const erg = h('div', { className: 'erg', hidden: true, title: 'ERG mode: the trainer holds these watts' }, h('span', {}, ergWhose), r.erg.el, h('span', {}, 'W'), ...(TOUCH ? [] : [held('−', 'Fewer watts', -10), held('+', 'More watts', 10)]));
 
     const next = h('p', { className: 'next' });
     const chartSlot = h('div', { className: 'chart-slot' });
@@ -737,7 +738,7 @@ export class Ui implements UiApi {
     const el = h('div', { className: 'hud', hidden: true }, effort, h('div', { className: 'middle' }, notice, training, stop, offer), place, road, TOUCH ? how : keys);
 
     return { el, r, map, profile, dots, zones, wind, rival, rivalPlace, rivalText, gapCell, gapLabel, heartCell, lastLapCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
-      training, task, state, hint, plan, bunched, offer, offerWho, offerWhat, offerWhere, join, joinText, stop, stopHead, stopState, rows, pull, pullText, alone, power, erg, ergKey, ergText, keys, how, chart: null as ReturnType<typeof workoutChart> | null };
+      training, task, state, hint, plan, bunched, offer, offerWho, offerWhat, offerWhere, join, joinText, stop, stopHead, stopState, rows, pull, pullText, alone, power, erg, ergWhose, ergKey, ergText, keys, how, chart: null as ReturnType<typeof workoutChart> | null };
   }
 
   private setPaused(paused: boolean) {
@@ -821,15 +822,16 @@ export class Ui implements UiApi {
       this.hud.profile.setStreet(state.street);
     }
 
-    this.updateErg(state.erg);
+    this.updateErg(state.erg, !!state.training);
     this.updateWorkout(state.workout, state.erg);
   }
 
-  /** The watts the trainer holds for the rider, or null. */
-  private updateErg(watts: number | null) {
-    const { r, erg, ergText } = this.hud, label = watts === null ? 'Hold watts (ERG)' : 'Back to hills';
+  /** The watts the trainer holds for the rider, or null, and whether they are those of a team. */
+  private updateErg(watts: number | null, team: boolean) {
+    const { r, erg, ergWhose, ergText } = this.hud, label = watts !== null ? 'Back to hills' : team ? 'Team’s watts (ERG)' : 'Hold watts (ERG)', whose = team ? 'Team' : 'Hold';
     r.erg.set(watts);
     erg.hidden = watts === null;
+    if (ergWhose.data !== whose) ergWhose.data = whose;
     if (ergText.data !== label) ergText.data = label;
   }
 
@@ -862,7 +864,8 @@ export class Ui implements UiApi {
       put(hud.task, count > 1 ? `${block.name} ${number}/${count}` : block.name);
       r.block.set(Math.ceil(left));
       r.need.set(t.need);
-      const way = waiting ? '' : off < -0.08 * t.need ? 'more' : off > 0.12 * t.need ? 'less' : '';
+      // In ERG mode the trainer does that for them.
+      const way = waiting || erg !== null ? '' : off < -0.08 * t.need ? 'more' : off > 0.12 * t.need ? 'less' : '';
       if (hud.hint.dataset.way !== way) { hud.hint.dataset.way = way; hud.hint.title = way && (way === 'more' ? 'Push harder' : 'Ease off'); put(hud.hint, way && (way === 'more' ? '↑' : '↓')); }
       hud.training.dataset.place = t.place;
       put(hud.state, {

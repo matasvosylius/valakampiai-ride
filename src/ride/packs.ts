@@ -34,6 +34,8 @@ interface Pack {
   go: boolean;
   stuck: number;
   plan: Plan;
+  /** How hard they go: 1 is the plan as it is written. */
+  level: number;
   /** Together with the rider: seconds into the plan and since the last change of places, and the order they ride in. */
   clock: number;
   turn: number;
@@ -101,6 +103,8 @@ export interface News { what: 'together' | 'dropped' | 'away' | 'done' | 'missed
 export const LOST = 40;
 /** Shelter that the pace of a plan reckons with, taken over all turns, and a little less than the wheel of one and of several gives, so that the watts shown are enough. */
 const SHARE = 0.22, WHEEL_OF_ONE = 0.27, WHEEL_OF_MORE = 0.33;
+/** How much easier or harder than the plan the rider may make it. */
+const EASIEST = 0.6, HARDEST = 1.2;
 /** How much slower or faster than their pace the rider may lead them. */
 const SLOWEST = 0.86, QUICKEST = 1.06;
 /** Longest that a group goes by the rider's speed while they find together, in seconds. */
@@ -182,7 +186,7 @@ export class Packs {
   training(me: number): Training | null {
     const p = this.mine;
     if (!p) return null;
-    const now = planAt(p.plan, p.clock), others = p.mates.map((m) => m.s - me).sort((a, b) => b - a), ahead = others.filter((d) => d > 1.5), watts = this.ftp * now.block.share, five = (w: number) => Math.max(0, Math.round(w / 5) * 5);
+    const now = planAt(p.plan, p.clock), others = p.mates.map((m) => m.s - me).sort((a, b) => b - a), ahead = others.filter((d) => d > 1.5), watts = this.ftp * p.level * now.block.share, five = (w: number) => Math.max(0, Math.round(w / 5) * 5);
     const next = ahead.length ? ahead.at(-1)! : null, first = others[0]!, leads = p.form.leads && !(next !== null && next < 6 && p.form.shape === 'line');
     const place = this.pause ? 'break' : p.meet > 0 ? 'meet' : next === null && first < -7 ? 'ahead' : leads ? 'front' : next !== null && next > 5.6 ? 'behind' : 'wheel';
     const shelter = place === 'front' || place === 'ahead' || place === 'behind' ? 0 : p.form.shape === 'line' && ahead.filter((d) => d < 12).length > 1 ? WHEEL_OF_MORE : WHEEL_OF_ONE;
@@ -225,7 +229,7 @@ export class Packs {
   /** Picks one of the teams at the stop, or none of them. */
   choose(team: number | null) { this.waiting.forEach((p, i) => { p.asked = i === team; }); }
   private describe(p: Pack, me: number): Offer {
-    const blocks = p.plan.blocks, all = blocks.reduce((a, b) => a + b.seconds, 0), five = (share: number) => Math.round((this.ftp * share) / 5) * 5, off = p.mates.map((m) => m.s - me);
+    const blocks = p.plan.blocks, all = blocks.reduce((a, b) => a + b.seconds, 0), five = (share: number) => Math.round((this.ftp * p.level * share) / 5) * 5, off = p.mates.map((m) => m.s - me);
     return {
       team: p.mates[0]!.team, people: p.mates.length, plan: p.plan, minutes: Math.max(1, Math.round((all - p.clock) / 60)),
       watts: five(blocks.reduce((a, b) => a + b.share * b.seconds, 0) / all), most: five(Math.max(...blocks.map((b) => b.share))),
@@ -239,6 +243,8 @@ export class Packs {
     if (p.mode === 'wait') this.choose(p.asked ? null : this.waiting.indexOf(p)); else this.join(p, me);
     return true;
   }
+  /** The whole training a little harder or easier, for everybody: the plan says when, the rider how much. So nobody is dropped for wanting less. */
+  harder(by: number) { const p = this.mine; if (p) p.level = clamp(Math.round((p.level + by) * 100) / 100, EASIEST, HARDEST); }
   /** What has happened since the last look. */
   tell(): News[] { return this.news.splice(0); }
   private say(what: News['what'], p: Pack) { this.news.push({ what, team: p.mates[0]?.team ?? null }); }
@@ -301,7 +307,7 @@ export class Packs {
   }
   private pick(...plans: Plan[]) { return plans[Math.floor(this.random() * plans.length)]!; }
   private pack(kind: Pack['kind'], mode: Mode, t: number, pace: number, plan: Plan, mates: Mate[]) {
-    this.packs.push({ kind, mode, t, pace, plan, mates, go: false, stuck: 0, clock: 0, turn: 0, form: new Formation<Mate>([...mates, null]), at: 0, v: 0, meet: 0, asked: false, over: false, fast: 0, slow: 0, past: 0, yields: 0, breather: 0 });
+    this.packs.push({ kind, mode, t, pace, plan, level: 1, mates, go: false, stuck: 0, clock: 0, turn: 0, form: new Formation<Mate>([...mates, null]), at: 0, v: 0, meet: 0, asked: false, over: false, fast: 0, slow: 0, past: 0, yields: 0, breather: 0 });
     return true;
   }
   /** The teams take turns. One group is always one team: they don't ride mixed. */
@@ -370,7 +376,7 @@ export class Packs {
   private part(p: Pack, what: 'dropped' | 'away') {
     const by = [...p.mates].sort((a, b) => b.s - a.s);
     by.forEach((m, i) => { m.back = i * 2.62; m.lane = 1.6; m.wait = 0; });
-    Object.assign(p, { mates: by, kind: 'club', mode: 'cruise', over: true, asked: false, stuck: 0, go: false, t: 0, pace: clamp(steadySpeed(this.ftp * Math.min(0.9, planAt(p.plan, p.clock).block.share), 0, this.sheltered), 5, 11) });
+    Object.assign(p, { mates: by, kind: 'club', mode: 'cruise', over: true, asked: false, stuck: 0, go: false, t: 0, pace: clamp(steadySpeed(this.ftp * Math.min(0.9, p.level * planAt(p.plan, p.clock).block.share), 0, this.sheltered), 5, 11) });
     this.say(what, p);
   }
 
@@ -511,7 +517,7 @@ export class Packs {
     const now = planAt(p.plan, p.clock);
     p.breather = was.block.hard && !now.block.hard ? 40 : Math.max(0, p.breather - dt);
     if (now.done && !passing.claim) { this.say('done', p); this.leave(p, me); return tied; }
-    p.pace = p.meet > 0 ? Math.max(rider.v, 2) : Math.min(most, stepSpeed(p.pace, this.ftp * now.block.share, this.route.grade(p.at - 2), dt, this.sheltered));
+    p.pace = p.meet > 0 ? Math.max(rider.v, 2) : Math.min(most, stepSpeed(p.pace, this.ftp * p.level * now.block.share, this.route.grade(p.at - 2), dt, this.sheltered));
     if (tied) {
       p.v = rider.v; p.at = me + seat();
       this.order(p, now, dt, me, rider, most, passing, by);
