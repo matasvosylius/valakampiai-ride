@@ -97,6 +97,8 @@ async function main() {
   const rep = new Rep(Math.max(0, Math.round(Number(localStorage.getItem(REP)) || 0)));
   /** The watts the trainer held last time, and will hold when asked again. */
   let held = holdable(Number(localStorage.getItem(ERG)) || FIRST);
+  /** Those the rider typed in before the start, to hold from the first metre. */
+  let steady: number | null = null;
   /** The points have changed: remember and show them. */
   const scored = (c: RepChange | null) => {
     if (!c || (!c.by && c.why === 'greeted')) return;
@@ -162,6 +164,10 @@ async function main() {
       tick(); // waiting time on the start screen is not riding time
       const g = settings.ghostLap === null ? null : route.data.ghost[settings.ghostLap] ?? null;
       session = new Session(route, riderOf(settings.riderKg, settings.bikeKg), g, workout, Date.now() / 1000, from);
+      if (steady !== null) {
+        if (trainer instanceof SimulatedTrainer) trainer.watts = steady;
+        else { session.erg.hold(steady, 0); localStorage.setItem(ERG, String(held = steady)); }
+      }
       // The others ride at the pace this rider holds at those watts, partly sheltered.
       for (const road of ways?.roads ?? []) road.legs(settings.ftp, session.rider);
       rideClock = owed = 0;
@@ -195,6 +201,7 @@ async function main() {
     },
     async loadWorkout(file) { return (workout = parseWorkout(file.name, await file.text(), settings.ftp)); },
     clearWorkout() { workout = null; },
+    holdWatts(watts) { steady = watts === null ? null : holdable(watts); },
     settingsChanged(s) {
       settings = { ...s };
       localStorage.setItem(STORE, JSON.stringify(settings));

@@ -91,6 +91,8 @@ export interface UiActions {
   finish(): void;
   loadWorkout(file: File): Promise<Workout>;
   clearWorkout(): void;
+  /** The simplest workout: the next rides begin with these watts to hold, or with the hills again. */
+  holdWatts(watts: number | null): void;
   settingsChanged(s: Settings): void;
   nextCamera(): void;
   /** The rider raises an open palm to the cyclists nearby. */

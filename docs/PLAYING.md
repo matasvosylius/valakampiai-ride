@@ -26,7 +26,8 @@ Behind another rider you save up to about a third of the air resistance, and clo
 
 With a trainer you can switch from the hills to a fixed number of watts. Press **E** and the trainer holds 200 W, or what you held last time, whatever the hill, the gear and the cadence. **↑** and **↓**, or **−** and **+** under your watts, change it by 10 W, from 50 to 600 W. **E** again brings the hills back. On a phone, swipe left to switch it on and off, and up or down to change it by 20 W.
 
-- Every ride begins with the hills. Your speed still comes from your watts and the real slope.
+- Every ride begins with the hills, unless you typed your watts under **Workout** on the start page: then the trainer holds them from the start.
+- Your speed still comes from your watts and the real slope.
 - If your legs turn slower than 50 a minute, the trainer eases off, and near a standstill it lets go. The watts come back within six seconds. It does the same after a pause, a pee break and the bus stop.
 - With a team your own number stays. The panel shows what the team needs, and you change yours to match.
 - A workout file goes first. In its free parts and after its end, **E** works as usual.

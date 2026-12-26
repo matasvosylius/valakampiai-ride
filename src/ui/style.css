@@ -109,6 +109,8 @@
 .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
 .field { display: flex; flex-direction: column; gap: .35rem; font-weight: 600; }
 .field .box { display: flex; align-items: baseline; border: 1px solid var(--edge); border-radius: 3px; padding: 0 .7rem; background: var(--pine-deep); font-weight: 500; }
+.field.steady { flex-direction: row; align-items: center; gap: .8rem; }
+.field.steady .box { width: 8.5em; }
 .field .box:focus-within { outline: 3px solid var(--light); outline-offset: 2px; }
 .field input { flex: 1; width: 100%; min-width: 0; border: 0; padding: .55rem 0; background: none; outline: none !important; appearance: textfield; }
 .field input::-webkit-inner-spin-button { display: none; }
