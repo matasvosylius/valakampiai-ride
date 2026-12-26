@@ -3,16 +3,20 @@ import * as THREE from 'three';
 import { lapDone } from './board/client';
 import { CameraMan } from './cameras';
 import { Relief, fetchOverview } from './overview/relief';
-import { Overview, type Landing } from './overview/view';
+import { FLIGHT, Overview, type Landing } from './overview/view';
+import type { Friends } from './friends/friends';
+import { invite, keepInvite, keepName, keptName } from './friends/invite';
+import type { Place } from './friends/wire';
 import { encodeFit } from './record/fit';
 import { compress } from './record/compress';
 import { Album } from './record/picture';
 import { screenshot } from './record/screenshot';
+import { FRIEND, isFriend, MOST_FRIENDS } from './ride/company';
 import { cueShape } from './ride/cue';
 import { FIRST, holdable } from './ride/erg';
 import { DEFAULT_RIDER, riderOf } from './ride/physics';
 import { LOST, type Training } from './ride/packs';
-import { TEAM_NAMES } from './ride/road-users';
+import { TEAM_NAMES, type Cyclist } from './ride/road-users';
 import { Route, type RouteData } from './ride/route';
 import { PREVIEW_FROM, RIDE_FROM } from './ride/bus15';
 import { Rep, type RepChange } from './ride/rep';
@@ -31,7 +35,7 @@ import { stravaConnect, stravaDisconnect, stravaStatus, stravaUpload } from './s
 import { BleTrainer, connectHeartRate } from './trainer/ble';
 import { SimulatedTrainer } from './trainer/simulated';
 import type { Trainer } from './trainer/types';
-import type { MapPlace, RideState, Settings, Summary, UiActions } from './ui/types';
+import type { MapPlace, RideState, Settings, Sign, Summary, UiActions } from './ui/types';
 import { Ui } from './ui/ui';
 import { parseWorkout, type Workout } from './workouts/parse';
 import { buildBuildings } from './world/buildings';
@@ -123,6 +127,8 @@ async function main() {
   /** Looking around the loop before a ride: how fast, which way, and whether the view just jumped. */
   const tour = { speed: 0, yaw: 0, pitch: 0, jumped: false };
   let lean = 0;
+  /** The ride with friends. Nothing of it is loaded before somebody wants one. */
+  let friends: Friends | null = null;
   let wake: WakeLockSentinel | null = null;
 
   const attach = async (t: Trainer) => {
@@ -170,9 +176,12 @@ async function main() {
     async connectTrainer() { await attach(await BleTrainer.choose()); },
     async connectHeartRate() { ui.setHeartRateName(await connectHeartRate((bpm) => session?.heart(bpm))); },
     async useKeyboard() { await attach(new SimulatedTrainer()); },
-    async start(from) {
+    async start(from, beside = false) {
       if (mode === 'flight') return;
-      if (mode === 'menu') await fly(from, false, () => standAt(from));
+      // Friends ride on while the camera flies down, so it goes to where they will be by then.
+      const among = (later: number) => (beside ? friends?.beside(later)?.s : undefined) ?? from;
+      if (mode === 'menu') { from = among(overview && !reduced ? FLIGHT : 0); await fly(from, false, () => standAt(from)); }
+      from = among(0);
       overview?.close();
       tick(); // waiting time on the start screen is not riding time
       const g = settings.ghostLap === null ? null : route.data.ghost[settings.ghostLap] ?? null;
@@ -200,6 +209,21 @@ async function main() {
       ui.showRide();
       void keepAwake();
     },
+    async joinFriends(ride, name) {
+      const { Friends, cleanName, open } = await import('./friends/friends'), called = cleanName(name);
+      if (!called) throw new Error('A name has 2 to 20 letters or digits.');
+      const code = ride ?? await open(), f = new Friends(code, crypto.randomUUID(), called, route.length, here);
+      friends?.leave();
+      friends = f;
+      f.onChange = () => { if (friends === f) ui.showFriends(withFriends(f)); };
+      f.onNews = (what, who) => ui.toast(what === 'came' ? `${who} is here` : `${who} has left`);
+      try { await f.join(); } catch (e) { f.leave(); if (friends === f) { friends = null; keepInvite(null); ui.showFriends(null); } throw e; }
+      if (friends !== f) return;
+      keepName(called);
+      keepInvite({ ride: code, in: true });
+      f.onChange();
+    },
+    leaveFriends() { friends?.leave(); friends = null; keepInvite(null); ui.showFriends(null); ui.showSigns([]); },
     setPaused(p) { tick(); if (session) { session.paused = p; steer(); } },
     finish() {
       tick();
@@ -326,6 +350,24 @@ async function main() {
   ui.setLoading(0, false, 'Reading the map…');
   void stravaStatus().then((s) => ui.setStrava(s));
 
+  /** Where the rider is just now, for the friends. */
+  function here(): Place {
+    const s = session, on = mode === 'ride' && s && ways, back = !!on && ways!.back, turn = on ? ways!.turn.angle : 0;
+    if (!on || !s) return { riding: false, s: 0, x: 0, v: 0, dir: 1, turn: 0, power: 0, cadence: 0, rests: true, waves: false, blows: false };
+    const v = s.paused ? 0 : s.speed;
+    return { riding: true, s: onMap(s.at), x: back ? -line : line, v: v * Math.cos(turn), dir: back ? -1 : 1, turn, power: s.paused ? 0 : s.power, cadence: s.paused ? 0 : s.legs, rests: s.paused || halt.foot > 0.5 || !!halt.away, waves: palm.left > 0, blows: nose.busy };
+  }
+  const withFriends = (f: Friends) => ({ ride: f.ride, trouble: f.trouble, beside: f.beside(0)?.name ?? null, friends: f.rows(mode === 'ride' && session ? { s: onMap(session.at), back: !!ways?.back } : null) });
+  addEventListener('pagehide', () => friends?.leave(true));
+  addEventListener('pageshow', (e) => { if (e.persisted) rejoin(); });
+  addEventListener('online', () => friends?.wake());
+  /** The page was loaded anew: back into the same ride. */
+  const rejoin = () => {
+    const i = invite();
+    if (i?.in && keptName()) actions.joinFriends(i.ride, keptName()).catch((e: Error) => ui.toast(e.message, 'error'));
+  };
+  rejoin();
+
   /** Send the trainer its hill or its watts. Called once a second and whenever that changes at once. */
   function steer() {
     if (!trainer || trainer.state !== 'connected' || !session) return;
@@ -345,7 +387,7 @@ async function main() {
     actions.nudge(e.key === 'ArrowUp' ? 10 : -10);
   });
   addEventListener('beforeunload', (e) => { if (mode === 'ride' && session && session.elapsed > 30) e.preventDefault(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'ride') void keepAwake(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; friends?.wake(); if (mode === 'ride') void keepAwake(); });
 
   // Drag the picture to look around while exploring.
   const view = document.getElementById('game')!;
@@ -495,7 +537,21 @@ async function main() {
   for (const kind of ['pointerdown', 'keydown'] as const) addEventListener(kind, (e) => { if (flight && !(e instanceof KeyboardEvent && (e.repeat || e.metaKey || e.ctrlKey))) { flight.skip = true; e.preventDefault(); } });
 
   /** Draws everybody who is on the road just now. */
-  const showTraffic = (dt: number) => { const all = ways?.traffic.shown; cars?.drive(all?.cars ?? [], dt); buses?.drive(all?.cars ?? [], dt); others?.drive(all?.cyclists ?? [], dt); };
+  let seen: Cyclist[] = [];
+  const showTraffic = (dt: number) => { const all = ways?.traffic.shown; seen = all?.cyclists ?? []; cars?.drive(all?.cars ?? [], dt); buses?.drive(all?.cars ?? [], dt); others?.drive(all?.cyclists ?? [], dt); };
+  /** The names of the friends over their heads. */
+  const showNames = () => {
+    if (!friends || !world || !ways) return;
+    const { camera } = world, { clientWidth: w, clientHeight: h } = world.renderer.domElement, signs: Sign[] = [];
+    camera.updateMatrixWorld();
+    for (const c of seen) {
+      if (!isFriend(c.slot)) continue;
+      const p = ways.route.at(c.s), at = new THREE.Vector3(p.x + p.dn * c.x, p.z + 1.95, -(p.n - p.dx * c.x)), far = at.distanceTo(camera.position);
+      at.project(camera);
+      if (far < 220 && far > 1.5 && Math.abs(at.z) < 1 && Math.abs(at.x) < 1.05 && Math.abs(at.y) < 1.05) signs.push({ id: c.slot, name: friends.nameOf(c.slot - FRIEND), x: ((at.x + 1) / 2) * w, y: ((1 - at.y) / 2) * h, far });
+    }
+    ui.showSigns(signs);
+  };
   /** Says what has just happened between the rider and a group. */
   /** Whether they rode with a group at the last look. */
   let together = false;
@@ -537,7 +593,7 @@ async function main() {
     const { traffic } = ways, saw = traffic.greet(slot);
     if (mode !== 'ride' || !session) return;
     scored(rep.wave(saw));
-    const at = session.at, near = traffic.cyclists.filter((c) => c.s - at > -4 && c.s - at < 70).sort((a, b) => Math.abs(a.s - at) - Math.abs(b.s - at));
+    const at = session.at, near = [...traffic.company.riders, ...traffic.cyclists].filter((c) => c.s - at > -4 && c.s - at < 70).sort((a, b) => Math.abs(a.s - at) - Math.abs(b.s - at));
     palm.left = 1.7;
     palm.to = slot ?? near[0]?.slot ?? null;
   };
@@ -545,7 +601,7 @@ async function main() {
   const movePalm = (s: number, dt: number) => {
     palm.left = Math.max(0, palm.left - dt);
     palm.up = THREE.MathUtils.clamp(palm.up + (palm.left > 0 ? dt / 0.45 : -dt / 0.55), 0, 1);
-    const c = palm.left > 0 ? ways?.traffic.cyclists.find((q) => q.slot === palm.to) : undefined, off = c ? c.s - s : 0;
+    const c = palm.left > 0 ? [...ways!.traffic.company.riders, ...ways!.traffic.cyclists].find((q) => q.slot === palm.to) : undefined, off = c ? c.s - s : 0;
     const want = c && off > -6 ? THREE.MathUtils.clamp(Math.atan2(c.x - line, Math.max(off, 0.3)) / 0.9, -0.8, 0.8) : 0;
     palm.gaze += THREE.MathUtils.clamp(want - palm.gaze, -2 * dt, 2 * dt);
   };
@@ -562,6 +618,7 @@ async function main() {
   /** Draws one picture. False if the last one still stands. */
   const draw = (dt: number): boolean => {
     if (!world || !cameras) return false;
+    friends?.step(dt);
     if (mode === 'menu' && overview) return overview.frame(dt);
     if (mode === 'flight' && flight) {
       const f = flight;
@@ -582,7 +639,7 @@ async function main() {
         traffic.offRoad = halt.aside > 0.5;
         traffic.pause = halt.asked || halt.away !== null;
         // Everybody else gets as much room as the rider does.
-        traffic.update(time, ways.route.wrap(s), v, g === null ? [{ s, v, x: LINE }] : [{ s, v, x: LINE }, { s: g, v: ghostSpeed, x: GHOST_LINE }]);
+        traffic.update(time, ways.route.wrap(s), v, g === null ? [{ s, v, x: LINE }] : [{ s, v, x: LINE }, { s: g, v: ghostSpeed, x: GHOST_LINE }], false, friends?.road(ways.back));
         line = halt.away ? parked : traffic.across.rider;
         follow(session, traffic.training);
         tellNews();
@@ -612,6 +669,7 @@ async function main() {
       if (!session.paused) showTraffic(dt);
       if (halt.away) cameras.watch(s, line, halt.away, ground, dt);
       else cameras.ride(s, line, v, rider?.eye ?? world.camera, dt, (ahead) => traffic?.near(ahead, v) ?? 0, turn, traffic?.mates, saddle.up * saddle.low);
+      showNames();
       world.expose(onMap(s), dt);
     } else {
       if (rider) rider.object.visible = false;
@@ -621,8 +679,9 @@ async function main() {
         cameras.explore(glide, tour.yaw, tour.pitch, tour.speed, dt);
         world.expose(glide, tour.jumped ? 99 : dt * (1 + tour.speed / 12));
         tour.jumped = false;
-        ways?.traffic.update(dt, glide, tour.speed, [], true);
+        ways?.traffic.update(dt, glide, tour.speed, [], true, friends?.road(false));
         showTraffic(dt);
+        showNames();
         ui.updateExplore(glide);
       } else {
         emptyRoad();
@@ -641,7 +700,7 @@ async function main() {
       album.look(world.renderer.domElement, {
         elapsed: session.elapsed, speed: session.speed, power: session.power, laps: session.laps, together,
         // Near enough to be seen. The team also shows beside the rider.
-        company: traffic.cyclists.filter((c) => c.s - at < 25 && c.s - at > (together && traffic.mate(c) ? -1 : 3)).length,
+        company: [...traffic.company.riders, ...traffic.cyclists].filter((c) => c.s - at < 25 && c.s - at > (together && traffic.mate(c) ? -1 : 3)).length,
       }, () => ui.display());
     }
     return true;
@@ -665,7 +724,7 @@ async function main() {
     };
     const { ctx } = world;
     ui.setLoading(0, false, 'Building the houses…');
-    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, BUSES), () => buildCyclists(ctx, CYCLISTS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
+    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, BUSES), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
       (part) => world!.add(part));
     [cars, buses, others] = made;
     const { humps, centre } = ctx.paving.info;
@@ -728,7 +787,7 @@ async function main() {
   if (light) ui.toast(inside ? 'This is a lighter version. The full one opens in your phone’s own browser.' : 'This is a lighter version: the full one was too much for this phone.');
   world.renderer.setAnimationLoop(loop);
   if (import.meta.env.DEV) {
-    Object.assign(window, { game: { world, cameras, overview, actions, ways, get traffic() { return ways!.traffic; }, others, greet, halt, verges, sound, listen, get session() { return session; }, get trainer() { return trainer; }, draw,
+    Object.assign(window, { game: { world, cameras, overview, actions, ways, get traffic() { return ways!.traffic; }, others, greet, halt, verges, sound, listen, get session() { return session; }, get trainer() { return trainer; }, get friends() { return friends; }, draw,
       /** Test helper: ride on by this many seconds at once. */
       skip(sec: number, watts: number, step = 1) {
         for (let t = 0; t < sec - 1e-6; t += step) { rideClock += step; owed += step; session!.reading({ power: watts, cadence: watts ? 88 : 0 }); rest(step); session!.advance(step, rideClock); }

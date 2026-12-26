@@ -12,6 +12,8 @@ export interface Landing { position: THREE.Vector3; quaternion: THREE.Quaternion
 
 /** Looking from the south, half-way up. */
 const HOME = { bearing: 186, tilt: 39 }, FOV = 36;
+/** Seconds between the map and the road. */
+export const FLIGHT = 2.7;
 const TILTS = [39, 78, 24];
 /** Hills drawn a little steeper than they are. */
 const STRETCH = 1.4;
@@ -258,7 +260,7 @@ export class Overview {
    * Fly between the map and the road. `ground` draws the ride's own world through a camera at the given pose.
    * Call the returned function every frame; it is done when it returns true. `up` flies back to the map.
    */
-  flight(land: Landing, up: boolean, ground: (pose: Landing) => void, time = 2.7): (dt: number) => boolean {
+  flight(land: Landing, up: boolean, ground: (pose: Landing) => void, time = FLIGHT): (dt: number) => boolean {
     this.close();
     if (up) this.offset();
     const sky = up && this.untouched ? this.fitted(HOME.bearing, HOME.tilt) : this.now, route = this.route, p = route.at(land.s), ahead = route.at(land.s + 7);

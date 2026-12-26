@@ -1,0 +1,129 @@
+/**
+ * A ride with friends as the game sees it: who is there, where they are just now, and what they hear about the rider here. Loaded only by those who
+ * ride with friends (`import()` in src/main.ts), so that nobody else has to wait for it.
+ */
+import type { Companion } from '../ride/company';
+import type { FriendRow } from '../ui/types';
+import { apart, Friend, worthTelling } from './friend';
+import { browser, Meeting, type World } from './link';
+import type { News, Place } from './wire';
+
+export { open } from './link';
+export { cleanName } from './wire';
+
+/** Milliseconds between two looks at whether there is something to tell. */
+const LOOK = 200;
+/** Whoever starts from a standstill loses as much on somebody riding along as they ride in so many seconds, both at the same watts. */
+const LEAD = 8;
+
+/** Between 0 and 1, always the same for the same friend: chooses the body, the kit and the bike they are drawn with. */
+const lookOf = (id: string) => parseInt(id.slice(0, 6), 16) / 0x1000000;
+
+export class Friends {
+  private readonly all = new Map<string, Friend>();
+  private readonly slots: (string | null)[] = [];
+  private readonly meeting: Meeting;
+  private last: { news: News; at: number } | null = null;
+  private readonly timer: ReturnType<typeof setInterval>;
+  private over = false;
+  private shown = 0;
+  /** Somebody came, went, or changed; or the connection did. Also once a second, as they ride on. */
+  onChange = () => {};
+  /** Somebody has just come or gone. */
+  onNews = (_what: 'came' | 'went', _name: string) => {};
+  trouble: string | null = null;
+
+  /** `self`: where the rider here is just now. `length`: metres round the loop. */
+  constructor(readonly ride: string, key: string, private readonly name: string, private readonly length: number, private readonly self: () => Place, private readonly world: World = browser) {
+    this.meeting = new Meeting(ride, key, () => this.news(), {
+      news: (id, news, age) => this.hear(id, news, age),
+      gone: (id) => {
+        const f = this.all.get(id);
+        if (!f) return;
+        this.all.delete(id);
+        this.slots[this.slots.indexOf(id)] = null;
+        this.onNews('went', f.name);
+        this.onChange();
+      },
+      trouble: (text) => { this.trouble = text; this.onChange(); },
+    }, world);
+    this.timer = setInterval(() => this.tell(), LOOK);
+  }
+
+  join() { return this.meeting.join(); }
+  leave(now = false) { if (this.over) return; this.over = true; clearInterval(this.timer); this.meeting.leave(now); this.all.clear(); }
+  wake() { this.meeting.wake(); }
+
+  private get now() { return this.world.now() / 1000; }
+  private news(): News { return { ...this.self(), name: this.name, bye: false }; }
+
+  private hear(id: string, news: News, age: number) {
+    let f = this.all.get(id);
+    const before = f?.news, now = this.now;
+    if (!f) {
+      this.all.set(id, (f = new Friend(id, this.length)));
+      const free = this.slots.indexOf(null);
+      if (free < 0) this.slots.push(id); else this.slots[free] = id;
+    }
+    f.hear(news, age, now);
+    if (!before) this.onNews('came', news.name);
+    if (!before || before.name !== news.name || before.riding !== news.riding) this.onChange();
+  }
+
+  /** Tells the others where the rider is, if they need to know. */
+  private tell() {
+    const news = this.news(), now = this.now;
+    if (now - this.shown >= 1) { this.shown = now; this.onChange(); }
+    if (!worthTelling(this.last, news, now)) return;
+    this.last = { news, at: now };
+    this.meeting.tell(news);
+  }
+
+  /** Call it with every picture. */
+  step(dt: number) { for (const f of this.all.values()) f.step(dt, this.now); }
+
+  /** Those on the road, for somebody who goes the usual way, or `back` the other way round. */
+  road(back: boolean): Companion[] {
+    const out: Companion[] = [], now = this.now;
+    for (const f of this.all.values()) {
+      const n = f.news;
+      if (!n || !f.rides(now)) continue;
+      const dir = (back ? -n.dir : n.dir) as 1 | -1;
+      out.push({
+        slot: this.slots.indexOf(f.id), dir, s: back ? this.length - f.s : f.s, x: back ? -n.x : n.x, v: f.v, turn: n.turn, power: n.power, cadence: n.cadence,
+        rests: n.rests, waves: n.waves, blows: n.blows, team: null, look: lookOf(f.id),
+      });
+    }
+    return out;
+  }
+
+  /** Everybody in the ride, from the one farthest ahead to the one farthest behind; `me` is null as long as the rider is not on the road. */
+  rows(me: { s: number; back: boolean } | null): FriendRow[] {
+    const now = this.now, rows = [...this.all.values()].map((f): FriendRow => {
+      const n = f.news!, rides = f.rides(now), way = me?.back ? -1 : 1;
+      return {
+        id: f.id, name: f.name, power: n.power, gap: me && rides ? apart(me.s, f.s, this.length) * way : null,
+        state: !n.riding ? 'waits' : !rides ? 'silent' : n.rests ? 'rests' : 'rides', towards: rides && n.dir !== way, s: rides ? f.s : null,
+      };
+    });
+    return rows.sort((a, b) => (b.gap ?? -1e6) - (a.gap ?? -1e6) || (a.name < b.name ? -1 : 1));
+  }
+  get count() { return this.all.size; }
+  /** How many of them this browser talks to without the site in between. */
+  get direct() { return [...this.all.keys()].filter((id) => this.meeting.direct(id)).length; }
+  /** The name of whoever has this place among the companions. */
+  nameOf(slot: number) { return this.all.get(this.slots[slot] ?? '')?.name ?? ''; }
+
+  /**
+   * Where to start, `later` seconds from now, to ride along with whoever is on the road already: a little ahead of somebody who comes riding, so that
+   * there is time to pick up speed, or behind those who still stand. Null if there is nobody.
+   */
+  beside(later: number): { s: number; name: string } | null {
+    const now = this.now, there = [...this.all.values()].filter((f) => f.rides(now) && f.news!.dir > 0);
+    if (!there.length) return null;
+    // With most of them, if they are apart.
+    const near = (f: Friend) => there.filter((o) => Math.abs(apart(f.s, o.s, this.length)) < 60), best = there.reduce((a, b) => (near(b).length > near(a).length ? b : a));
+    const off = best.v > 2 ? best.v * (later + LEAD) : Math.min(...near(best).map((o) => apart(best.s, o.s, this.length))) - 3.5;
+    return { s: (((best.s + off) % this.length) + this.length) % this.length, name: best.name };
+  }
+}

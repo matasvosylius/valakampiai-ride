@@ -226,6 +226,15 @@
 .pop.down { color: #ff8d73; }
 @keyframes rise { 0% { opacity: 0; transform: translateY(.5em); } 12% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-.35em); } }
 
+/* Friends in the ride, from the first to the last, and their names over their heads */
+.hud .mates { grid-column: 1 / -1; list-style: none; margin: 0; padding: calc(.6 * var(--u)) 0 0; border-top: 1px solid var(--edge); display: grid; gap: calc(.25 * var(--u)); width: 0; min-width: 100%; }
+.hud .mates[hidden] { display: none; }
+.mates li { display: flex; justify-content: space-between; gap: .8em; white-space: nowrap; }
+.mates b { overflow: hidden; text-overflow: ellipsis; font-family: var(--text); font-weight: 600; }
+.mates :is(.waits, .silent) { color: var(--bark); }
+.signs { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+.signs span { position: absolute; left: 0; top: 0; padding: .1em .5em; border-radius: .5em; background: var(--plate); font: 600 max(12px, calc(1.05 * var(--u)))/1.35 var(--text); white-space: nowrap; will-change: transform; }
+
 /* The road ahead */
 .road { right: var(--rim); bottom: var(--rim); width: calc(16 * var(--u)); }
 .hud .road { gap: calc(.4 * var(--u)); padding-block: calc(.7 * var(--u)); }

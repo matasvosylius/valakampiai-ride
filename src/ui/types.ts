@@ -76,14 +76,44 @@ export interface Summary {
 export type Missed = 'pause' | 'back' | 'short' | null;
 export interface Lap { seconds: number; watts: number; riderKg: number; bikeKg: number; /** Seconds on each part of the loop, see src/board/compare.ts. */ parts: number[] }
 
+/** A friend in the ride. */
+export interface FriendRow {
+  id: string;
+  name: string;
+  power: number;
+  /** On the road, standing there, not riding just now, or nothing is heard of them. */
+  state: 'rides' | 'rests' | 'waits' | 'silent';
+  /** Metres ahead of the rider here (+) or behind (-), the way the rider goes. Null if one of the two is not on the road. */
+  gap: number | null;
+  /** They come the other way round the loop. */
+  towards: boolean;
+  /** Where they are on the loop, as the map counts it, or null. */
+  s: number | null;
+}
+/** The ride with friends as the screens show it. */
+export interface Together {
+  /** The code in the link. */
+  ride: string;
+  friends: FriendRow[];
+  /** Somebody who is on the road already, beside whom the rider could start. */
+  beside: string | null;
+  /** What is wrong with the connection, or null. */
+  trouble: string | null;
+}
+/** A name over somebody on the road, CSS pixels. */
+export interface Sign { id: number; name: string; x: number; y: number; far: number }
+
 export interface UiActions {
   /** Opens the browser's Bluetooth chooser. Rejects with a readable Error. */
   connectTrainer(): Promise<void>;
   connectHeartRate(): Promise<void>;
   /** Ride with the arrow keys instead of a trainer. */
   useKeyboard(): Promise<void>;
-  /** Begin a ride `from` metres past the loop's start line. */
-  start(from: number): void;
+  /** Begin a ride `from` metres past the loop's start line, or `beside` the friends who ride already. */
+  start(from: number, beside?: boolean): void;
+  /** Ride with friends: a new ride, or the one with this code. Rejects with a readable Error. */
+  joinFriends(ride: string | null, name: string): Promise<void>;
+  leaveFriends(): void;
   /** Fly down to `at` to look around without riding, or back up to the map. Resolves when the camera is there. */
   explore(on: boolean, at: number): void | Promise<void>;
   /** Move the view there at once. */
@@ -162,6 +192,10 @@ export interface UiApi {
   update(state: RideState): void; // called every frame; must be cheap
   /** A copy of the ride display as it stands, for a picture. */
   display(): { el: Element; width: number; height: number };
+  /** Who rides along from other computers, or null when nobody is asked to. About once a second. */
+  showFriends(now: Together | null): void;
+  /** Names over the friends who can be seen; called every frame. */
+  showSigns(signs: Sign[]): void;
   /** Where the view is while looking around; called every frame. */
   updateExplore(s: number): void;
   showSummary(s: Summary): void;
