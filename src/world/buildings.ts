@@ -621,7 +621,7 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
   meta.buildings.forEach((src, index) => {
     const p = clean(src.p);
     if (p.length < 3) return;
-    const rnd = seeded(index + 1), R = minRect(p), area = Math.abs(area2(p)) / 2, boxy = area / Math.max(1, 4 * R.la * R.lb), fact = factFor(src.p);
+    const rnd = seeded(index + 1), R = minRect(p), area = Math.abs(area2(p)) / 2, boxy = area / Math.max(1, 4 * R.la * R.lb), fact = factFor(src.p, src.use, area);
     const mapped = Math.max(1, Math.round((src.h - 0.4) / 2.9)), roll = rnd(), near = src.d <= NEAR;
     const look: Look = fact?.look ?? (mapped === 1 && area < 60 ? 'shed' : mapped >= 5 ? 'block' : mapped >= 4 || area >= 380 ? 'institution'
       : mapped === 1 ? (roll < 0.6 ? 'cottage' : 'eighties')

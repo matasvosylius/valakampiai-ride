@@ -12,7 +12,7 @@ import { FakeStudio } from './studio';
 import { gapText, nameClear } from '../src/ui/friends';
 
 const L = 5268.7;
-const news = (n: Partial<News> = {}): News => ({ name: 'Jonas', riding: true, s: 100, x: 1.25, v: 9, dir: 1, turn: 0, power: 200, cadence: 88, rests: false, waves: false, blows: false, bye: false, who: 'own', ...n });
+const news = (n: Partial<News> = {}): News => ({ name: 'Jonas', riding: true, s: 100, x: 1.25, v: 9, dir: 1, turn: 0, power: 200, cadence: 88, rests: false, waves: false, blows: false, bye: false, map: 'valakampiai', who: 'own', ...n });
 const stamp = { t: 5000, echo: 4000, held: 20 };
 
 describe('a message', () => {

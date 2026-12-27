@@ -8,11 +8,12 @@ low:    half as many pixels each way (or fewer), for phones and weak computers.
 public/assets/variants.json lists them with a mark of the picture each was made from. When that picture has changed since,
 vite.config.ts leaves the old copy out and the game takes the original, until this script has run again:
 
-    tools/.venv/bin/python tools/shrink.py
+    tools/.venv/bin/python tools/shrink.py            all of them
+    tools/.venv/bin/python tools/shrink.py data/ruda  only those whose name begins like this; the others stay as they are
 
 Needs jpegtran (libjpeg-turbo) for the high set.
 """
-import hashlib, io, json, pathlib, shutil, subprocess
+import hashlib, io, json, pathlib, shutil, subprocess, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
@@ -22,8 +23,8 @@ FERN = [f"assets/models/fern_02/textures/fern_02_{k}_1k.jpg" for k in ("diff", "
 COLOR = [f"assets/tex/{n}_diffuse.jpg" for n in ("asphalt_clean", "clay_roof_tiles_02", "forrest_ground_01", "grey_roof_tiles", "leafy_grass", "pine_bark", "white_plaster_02")] + FERN[:1]
 DATA = [f"assets/tex/{n}.jpg" for n in ("asphalt_clean_nor_gl", "clay_roof_tiles_02_nor_gl", "clay_roof_tiles_02_arm", "forrest_ground_01_nor_gl", "grey_roof_tiles_nor_gl", "grey_roof_tiles_arm", "leafy_grass_nor_gl", "pine_bark_nor_gl", "white_plaster_02_nor_gl", "white_plaster_02_arm")] + FERN[1:]
 CUTOUT = ["assets/tex/branches.png", "assets/tex/grass_tufts.png"]
-MAPS = ["data/streets.png", "data/ground.png", "data/sun.png"]  # read as numbers: the same pixels, except HALF
-HALF = ["data/streets.png"]  # low only: the average of every four points
+MAPS = ["data/streets.png", "data/ground.png", "data/sun.png"] + [f"data/ruda/{n}.png" for n in ("streets", "ground", "land", "sun", "wood", "wide")]  # read as numbers: the same pixels, except HALF
+HALF = ["data/streets.png", "data/ruda/streets.png"]  # low only: the average of every four points
 WIDE = {"assets/clouds.webp": 4096, "assets/overview/ground.webp": 2048, "assets/overview/far.webp": 1024}  # low only: width there
 
 
@@ -65,8 +66,10 @@ def make(name):
 
 if __name__ == "__main__":
     names = COLOR + DATA + CUTOUT + MAPS + list(WIDE)
-    for k in ("high", "medium", "low"): shutil.rmtree(PUBLIC / "assets" / k, ignore_errors=True)
-    table, total = {}, {}
+    table, total, only = {}, {}, tuple(sys.argv[1:])
+    if only: names, table = [n for n in names if n.startswith(only)], json.loads((PUBLIC / "assets" / "variants.json").read_text())
+    else:
+        for k in ("high", "medium", "low"): shutil.rmtree(PUBLIC / "assets" / k, ignore_errors=True)
     with ProcessPoolExecutor(6) as ex:
         for name, made in zip(names, ex.map(make, names)):
             size = (PUBLIC / name).stat().st_size
@@ -80,5 +83,5 @@ if __name__ == "__main__":
                 row[k] = "/" + to.relative_to(PUBLIC).as_posix()
                 total[k] = total.get(k, 0) + len(data)
             print(name, size // 1000, {k: len(v[1]) // 1000 for k, v in made.items()})
-    (PUBLIC / "assets" / "variants.json").write_text(json.dumps(table, indent=1) + "\n")
+    (PUBLIC / "assets" / "variants.json").write_text(json.dumps({f"/{n}": table[f"/{n}"] for n in COLOR + DATA + CUTOUT + MAPS + list(WIDE) if f"/{n}" in table}, indent=1) + "\n")
     print({k: round(v / 1e6, 2) for k, v in total.items()}, "MB")

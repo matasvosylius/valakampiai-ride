@@ -91,7 +91,7 @@ export interface FriendRow {
   name: string;
   power: number;
   /** On the road, standing there, not riding just now, or nothing is heard of them. */
-  state: 'rides' | 'rests' | 'waits' | 'silent';
+  state: 'rides' | 'rests' | 'waits' | 'silent' | 'elsewhere';
   /** Metres ahead of the rider here (+) or behind (-), the way the rider goes. Null if one of the two is not on the road. */
   gap: number | null;
   /** They come the other way round the loop. */

@@ -143,9 +143,9 @@ async function main() {
   let wake: WakeLockSentinel | null = null;
 
   /** Adds up what is ridden, for the rider and for everybody. */
-  const meter = new Meter(route.length);
+  const meter = new Meter(route.length, MAP.club);
   /** Writes the ride down in this browser, in case the page is closed. */
-  const keeper = new Keeper(new BrowserShelf(), navigator.locks);
+  const keeper = new Keeper(new BrowserShelf(), navigator.locks, MAP.id);
   /** A ride from before that was not finished, and the fastest lap it came with: the list has heard of that one. */
   let unfinished: Kept | null = null, heard: number | null = null;
   /** What the ride has counted is written down first: so nothing counts twice when it goes on from there. */
@@ -183,7 +183,7 @@ async function main() {
   /** Hands the rider a file, named after the day and the minute. */
   const save = (file: Blob, kind: 'fit' | 'jpg') => {
     const d = new Date(), two = (n: number) => String(n).padStart(2, '0'), a = document.createElement('a');
-    const name = `valakampiu-ziedas-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.${kind}`;
+    const name = `${MAP.file}-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.${kind}`;
     // On a phone a picture belongs with the other photos, and the phone's own menu can put it there.
     const files = [new File([file], name, { type: file.type })];
     if (kind === 'jpg' && TOUCH && navigator.canShare?.({ files })) { navigator.share({ files }).catch(() => { /* they changed their mind */ }); return; }
@@ -366,6 +366,7 @@ async function main() {
     pullIn() {
       if (mode !== 'ride' || !ways || !session || session.paused || halt.away) return;
       const { pull, traffic, turn } = ways, meet = traffic.meeting;
+      if (!MAP.club) return; // no team waits anywhere
       if (pull.holds || pull.phase === 'in' || pull.phase === 'out') return;
       if (pull.phase === 'asked') { pull.ask(); ui.toast('You stay on the road'); return; }
       if (traffic.training) { ui.toast('You are riding with a group. Leave it first, then pull in.'); return; }
@@ -526,7 +527,7 @@ async function main() {
     session.advance(dt, rideClock);
     const real = !(trainer instanceof SimulatedTrainer), lapped = real && session.laps.length > laps;
     if (meter.move(session.distance, session.elapsed, real) || lapped || keeper.due(now / 1000)) keep();
-    if (lapped) void lapDone(session.laps.at(-1) === session.best?.seconds ? session.bestLap : null);
+    if (lapped && MAP.club) void lapDone(session.laps.at(-1) === session.best?.seconds ? session.bestLap : null);
     if (now - steerAt > 1000 || session.sprint.on !== sprinting) { steerAt = now; steer(); }
   };
   setInterval(() => { if (document.hidden || !world) tick(); }, 500);
@@ -611,7 +612,7 @@ async function main() {
     } catch (e) { console.error(e); }
   };
   /** The rider, and the ghost if there is one `beside` them, waiting at `s`, with the camera behind them. */
-  const standAt = (s: number, beside = settings.ghostLap !== null) => {
+  const standAt = (s: number, beside = settings.ghostLap !== null && !!route.data.ghost[settings.ghostLap]) => {
     if (!cameras || !world) return;
     for (const [r, right, on] of [[rider, LINE, true], [ghost, GHOST_LINE, beside]] as const) {
       if (!r) continue;

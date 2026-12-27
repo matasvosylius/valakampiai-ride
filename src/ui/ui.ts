@@ -3,6 +3,7 @@ import './home.css';
 import { TOUCH } from './gestures';
 import { TEAM_NAMES, type Team, type Who } from '../ride/road-users';
 import { failed, loaded, loading } from '../loading/loader';
+import { changeMap, inAddress, MAP, MAPS } from '../maps';
 import type { Route } from '../ride/route';
 import type { TrainerState } from '../trainer/types';
 import type { Workout } from '../workouts/parse';
@@ -40,8 +41,8 @@ class Readout {
 }
 
 /** Our sign: the loop's own outline, and a dot where rides start. The same as in public/icon.svg. */
-const mark = () => svg('svg', { viewBox: '0 0 64 64', class: 'mark', 'aria-hidden': 'true' },
-  svg('path', { 'stroke-dasharray': '132.79 16.40', 'stroke-dashoffset': '-81.48', d: 'M16.1 10.0C18.6 8.6 22.4 7.8 25.4 8.0C28.4 8.2 31.3 10.0 34.3 11.2C37.2 12.4 40.4 13.6 43.1 15.1C45.7 16.6 48.7 17.8 50.1 20.3C51.5 22.7 51.0 26.6 51.6 29.7C52.1 32.9 52.9 36.0 53.4 39.2C53.8 42.3 54.9 45.8 54.3 48.6C53.6 51.4 51.5 55.2 49.4 55.8C47.3 56.5 44.2 53.7 41.6 52.2C38.9 50.8 36.4 48.6 33.6 47.2C30.8 45.7 27.7 44.3 24.7 43.6C21.7 42.9 17.7 44.4 15.6 43.0C13.4 41.6 12.7 38.0 11.8 35.1C10.8 32.2 10.0 28.9 9.8 25.7C9.6 22.6 9.4 18.9 10.4 16.3C11.5 13.6 13.6 11.3 16.1 10.0Z' }), svg('circle', { cx: '51.1', cy: '54.7', r: '5.6' }));
+const mark = () => (MAP.outline ? svg('svg', { viewBox: '10 -7 380 380', class: 'mark far', 'aria-hidden': 'true' }, svg('path', { d: MAP.outline })) : svg('svg', { viewBox: '0 0 64 64', class: 'mark', 'aria-hidden': 'true' },
+  svg('path', { 'stroke-dasharray': '132.79 16.40', 'stroke-dashoffset': '-81.48', d: 'M16.1 10.0C18.6 8.6 22.4 7.8 25.4 8.0C28.4 8.2 31.3 10.0 34.3 11.2C37.2 12.4 40.4 13.6 43.1 15.1C45.7 16.6 48.7 17.8 50.1 20.3C51.5 22.7 51.0 26.6 51.6 29.7C52.1 32.9 52.9 36.0 53.4 39.2C53.8 42.3 54.9 45.8 54.3 48.6C53.6 51.4 51.5 55.2 49.4 55.8C47.3 56.5 44.2 53.7 41.6 52.2C38.9 50.8 36.4 48.6 33.6 47.2C30.8 45.7 27.7 44.3 24.7 43.6C21.7 42.9 17.7 44.4 15.6 43.0C13.4 41.6 12.7 38.0 11.8 35.1C10.8 32.2 10.0 28.9 9.8 25.7C9.6 22.6 9.4 18.9 10.4 16.3C11.5 13.6 13.6 11.3 16.1 10.0Z' }), svg('circle', { cx: '51.1', cy: '54.7', r: '5.6' })));
 
 /** Phones and tablets: there is no keyboard to name. */
 
@@ -51,8 +52,6 @@ const privacy = () => out('/privacy.html', 'Privacy');
 
 const cell = (className: string, value: Readout, label: Child) => h('div', { className: `cell ${className}` }, value.el, h('span', {}, label));
 
-/** Where a ride begins unless the rider picks another place: Lizdeikos g., just after the bridge. Metres along the loop. */
-const HOME = 2680;
 
 export class Ui implements UiApi {
   private readonly settings: Settings;
@@ -85,10 +84,11 @@ export class Ui implements UiApi {
   private readonly fastest = new FastestLaps((on, riders, laps) => {
     const b = this.board?.button;
     if (!b) return;
-    b.hidden = !on;
+    b.hidden = !on || !MAP.club;
     // Both need the site's database.
     this.shared = on;
     this.renderFriends();
+    if (!MAP.club) return;
     const km = Math.round((laps * this.route.length) / 1000);
     this.start.where.textContent = riders ? `Loop in Vilnius · ${riders.toLocaleString('en')} ${riders === 1 ? 'person' : 'people'} rode ${km.toLocaleString('en')} km` : 'Loop in Vilnius';
     this.fitMap();
@@ -129,7 +129,7 @@ export class Ui implements UiApi {
     private readonly actions: UiActions, settings: Settings, places: MapPlace[] = [],
   ) {
     this.settings = { ...settings };
-    if (this.settings.ghostLap !== null && !route.data.ghost[this.settings.ghostLap]) this.settings.ghostLap = null;
+    if (this.settings.ghostLap !== null && route.data.ghost.length && !route.data.ghost[this.settings.ghostLap]) this.settings.ghostLap = null;
     this.loop = new LoopDrawing(route, streets);
     this.pins = new Pins(route, [...places.map((p): Place => ({ name: p.name, e: p.at[0], n: p.at[1], kind: p.kind })), ...this.streetPlaces()], (s) => this.setStart(s));
     this.start = this.buildStart();
@@ -173,7 +173,7 @@ export class Ui implements UiApi {
     const fit = () => this.fitMap();
     new ResizeObserver(fit).observe(this.start.card);
     addEventListener('resize', fit);
-    this.setStart(HOME);
+    this.setStart(MAP.home);
     this.renderStart();
     this.renderWorkout();
     this.renderStrava();
@@ -195,8 +195,17 @@ export class Ui implements UiApi {
     });
   }
 
+  /** Which road to ride. The other one is a page of its own. */
+  private buildMaps() {
+    return h('nav', { className: 'maps', attrs: { 'aria-label': 'Choose a map' } }, ...Object.values(MAPS).map((m) => {
+      const a = h('a', { href: `/?${inAddress(m.id) || 'map=valakampiai'}`, onclick: (e: MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); changeMap(m.id); } }, h('b', {}, m.short), h('small', {}, `${m.km} km`));
+      if (m.id === MAP.id) a.setAttribute('aria-current', 'page');
+      return a;
+    }));
+  }
+
   private buildStart() {
-    const { data, length } = this.route, [low, high] = this.loop.range, where = h('p', {}, 'Loop in Vilnius');
+    const { data, length } = this.route, [low, high] = this.loop.range, where = h('p', {}, MAP.club ? 'Loop in Vilnius' : `Loop from ${MAP.place}`);
 
     // ---- the trainer: the one thing a rider has to do before riding
     const connect = h('button', { className: 'dark', type: 'button', onclick: () => void this.connectTrainer() }, 'Connect trainer');
@@ -228,7 +237,7 @@ export class Ui implements UiApi {
     go.setAttribute('aria-describedby', 'go-note');
     const gear = h('div', { className: 'gear' }, choose, chosen, changeError);
     const card = h('section', { className: 'card trip', attrs: { 'aria-label': 'Your ride' } },
-      h('header', {}, h('i', { className: 'badge big' }, mark()), h('div', {}, h('h1', {}, data.name), where)), left,
+      h('header', {}, h('i', { className: 'badge big' }, mark()), h('div', {}, h('h1', {}, data.name), where)), left, this.buildMaps(),
       h('p', { className: 'from' }, h('i'), street, place),
       h('dl', { className: 'figures' }, figure('One lap', h('dd', {}, `${this.km(length)} km`)), figure('Climbing', h('dd', {}, `${Math.round(this.loop.climb())} m`)), figure('Start height', height)),
       profile.box, h('p', { className: 'axis' }, h('span', {}, 'Drag to choose the start'), h('span', {}, `${Math.round(low)} to ${Math.round(high)} m`)),
@@ -260,6 +269,7 @@ export class Ui implements UiApi {
     const workoutBox = h('div', { className: 'workout' });
     const work = this.panels.add('workout', 'workout', 'Workout', drop, simple, workoutBox, workoutError);
     const ghost = this.panels.add('ghost', 'ghost', 'Ghost', this.buildGhosts());
+    ghost.button.hidden = !data.ghost.length;
     // Hidden until the list has answered.
     this.company = this.panels.add('friends', 'friends', 'Friends');
     this.company.button.hidden = true;
@@ -805,7 +815,7 @@ export class Ui implements UiApi {
     const ergText = document.createTextNode(''), ergKey = key('E', ergText, 'ERG mode: the trainer holds the watts you choose, whatever the hill', () => this.actions.toggleErg());
     // The line folds up by itself. A phone shows none of it (see gestures.ts), only once how to do without.
     const keys: HTMLElement = h('nav', { className: 'keys', attrs: { 'aria-label': 'Keys' } }, power, ergKey,
-      key('→', 'Bus stop', 'Pull in at the bus stop, where the teams wait', () => this.actions.pullIn()),
+      ...(MAP.club ? [key('→', 'Bus stop', 'Pull in at the bus stop, where the teams wait', () => this.actions.pullIn())] : []),
       key('W', 'Wave', 'Wave to the cyclists nearby. A click on one of them does it too.', () => this.actions.greet()),
       key('T', 'Turn round', 'Turn round and ride the loop the other way', () => this.actions.turnRound()),
       key('F', 'Farmer’s Blow', 'Clear the nose towards the verge', () => this.actions.blow()),

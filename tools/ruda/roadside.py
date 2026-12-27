@@ -18,6 +18,15 @@ def along(p): return line.project(Point(p)) / K
 things, segments, homes = load('infrastructure'), [s for s in load('segment') if s['subtype'] == 'road'], np.array([np.mean(b['p'], 0) for b in world['buildings'] if b['d'] < 300]); htree = cKDTree(homes)
 CAR = ('primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'); OWN = lambda g: g.intersection(line.buffer(3)).length > .7 * g.length
 
+# ---------- large buildings that the map has no word for: farm sheds in the country, workshops and offices in town
+for b in world['buildings']:
+    ring = shapely.Polygon(b['p']); s = along(ring.centroid.coords[0])
+    if b.get('use') in (None, 'barn', 'hall') and ring.area >= 330: b['use'] = 'hall' if s < 1000 or s > 30100 or 1480 < s < 2845 else 'barn'
+for o in load('building'):
+    if o['class'] == 'garages':
+        for b in world['buildings']:
+            if o['g'].contains(Point(np.mean(b['p'], 0))): b['use'] = 'garages'
+
 # ---------- the pieces of road the loop is made of, in the order of the ride
 own = []
 for o in segments:

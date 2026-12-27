@@ -3,6 +3,7 @@
  * computer, so everything in it is checked before the game uses it. Places are given as the map counts them, whichever way anybody rides:
  * `s` metres past the start line, `x` metres right of the centre line for somebody who rides the usual way.
  */
+import type { MapId } from '../maps';
 import { WHO, type Who } from '../ride/road-users';
 
 /** Where somebody is and what they do. */
@@ -29,16 +30,19 @@ export interface News extends Place {
   name: string;
   /** Their last word: they leave the ride. */
   bye: boolean;
+  /** The map they are on. Metres mean nothing on another one. */
+  map: MapId;
 }
 /** For finding out how old a message is: the sender's clock, the last clock they have heard from here, and how long ago. All in milliseconds. */
 export interface Stamp { t: number; echo: number; held: number }
 
 const VERSION = 1, LONGEST = 400;
-const BITS = ['riding', 'back', 'rests', 'waves', 'blows', 'bye'] as const;
+/** The first six are as old as the game. A version that knows only those leaves out whoever rides on another map. */
+const BITS = ['riding', 'back', 'rests', 'waves', 'blows', 'bye', 'ruda'] as const;
 const round = (v: number, places: number) => { const k = 10 ** places; return Math.round(v * k) / k; };
 
 export function write(n: News, { t, echo, held }: Stamp): string {
-  const on = { ...n, back: n.dir < 0 }, bits = BITS.reduce((sum, b, i) => sum + (on[b] ? 2 ** i : 0), 0);
+  const on = { ...n, back: n.dir < 0, ruda: n.map === 'ruda' }, bits = BITS.reduce((sum, b, i) => sum + (on[b] ? 2 ** i : 0), 0);
   return JSON.stringify([VERSION, Math.round(t), Math.round(echo), Math.round(held), bits, round(n.s, 2), round(n.x, 2), round(n.v, 2), round(n.turn, 2), Math.round(n.power), Math.round(n.cadence), WHO.indexOf(n.who), n.name]);
 }
 
@@ -50,7 +54,7 @@ export function cleanName(given: unknown): string | null {
 }
 
 /** Least and most of each number, in the order in which they are written. */
-const SPAN: [number, number][] = [[0, 1e13], [0, 1e13], [0, 1e9], [0, 2 ** BITS.length - 1], [0, 20_000], [-6, 6], [-6, 34], [-0.1, 3.3], [0, 2500], [0, 250], [0, WHO.length - 1]];
+const SPAN: [number, number][] = [[0, 1e13], [0, 1e13], [0, 1e9], [0, 2 ** BITS.length - 1], [0, 40_000], [-6, 6], [-6, 34], [-0.1, 3.3], [0, 2500], [0, 250], [0, WHO.length - 1]];
 
 /** Null for anything that isn't such a message, or says something nobody on a bike can do. */
 export function read(raw: unknown): { news: News; stamp: Stamp } | null {
@@ -63,5 +67,5 @@ export function read(raw: unknown): { news: News; stamp: Stamp } | null {
   const [t, echo, held, bits, s, x, v, turn, power, cadence, who] = n as [number, number, number, number, number, number, number, number, number, number, number];
   if (!Number.isInteger(bits) || !Number.isInteger(who)) return null;
   const on = (b: (typeof BITS)[number]) => (bits & (1 << BITS.indexOf(b))) !== 0;
-  return { news: { name, riding: on('riding'), rests: on('rests'), waves: on('waves'), blows: on('blows'), bye: on('bye'), dir: on('back') ? -1 : 1, s, x, v, turn, power, cadence, who: WHO[who]! }, stamp: { t, echo, held } };
+  return { news: { name, riding: on('riding'), rests: on('rests'), waves: on('waves'), blows: on('blows'), bye: on('bye'), map: on('ruda') ? 'ruda' : 'valakampiai', dir: on('back') ? -1 : 1, s, x, v, turn, power, cadence, who: WHO[who]! }, stamp: { t, echo, held } };
 }

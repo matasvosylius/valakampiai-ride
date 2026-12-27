@@ -4,7 +4,7 @@
  * Houses that are not listed were hidden by trees, blurred at someone's request, or built after the last visit;
  * buildings.ts invents those from the same local mix.
  */
-import { MAP } from '../maps';
+import { inValakampiai } from '../maps';
 
 export type RoofKind = 'gable' | 'halfhip' | 'hip' | 'mansard' | 'flat' | 'slab';
 export type Look = 'villa' | 'eighties' | 'modern' | 'cottage' | 'shed' | 'institution' | 'block';
@@ -81,15 +81,38 @@ export const HOUSE_FACTS: HouseFact[] = [
   { at: [785, -704], seen: 'partly', look: 'modern', storeys: 2, storeyHeight: 2.9, roof: 'gable', cover: 'sheet', roofColour: '#3a3d41', pitch: 38, wall: 'plaster', colour: '#54585c', frames: '#26282a', fence: 'slats', front: 'wood' },
 ];
 
-const byPlace = new Map(HOUSE_FACTS.map((f) => [`${f.at[0]},${f.at[1]}`, f]));
+const byPlace = new Map(inValakampiai(HOUSE_FACTS, []).map((f) => [`${f.at[0]},${f.at[1]}`, f]));
 
 /** Facts for a footprint, found by the rounded average of its corners. */
-export function factFor(p: readonly (readonly [number, number])[]): HouseFact | undefined {
-  if (MAP.id !== 'valakampiai') return undefined; // other places, other houses
+const ROUND = [0, 60, 120, 180, 240, 300];
+/**
+ * What the map says a building is for tells most of its looks: blocks of flats, halls of sheet metal, the long white-brick barns of the old
+ * farms. `n`: any number that belongs to the building, so that not all of a kind look the same.
+ */
+export function byUse(use: string, area: number, n: number): Omit<HouseFact, 'at' | 'seen'> | undefined {
+  const one = <T>(list: readonly T[]) => list[n % list.length]!, open = { fence: 'none', front: 'lawn' } as const;
+  switch (use) {
+    case 'apartments': return n % 3
+      ? { look: 'block', roof: 'flat', wall: 'brick', colour: one(['#d6cfbd', '#cbbd9f', '#d9d4c6']), frames: '#eceae4', ...(n % 2 ? { extras: ['loggias'] } : {}), ...open }
+      : { look: 'block', roof: 'flat', wall: 'plaster', colour: one(['#ddd3bd', '#cfc9bb', '#d8c4a0']), frames: '#eceae4', ...open };
+    case 'industrial': return { look: 'shed', storeys: 1, storeyHeight: area > 5000 ? 9.5 : area > 1500 ? 7 : 5, roof: 'flat', parapet: 0.3, cover: 'sheet', wall: 'timber', colour: one(['#a9aeb0', '#b9bbb8', '#9aa3a8']), blind: ROUND, ...open };
+    case 'hall': return { look: 'institution', storeys: area > 900 ? 2 : 1, storeyHeight: 3.4, roof: 'flat', wall: n % 4 ? 'brick' : 'plaster', colour: one(['#d3ccba', '#c9bb9f', '#d8d2c4']), frames: '#e9e7e0', ...open };
+    case 'garages': return { look: 'shed', storeys: 1, storeyHeight: 2.5, roof: 'flat', wall: 'brick', colour: '#cfc8b6', blind: ROUND, ...open };
+    case 'barn': return { look: 'shed', storeys: 1, storeyHeight: 3.3, roof: 'gable', cover: 'slate', roofColour: one(['#8d8a84', '#97938b', '#84827d']), pitch: 22, wall: 'brick', colour: one(['#d5cfbf', '#cdc4b0', '#d9d3c6']), ...open };
+    case 'greenhouse': return { look: 'shed', storeys: 1, storeyHeight: 1.9, roof: 'gable', cover: 'sheet', roofColour: '#cfd8d6', pitch: 26, wall: 'plaster', colour: '#d3dcd9', blind: ROUND, ...open };
+    case 'school': return { look: 'institution', storeyHeight: 3.3, roof: 'flat', wall: n % 2 ? 'plaster' : 'brick', colour: one(['#dcd3bf', '#d2cab8']), frames: '#eceae4', windows: 'tall', ...open };
+    case 'commercial': return area < 200 ? undefined : { look: 'institution', storeys: 1, storeyHeight: 5.2, roof: 'flat', parapet: 0.7, wall: 'plaster', colour: '#c3c5c4', frames: '#33373a', windows: 'ribbon', ...open };
+    case 'church': return { look: 'institution', storeys: 1, storeyHeight: 7, roof: 'gable', cover: 'sheet', roofColour: '#6b6f70', pitch: 44, wall: 'plaster', colour: '#e4dfd2', frames: '#d9d5c9', windows: 'tall', extras: ['tower'], ...open };
+    default: return undefined;
+  }
+}
+
+export function factFor(p: readonly (readonly [number, number])[], use?: string, area = 0): HouseFact | undefined {
   const e = p.reduce((s, q) => s + q[0], 0) / p.length, n = p.reduce((s, q) => s + q[1], 0) / p.length;
   for (const de of [0, -1, 1]) for (const dn of [0, -1, 1]) {
     const f = byPlace.get(`${Math.round(e) + de},${Math.round(n) + dn}`);
     if (f) return f;
   }
-  return undefined;
+  const at: [number, number] = [Math.round(e), Math.round(n)], kind = use && byUse(use, area, Math.abs(at[0] * 7 + at[1]));
+  return kind ? { at, seen: 'partly', ...kind } : undefined;
 }

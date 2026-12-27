@@ -1,4 +1,5 @@
-/** The link to a ride with friends: `/?ride=ABC234`. Small, because it is there from the start; everything else in this folder is loaded when somebody joins. */
+/** The link to a ride with friends: `/?ride=ABC234`, and `&map=…` behind it unless it is the first map. Small, because it is there from the start; everything else in this folder is loaded when somebody joins. */
+import { inAddress, MAP } from '../maps';
 import type { Talk } from '../ui/types';
 
 const KEPT = 'valakampiai-ride', NAME = 'valakampiai-name', LAST = 'valakampiai-last-ride', TALK = 'valakampiai-talk';
@@ -11,7 +12,7 @@ export function codeIn(text: string): string | null {
   const m = /[?&]ride=([a-z0-9]{6})(?![a-z0-9])/i.exec(text) ?? /^([a-z0-9]{6})$/i.exec(text.replace(/[\s-]/g, ''));
   return m ? m[1]!.toUpperCase() : null;
 }
-export const linkTo = (ride: string) => `${location.origin}/?ride=${ride}`;
+export const linkTo = (ride: string) => [`${location.origin}/?ride=${ride}`, inAddress(MAP.id)].filter(Boolean).join('&');
 
 export function keepInvite(i: Invite | null) { try { if (i) sessionStorage.setItem(KEPT, JSON.stringify(i)); else sessionStorage.removeItem(KEPT); } catch { /* then a reload asks again */ } }
 export function invite(): Invite | null {
@@ -24,7 +25,7 @@ export function takeInvite() {
   const ride = codeIn(location.search);
   if (!ride) return;
   keepInvite({ ride, in: false });
-  if (invite()?.ride === ride) history.replaceState(null, '', location.pathname);
+  if (invite()?.ride === ride) history.replaceState(null, '', [location.pathname, inAddress(MAP.id)].filter(Boolean).join('?'));
 }
 
 /** The ride they were in last time. The link works for a week after anybody last used it, so the same friends can meet on the same road again and again. */
