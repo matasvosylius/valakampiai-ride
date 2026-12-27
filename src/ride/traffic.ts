@@ -185,7 +185,9 @@ export class Traffic {
 
   private index(s: number) { return this.route.wrapIndex(Math.floor(this.route.wrap(s) / this.route.ds)); }
   private limit(s: number) { return this.limits[this.index(s)]!; }
-  private wish(c: Driven) { return Math.min(this.limit(c.s) * c.mood, this.pace[c.dir > 0 ? 0 : 1][this.index(c.s)]! * (c.kind === 'bus' ? 0.85 : 1)); }
+  /** What somebody in that mood drives there. On an open road nobody goes much beyond the limit. */
+  private likes(s: number, mood: number) { const v = this.limit(s); return v > 17 ? Math.min(v * mood, v + 1.7) : v * mood; }
+  private wish(c: Driven) { return Math.min(this.likes(c.s, c.mood), this.pace[c.dir > 0 ? 0 : 1][this.index(c.s)]! * (c.kind === 'bus' ? 0.85 : 1)); }
   /** Middle of the lane, wider on the bridge. */
   private lane(s: number) { const w = this.route.wrap(s); return 1.58 + (this.bridge ? 0.3 * clamp(Math.min(w - this.bridge[0] - 40, this.bridge[1] - 15 - w) / 25, 0, 1) : 0); }
 
@@ -767,7 +769,7 @@ export class Traffic {
   /** Will it be back in its lane before the next one comes the other way, with `spare` metres left? */
   private roomFor(c: Driven, last: Seen, slow: number, spare: number, meeting: Seen[]): boolean {
     const d = c.dir, me = d * c.s, fast = Math.max(this.wish(c), slow + 3.6), time = this.timeFor(c, last, fast, slow), end = me + fast * time + 10, clear = (from: number, v: number) => from < me - 10 || from - v * time > end + spare;
-    return this.cars.every((o) => o.dir === d || clear(d * o.s - sizeOf(o).len / 2 + 2.3, Math.max(o.v, this.limit(o.s) * o.mood, this.limit(d * end) * o.mood)))
+    return this.cars.every((o) => o.dir === d || clear(d * o.s - sizeOf(o).len / 2 + 2.3, Math.max(o.v, this.likes(o.s, o.mood), this.likes(d * end, o.mood))))
       && meeting.every((b) => clear(d * b.s, b.blind ? Math.max(b.v + 3, 8) : b.v + 1));
   }
 

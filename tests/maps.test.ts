@@ -1,0 +1,120 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { Friend } from '../src/friends/friend';
+import { read, write, type News } from '../src/friends/wire';
+import { trace, VIEW } from '../src/loading/lap';
+import { asked, chosen, inAddress, MAPS } from '../src/maps';
+import { Route, type RouteData } from '../src/ride/route';
+import { PACKED } from '../src/world/pack';
+import type { StreetData } from '../src/world/paving';
+import { coarser, places, type Tiles } from '../src/world/tiles';
+import type { WorldMeta } from '../src/world/types';
+import { byUse } from '../src/world/house-facts';
+
+const file = (name: string) => new URL(`../public/data/ruda/${name}`, import.meta.url);
+const json = <T>(name: string) => JSON.parse(readFileSync(file(name), 'utf8')) as T;
+
+describe('which map a page shows', () => {
+  it('is the one in the address, then the one of this tab, then the one from last time', () => {
+    expect(chosen('')).toBe('valakampiai');
+    expect(chosen('', null, null)).toBe('valakampiai');
+    expect(chosen('', null, 'ruda')).toBe('ruda');
+    expect(chosen('', 'valakampiai', 'ruda')).toBe('valakampiai');
+    expect(chosen('?map=ruda', 'valakampiai', 'valakampiai')).toBe('ruda');
+    expect(chosen('?map=valakampiai', 'ruda', 'ruda')).toBe('valakampiai');
+  });
+  it('is never one that does not exist', () => {
+    for (const s of ['?map=', '?map=paris', '?map=toString', '?map=RUDA']) expect(asked(s)).toBeNull();
+    expect(chosen('?map=paris', '__proto__', 'constructor')).toBe('valakampiai');
+  });
+  it('goes along with an invitation', () => {
+    expect(chosen('?ride=ABC234&map=ruda', 'valakampiai')).toBe('ruda');
+    // Links from before there were two maps.
+    expect(chosen('?ride=ABC234', 'ruda', 'ruda')).toBe('valakampiai');
+    expect(inAddress('valakampiai')).toBe('');
+    expect(chosen(`?ride=ABC234&${inAddress('ruda')}`)).toBe('ruda');
+  });
+});
+
+describe('friends on different maps', () => {
+  const news = (n: Partial<News> = {}): News => ({ name: 'Jonas', riding: true, s: 30_000, x: 1.25, v: 9, dir: 1, turn: 0, power: 200, cadence: 88, rests: false, waves: false, blows: false, bye: false, map: 'ruda', who: 'own', ...n });
+  const stamp = { t: 5000, echo: 4000, held: 20 };
+  it('say where they are', () => {
+    expect(read(write(news(), stamp))!.news).toEqual(news());
+    expect(read(write(news({ map: 'valakampiai' }), stamp))!.news.map).toBe('valakampiai');
+  });
+  it('do not show up on each other’s road', () => {
+    const f = new Friend('a1b2c3', 5268.7);
+    f.hear(news({ s: 100 }), 0, 1);
+    expect(f.elsewhere).toBe(true);
+    expect(f.rides(1)).toBe(false);
+    f.hear(news({ s: 100, map: 'valakampiai' }), 0, 2);
+    expect(f.rides(2)).toBe(true);
+  });
+});
+
+describe('the loop from Kazlų Rūda', () => {
+  const data = json<RouteData>('route.json'), route = new Route(data), world = json<WorldMeta>('world.json'), streets = json<StreetData>('streets.json');
+  it('is as long as the start page says, closed, and without a break', () => {
+    expect((route.length / 1000).toFixed(1)).toBe(MAPS.ruda.km);
+    expect(data.name).toBe(MAPS.ruda.name);
+    for (let i = 0; i < route.count; i++) {
+      const j = (i + 1) % route.count, step = Math.hypot(data.x[j]! - data.x[i]!, data.n[j]! - data.n[i]!);
+      if (step < 1.7 || step > 2.3 || Math.abs(data.z[j]! - data.z[i]!) > 0.2) throw new Error(`Broken near ${i * route.ds} m: ${step} m on, ${data.z[j]! - data.z[i]!} m up`);
+    }
+  });
+  it('holds nobody’s ride', () => { expect(data.ghost).toEqual([]); });
+  it('has hills that a road can have', () => {
+    for (let s = 0; s < route.length; s += 10) expect(Math.abs(route.grade(s))).toBeLessThan(0.07);
+  });
+  it('has the outline that the loading screen draws', () => {
+    const { x, y } = trace(MAPS.ruda.outline!), n = x.length;
+    expect(Math.hypot(x[0]! - x[n - 1]!, y[0]! - y[n - 1]!)).toBeLessThan(0.2);
+    for (let i = 0; i < n; i++) { expect(x[i]!).toBeGreaterThan(VIEW.x + 9); expect(x[i]!).toBeLessThan(VIEW.x + VIEW.w - 9); expect(y[i]!).toBeGreaterThan(VIEW.y + 9); expect(y[i]!).toBeLessThan(VIEW.y + VIEW.h - 9); }
+  });
+  it('has edges, limits and names all the way round', () => {
+    expect(world.roadLeft).toHaveLength(route.count);
+    expect(world.roadRight).toHaveLength(route.count);
+    for (const list of [world.limits!, world.streets]) { expect(list[0]![0]).toBe(0); for (let i = 1; i < list.length; i++) expect(list[i]![0]).toBeGreaterThan(list[i - 1]![0]); expect(list.at(-1)![0]).toBeLessThan(route.length); }
+    for (const [, v] of world.limits!) expect([30, 40, 50, 70, 90]).toContain(v);
+  });
+  it('keeps everything that stands beside it off the asphalt', () => {
+    const half = (i: number, left: boolean) => (left ? world.roadLeft : world.roadRight)[i]!, bad: string[] = [];
+    const off = (e: number, n: number) => { // metres from the edge of the road, less than 0 on it
+      let best = Infinity, at = 0;
+      for (let i = 0; i < route.count; i++) { const d = (data.x[i]! - e) ** 2 + (data.n[i]! - n) ** 2; if (d < best) { best = d; at = i; } }
+      const p = route.at(at * route.ds), left = (e - p.x) * -p.dn + (n - p.n) * p.dx > 0;
+      return Math.sqrt(best) - half(at, left);
+    };
+    for (const [what, list] of [['sign', streets.signs], ['lamp', streets.lamps ?? []], ['thing', streets.things], ['pole', streets.poles.map((q) => q.p)], ['rail', (streets.barriers ?? []).flat()]] as const) for (const q of list as [number, number, ...unknown[]][]) if (off(q[0], q[1]) < (what === 'rail' ? 0.25 : 0.35)) bad.push(`${what} ${q.join(' ')}`);
+    expect(bad).toEqual([]);
+  });
+  it('has squares that fit their pictures', () => {
+    const size = (name: string) => { const b = readFileSync(file(name)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+    for (const [name, t] of [['ground.png', world.tiles!], ['land.png', world.tiles!], ['sun.png', world.tiles!], ['streets.png', (streets as unknown as { tiles: Tiles }).tiles]] as const) {
+      const full = t.px + 2 * t.rim, where = places(t);
+      expect(size(name), name).toEqual([t.across * full, t.down * full]);
+      expect(t.at.length).toBeLessThanOrEqual(t.across * t.down);
+      // The road itself lies in one of them everywhere.
+      for (let s = 0; s < route.length; s += 16) { const p = route.at(s); expect(where[Math.floor((t.n1 - p.n) / t.size) * t.cols + Math.floor((p.x - t.x0) / t.size)], `${name} at ${s} m`).toBeGreaterThanOrEqual(0); }
+    }
+    const half = coarser((streets as unknown as { tiles: Tiles }).tiles, 2);
+    expect([half.px, half.rim]).toEqual([32, 1]);
+  });
+  it('has files that the build can pack', () => {
+    for (const [url, columns] of Object.entries(PACKED)) if (url.includes('/ruda/')) { expect(existsSync(new URL(`../public${url}`, import.meta.url))).toBe(true); expect(readFileSync(new URL(`../public${url}`, import.meta.url)).length % columns.reduce((a, c) => a + c.size, 0)).toBe(0); }
+  });
+  it('knows what each of its buildings is for', () => {
+    for (const b of world.buildings) if (b.use && b.use !== 'agricultural') expect(byUse(b.use, 500, 1), b.use).toBeDefined();
+  });
+});
+
+describe('what is ridden there', () => {
+  beforeAll(() => { const kept = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) }); });
+  it('counts for the rider, but not as laps of the other loop', async () => {
+    const { Meter, owed, ridden, untold } = await import('../src/board/ridden'), m = new Meter(31_788, false);
+    m.start(); m.move(12_000, 1500, true); m.keep();
+    expect(ridden()).toMatchObject({ rides: 1, metres: 12_000 });
+    expect([owed(), untold()]).toEqual([0, 0]);
+  });
+});

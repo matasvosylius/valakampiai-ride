@@ -8,12 +8,18 @@ import { sizeOf, Traffic, type Bike, type RoadFacts } from '../src/ride/traffic'
 import type { StreetData } from '../src/world/paving';
 
 const read = <T>(f: string) => JSON.parse(readFileSync(new URL(`../public/data/${f}`, import.meta.url), 'utf8')) as T;
-export const route = new Route(read<RouteData>('route.json')), streets = read<StreetData>('streets.json');
-const world = read<{ roadLeft: number[]; roadRight: number[]; crossings: number[] }>('world.json');
-export const facts: RoadFacts = { humps: streets.humps.map((h) => h[0]), centre: streets.centre, crossings: world.crossings, left: world.roadLeft, right: world.roadRight };
-/** Lakštingalų g., the bridge, and the other places where the centre line announces a junction. */
-const junctions = streets.centre.flatMap(([a, kind], i): [number, number][] => (kind === 1 ? [[a, streets.centre[i + 1]?.[0] ?? route.length]] : []));
-const L = route.length, apart = (a: number, b: number) => ((((a - b) % L) + L * 1.5) % L) - L / 2;
+interface Edges { roadLeft: number[]; roadRight: number[]; crossings: number[]; limits?: [number, number][] }
+export let route: Route, streets: StreetData, facts: RoadFacts;
+let world: Edges, junctions: [number, number][], L: number;
+/** Every test file starts in Valakampiai; those about another loop go there first. */
+export function goTo(folder: '' | 'ruda/') {
+  route = new Route(read<RouteData>(`${folder}route.json`)); streets = read<StreetData>(`${folder}streets.json`); world = read<Edges>(`${folder}world.json`); L = route.length;
+  facts = { humps: streets.humps.map((h) => h[0]), centre: streets.centre, crossings: world.crossings, left: world.roadLeft, right: world.roadRight, ...(folder ? { limits: world.limits!, club: false } : {}) };
+  // Lakštingalų g., the bridge, and the other places where the centre line announces a junction.
+  junctions = streets.centre.flatMap(([a, kind], i): [number, number][] => (kind === 1 ? [[a, streets.centre[i + 1]?.[0] ?? route.length]] : []));
+}
+goTo('');
+const apart = (a: number, b: number) => ((((a - b) % L) + L * 1.5) % L) - L / 2;
 
 export function dice(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -96,10 +102,10 @@ export function ride(seed: number, minutes: number, pace: (t: number, s: number)
 
 /** Nobody was touched or cut up. */
 export const LIMITS = { rider: 0.85, cyclist: 0.75, bumper: 1.3, meeting: 0.2, elbow: 0.75, wheel: 0.7, edge: 0.1, squeeze: 0.35 } as const;
-export const safe = (r: ReturnType<typeof ride>) => {
+export const safe = (r: ReturnType<typeof ride>, top = 80) => {
   for (const [what, least] of Object.entries(LIMITS)) expect(r.gap[what as keyof typeof LIMITS], what).toBeGreaterThan(least);
   expect(r.jolt).toBeLessThan(6);
-  expect(r.fastest * 3.6).toBeLessThan(80);
+  expect(r.fastest * 3.6).toBeLessThan(top);
 };
 
 /**

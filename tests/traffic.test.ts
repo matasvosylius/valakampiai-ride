@@ -19,7 +19,7 @@ describe('everybody else on the loop', () => {
   });
   it('there is a bus to catch and to overtake on most rides', () => { expect(usual.filter((r) => r.passed > 0).length).toBeGreaterThan(usual.length / 2); });
   it('buses come by and halt at their stops', () => { for (const r of usual) { expect(r.buses).toBeGreaterThan(1); expect(r.halts).toBeGreaterThan(10); } });
-  it('leave room to bikes and to each other, and stay on the asphalt', () => { usual.forEach(safe); });
+  it('leave room to bikes and to each other, and stay on the asphalt', () => { usual.forEach((r) => safe(r)); });
   it('never overtake at a junction when the rider keeps an even pace', () => { for (const r of usual) expect(r.junction).toBe(0); });
   it('come and go out of sight', () => { for (const r of usual) expect(r.gap.pop).toBeGreaterThan(780); });
   it('start anew when the rider jumps to another place, but the buses stay on time', () => {
