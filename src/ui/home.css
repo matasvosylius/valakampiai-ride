@@ -289,3 +289,4 @@
   .sheet.done.day { inset: 0; width: 100%; border-radius: 0; }
   .sheet.done.day > .lead { height: auto; border: 0; }
 }
+@media (max-width: 350px) { .maps small { display: none; } } /* both names on one line */
