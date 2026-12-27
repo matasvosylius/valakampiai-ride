@@ -1,16 +1,19 @@
 /**
- * The rider and their bike, generated in code. The rider's own look follows a photo of them with their white Trek Madone.
+ * The rider and their bike, generated in code. Usually that is the author, after a photo of them with their white Trek Madone, or else whichever
+ * of the friends in people.ts has been chosen.
  *
  * Everything is authored in the riding position with both cranks level and forward, in metres, x = right, y = up, z = back,
  * with the origin on the road midway between the wheels. Bodies are blended distance fields turned into meshes; all parts hang
  * on one flat skeleton, so the whole bike is one draw call and the clothes another.
  */
 import * as THREE from 'three';
-import { buildBike, letteringTexture, type Bike } from './bike';
-import { buildBody, buildHelmet, type Lid } from './body';
+import { buildBike, type Bike } from './bike';
+import type { Who } from '../ride/road-users';
+import { buildBody, buildHelmet, SKIN, type Lid } from './body';
 import { blurTexture, chainTexture, clothTextures, contactTexture } from './cloth';
-import { ownKit } from './kits';
-import { B, F, ME, NECK, PI, REST, Rig, V, WHEEL_R, Y, clamp, ease, lerp, smooth, type Build, type Drive } from './skeleton';
+import { drawKit, ownKit } from './kits';
+import { FRIENDS, lookOf, palette, type Person } from './people';
+import { B, F, NECK, PI, REST, Rig, V, WHEEL_R, Y, clamp, ease, lerp, smooth, type Build, type Drive } from './skeleton';
 import { Bucket, cogRadius, OWN, paletteTextures } from './solid';
 import { AERO, blank, CLIMB, LEFT_RESTS, LOW, mix, onFoot, over, REST_CRANK, REST_LEAN, RESTS, SPRINT, STAND } from './stances';
 import type { Away } from '../ride/stop';
@@ -55,18 +58,20 @@ export interface RiderPose {
 }
 
 /** `hard` is the bike with gloves and watch, `head` the helmet with glasses and hair. */
-export type Part = 'hard' | 'head' | 'cloth' | 'torso' | 'skin' | 'face' | 'spokes' | 'blur' | 'chain' | 'screen' | 'decal';
-export interface Look { build: Build; bike: Bike; lid: Lid }
-const OWN_LOOK: Look = { build: ME, bike: 'own', lid: 'open' };
+export type Part = 'hard' | 'head' | 'cloth' | 'torso' | 'skin' | 'face' | 'spokes' | 'blur' | 'chain' | 'screen';
+export interface Look { build: Build; bike: Bike; lid: Lid; /** Bottles on the bike, if it isn't the usual number. */ bottles?: number }
 export interface Figure { parts: Record<Part, THREE.BufferGeometry>; inverses: THREE.Matrix4[] }
-export interface Model extends Figure {
-  ghost: THREE.BufferGeometry;
+/** Everything of the rider that is not the same whoever they ride as. */
+interface Costume extends Figure {
+  person: Person;
   palette: ReturnType<typeof paletteTextures>;
   cloth: ReturnType<typeof clothTextures>;
+}
+export interface Model extends Costume {
+  ghost: THREE.BufferGeometry;
   chain: THREE.Texture;
   blur: THREE.Texture;
   contact: THREE.Texture;
-  lettering: THREE.Texture;
 }
 
 const t0 = new THREE.Matrix4(), t1 = V(0, 0, 0), t2 = V(0, 0, 0), q1 = new THREE.Quaternion(), euler = new THREE.Euler(), ONE = V(1, 1, 1);
@@ -86,11 +91,11 @@ function makeBody(build: Build) {
 }
 /** Bodies take longest, and several people share one, so they are kept until the crowd is ready. */
 const bodies = new Map<Build, ReturnType<typeof makeBody>>();
-function buildParts({ build, bike, lid }: Look): { b: Buckets; inverses: THREE.Matrix4[] } {
+function buildParts({ build, bike, lid, bottles }: Look): { b: Buckets; inverses: THREE.Matrix4[] } {
   let body = bodies.get(build);
   if (!body) bodies.set(build, (body = makeBody(build)));
-  const { torso, cloth, skin, gloves, face, hair } = body.parts, frame = buckets('hard', 'spokes', 'blur', 'chain', 'screen', 'decal'), head = new Bucket();
-  buildBike(bike, frame, body.foot);
+  const { torso, cloth, skin, gloves, face, hair } = body.parts, frame = buckets('hard', 'spokes', 'blur', 'chain', 'screen'), head = new Bucket();
+  buildBike(bike, frame, body.foot, bottles);
   buildHelmet(lid, head);
   frame.hard.join(gloves);
   return { b: { ...frame, head: head.join(hair), torso, cloth, skin, face }, inverses: body.inverses };
@@ -102,7 +107,7 @@ const geometries = (b: Buckets) => Object.fromEntries((Object.keys(b) as Part[])
 
 /** In steps, so that a phone can clear up in between. */
 function* buildModel(): Generator<void, Model> {
-  const { b, inverses } = buildParts(OWN_LOOK);
+  const { b, inverses } = buildParts(lookOf(FRIENDS.own));
   yield;
   // The ghost is one mesh in shades of near-white.
   const g = new Bucket();
@@ -111,7 +116,7 @@ function* buildModel(): Generator<void, Model> {
   yield;
   const cloth = clothTextures(ownKit);
   yield;
-  return { parts, ghost, inverses, palette: paletteTextures(OWN), cloth, chain: chainTexture(), blur: blurTexture(), contact: contactTexture(), lettering: letteringTexture() };
+  return { person: FRIENDS.own, parts, ghost, inverses, palette: paletteTextures(OWN), cloth, chain: chainTexture(), blur: blurTexture(), contact: contactTexture() };
 }
 
 /** Makes what all riders share ahead of the first of them. */
@@ -121,6 +126,24 @@ export async function prepareRider() {
   for (let s = steps.next(); ; s = steps.next()) { if (s.done) { shared ??= { model: s.value, users: 0 }; return; } await breathe(); }
 }
 function atOnce(): Model { const steps = buildModel(); for (;;) { const s = steps.next(); if (s.done) return s.value; } }
+
+/** For riding as one of the friends: their clothes and their bike as finely made as the author's. Null for the author, who is there already. */
+export async function costume(who: Who): Promise<Costume | null> {
+  if (who === 'own') return null;
+  const person = FRIENDS[who], { b, inverses } = buildParts(lookOf(person));
+  bodies.clear();
+  await breathe();
+  const parts = geometries(b);
+  await breathe();
+  const cloth = clothTextures((canvas) => drawKit(canvas, person.kit)), shine = paletteTextures(person.finish);
+  await breathe();
+  shine.color.dispose();
+  return { person, parts, inverses, cloth, palette: { ...shine, color: palette(person) } };
+}
+function discard({ parts, palette, cloth }: Costume) {
+  for (const g of Object.values(parts)) g.dispose();
+  for (const t of [palette.color, palette.orm, palette.glow, cloth.map, cloth.normal]) t.dispose();
+}
 
 /** Somebody else with their bike, part by part. */
 export function buildFigure(look: Look): Figure {
@@ -165,6 +188,8 @@ export class Rider {
   private rig: Rig;
   private drive: Drive = { ...REST };
   private model: Model;
+  /** What the rider wears if it isn't the author's own. */
+  private worn: Costume | null;
   private materials: THREE.Material[] = [];
   private hidden = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   private swaps: { mesh: THREE.Mesh; shown: THREE.Material }[] = [];
@@ -189,17 +214,19 @@ export class Rider {
   private bikeAt = new THREE.Matrix4();
   private bodyAt = new THREE.Matrix4();
 
-  constructor(ctx: WorldContext, options: { ghost?: boolean; other?: Other } = {}) {
+  constructor(ctx: WorldContext, options: { ghost?: boolean; other?: Other; as?: Costume | null } = {}) {
     shared ??= { model: atOnce(), users: 0 };
     shared.users++;
     const m = (this.model = shared.model);
     const { other } = options;
     this.racing = other?.tt ? AERO : LOW;
-    this.rig = new Rig(other?.build);
+    this.worn = options.as ?? null;
+    this.rig = new Rig(other?.build ?? lookOf((this.worn ?? m).person).build);
+    if (this.worn) this.object.scale.setScalar(this.worn.person.size);
     this.object.name = options.ghost ? 'ghost-rider' : other ? 'cyclist' : 'rider';
     this.object.add(this.tilt);
     for (const b of this.rig.bones) this.tilt.add(b);
-    this.skeleton = new THREE.Skeleton(this.rig.bones, (other?.figure ?? m).inverses);
+    this.skeleton = new THREE.Skeleton(this.rig.bones, (other?.figure ?? this.worn ?? m).inverses);
     // Set back from the face, so the bars and hands stay in view at the bottom of a normal lens.
     this.eye.position.copy(F(0.0, 1.47));
     this.eye.rotation.x = -0.3;
@@ -224,12 +251,13 @@ export class Rider {
   }
 
   private dress(ctx: WorldContext) {
-    const m = this.model, lit = <M extends THREE.Material>(x: M): M => { this.materials.push(x); return ctx.patch(x); };
+    const m = { ...this.model, ...this.worn }, lit = <M extends THREE.Material>(x: M): M => { this.materials.push(x); return ctx.patch(x); };
     const hard = lit(new THREE.MeshPhysicalMaterial({ map: m.palette.color, roughnessMap: m.palette.orm, metalnessMap: m.palette.orm, clearcoatMap: m.palette.orm, specularIntensityMap: m.palette.orm, emissiveMap: m.palette.glow, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: 0.05, vertexColors: true, shadowSide: THREE.DoubleSide }));
     const cloth = lit(new THREE.MeshPhysicalMaterial({ map: m.cloth.map, normalMap: m.cloth.normal, roughness: 0.82, specularIntensity: 0.45, sheen: 0.12, sheenRoughness: 0.4, sheenColor: new THREE.Color(0.5, 0.46, 0.42), vertexColors: true, shadowSide: THREE.DoubleSide }));
     const skin = lit(new THREE.MeshPhysicalMaterial({ roughness: 0.56, specularIntensity: 0.7, sheen: 0.12, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.75, 0.3, 0.18), vertexColors: true }));
+    // The shading in the points has the author's tone in it already.
+    skin.color.setRGB(...(m.person.skin.map((v, i) => v / SKIN[i]!) as Person['skin']));
     this.mesh(m.parts.hard, hard); this.mesh(m.parts.cloth, cloth); this.mesh(m.parts.skin, skin);
-    this.mesh(m.parts.decal, lit(new THREE.MeshPhysicalMaterial({ map: m.lettering, transparent: true, alphaTest: 0.04, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), false).receiveShadow = true;
     for (const [g, mat] of [[m.parts.torso, cloth], [m.parts.head, hard], [m.parts.face, skin]] as const) this.swaps.push({ mesh: this.mesh(g, mat), shown: mat });
     this.chainTex = m.chain.clone();
     this.mesh(m.parts.chain, lit(new THREE.MeshStandardMaterial({ map: this.chainTex, roughness: 0.4, metalness: 0.85 })));
@@ -453,11 +481,11 @@ export class Rider {
     this.ground?.geometry.dispose();
     this.chainTex?.dispose();
     this.screen?.tex.dispose();
+    if (this.worn) discard(this.worn);
     if (shared && --shared.users === 0) {
-      for (const g of Object.values(shared.model.parts)) g.dispose();
-      shared.model.ghost.dispose();
-      const { palette, cloth, chain, blur, contact, lettering } = shared.model;
-      for (const t of [palette.color, palette.orm, palette.glow, cloth.map, cloth.normal, chain, blur, contact, lettering]) t.dispose();
+      const { ghost, chain, blur, contact } = shared.model;
+      discard(shared.model);
+      for (const t of [ghost, chain, blur, contact]) t.dispose();
       shared = undefined;
     }
   }

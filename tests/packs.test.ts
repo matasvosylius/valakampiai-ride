@@ -300,6 +300,23 @@ describe('a trainer that follows the team', () => {
   });
 });
 
+describe('four of them two abreast', () => {
+  for (const seed of [2, 62]) it(`go round until everybody has been in front, the rider too (${seed})`, () => {
+    const fronts = new Set<unknown>();
+    let lines = 0, was = '';
+    pedal(seed, 760, (t) => t.training?.need ?? 160, (t) => {
+      const p = packs(t).find((q) => q.mode === 'with');
+      if (p?.mates.length !== 3) return;
+      if (p.form.shape === 'pairs') { fronts.add(p.form.order[0]); fronts.add(p.form.order[1]); }
+      if (was === 'pairs' && p.form.shape === 'line') lines++;
+      was = p.form.shape;
+    }, { start: 3000 });
+    expect(fronts.size).toBe(4);
+    // Nothing breaks up on the way round.
+    expect(lines).toBe(0);
+  });
+});
+
 describe('other groups', () => {
   const rides = [11, 12, 13].map((seed) => ride(seed, 40, (t) => 8 + 0.6 * Math.sin(t / 50)));
   it('are caught or come past now and then, never more than three, with everybody at a safe distance', () => { for (const r of rides) { safe(r); expect(r.teams.size).toBeGreaterThan(3); expect(r.mostCyclists).toBeLessThanOrEqual(CYCLISTS); } });

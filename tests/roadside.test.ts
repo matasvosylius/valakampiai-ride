@@ -6,7 +6,7 @@ import { dice, facts, route } from './traffic-ride';
 function stops(seed: number) {
   const t = new Traffic(route, facts, dice(seed)), dt = 1 / 30, seen = { touch: 0, wait: 0, passed: 0, blocked: 0, breaks: 0, slow: Infinity };
   let s = 600 + seed * 211, v = 8.5, clock = 0, phase: 'ride' | 'brake' | 'off' | 'back' = 'ride', aside = 0, gone = 0;
-  const parked = 2.5, before = new Map<object, number>();
+  const parked = 2.5, before = new Map<object, number>(), waited = new Set<object>();
   for (let k = 0; k < 30 * 900; k++) {
     clock += dt;
     if (phase === 'ride') { v = Math.min(8.5, v + 0.9 * dt); if (clock > 60) { phase = 'brake'; clock = 0; } }
@@ -22,7 +22,9 @@ function stops(seed: number) {
     for (const c of t.cars) {
       const { len, wide } = sizeOf(c), off = c.s - t.at;
       if (Math.abs(off) < len / 2 + 0.9 && Math.abs(c.x - t.rider.x) < wide / 2 + 0.28) seen.touch++;
-      if (t.offRoad && c.dir > 0) { const was = before.get(c); if (was !== undefined && was < 0 && off >= 0) { seen.passed++; if (c.kind === 'car' && !t.cyclists.some((b) => b.dir > 0 && Math.abs(b.s - t.at) < 60)) seen.slow = Math.min(seen.slow, c.v); } }
+      // Whoever stood behind the rider until they were off the road is only just setting off again.
+      if (!t.offRoad && c.v < 0.5) waited.add(c);
+      if (t.offRoad && c.dir > 0) { const was = before.get(c); if (was !== undefined && was < 0 && off >= 0) { seen.passed++; if (c.kind === 'car' && !waited.has(c) && !t.cyclists.some((b) => b.dir > 0 && Math.abs(b.s - t.at) < 60)) seen.slow = Math.min(seen.slow, c.v); } }
       before.set(c, off);
     }
   }

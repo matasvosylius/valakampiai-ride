@@ -35,11 +35,16 @@ export interface Build {
   woman: boolean; tail: boolean;
   /** Bare hands instead of gloves, 0..1 how dark the beard is, and a watch on the left wrist. */
   bare: boolean; beard: number; watch: boolean;
+  /** Sleeves down to the wrists. */
+  long?: boolean;
 }
 export const MAN: Build = { shoulders: 1, waist: 1, hips: 1, arms: 1, legs: 1, neck: 1, lean: 0, woman: false, tail: false, bare: false, beard: 1, watch: false };
 export const WOMAN: Build = { shoulders: 0.9, waist: 0.86, hips: 1.02, arms: 0.84, legs: 0.93, neck: 0.86, lean: 0.004, woman: true, tail: true, bare: false, beard: 0, watch: false };
 /** The rider: tall and slim, clean-shaven, no gloves, a white watch. */
 export const ME: Build = { ...MAN, shoulders: 0.975, waist: 0.92, hips: 0.965, arms: 0.93, legs: 0.955, neck: 0.95, lean: 0.0015, bare: true, beard: 0, watch: true };
+/** Two of the author's friends: one build with a short beard and a watch, one in long sleeves. */
+export const BEARDED: Build = { ...MAN, waist: 0.97, bare: true, beard: 2.1, watch: true };
+export const LONG: Build = { ...MAN, shoulders: 0.985, waist: 0.95, bare: true, beard: 0.25, long: true };
 
 /** Bones from R on are the right side; the left ones follow in the same order. */
 export const B = { frame: 0, steer: 1, wheelF: 2, wheelR: 3, crank: 4, pelvis: 5, spine: 6, chest: 7, head: 8, uarm: 9, farm: 10, thigh: 11, shank: 12, foot: 13 } as const;

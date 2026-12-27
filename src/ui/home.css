@@ -86,12 +86,33 @@
 .panel .ghosts .radios { flex-wrap: wrap; gap: .5rem; border: 0; border-radius: 0; overflow: visible; }
 .panel .ghosts .radios label { flex: 1 1 40%; border: 1px solid var(--edge); border-radius: .8rem; overflow: clip; }
 .panel .ghosts .radios b { font-weight: 750; }
+.who .radios { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; border: 0; border-radius: 0; overflow: visible; }
+.who .radios label { border: 1px solid var(--edge); border-radius: .8rem; overflow: clip; }
+.who .radios label > span { padding: .5rem .3rem .45rem; }
+.who .radios i { width: 100%; max-width: 7.4rem; aspect-ratio: 236 / 272; background: url(riders.webp) 0 0 / 400% 100%; }
+.who .radios .vest { background-position-x: 33.333%; }
+.who .radios .white { background-position-x: 66.667%; }
+.who .radios .violet { background-position-x: 100%; }
+/* A dark ground would swallow the dark bikes, so the one who is chosen gets a frame. */
+.day .who .radios label:has(:checked) { border-color: var(--line); box-shadow: 0 0 0 2px var(--line); }
+.day .who .radios :checked + span { background: #eef3f8 !important; color: inherit; }
+.day .who .radios :checked + span small { color: inherit; font-weight: 700; }
 .panel .slider output { font-size: 1.1rem; }
 .panel .workout .chart { height: 5rem; }
 .day .chart .bars { fill: #4b5254; }
 .day .chart .free { stroke: var(--line); }
 .day .ftp-label { background: #fff; }
 .credits { margin: 0; padding: 0; }
+
+/* Riding with friends */
+.friends { list-style: none; margin: .3rem 0 0; padding: 0; }
+.friends li { display: flex; justify-content: space-between; align-items: baseline; gap: .8rem; padding: .5rem 0; border-bottom: 1px solid var(--hair); }
+.friends b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.friends span { color: var(--bark); font-size: .9rem; white-space: nowrap; }
+.friends:empty { display: none; }
+.panel .group > :is(.primary, .secondary) { align-self: stretch; }
+.panel input::placeholder { color: var(--edge); }
+.trip > .quiet { display: block; margin: .5rem auto 0; font-size: .92rem; }
 
 /* The fastest laps */
 .fastest { list-style: none; margin: .3rem 0 0; padding: 0; }

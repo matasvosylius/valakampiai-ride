@@ -22,6 +22,11 @@ export const TEAMS = ['energus', 'siandien', 'colibri', 'topteam', 'kalve'] as c
 export type Team = (typeof TEAMS)[number];
 export const TEAM_NAMES: Record<Team, string> = { energus: 'Energus Cycling', siandien: 'Šiandien lengvai', colibri: 'Colibri Cycling', topteam: 'Top Team Cycling', kalve: 'Atletų kalvė' };
 
+/** Whom somebody can ride as: the author, which is the usual one, or one of the author's three friends. */
+export const WHO = ['own', 'vest', 'white', 'violet'] as const;
+export type Who = (typeof WHO)[number];
+export const isWho = (w: unknown): w is Who => WHO.includes(w as Who);
+
 export interface Vehicle extends Moving {
   kind: 'car' | 'bus';
   braking: boolean;
@@ -43,6 +48,8 @@ export interface Cyclist extends Moving, Cueing {
   gaze: number;
   /** Whose kit they wear, or null for their own. */
   team: Team | null;
+  /** Somebody who rides along from another computer: whom they ride as. */
+  who?: Who | null;
   /** Lies on the long bars of a time trial bike. */
   tri: boolean;
   /** 0 rides, 1 has stopped with a foot on the ground, and in which of the three ways: leaning on the bars, sitting up, or standing over the frame. */

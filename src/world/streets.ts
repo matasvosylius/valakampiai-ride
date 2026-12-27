@@ -4,7 +4,7 @@ import { Buf, Frame, box, canvas, canvasTexture, hex, seeded, tube, type RGB } f
 import { raiseBridge } from './bridge';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
-import { KERB_H, KERB_W } from './footing';
+import { KERB_H, KERB_W, slabs } from './footing';
 import { groundMaterial, type Surface } from './ground';
 import { NOISE } from './noise.glsl';
 import { Pieces } from './pieces';
@@ -81,7 +81,7 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
   const walk = new Buf();
   for (const [s0, s1, side, w0, w1 = w0] of info.pavements) {
     const row = (s: number) => {
-      const w = w0 + ((w1 - w0) * (s - s0)) / (s1 - s0), cols = [KERB_W - 0.01, 0.6, 1.1, w];
+      const w = w0 + ((w1 - w0) * (s - s0)) / (s1 - s0), cols = slabs(w);
       const p = route.at(s), hw = data.roadHalfAt(s, side), y = p.z - hw * 0.018 + KERB_H;
       const open = data.paving.asphaltGap(p.x - p.dn * side * (hw + 0.9), p.n + p.dx * side * (hw + 0.9)) < 0.35; // a driveway crosses here
       return { open, y, cols, v: [...cols, w].map((o, i): V3 => { const e = p.x - p.dn * side * (hw + o), n = p.n + p.dx * side * (hw + o); return [e, Math.max(y - 0.008, i ? surface.at(e, n) + 0.03 : -1e3) + (i === cols.length ? -0.4 : 0), -n]; }), out: [-p.dn * side, p.dx * side] as P2 };

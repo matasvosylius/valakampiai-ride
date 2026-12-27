@@ -73,9 +73,18 @@ export const redis = (url, token) => async (commands) => {
 
 /** The same few commands in memory: for tests, and for the game while it is being worked on. */
 export function pretend(now = Date.now) {
-  const sets = new Map(), hashes = new Map(), counts = new Map();
+  const sets = new Map(), hashes = new Map(), counts = new Map(), lists = new Map(), texts = new Map(), ends = new Map();
+  /** Forgets what has run out. */
+  const fresh = (k) => { if ((ends.get(k) ?? Infinity) <= now()) for (const m of [sets, hashes, lists, texts, ends]) m.delete(k); };
   const get = (m, k) => m.get(k) ?? m.set(k, new Map()).get(k), sorted = (k, up = true) => { const all = [...get(sets, k)].sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)); return up ? all : all.reverse(); };
   const run = ([c, k, ...a]) => {
+    fresh(k);
+    if (c === 'SET') { texts.set(k, a[0]); ends.set(k, now() + a[2] * 1000); return 'OK'; }
+    if (c === 'MGET') return [k, ...a].map((q) => { fresh(q); return texts.get(q) ?? null; });
+    if (c === 'DEL') { for (const q of [k, ...a]) for (const m of [sets, hashes, lists, texts, ends]) m.delete(q); return 1; }
+    if (c === 'HGETALL') return [...(hashes.get(k) ?? [])].flat();
+    if (c === 'RPUSH') { const l = lists.get(k) ?? []; lists.set(k, l); return l.push(...a); }
+    if (c === 'LPOP') { const l = lists.get(k) ?? [], out = l.splice(0, a[0]); if (!l.length) { lists.delete(k); ends.delete(k); } return out.length ? out : null; }
     if (c === 'ZADD') { const [, , ms, who] = a, s = get(sets, k), was = s.get(who); if (was !== undefined && was <= ms) return 0; s.set(who, ms); return 1; }
     if (c === 'ZINCRBY') { const n = (get(sets, k).get(a[1]) ?? 0) + a[0]; get(sets, k).set(a[1], n); return String(n); }
     if (c === 'ZRANGE') return sorted(k, !a.includes('REV')).slice(a[0], a[1] + 1).flatMap(([who, ms]) => [who, String(ms)]);
@@ -84,10 +93,11 @@ export function pretend(now = Date.now) {
     if (c === 'ZREM') return Number(get(sets, k).delete(a[0]));
     if (c === 'HSET') { get(hashes, k).set(a[0], a[1]); return 1; }
     if (c === 'HMGET') return a.map((f) => get(hashes, k).get(f) ?? null);
-    if (c === 'HDEL') return Number(get(hashes, k).delete(a[0]));
+    if (c === 'HDEL') return a.filter((f) => get(hashes, k).delete(f)).length;
     if (c === 'INCR') { const was = counts.get(k), n = was && was.until > now() ? was.n + 1 : 1; counts.set(k, { n, until: n === 1 ? Infinity : was.until }); return n; }
     if (c === 'GET') { const n = counts.get(k); return n && n.until > now() ? String(n.n) : null; }
-    if (c === 'EXPIRE') { const n = counts.get(k); if (n && n.until === Infinity) n.until = now() + a[0] * 1000; return 1; }
+    if (c === 'EXPIRE' && (hashes.has(k) || lists.has(k))) { ends.set(k, now() + a[0] * 1000); return 1; }
+    if (c === 'EXPIRE') { const n = counts.get(k); if (n && (a[1] !== 'NX' || n.until === Infinity)) n.until = now() + a[0] * 1000; return 1; }
     throw new Error(`Unknown command ${c}`);
   };
   return async (commands) => commands.map(run);
@@ -127,8 +137,8 @@ export const remove = (send, who, now) => send([ALL, MOST, `board:week:${weekOf(
 
 // --- requests ---
 
-class Refused extends Error { constructor(status, text) { super(text); this.status = status; } }
-const digest = (text, long) => createHash('sha256').update(text).digest('hex').slice(0, long);
+export class Refused extends Error { constructor(status, text) { super(text); this.status = status; } }
+export const digest = (text, long) => createHash('sha256').update(text).digest('hex').slice(0, long);
 
 const UNREAD = 'The game sent something the list can’t read. Reload the page and try again.';
 const WRONG = {
@@ -137,15 +147,16 @@ const WRONG = {
   time: 'This lap can’t go on the list: it is quicker than those watts allow.',
 };
 
-async function sentFrom(request) {
+/** What the game has sent, up to `most` characters. `words`: what to say to anybody else, to too much and to nonsense. */
+export async function sentFrom(request, most = MAX_BYTES, words = ['Times can only be added from the game.', 'That is too much for one lap.', UNREAD]) {
   // Only the game itself may add times, not another site somebody happens to visit.
   const from = request.headers.get('origin'), host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
-  if (!from || !URL.canParse(from) || new URL(from).host !== host || !/^application\/json\b/.test(request.headers.get('content-type') ?? '')) throw new Refused(403, 'Times can only be added from the game.');
+  if (!from || !URL.canParse(from) || new URL(from).host !== host || !/^application\/json\b/.test(request.headers.get('content-type') ?? '')) throw new Refused(403, words[0]);
   const text = await request.text();
-  if (text.length > MAX_BYTES) throw new Refused(413, 'That is too much for one lap.');
+  if (text.length > most) throw new Refused(413, words[1]);
   let o;
   try { o = JSON.parse(text); } catch { o = null; }
-  if (!o || typeof o !== 'object') throw new Refused(400, UNREAD);
+  if (!o || typeof o !== 'object') throw new Refused(400, words[2]);
   return o;
 }
 
@@ -155,19 +166,19 @@ function lapOf(o) {
   return { ...o, who: digest(`rider ${o.id}`, 16) };
 }
 
+/** Counts how often somebody comes to the same door. Their address is only kept as a digest, and only for these ten minutes. */
+export async function knock(db, request, door, now, tries = TRIES) {
+  const key = `${door}:${digest(`${weekOf(now)} ${request.headers.get('x-real-ip') ?? ''}`, 24)}`, [times] = await db([['INCR', key], ['EXPIRE', key, TRY_SECONDS, 'NX']]);
+  if (times > tries) throw new Refused(429, 'Too many tries. Wait ten minutes, then try again.');
+}
+
 /** `send`: the database, or null as long as there is none; then the game leaves the list out. */
 export function createBoard({ send = () => fromEnv(process.env), now = Date.now } = {}) {
   const json = (status, body, cache = 'no-store') => new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, 'Cache-Control': cache } });
 
-  /** The address is only kept as a digest, and only for these ten minutes. */
-  async function knock(db, request, what) {
-    const door = `board:${what}:${digest(`${weekOf(now())} ${request.headers.get('x-real-ip') ?? ''}`, 24)}`, [tries] = await db([['INCR', door], ['EXPIRE', door, TRY_SECONDS, 'NX']]);
-    if (tries > TRIES) throw new Refused(429, 'Too many tries. Wait ten minutes, then try again.');
-  }
-
   async function count(db, request, sent) {
     const who = sent.id === undefined ? null : lapOf(sent).who;
-    await knock(db, request, 'counts');
+    await knock(db, request, 'board:counts', now());
     await db([['INCR', LAPS], ...(sent.first === true ? [['INCR', RIDERS]] : [])]);
     // Only for riders who have put their name on the list and not taken it off since.
     if (who && (await db([['HMGET', `${MOST}:notes`, who]]))[0][0] !== null) await credit(db, who, sent.laps);
@@ -185,7 +196,7 @@ export function createBoard({ send = () => fromEnv(process.env), now = Date.now 
     const lap = lapOf(sent), name = cleanName(lap.name), wrong = wrongWith(lap);
     if (!name) throw new Refused(400, 'Choose a name of 2 to 20 letters or digits.');
     if (wrong) throw new Refused(422, WRONG[wrong]);
-    await knock(db, request, 'tries');
+    await knock(db, request, 'board:tries', now());
     const week = `board:week:${weekOf(now())}`, lists = [week, ALL], ms = Math.round(lap.seconds * 1000), note = JSON.stringify({ name, watts: Math.round(lap.watts), day: new Date(now()).toISOString().slice(0, 10), parts: lap.parts.map((p) => Math.round(p * 10) / 10) });
     const better = await db(lists.map((list) => ['ZADD', list, 'LT', 'CH', ms, lap.who]));
     await db([...lists.flatMap((list, i) => (better[i] ? [['HSET', `${list}:notes`, lap.who, note]] : [])), ['EXPIRE', week, WEEK_KEPT], ['EXPIRE', `${week}:notes`, WEEK_KEPT]]);

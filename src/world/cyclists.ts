@@ -1,23 +1,23 @@
 /**
  * The other cyclists on the loop: two builds, road and time trial bikes, and people with their own kit, bike, helmet, skin and
- * size. The five teams wear the jerseys of real amateur teams of Vilnius (see kits.ts); the people themselves are invented.
+ * size. The five teams wear the jerseys of real amateur teams of Vilnius (see kits.ts); those people are invented. The four
+ * whom somebody can ride as are in people.ts. They are only made for friends who ride along from other computers.
  *
  * Each person is one draw call: bike, clothes, skin and spokes share a mesh and a material that tells them apart by `aKind`.
  */
 import * as THREE from 'three';
-import { TEAMS, type Cyclist, type Team } from '../ride/road-users';
+import { TEAMS, type Cyclist, type Who } from '../ride/road-users';
 import { cueShape } from '../ride/cue';
 import { PUSH } from '../ride/nose';
-import type { Bike } from './bike';
-import { SKIN, type Lid } from './body';
+import { SKIN } from './body';
 import { iblWithTrees, shade } from './cars';
 import { Saddle } from '../ride/saddle';
 import { LEGS } from '../ride/bunch';
 import { footing } from './footing';
-import { kitTexture, worn, type Kit } from './kits';
+import { kitTexture, type Kit, type Outfit } from './kits';
+import { BARE, BLACK, BROWN, carbon, FAIR, FRIENDS, lookOf, palette, TANNED, WHITE, type Person } from './people';
 import { buildFigure, forgetBodies, prepareRider, Rider, type Figure, type Model, type Part } from './rider';
-import { MAN, WOMAN, type Build } from './skeleton';
-import { PAINT_LIST, PAINTS, paletteTextures, type Paint } from './solid';
+import { PAINT_LIST, paletteTextures, type OWN, type Paint } from './solid';
 import { small } from './textures';
 import { breathe } from './thrift';
 import type { WorldContext, WorldPart } from './types';
@@ -27,31 +27,14 @@ export interface CyclistsPart extends WorldPart {
   drive(list: readonly Cyclist[], dt: number): void;
   /** Slot of the cyclist under the pointer, generously measured, or null. */
   pick(ray: THREE.Ray): number | null;
+  /** Makes those whom somebody in the same ride rides as, if they aren't there yet. Until then others stand in for them. */
+  prepare(who: readonly Who[]): Promise<void>;
   /** A Farmer's Blow by somebody who is not in the list: the rider. */
   puff(who: THREE.Object3D, speed: number): void;
 }
 
 // ───────────────────────────────────────────────────────────── who they are
 
-interface Person {
-  build: 'man' | 'woman';
-  /** Road bikes unless it says otherwise, and which helmet. */
-  bike?: Bike;
-  lid?: Lid;
-  /** Height against the rider's own. */
-  size: number;
-  /** Metres of padding round the middle. */
-  girth: number;
-  skin: [number, number, number];
-  /** A team's, or their own. */
-  kit: Team | Kit;
-  /** Colours of the bike and of what they wear on head, hands and feet. */
-  paint: Partial<Record<Paint, string>>;
-  /** The rear light: flashing or steady. */
-  flash: boolean;
-}
-
-const FAIR: [number, number, number] = [0.47, 0.262, 0.182], TANNED: [number, number, number] = [0.36, 0.182, 0.108], BROWN: [number, number, number] = [0.15, 0.071, 0.04];
 const PEOPLE: Person[] = [
   { build: 'woman', size: 0.945, girth: 0, skin: FAIR, flash: true,
     kit: { design: 'yoke', main: '#1f5f68', second: '#e9dfc8', trim: '#e07a3c', sleeve: '#e9dfc8', cuff: '#1f5f68', shorts: '#15181c', gripper: '#1f5f68', sock: '#e9e4d8' },
@@ -87,10 +70,9 @@ const PEOPLE: Person[] = [
 ];
 
 /** Four of each team. They share the jersey; bikes, helmets and bodies are their own. */
-const WHITE = '#ecebe7', BLACK = '#19191b', BARE = 'bare', carbon = { tan: '#161616', rim: '#17181a', mast: '#17181a' };
 const BODIES: Pick<Person, 'build' | 'size' | 'girth' | 'skin' | 'lid'>[] = [
   { build: 'man', size: 1.0, girth: 0, skin: FAIR, lid: 'open' }, { build: 'man', size: 0.975, girth: 0.004, skin: TANNED }, { build: 'woman', size: 0.955, girth: 0, skin: FAIR }, { build: 'man', size: 1.03, girth: 0.014, skin: FAIR, lid: 'open' }];
-const RIDES: Record<Team, Person['paint'][]> = {
+const RIDES: Record<(typeof TEAMS)[number], Person['paint'][]> = {
   energus: [{ frame: '#2e1a30', helmet: WHITE, shoe: WHITE, glove: BARE, lens: '#26303a' }, { frame: '#2e1a30', helmet: WHITE, shoe: WHITE, glove: BARE, lens: '#7fa6c9' }, { frame: '#1b1c1f', helmet: WHITE, shoe: WHITE, glove: BARE, hair: '#8a6236', lens: '#26303a' }, { frame: '#2e1a30', helmet: WHITE, shoe: WHITE, glove: BLACK, lens: '#7fa6c9' }],
   siandien: [{ frame: '#e4e5e4', mast: '#e4e5e4', helmet: '#a9adb0', shoe: WHITE, glove: BLACK, lens: '#1d1f22' }, { frame: '#e4e5e4', mast: '#e4e5e4', helmet: WHITE, shoe: WHITE, glove: WHITE, lens: '#5a3416' }, { frame: '#2f4a52', helmet: WHITE, shoe: WHITE, glove: BLACK, hair: '#3a2416', lens: '#24303a' }, { frame: '#1b1c1f', helmet: BLACK, shoe: WHITE, glove: BLACK, lens: '#1d1f22' }],
   colibri: [{ frame: '#1d2147', helmet: WHITE, shoe: WHITE, glove: BLACK, lens: '#26222e' }, { frame: '#b7b2a6', helmet: BLACK, shoe: BLACK, glove: BLACK, lens: '#1d1f22' }, { frame: '#e3e4e4', mast: '#e3e4e4', helmet: WHITE, shoe: WHITE, glove: '#1d2147', hair: '#5a3a20', lens: '#40162a' }, { frame: '#1b1c1f', helmet: WHITE, shoe: WHITE, glove: BLACK, lens: '#26222e' }],
@@ -98,21 +80,6 @@ const RIDES: Record<Team, Person['paint'][]> = {
   kalve: [{ frame: '#e8e9e8', mast: '#e8e9e8', helmet: WHITE, shoe: WHITE, glove: BARE, glasses: '#f0761c', lens: '#2a1730' }, { frame: '#1b1c1f', helmet: WHITE, shoe: WHITE, glove: BARE, lens: '#24303a' }, { frame: '#e8e9e8', mast: '#e8e9e8', helmet: WHITE, shoe: WHITE, glove: BLACK, hair: '#6b4320', lens: '#40162a' }, { frame: '#1d2f66', helmet: BLACK, shoe: WHITE, glove: BLACK, glasses: '#f0761c', lens: '#1d1f22' }],
 };
 for (const team of TEAMS) RIDES[team].forEach((paint, i) => PEOPLE.push({ ...BODIES[i]!, kit: team, flash: i !== 1, paint: { ...carbon, ...paint } }));
-
-// ───────────────────────────────────────────────────────────── paint
-
-/** One pixel per paint; alpha marks the rear light. */
-function palette({ paint, skin }: Person): THREE.Texture {
-  const d = new Uint8Array(PAINT_LIST.length * 4);
-  PAINT_LIST.forEach((name, i) => {
-    const own = paint[name], c = (own === BARE ? new THREE.Color(...skin) : own ? worn(own, 0.75) : new THREE.Color(PAINTS[name][0])).convertLinearToSRGB();
-    d.set([c.r * 255, c.g * 255, c.b * 255, name === 'light' ? 255 : 0].map(Math.round), i * 4);
-  });
-  const t = new THREE.DataTexture(d, PAINT_LIST.length, 1);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.needsUpdate = true;
-  return t;
-}
 
 // ───────────────────────────────────────────────────────────── one mesh for everything
 
@@ -266,47 +233,53 @@ class Drops {
 export async function buildCyclists(ctx: WorldContext, count: number): Promise<CyclistsPart> {
   const t0 = performance.now(), object = new THREE.Group();
   object.name = 'cyclists';
-  const BUILDS: Record<Person['build'], Build> = { man: MAN, woman: WOMAN }, figures = new Map<string, { build: Build; figure: Figure; levels: THREE.BufferGeometry[] }>(), kits = new Map<Team | Kit, THREE.Texture>(), orm = paletteTextures().orm;
-  const nameOf = ({ build, bike = 'road', lid = 'vents' }: Person) => `${build} ${bike} ${lid}`;
-  for (const person of PEOPLE) {
-    const name = nameOf(person), build = BUILDS[person.build];
+  const figures = new Map<string, { inverses: THREE.Matrix4[]; blur: THREE.BufferGeometry; levels: THREE.BufferGeometry[] }>(), kits = new Map<Outfit | Kit, THREE.Texture>(), orm = paletteTextures().orm;
+  const shine = (finish: typeof OWN) => { const { color, glow, orm } = paletteTextures(finish); color.dispose(); glow.dispose(); return orm; };
+  const nameOf = ({ build, bike = 'road', lid = 'vents', bottles = 2 }: Person) => `${build} ${bike} ${lid} ${bottles}`;
+  const make = async (person: Person) => {
+    const name = nameOf(person);
     if (!kits.has(person.kit)) { kits.set(person.kit, kitTexture(person.kit, small() ? 512 : 1024)); await breathe(); }
-    if (figures.has(name)) continue;
-    const figure = buildFigure({ build, bike: person.bike ?? 'road', lid: person.lid ?? 'vents' }), full = merge(figure);
-    figures.set(name, { build, figure, levels: [full, thin(full, 0.016), thin(full, 0.042)] });
+    if (figures.has(name)) return;
+    const figure = buildFigure(lookOf(person)), full = merge(figure);
+    figures.set(name, { inverses: figure.inverses, blur: figure.parts.blur, levels: [full, thin(full, 0.016), thin(full, 0.042)] });
     await breathe();
-  }
+  };
+  for (const person of PEOPLE) await make(person);
   forgetBodies();
   await prepareRider();
   const triangles = Object.fromEntries([...figures].map(([k, b]) => [k, b.levels.map((g) => g.index!.count / 3)]));
   let blurMat: THREE.MeshStandardMaterial | undefined;
-  const crowd = PEOPLE.map((person, i) => {
-    const { build, figure, levels } = figures.get(nameOf(person))!, dials: Dials = { uSpin: { value: 0 }, uLight: { value: 0 }, uGone: { value: 0 } }, meshes: THREE.SkinnedMesh[] = [];
+  const hire = (person: Person, i: number) => {
+    const { levels, ...figure } = figures.get(nameOf(person))!, dials: Dials = { uSpin: { value: 0 }, uLight: { value: 0 }, uGone: { value: 0 } }, meshes: THREE.SkinnedMesh[] = [];
     let blur!: THREE.SkinnedMesh;
-    const rider = new Rider(ctx, { other: { build, figure, tt: person.bike === 'tt', dress(mesh, own) {
-      const mat = dress(ctx, person, kits.get(person.kit)!, orm, own, dials);
+    const rider = new Rider(ctx, { other: { build: lookOf(person).build, figure, tt: person.bike === 'tt', dress(mesh, own) {
+      const mat = dress(ctx, person, kits.get(person.kit)!, person.finish ? shine(person.finish) : orm, own, dials);
       for (const g of levels) meshes.push(mesh(g, mat));
       blurMat ??= ctx.patch(new THREE.MeshStandardMaterial({ map: own.blur, roughness: 0.55, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-      blur = mesh(figure.parts.blur, blurMat, false);
+      blur = mesh(figure.blur, blurMat, false);
     } } });
     rider.object.scale.setScalar(person.size);
     rider.object.visible = false;
     object.add(rider.object);
-    return { person, group: person.bike === 'tt' ? 'tri' : typeof person.kit === 'string' ? person.kit : 'own', rider, dials, meshes, blur, slot: -1, look: -1, lean: 0, blink: 0, on: false, level: 0, down: 0, saddle: new Saddle(), blew: 0, trait: (i * 0.618) % 1 };
-  });
-  figures.clear();
+    return { person, group: person.bike === 'tt' ? 'tri' : person.who || typeof person.kit !== 'string' ? 'own' : person.kit, rider, dials, meshes, blur, slot: -1, look: -1, lean: 0, blink: 0, on: false, level: 0, down: 0, saddle: new Saddle(), blew: 0, trait: (i * 0.618) % 1 };
+  };
+  const crowd = PEOPLE.map(hire);
   const drops = new Drops(ctx);
   object.add(drops.object);
   type Actor = (typeof crowd)[number];
+  const known = new Set<Who>();
+  let making = Promise.resolve();
   /** Who plays the cyclist in this slot. Chosen by team and `look`, but never the same person twice at a time. */
   const cast = (c: Cyclist): Actor | undefined => {
+    const friend = c.who ? crowd.find((q) => q.person.who === c.who && (q.slot < 0 || q.slot === c.slot)) : undefined;
     let a = crowd.find((q) => q.slot === c.slot);
-    if (a && a.look !== c.look) { a.slot = -1; a = undefined; }
+    if (a && (a.look !== c.look || (friend ? a !== friend : a.person.who))) { a.slot = -1; a = undefined; }
     if (a) return a;
+    a = friend;
     const want = c.tri ? 'tri' : c.team ?? 'own';
     // If a whole team is out already, somebody in their own kit comes along.
-    for (const group of [want, 'own', null]) {
-      const those = crowd.filter((q) => group === null || q.group === group), first = Math.floor(c.look * those.length);
+    for (const group of a ? [] : [want, 'own', null]) {
+      const those = crowd.filter((q) => !q.person.who && (group === null || q.group === group)), first = Math.floor(c.look * those.length);
       for (let i = 0; i < those.length && !a; i++) { const q = those[(first + i) % those.length]!; if (q.slot < 0) a = q; }
       if (a) break;
     }
@@ -342,6 +315,14 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
       }
       for (const a of crowd) a.rider.object.visible = a.on;
       drops.step(dt);
+    },
+    prepare(who) {
+      for (const w of who) {
+        if (known.has(w)) continue;
+        known.add(w);
+        making = making.then(async () => { await make(FRIENDS[w]); forgetBodies(); crowd.push(hire(FRIENDS[w], crowd.length)); }).catch((e: unknown) => console.error(e));
+      }
+      return making;
     },
     puff(who, speed) { drops.puff(who, 1, speed, 2); },
     pick(ray) {

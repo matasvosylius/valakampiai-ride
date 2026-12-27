@@ -145,7 +145,7 @@ export function buildBody(build: Build, rig: Rig, { torso: torsoCloth, cloth, sk
   const armBindLeft: Bind = (x, y, z) => { P.set(Math.abs(x), y, z); const k = smooth(-0.045, 0.045, past(P, elbow, elbowAxis)), t = smooth(0.1, 0.95, past(P, elbow, farmDir) / FOREARM), g = smooth(-0.05, -0.02, past(P, wrist, farmDir)); return [[B.uarm + SIDE, 1 - k], [B.farm + SIDE, k * (1 - t)], [TWIST, k * t * (1 - g)], [CUFF, k * t * g]]; };
   const sided = (w: [number, number][], left: boolean): [number, number][] => w.map(([b, q]) => [left && b >= RIGHT ? b + SIDE : b, q]);
   const spineBind = (x: number, y: number, z: number): [number, number][] => { torso.locate(Math.abs(x), y, z); const lo = 1 - smooth(0.16, 0.42, torso.s), hi = smooth(0.42, 0.68, torso.s); return [[B.pelvis, lo], [B.spine, 1 - lo - hi], [B.chest, hi]]; };
-  const jerseyBind: Bind = (x, y, z) => {
+  const jerseyBind = (x: number, y: number, z: number): [number, number][] => {
     const ax = Math.abs(x), d = torso.sd(ax, y, z) - upperArm(ax, y, z);
     P.set(ax, y, z);
     const a = smooth(-0.03, 0.05, d) * smooth(-0.06, 0.055, past(P, shoulder, uarmDir));
@@ -156,11 +156,11 @@ export function buildBody(build: Build, rig: Rig, { torso: torsoCloth, cloth, sk
     const a = smooth(-0.07, 0.1, past(P, hip, thighDir)) * smooth(0.0, 0.04, P.x) * (1 - smooth(-0.025, 0.012, hem(x, y, z)));
     return sided([[B.pelvis, 1 - a], [B.thigh, a]], x < 0);
   };
-  const neckBind: Bind = (_x, y, z) => { const h = smooth(1.462, 1.545, y + (z + 0.17) * -0.35); return [[B.chest, 1 - h], [B.head, h]]; };
+  const neckBind = (_x: number, y: number, z: number): [number, number][] => { const h = smooth(1.462, 1.545, y + (z + 0.17) * -0.35); return [[B.chest, 1 - h], [B.head, h]]; };
 
 
   // Jersey.
-  const cuff = 0.76, cuffAt = shoulder.clone().lerp(elbow, cuff);
+  const cuff = build.long ? 0.8 : 0.76, cuffAt = shoulder.clone().lerp(elbow, cuff);
   const collarN = F(0.42, 0.9).normalize(), collarAt = F(0.172, 1.505);
   let shirt = skinOf(jersey, V(0, 1.0, -0.33), V(0.31, 1.58, 0.42), 0.0177, true);
   [shirt] = cut(shirt, hem, jersey, 0.004);
@@ -174,7 +174,9 @@ export function buildBody(build: Build, rig: Rig, { torso: torsoCloth, cloth, sk
   const [rightSleeve, leftSleeve] = cut(sleeves, (x) => x);
   for (const [mesh, area] of [[rightSleeve, 'sleeve'], [leftSleeve, 'sleeveL']] as const) torsoCloth.add(fieldNormals(mesh, jersey), {
     bone: jerseyBind, turn: turnOf(area), tint: clothTint, uv: (x, y, z) => { arm.locate(Math.abs(x), y, z); return clothUV(area, 0.5 + Math.atan2(arm.u, -arm.v) / (2 * PI), clamp(arm.s / (arm.at[4]! * cuff * 1.04), 0, 1)); } });
-  torsoCloth.add(fieldNormals(collar, jersey), { bone: neckBind, uv: () => clothUV('collar', 0.5, 0.5), tint: clothTint });
+  // It begins as a part of the jersey, or a crack would open round the neck.
+  const collarBind = (x: number, y: number, z: number): [number, number][] => { const t = smooth(0, 0.022, (y - collarAt.y) * collarN.y + (z - collarAt.z) * collarN.z + 0.03); return [...jerseyBind(x, y, z).map(([b, q]): [number, number] => [b, q * (1 - t)]), ...neckBind(x, y, z).map(([b, q]): [number, number] => [b, q * t])]; };
+  torsoCloth.add(fieldNormals(collar, jersey), { bone: collarBind, uv: () => clothUV('collar', 0.5, 0.5), tint: clothTint });
 
   // Rear pockets: one panel standing off the back, bulging where things are carried, open at the top.
   const pocket: Mesh = { p: [], i: [] }, PU = 36, PV = 9, puv: [number, number][] = [];
@@ -216,7 +218,9 @@ export function buildBody(build: Build, rig: Rig, { torso: torsoCloth, cloth, sk
 
   // Bare arms from inside the sleeve to inside the glove.
   const cuffS = arm.at[4]! * cuff;
-  skin.add(fieldNormals(tube(arm, { segs: 18, from: cuffS - 0.05, to: arm.at[8]! + 0.05, rings: 15, onto: armField }), armField, 0.002), { bone: armBind, left: armBindLeft, mirror: true, uv: () => [0, 0], tint: skinTint });
+  // A long sleeve goes on below the seam, in small folds where the arm bends.
+  if (build.long) cloth.add(fieldNormals(tube(arm, { segs: 18, from: cuffS * 0.86, to: arm.at[8]!, rings: 26, grow: 0.0052, capA: 0.001, capB: 0.001, onto: armField, wave: (s) => 0.0011 * Math.sin(s * 95) * smooth(0.25, 0.1, Math.abs(s - arm.at[4]! - 0.02)) }), armField, 0.003), { bone: armBind, left: armBindLeft, mirror: true, turn: turnOf('sock'), tint: clothTint, uv: (x, y, z) => { arm.locate(Math.abs(x), y, z); return clothUV('sock', 0.5 + Math.atan2(arm.u, -arm.v) / (2 * PI), clamp(0.2 + 0.5 * (arm.s - cuffS * 0.86) / (arm.at[8]! - cuffS * 0.86), 0.2, 0.7)); } });
+  skin.add(fieldNormals(tube(arm, { segs: 18, from: build.long ? arm.at[7]! : cuffS - 0.05, to: arm.at[8]! + 0.05, rings: 15, onto: armField }), armField, 0.002), { bone: armBind, left: armBindLeft, mirror: true, uv: () => [0, 0], tint: skinTint });
 
   // Hands on the hoods. Fingers go round the outside, the thumb round the inside, the first finger rests on the lever.
   const thin = build.bare ? 1 : 0;
@@ -260,8 +264,8 @@ export function buildBody(build: Build, rig: Rig, { torso: torsoCloth, cloth, sk
     }
     return [...out.map(([b, q]) => [b, q * (1 - w)] as [number, number]), [CUFF, w]];
   };
-  /** The right hand bends in the same places, but it has no wrist of its own. */
-  const onRight = (left: (x: number, y: number, z: number) => [number, number][]): Bind => (x, y, z) => left(x, y, z).map(([b, w]) => [b >= DIGIT ? b - DIGIT + DIGIT_R : HAND_R, w]);
+  /** The right hand bends in the same places, but it has no wrist of its own: what lies round the wrist stays with the forearm. */
+  const onRight = (left: (x: number, y: number, z: number) => [number, number][]): Bind => (x, y, z) => left(x, y, z).map(([b, w]) => [b >= DIGIT ? b - DIGIT + DIGIT_R : b === CUFF ? B.farm : HAND_R, w]);
   const palmTint: Tint = (x, y, z, nx, ny, nz) => { const a = handTint(x, y, z, nx, ny, nz)[0]; return [SKIN[0] * lerp(0.5, 1, a), SKIN[1] * lerp(0.28, 1, a) * 0.97, SKIN[2] * lerp(0.2, 1, a) * 0.95]; };
   (build.bare ? skin : gloves).add(fieldNormals(mitt, glove, 0.0015), build.bare ? { bone: onRight(mittBind), left: mittBind, mirror: true, uv: () => [0, 0], tint: palmTint } : { bone: onRight(mittBind), left: mittBind, paint: 'glove', mirror: true, tint: handTint });
   const fingerTint: Tint = (x, y, z, nx, ny, nz) => { const k = 0.006, a = clamp(0.3 + 0.7 * Math.min(1, Math.max(0, glove(x + nx * k, y + ny * k, z + nz * k)) / k), 0.3, 1) * clamp(0.8 + ny * 0.3, 0.5, 1); return [SKIN[0] * a * 1.02, SKIN[1] * a * 0.94, SKIN[2] * a * 0.92]; };
@@ -298,6 +302,9 @@ export function buildBody(build: Build, rig: Rig, { torso: torsoCloth, cloth, sk
     const k = smooth(0.012, -0.012, f + 0.02 * Math.sin(h * 60)) * smooth(-0.082, -0.058, h - 0.1 * Math.max(0, f + 0.05)) * (Math.abs(x) > 0.074 && f > -0.03 ? 0 : 1);
     const beard = build.beard * 0.32 * smooth(-0.045, -0.07, h) * smooth(-0.02, 0.02, f) * smooth(-0.135, -0.11, h);
     const lip = smooth(0.012, 0.004, Math.hypot((h + 0.066) * 1.1, Math.max(0, Math.abs(x) - 0.017))) * smooth(0.07, 0.085, f);
+    // More than 1 is a short full beard, brown and a little uneven.
+    const full = Math.max(0, build.beard - 1) * 0.86 * smooth(0.02, 0.16, beard) * (0.88 + 0.12 * Math.sin(x * 700) * Math.sin(y * 610 + z * 400)) * (1 - lip);
+    if (full > 0) for (let e = 0; e < 3; e++) c[e] = lerp(c[e]!, [0.04, 0.024, 0.016][e]! * (0.5 + c[1] / SKIN[1] * 0.5), Math.min(0.92, full));
     return [lerp(lerp(c[0], c[0] * 0.7, beard), 0.05, k) * (1 - lip * 0.12), lerp(lerp(c[1], c[1] * 0.68, beard), 0.032, k) * (1 - lip * 0.3), lerp(lerp(c[2], c[2] * 0.72, beard), 0.022, k) * (1 - lip * 0.24)];
   };
   let headMesh = skinOf(headField, V(0, 1.4, -0.38), V(0.1, 1.72, -0.06), 0.0104, true);
@@ -312,8 +319,8 @@ export function buildBody(build: Build, rig: Rig, { torso: torsoCloth, cloth, sk
   }
 }
 
-/** Long vents, fewer and wider ones, or the smooth shell of a time trialist with a visor. */
-export type Lid = 'vents' | 'open' | 'aero';
+/** Long vents, fewer and wider ones, only a few large ones in front, or the smooth shell of a time trialist with a visor. */
+export type Lid = 'vents' | 'open' | 'smooth' | 'aero';
 /** Helmet, straps and glasses. */
 export function buildHelmet(kind: Lid, head: Bucket) {
   if (kind === 'aero') return aeroHelmet(head);
@@ -324,7 +331,8 @@ export function buildHelmet(kind: Lid, head: Bucket) {
   const solid: Field = (x, y, z) => smin(outer(x, y, z), tail(x, y, z), 0.03);
   // [offset from the middle, how far it closes in at the back, half width, openings from brow (0) over the top (90) to the nape (180)]
   const VENTS: [number, number, number, [number, number][]][] = kind === 'open' ? [
-    [0, 0, 0.0115, [[24, 88], [106, 160]]], [0.036, 0.005, 0.0115, [[20, 84], [102, 158]]], [0.0675, 0.012, 0.0082, [[30, 92], [108, 150]]], [0.0862, 0.014, 0.003, [[70, 71]]]] : [
+    [0, 0, 0.0115, [[24, 88], [106, 160]]], [0.036, 0.005, 0.0115, [[20, 84], [102, 158]]], [0.0675, 0.012, 0.0082, [[30, 92], [108, 150]]], [0.0862, 0.014, 0.003, [[70, 71]]]] : kind === 'smooth' ? [
+    [0, 0, 0.0165, [[14, 62]]], [0.0465, 0.004, 0.0125, [[16, 82], [124, 150]]], [0.0745, 0.012, 0.005, [[24, 66]]], [0.0885, 0.014, 0.002, [[70, 71]]]] : [
     [0, 0, 0.0088, [[26, 78], [96, 140], [148, 170]]], [0.0305, 0.0045, 0.0092, [[22, 82], [93, 143], [151, 173]]],
     [0.0595, 0.011, 0.0086, [[28, 86], [97, 146], [154, 172]]], [0.0835, 0.014, 0.0056, [[52, 102], [112, 142]]]];
   const shell: Mesh = { p: [], i: [] }, ROWS = 52, centre = H(...shellC);
@@ -354,7 +362,11 @@ export function buildHelmet(kind: Lid, head: Bucket) {
   const [above] = cut(shell, cutLine);
   // The lower rim is a separate dark trim.
   const [upperShell, trim] = cut(above, (x, y, z) => cutLine(x, y, z) - 0.011);
-  head.add(upperShell, { bone: B.head, paint: 'helmet', tint: ventTint });
+  // Those with many vents may have their sides in another colour, from the brow to behind the ears.
+  const sides: Field = (x, y, z) => { const p = t1.set(x, y, z).sub(HC).applyQuaternion(q1.copy(tilt).invert()); return Math.min(Math.abs(p.x) - 0.0215 - 0.22 * Math.max(0, p.z + 0.06), 0.062 - p.z - 0.5 * (p.y - 0.06)); };
+  const [flanks, crest] = kind === 'vents' ? cut(upperShell, sides) : [null, upperShell];
+  if (flanks) head.add(flanks, { bone: B.head, paint: 'helmet2', tint: ventTint });
+  head.add(crest, { bone: B.head, paint: 'helmet', tint: ventTint });
   head.add(trim, { bone: B.head, paint: kind === 'open' ? 'helmet' : 'satin' });
   straps(head);
   const lens: Mesh = { p: [], i: [] }, LU = 26, LV = 7;

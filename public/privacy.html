@@ -41,13 +41,22 @@
   <p>Only if you add your time. Everybody can then see the name you typed, your time, average watts and the day, and how many full laps and kilometres you have ridden on a trainer. Laps you ride later in the same browser are added to those by themselves. The splits of the lap are kept too, so that others can race against it, and a scrambled form of a random number from your browser, which marks the time as yours. Your weight is sent to check the lap and is not kept. To stop abuse, a scrambled form of your internet address is kept for ten minutes.</p>
   <p>To take your times and kilometres off, press <b>Remove me</b> under <b>Leaderboard</b>, in the browser you added them with. The list of each week is deleted about two weeks later.</p>
 
+  <h2 id="friends">Riding with friends</h2>
+  <p>Only if you make a ride with friends or join one.</p>
+  <ul>
+    <li><b>What your friends see:</b> the name you typed, which of the four riders you chose, where you are on the loop, your speed, watts and cadence, and what you do on the bike, such as waving. Not your heart rate or weight. Anybody who has the link can join and see this, so send it only to people you want to ride with.</li>
+    <li><b>How it gets to them:</b> straight from your browser to theirs, encrypted. For that the browsers have to know each other’s internet address, so a friend’s computer learns yours. To find out its own address, your browser asks a server of Cloudflare, which sees the address too.</li>
+    <li><b>What the game’s server does:</b> it brings your browsers together. For at most two minutes it keeps who is in the ride, as a scrambled form of a random number from your browser, and the messages with which the browsers find each other, internet addresses included. Where two browsers can’t reach each other directly, your name, rider, place, speed, watts and cadence go through the server as well, and each is gone within a minute. The code in the link is kept for a week after it was last used. To stop abuse, a scrambled form of your internet address is kept for ten minutes.</li>
+    <li><b>In your browser:</b> the name you typed and the code of your last ride, so that you need not type them again.</li>
+  </ul>
+
   <h2>Riders so far</h2>
   <p>When you finish a full lap on a trainer, the game adds one to the number of laps everybody has ridden together, and after your first lap also to the number of people. Unless you are on the leaderboard, nothing else about you or your ride is sent with it. Your browser remembers that you have been counted, and how many laps you have ridden. To stop abuse, a scrambled form of your internet address is kept for ten minutes.</p>
   <h2>Visitors</h2>
   <p>Visits are counted without cookies: the country, the kind of device and browser, the page you came from, and roughly how many minutes you stayed. No names and no rides.</p>
 
   <h2>Who handles the data</h2>
-  <p>The game is made by Matas Vosylius. Vercel runs the site and counts the visits, and like any host it sees your internet address when you open the page. Upstash keeps the leaderboard and the numbers of riders and laps, in Frankfurt. The data is used to run the game, and nothing is sold.</p>
+  <p>The game is made by Matas Vosylius. Vercel runs the site and counts the visits, and like any host it sees your internet address when you open the page. Upstash keeps the leaderboard, the numbers of riders and laps, and for a short time what brings friends together, in Frankfurt. Cloudflare tells your browser its internet address when you ride with friends. The data is used to run the game, and nothing is sold.</p>
 
   <h2>Your rights and questions</h2>
   <p>You can ask to see, correct or delete what is kept about you, or object to it. Write on the game’s <a href="https://github.com/matasvosylius/valakampiai-ride/issues" rel="noreferrer">GitHub page</a>. Anybody can read what you write there, so leave out anything private. You can also complain to the data protection authority of your country, in Lithuania the <a href="https://vdai.lrv.lt" rel="noreferrer">VDAI</a>.</p>

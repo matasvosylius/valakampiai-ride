@@ -2,6 +2,8 @@
 
 The game opens on a tilted map of the loop. The ride starts on Lizdeikos g., 2.68 km into the loop. To start somewhere else, click the line or drag the height profile. **Start ride** flies you down to the road; click or press a key to skip the flight. **Preview** lets you travel the loop without riding, at riding pace, 4 times or 12 times faster.
 
+**Settings → Ride as** chooses who you are on the road: the rider on the white bike, which is the usual one, or one of three friends of the author, in their own clothes and on their own bikes. It changes only what you look like. Your speed follows the weights you typed in.
+
 It is a July evening with a low sun and summer clouds. You are not alone on the loop:
 
 - **Cars:** a few. In a ten-minute lap about seven come towards you and one or two overtake.
@@ -21,6 +23,22 @@ Five Vilnius teams ride here: **Energus Cycling, Šiandien lengvai, Colibri Cycl
 They train with you for one to two hours: Zone 2 (2 h), an easy spin (1 h), tempo (1 h 30), sweet spot (1 h 15), one-minute intervals (1 h 10) or sprints (1 h 30). Leave whenever you like. The efforts follow the FTP in your settings, and the panel at the top shows what comes now, how long it lasts and how many watts to hold. The group rides two abreast when it is easy and in one line when it is hard, and everybody takes a turn at the front, you too. The turns go clockwise: forwards on the left, back on the right. Whoever leaves the front says so first, with a flick of the left elbow or by waving the fingers with both hands on the bars. Before a bus or a car that stands in the way, whoever is in front sweeps the right hand behind the back: everybody moves over to the left. The group keeps the pace of its training, not yours: ride too easy and you are dropped, ride too hard and you leave them behind. **L** leaves the group.
 
 Behind another rider you save up to about a third of the air resistance, and close to half behind several. You go faster for the same watts, and the panel shows how many watts you save.
+
+## Riding with friends
+
+Up to eight of you can ride on the same road at the same time, everybody at home on their own trainer, or with the keyboard or a phone.
+
+1. Press **Friends** on the start page, type your name and press **Make a ride**.
+2. Send the link to your friends. They open it, type their name and join.
+3. Start when you like. If somebody rides already, your button says **Start beside** and their name: you come out just ahead of them and roll off together, or behind them if they stand. You can also start from any place on the map.
+
+You see each other where you really are, wherever on the loop that is and whichever way round you ride. Everybody looks like the one they chose under **Settings → Ride as**. If two of you choose the same, one of them is shown in other clothes. As you come near a friend, their name appears over their head. You can sit on a friend's wheel, which saves watts on your trainer as well, overtake, take turns at the front, wave and stop together. The list beside the map shows who is there and how far ahead (+) or behind (−) of you they are, and everybody is a dot on the map.
+
+- **The link stays yours.** It works for a week after anybody last used it, so the same friends can meet on the same road again. **Back to the same friends as last time** takes you there without it.
+- **Everybody rides on their own watts.** Nobody is pulled along. Whoever is stronger sits in the wind, or eases off, as on the road.
+- **Cars, buses and the other cyclists are your own.** A friend may steer round a bus that you don't have. Each of you gets room from the cars on your own screen.
+- If you press **Pause**, your friends see you standing with a foot on the ground.
+- Your friends see your name, whom you ride as, where you are, your speed, watts and cadence, and nothing of your heart rate or weight. [What else happens to them](https://valakampiuziedas.lt/privacy.html#friends).
 
 ## Holding your watts (ERG)
 

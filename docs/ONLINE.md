@@ -36,6 +36,23 @@ ZREM board:week:2026-12-21 <who>
 
 The start page also says how many people have ridden the loop, and how many kilometres altogether. After every full lap on a trainer a browser adds one lap, and after its first also one person, without saying who it is, so somebody with two computers counts twice. The numbers are `board:riders` and `board:laps` in the same database.
 
+## Riding with friends
+
+Where everybody is goes straight from browser to browser (WebRTC), about one to five messages of 80 characters a second for each friend, and never through the site. So a ride costs the site next to nothing, however long it is.
+
+The site only brings the browsers together ([server/friends.mjs](../server/friends.mjs)). Each looks into its letterbox there, every ten seconds once all are connected. To find the way to each other the browsers ask a public server of Cloudflare for their own internet address (STUN, free, no account). In some networks, often a phone's or a company's, two browsers can't reach each other at all. Those two leave their places in the letterbox every two seconds instead: a little less exact, but it works everywhere.
+
+It uses the same Redis database as the leaderboard, so there is nothing to set up. Without a database the **Friends** button stays away. What it takes, by the free plan of Upstash with 500,000 commands a month:
+
+| An hour's ride | Requests to the site | Database commands |
+|---|---|---|
+| Connected directly | about 360 a rider | about 850 a rider |
+| Through the letterbox | about 1,800 a rider | about 5,900 a rider |
+
+That is several hundred hours of riding a month. If more people ride than that, the leaderboard would stand still as well until the next month, or the plan has to be paid.
+
+The part of the game that does this is about 5 kB, and is only loaded by those who ride with friends. The list of who is in a ride is gone two minutes after the last one leaves; the six signs of the link stay for a week.
+
 ## Links opened inside another app
 
 LinkedIn, Instagram, Facebook and others open links in a small browser of their own, which can close a page as big as this one. There the game first shows a button that opens it in the phone's own browser, and a lighter version for whoever stays ([src/loading/inside.ts](../src/loading/inside.ts)).

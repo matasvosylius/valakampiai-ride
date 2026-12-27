@@ -1,7 +1,7 @@
 import './style.css';
 import './home.css';
 import { TOUCH } from './gestures';
-import { TEAM_NAMES, type Team } from '../ride/road-users';
+import { TEAM_NAMES, type Team, type Who } from '../ride/road-users';
 import { failed, loaded, loading } from '../loading/loader';
 import type { Route } from '../ride/route';
 import type { TrainerState } from '../trainer/types';
@@ -10,15 +10,19 @@ import { LEAST, MOST } from '../ride/erg';
 import { cancelled, clamp, clock, describe, h, icon, lasts, message, minutes, svg, type Child } from './dom';
 import { Aim, Bunched, PlanBar, RecentWatts, ZoneBar, type Way } from './gauge';
 import { FastestLaps } from './board';
+import { FriendsCard } from './friends';
 import { LoopDrawing, Marker, workoutChart } from './loop';
 import { Panels, type Tool } from './panels';
 import { Pins, type Place } from './pins';
-import type { MapPlace, MapView, RideState, Settings, StravaStatus, Summary, UiActions, UiApi } from './types';
+import type { MapPlace, MapView, RideState, Settings, Sign, StravaStatus, Summary, Together, UiActions, UiApi } from './types';
 
 type Screen = 'start' | 'explore' | 'ride' | 'summary' | 'flight';
 
 /** Travelling speeds while looking around the loop, m/s. */
 const PACES = [{ v: 8.4, name: 'Riding pace' }, { v: 34, name: '4× faster' }, { v: 100, name: '12× faster' }];
+
+/** The four to ride as. Their pictures are in riders.webp, side by side in this order. */
+const FIGURES: [Who, string][] = [['own', 'White bike'], ['vest', 'Black vest'], ['white', 'White jersey'], ['violet', 'Violet bike']];
 
 /** A piece of text that is only written when its number changes. */
 class Readout {
@@ -79,11 +83,19 @@ export class Ui implements UiApi {
     const b = this.board?.button;
     if (!b) return;
     b.hidden = !on;
+    // Both need the site's database.
+    this.shared = on;
+    this.renderFriends();
     const km = Math.round((laps * this.route.length) / 1000);
     this.start.where.textContent = riders ? `Loop in Vilnius · ${riders.toLocaleString('en')} ${riders === 1 ? 'person' : 'people'} rode ${km.toLocaleString('en')} km` : 'Loop in Vilnius';
     this.fitMap();
   });
   private board: Tool | null = null;
+  private friends: FriendsCard | null = null;
+  private company: Tool | null = null;
+  private shared = false;
+  /** Whom the rider could start beside just now. */
+  private besideWhom: string | null = null;
   private readonly pins: Pins;
   private readonly start: ReturnType<Ui['buildStart']>;
   private readonly look: ReturnType<Ui['buildLook']>;
@@ -121,7 +133,16 @@ export class Ui implements UiApi {
     this.hud = this.buildHud();
     this.band = this.buildBand();
     this.summary = this.buildSummary();
-    root.append(h('div', { className: 'ui' }, this.start.el, this.look.el, this.hud.el, this.summary.el, this.band.el, this.skip, this.toasts));
+    const card = this.friends = new FriendsCard(actions, [this.hud.map.box, this.hud.profile.box], (s, [onMap, onProfile]) => this.place(s, onMap, onProfile), (now) => {
+      const before = this.besideWhom;
+      this.besideWhom = now?.beside ?? null;
+      this.renderFriends(now);
+      if (before !== this.besideWhom) this.renderStart();
+    }, privacy());
+    this.company!.panel.querySelector('.body')!.append(...card.body);
+    this.hud.place.append(card.beside);
+    this.renderFriends(null);
+    root.append(h('div', { className: 'ui' }, this.start.el, this.look.el, card.signs, this.hud.el, this.summary.el, this.band.el, this.skip, this.toasts));
     // Messages stand below whatever is in the middle just now.
     const middle = this.hud.el.querySelector<HTMLElement>('.middle')!;
     new ResizeObserver(() => this.toasts.style.setProperty('--under', `${middle.offsetHeight ? middle.offsetTop + middle.offsetHeight : 0}px`)).observe(middle);
@@ -190,7 +211,8 @@ export class Ui implements UiApi {
     this.scrub(profile.box, 'Starting point', (u) => this.setStart(u * length), () => this.startAt);
     const place = h('b'), street = h('span'), height = h('dd');
     const figure = (label: string, value: HTMLElement) => h('div', {}, h('dt', {}, label), value);
-    const go = h('button', { className: 'primary go', type: 'button', onclick: () => this.begin() }, h('span', {}, 'Start ride'), icon('go'));
+    const goText = h('span', {}, 'Start ride'), go = h('button', { className: 'primary go', type: 'button', onclick: () => this.begin(!!this.besideWhom) }, goText, icon('go'));
+    const alone = h('button', { className: 'quiet', type: 'button', hidden: true, onclick: () => this.begin(false) }, 'Start from the place on the map instead');
     const tour = h('button', { className: 'secondary', type: 'button', title: 'Look around the loop from the road before you ride', onclick: () => void this.showExplore() }, icon('preview'), h('span', {}, 'Preview'));
     const goNote = h('p', { className: 'note', id: 'go-note' });
     go.setAttribute('aria-describedby', 'go-note');
@@ -201,7 +223,7 @@ export class Ui implements UiApi {
       h('dl', { className: 'figures' }, figure('One lap', h('dd', {}, `${this.km(length)} km`)), figure('Climbing', h('dd', {}, `${Math.round(this.loop.climb())} m`)), figure('Start height', height)),
       profile.box, h('p', { className: 'axis' }, h('span', {}, 'Drag to choose the start'), h('span', {}, `${Math.round(low)} to ${Math.round(high)} m`)),
       gear,
-      h('div', { className: 'launch' }, go, tour), goNote);
+      h('div', { className: 'launch' }, go, tour), alone, goNote);
 
     // ---- everything that is optional, one button each
     const strapName = h('strong', {}, 'Heart-rate strap'), strapState = h('span', {}, 'Optional');
@@ -229,6 +251,8 @@ export class Ui implements UiApi {
     const work = this.panels.add('workout', 'workout', 'Workout', drop, simple, workoutBox, workoutError);
     const ghost = this.panels.add('ghost', 'ghost', 'Ghost', this.buildGhosts());
     // Hidden until the list has answered.
+    this.company = this.panels.add('friends', 'friends', 'Friends');
+    this.company.button.hidden = true;
     this.board = this.panels.add('board', 'board', 'Leaderboard', ...this.fastest.body);
     this.board.button.hidden = true;
     this.board.button.addEventListener('click', () => void this.fastest.load());
@@ -239,7 +263,7 @@ export class Ui implements UiApi {
       'Map data © ', out('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors'),
       '. Tree heights: Meta and World Resources Institute, CC BY 4.0, source imagery © 2016 Maxar. Terrain: ', out('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Tilezen and its sources'),
       '. Textures and plants: ', out('https://polyhaven.com', 'Poly Haven'), '. The view from above is painted from the same data. Land more than 2 km away is partly made up.');
-    this.panels.add('settings', 'settings', 'Settings', this.buildNumbers(), 
+    this.panels.add('settings', 'settings', 'Settings', this.buildWho(), this.buildNumbers(),
       this.slider('difficulty', 'Trainer difficulty', 'How much of each hill you feel in the pedals. Your speed always follows the real hill.', (v) => `${v}%`),
       this.slider('sound', 'Sound', 'Tyres, wind, birds and traffic. M switches it off and on while you ride.', (v) => (v ? `${v}%` : 'Off'), true),
       this.buildQuality(),
@@ -257,7 +281,7 @@ export class Ui implements UiApi {
     return {
       el: h('main', { className: 'home day no-map', hidden: true }, this.pins.el, h('div', { className: 'options' }, this.panels.bar, this.panels.stack), card, tools, foot),
       card, where, tools, foot, choose, chooseText, connect, keyboard, connectError, gear, chosen, deviceName, deviceState, deviceTile, change, changeError,
-      heart, work, ghost, strap, strapName, strapState, strapButton, strapError, go, goNote,
+      heart, work, ghost, strap, strapName, strapState, strapButton, strapError, go, goText, alone, goNote,
       drop, file, simple, watts, workoutBox, workoutError, profile, flag, flagDot, place, street, height, tour, needle, stravaNote, stravaConnect, stravaLeave, stravaProblem,
     };
   }
@@ -281,12 +305,12 @@ export class Ui implements UiApi {
   }
 
   /** Start, or say what is still missing. */
-  private begin() {
-    if (this.trainer.state === 'connected') { this.actions.start(this.startAt); return; }
+  private begin(beside: boolean) {
+    if (this.trainer.state === 'connected') { this.actions.start(this.startAt, beside); return; }
     const s = this.start;
     if (this.trainer.state === 'reconnecting') { s.changeError.textContent = 'Wait until the trainer is connected again.'; return; }
     // On a phone, and wherever a web page has no Bluetooth, there is nothing to choose.
-    if (TOUCH || !this.canConnect) { void this.chooseKeyboard().then(() => { if (this.onKeyboard) this.actions.start(this.startAt); }); return; }
+    if (TOUCH || !this.canConnect) { void this.chooseKeyboard().then(() => { if (this.onKeyboard) this.actions.start(this.startAt, beside); }); return; }
     s.connectError.textContent = 'Connect your trainer first, or use the keyboard.';
     s.connect.focus();
   }
@@ -308,6 +332,12 @@ export class Ui implements UiApi {
       ...this.route.data.ghost.map((g, i) => ({ value: i, body: [h('b', {}, clock(g.time)), h('small', {}, `${Math.round(g.avgPower)} W`)] })),
       { value: null, body: [h('small', {}, 'No ghost')] },
     ], this.settings.ghostLap, (ghostLap) => { this.change({ ghostLap }); this.renderStart(); });
+  }
+
+  private buildWho() {
+    const all = this.radios<Who>('who', 'Ride as', 'who', FIGURES.map(([value, name]) => ({ value, body: [h('i', { className: value }), h('small', {}, name)] })), this.settings.rideAs, (rideAs) => this.change({ rideAs }));
+    all.append(h('p', { className: 'note' }, 'Friends in the same ride see you like this.'));
+    return all;
   }
 
   private buildQuality() {
@@ -412,7 +442,7 @@ export class Ui implements UiApi {
       onclick: () => {
         this.setPace(0);
         this.setStart(this.at);
-        if (this.trainer.state === 'connected') this.actions.start(this.startAt); else void this.leaveExplore().then(() => this.begin());
+        if (this.trainer.state === 'connected') this.actions.start(this.startAt); else void this.leaveExplore().then(() => this.begin(false));
       },
     }, 'Start here');
     const back = h('button', { type: 'button', className: 'secondary', onclick: () => void this.leaveExplore() }, 'Back to map');
@@ -509,11 +539,24 @@ export class Ui implements UiApi {
     const lap = this.settings.ghostLap === null ? null : this.route.data.ghost[this.settings.ghostLap];
     s.ghost.label.textContent = lap ? `Ghost ${clock(lap.time)}` : 'No ghost';
 
+    s.goText.textContent = this.besideWhom ? `Start beside ${this.besideWhom}` : 'Start ride';
+    s.alone.hidden = !this.besideWhom;
     s.el.inert = !this.loaded;
     this.look.ride.textContent = ready ? 'Ride from here' : 'Start here';
     s.goNote.hidden = !ready && this.canConnect;
     s.goNote.textContent = !this.canConnect ? `${TOUCH ? '' : 'You ride with the keyboard. '}For a smart trainer, open this page in Chrome or Edge on a computer.`
       : TOUCH ? 'While you ride, tap to wave and swipe right for a pee break.' : 'While you ride, all keys are shown at the bottom.';
+  }
+
+  /** The button for riding with friends: how many are here, or that an invitation waits. */
+  private renderFriends(now?: Together | null) {
+    const c = this.company;
+    if (!c || !this.friends) return;
+    c.button.hidden = !this.shared && !now && !this.friends.waiting;
+    if (now === undefined) return;
+    const n = now?.friends.length ?? 0, text = n ? `Friends (${n})` : 'Friends';
+    if (c.label.textContent !== text) c.label.textContent = text;
+    c.dot.hidden = !now;
   }
 
   /** The button that was pressed is gone once a device is connected, so focus moves on to the next step. */
@@ -738,7 +781,7 @@ export class Ui implements UiApi {
     const notice = h('p', { className: 'notice', hidden: true, attrs: { role: 'alert' } });
     const el = h('div', { className: 'hud', hidden: true }, effort, h('div', { className: 'middle' }, notice, training, stop, offer), place, road, TOUCH ? how : keys);
 
-    return { el, r, map, profile, dots, zones, way, wind, rival, rivalPlace, rivalText, gapCell, gapLabel, heartCell, lastLapCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
+    return { el, place, r, map, profile, dots, zones, way, wind, rival, rivalPlace, rivalText, gapCell, gapLabel, heartCell, lastLapCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
       training, task, state, hint, plan, bunched, offer, offerWho, offerWhat, offerWhere, join, joinText, stop, stopHead, stopState, rows, pull, pullText, alone, power, erg, ergWhose, ergKey, ergText, keys, how, chart: null as ReturnType<typeof workoutChart> | null };
   }
 
@@ -1202,6 +1245,7 @@ export class Ui implements UiApi {
     if (was === 'start' && screen === 'flight' && !home.hidden) { home.classList.add('out'); this.leaving = window.setTimeout(() => { home.hidden = true; }, 260); } else home.hidden = screen !== 'start';
     this.look.el.hidden = screen !== 'explore';
     this.hud.el.hidden = screen !== 'ride';
+    if (screen !== 'ride' && screen !== 'explore') this.showSigns([]);
     this.summary.el.hidden = screen !== 'summary';
     this.skip.hidden = screen !== 'flight';
   }
@@ -1320,7 +1364,7 @@ export class Ui implements UiApi {
   /** The ride display as it stands: the numbers, without what only matters at the moment or can be pressed. */
   display() {
     const el = this.hud.el.cloneNode(true) as HTMLElement;
-    for (const x of el.querySelectorAll('.keys, .how, .notice, .stop, .offer, .pop, button, [hidden]')) x.remove();
+    for (const x of el.querySelectorAll('.keys, .how, .notice, .stop, .offer, .pop, .mates, .map .marker.mate, .profile .marker.mate, button, [hidden]')) x.remove();
     return { el, width: innerWidth, height: innerHeight };
   }
 
@@ -1358,12 +1402,17 @@ export class Ui implements UiApi {
     if (done === this.loaded) return;
     this.loaded = done;
     this.renderStart();
+    // Somebody has followed a friend's link.
+    if (done && this.friends?.waiting) this.panels.show('friends');
   }
 
   /** Loading cannot go on: say so where the rider is looking. */
   setFailed(text: string) {
     if (!failed(text, h('button', { type: 'button', onclick: () => location.reload() }, 'Reload'))) this.toast(text, 'error');
   }
+
+  showFriends(now: Together | null) { this.friends?.show(now); }
+  showSigns(signs: Sign[]) { this.friends?.over(signs); }
 
   toast(text: string, kind: 'info' | 'error' = 'info') {
     // The same message twice is one message, also when only its number has changed.
