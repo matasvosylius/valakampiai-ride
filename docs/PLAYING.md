@@ -22,6 +22,22 @@ They train with you for one to two hours: Zone 2 (2 h), an easy spin (1 h), temp
 
 Behind another rider you save up to about a third of the air resistance, and close to half behind several. You go faster for the same watts, and the panel shows how many watts you save.
 
+## Riding with friends
+
+Up to eight of you can ride on the same road at the same time, everybody at home on their own trainer, or with the keyboard or a phone.
+
+1. Press **Friends** on the start page, type your name and press **Make a ride**.
+2. Send the link to your friends. They open it, type their name and join.
+3. Start when you like. If somebody rides already, your button says **Start beside** and their name: you come out just ahead of them and roll off together, or behind them if they stand. You can also start from any place on the map.
+
+You see each other where you really are, wherever on the loop that is and whichever way round you ride. As you come near a friend, their name appears over their head. You can sit on a friend's wheel, which saves watts on your trainer as well, overtake, take turns at the front, wave and stop together. The list beside the map shows who is there and how far ahead (+) or behind (−) of you they are, and everybody is a dot on the map.
+
+- **The link stays yours.** It works for a week after anybody last used it, so the same friends can meet on the same road again. **Back to the same friends as last time** takes you there without it.
+- **Everybody rides on their own watts.** Nobody is pulled along. Whoever is stronger sits in the wind, or eases off, as on the road.
+- **Cars, buses and the other cyclists are your own.** A friend may steer round a bus that you don't have. Each of you gets room from the cars on your own screen.
+- If you press **Pause**, your friends see you standing with a foot on the ground.
+- Your friends see your name, where you are, your speed, watts and cadence, and nothing of your heart rate or weight. [What else happens to them](https://valakampiuziedas.lt/privacy.html#friends).
+
 ## Holding your watts (ERG)
 
 With a trainer you can switch from the hills to a fixed number of watts. Press **E** and the trainer holds 200 W, or what you held last time, whatever the hill, the gear and the cadence. **↑** and **↓**, or **−** and **+** under your watts, change it by 10 W, from 50 to 600 W. **E** again brings the hills back. On a phone, swipe left to switch it on and off, and up or down to change it by 20 W.

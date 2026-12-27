@@ -10,6 +10,7 @@ An indoor cycling game in the browser: the real 5.27 km Valakampiai loop in Viln
 - **Your own watts.** Speed comes from your power, weight, the slope, the air and the shelter of others. Against four real laps it was within about 2.5% on lap time.
 - **Your trainer.** Feels the hills, or holds the watts you choose (ERG mode), those of a workout or those of your team, over Bluetooth in Chrome or Edge. Made with a Wahoo KICKR CORE; others that speak the same standard (FTMS) should work, but haven't been tried.
 - **Company.** Vilnius teams that train with you, city bus 15 on its real timetable, cars, and other cyclists to wave at.
+- **Friends.** Send a link and ride on the same road at the same time, each on your own trainer. You see each other live, and can sit on each other's wheel.
 - **A leaderboard.** Every lap is compared with the fastest ones while you ride it.
 - **Workouts and files.** Opens .zwo, .erg and .mrc files, and saves every ride as a FIT file for Strava or TrainingPeaks, with screenshots from the ride to choose from.
 - **No trainer?** Ride with the arrow keys, or on a phone.
@@ -40,8 +41,8 @@ Written in TypeScript with [three.js](https://threejs.org), without a game engin
 
 | Folder | What it holds |
 |---|---|
-| `src/` | The game: `world` (scenery, bikes and people), `ride` (speed, route, drafting, groups, and everybody else on the road), `board` (leaderboard), `sound`, `trainer` (Bluetooth), `workouts`, `record` (FIT file), `strava`, `ui` |
-| `api/`, `server/` | The leaderboard and the Strava upload |
+| `src/` | The game: `world` (scenery, bikes and people), `ride` (speed, route, drafting, groups, and everybody else on the road), `board` (leaderboard), `friends` (riding together live), `sound`, `trainer` (Bluetooth), `workouts`, `record` (FIT file), `strava`, `ui` |
+| `api/`, `server/` | The leaderboard, bringing friends together, and the Strava upload |
 | `public/data/` | The finished route and scenery data |
 | `public/assets/` | Textures, plant models, clouds and the picture for the map |
 | `tools/` | Scripts that made the two folders above. Not needed for riding |
