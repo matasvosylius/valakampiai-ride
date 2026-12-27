@@ -1,6 +1,7 @@
 /**
  * The interface on its own, with a made-up ride. Options go in the address:
  *   ?screen=start|ride|summary  &workout  &long  &nobt  &fail  &noghost  &hr=0  &bg=bright
+ *   &counts (after the ride: on the trainer, with a lap for the list)  &counts=short (without one)  &counts=keys (with the keyboard)
  *   &group (riding with others)  &group=lead (in front)
  *   &strava=off|unconfigured|disconnected|connected  &speed=20 (time runs 20 times faster)  &at=2000 (metres)
  */
@@ -101,9 +102,11 @@ function begin() {
 
 function end() {
   riding = false;
+  const counts = q.get('counts'), best = { seconds: 598.3, watts: 214, riderKg: 74, bikeKg: 8.2, parts: new Array<number>(20).fill(598.3 / 20) };
   const laps = q.has('laps') ? Array.from({ length: Number(q.get('laps')) }, (_, i) => 598 + ((i * 37) % 61)) : [];
   ui.showSummary({
     seconds: Math.max(s.t, 1926), metres: Math.max(s.distance, 15806), avgPower: 187.4, maxPower: 612, avgHeartRate: q.get('hr') === '0' ? null : 144.2, avgCadence: 87.6, ascent: 74.3, laps,
+    best: counts === '' ? best : null, missed: counts === 'short' ? 'short' : null, ridden: counts === null ? null : counts === 'keys' ? 'keyboard' : { rides: 6, metres: 43_210, seconds: 5190, since: '2026-12-27' },
   });
 }
 

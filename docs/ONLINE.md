@@ -19,11 +19,11 @@ After changing the map data or a picture, run `tools/.venv/bin/python tools/shri
 
 ## Leaderboard
 
-After a ride with a full lap on a trainer, a rider can put their fastest one on a list that everybody sees: name, time, average watts and day. Each time is kept with its splits on 20 equal parts of the loop, so that every lap is compared with the list while it is ridden: the place so far, and the gap to the next one ahead ([src/board/compare.ts](../src/board/compare.ts)). Laps with the keyboard, with a pause or the other way round don't count, and the server refuses a lap that is quicker than its watts allow ([server/board.mjs](../server/board.mjs)). It can't tell whether somebody made up the watts as well.
+The fastest full lap of everybody who rides on a trainer goes on a list by itself: time, average watts and day. A name is up to the rider; without one the list says "Rider" and a number that comes from their key. Whoever presses **Remove me** or **Keep me off the list** under **Leaderboard** stays off, with later rides too. Each time is kept with its splits on 20 equal parts of the loop, so that every lap is compared with the list while it is ridden: the place so far, and the gap to the next one ahead ([src/board/compare.ts](../src/board/compare.ts)). Laps with the keyboard, with a pause or the other way round don't count, and the server refuses a lap that is quicker than its watts allow ([server/board.mjs](../server/board.mjs)). It can't tell whether somebody made up the watts as well.
 
 The times are in a small Redis database. To have one, add Upstash for Redis to the project at Vercel under Storage; the game finds it through `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without one the game leaves the list out; `npm run dev` has a pretend one that forgets everything when it stops.
 
-Whoever adds a time also gets on the list of the most kilometres, with all full laps they have ridden on a trainer in that browser. After that the browser adds every further lap by itself. The server can't check these laps, it only refuses more than everybody has ridden together.
+Everything ridden on a trainer also counts for the list of the most kilometres, parts of laps included ([src/board/ridden.ts](../src/board/ridden.ts)). It is written down in the browser every few seconds and sent after each lap and each ride. What didn't get through, or belongs to a ride whose page was closed, is sent the next time the page opens. The server can't check these metres: it takes at most 10 km in one go, and credits nobody with more than everybody has ridden together.
 
 To take somebody off, look up their key (`who`) at `/api/board`, open the database at Vercel under Storage, and type into its *CLI*, with the Monday of this week:
 
@@ -34,7 +34,7 @@ HDEL board:most:notes <who>
 ZREM board:week:2026-12-21 <who>
 ```
 
-The start page also says how many people have ridden the loop, and how many kilometres altogether. After every full lap on a trainer a browser adds one lap, and after its first also one person, without saying who it is, so somebody with two computers counts twice. The numbers are `board:riders` and `board:laps` in the same database.
+The start page also says how many people have ridden here, and how many kilometres altogether. A browser adds one person the first time, without saying who it is if the rider stays off the list, so somebody with two computers counts twice. The numbers are `board:riders`, `board:metres` and, from the time when only full laps counted, `board:laps` in the same database.
 
 ## Riding with friends
 

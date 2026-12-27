@@ -1,3 +1,4 @@
+import type { Ridden } from '../board/ridden';
 import type { Workout } from '../workouts/parse';
 import type { Meeting, Offer, Training } from '../ride/packs';
 import type { Who } from '../ride/road-users';
@@ -73,6 +74,8 @@ export interface Summary {
   pictures?: { label: string; picture: Promise<Blob> }[];
   /** Points for greeting: won on this ride (or lost), and altogether. */
   rep?: { won: number; points: number; greeted: number };
+  /** The rider's own totals with this ride, 'keyboard' if it doesn't count, or null if it was too short. */
+  ridden?: Ridden | 'keyboard' | null;
 }
 
 /** A lap as the list of the fastest checks it. */

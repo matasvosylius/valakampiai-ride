@@ -1,6 +1,7 @@
 /** Valakampių žiedas: ties the world, the trainer, the ride and the screens together. */
 import * as THREE from 'three';
-import { lapDone } from './board/client';
+import { lapDone, rideDone } from './board/client';
+import { Meter, ridden } from './board/ridden';
 import { CameraMan } from './cameras';
 import { Relief, fetchOverview } from './overview/relief';
 import { FLIGHT, Overview, type Landing } from './overview/view';
@@ -135,6 +136,9 @@ async function main() {
   let friends: Friends | null = null;
   let wake: WakeLockSentinel | null = null;
 
+  /** Adds up what is ridden, for the rider and for everybody. */
+  const meter = new Meter(route.length);
+
   const attach = async (t: Trainer) => {
     if (trainer && trainer !== t) await trainer.disconnect();
     trainer = t;
@@ -200,6 +204,7 @@ async function main() {
       together = false;
       rideClock = owed = 0;
       rep.start();
+      meter.start();
       halt.reset();
       stood = false;
       legsRest(false);
@@ -243,9 +248,11 @@ async function main() {
       session.paused = true;
       steer();
       mode = 'summary';
+      meter.keep();
+      void rideDone();
       glide = onMap(session.at);
       cameras?.jump();
-      ui.showSummary({ ...session.summary(), pictures: develop(), rep: { won: rep.won, points: rep.points, greeted: rep.greeted } });
+      ui.showSummary({ ...session.summary(), pictures: develop(), rep: { won: rep.won, points: rep.points, greeted: rep.greeted }, ridden: meter.counted ? ridden() : trainer instanceof SimulatedTrainer ? 'keyboard' : null });
       void wake?.release();
       void stravaStatus().then((s) => ui.setStrava(s));
     },
@@ -440,7 +447,10 @@ async function main() {
     rest(dt);
     const laps = session.laps.length, sprinting = session.sprint.on;
     session.advance(dt, rideClock);
-    if (session.laps.length > laps && !(trainer instanceof SimulatedTrainer)) void lapDone(session.laps.at(-1) === session.best?.seconds ? session.bestLap : null);
+    const real = !(trainer instanceof SimulatedTrainer), lapped = real && session.laps.length > laps;
+    meter.move(session.distance, session.elapsed, real);
+    if (lapped) meter.keep();
+    if (lapped) void lapDone(session.laps.at(-1) === session.best?.seconds ? session.bestLap : null);
     if (now - steerAt > 1000 || session.sprint.on !== sprinting) { steerAt = now; steer(); }
   };
   setInterval(() => { if (document.hidden || !world) tick(); }, 500);

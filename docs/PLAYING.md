@@ -63,6 +63,15 @@ Speed comes from your watts, your weight and the bike's, the slope, the air and 
 
 The watts on the screen are the mean of the last three seconds, as on most bike computers, so they don't jump with every push. The speed, the leaderboard and the ride file use the watts as the trainer sends them.
 
+## Your rides and the leaderboard
+
+Everything you ride on a trainer counts by itself, from the first 100 metres, also when you close the page without finishing the ride. After each ride, and under **Leaderboard**, you see your own rides, kilometres and time in this browser.
+
+- **Fastest laps:** your fastest full lap, ridden clockwise and without a pause.
+- **Most km:** everything you have ridden, parts of laps too.
+
+You need not type anything. The list calls you "Rider" and a number until you give a name, after a ride or under **Leaderboard**. To stay off it, press **Keep me off the list** or, once you are on it, **Remove me**. Rides with the keyboard don't count.
+
 ## Pictures from the ride
 
 The game takes a few screenshots by itself, with your watts, speed, lap and training on them: with the team, at your hardest push, at your top speed and after your fastest lap. After the ride, choose one and press **Save picture**, as often as you like. One of them comes without numbers. They stay in your browser until you save them, and are gone once you go back to the map.
