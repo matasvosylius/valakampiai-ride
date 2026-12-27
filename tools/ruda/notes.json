@@ -316,10 +316,10 @@
   {"at": [3497.1, -2628.6], "seen": "clear", "look": "institution", "storeys": 1, "storeyHeight": 3.2, "roof": "slab", "pitch": 10, "ridge": "along", "cover": "sheet", "roofColour": "#a8504c", "wall": "plaster", "colour": "#cfc7a4", "windows": "wide"},
   {"at": [3641.6, -2641.9], "seen": "partly", "look": "shed", "storeys": 1, "storeyHeight": 2.8, "roof": "flat", "wall": "plaster", "colour": "#d6d2c2", "blind": true},
   {"at": [3665.1, -2637.6], "seen": "clear", "look": "institution", "storeys": 2, "storeyHeight": 5, "roof": "slab", "pitch": 8, "ridge": "along", "cover": "sheet", "roofColour": "#7d8086", "wall": "plaster", "colour": "#6c7077", "accent": {"on": "bands", "wall": "plaster", "colour": "#a4a8ab"}, "windows": "wide", "extras": ["garage"]},
-  {"at": [3670.6, -2715.3], "seen": "partly", "look": "institution", "storeys": 1, "storeyHeight": 9, "roof": "flat", "wall": "plaster", "colour": "#b3a998", "accent": {"on": "base", "wall": "plaster", "colour": "#55585c"}, "blind": true},
+  {"at": [3670.6, -2715.3], "seen": "partly", "look": "institution", "storeys": 1, "storeyHeight": 9, "roof": "flat", "wall": "plaster", "colour": "#b3a998", "accent": {"on": "base", "wall": "plaster", "colour": "#55585c"}, "extras": ["panels"], "blind": true},
   {"at": [3675.0, -2612.8], "seen": "clear", "look": "shed", "storeys": 1, "storeyHeight": 2.7, "roof": "flat", "wall": "plaster", "colour": "#6f7876", "blind": true},
   {"at": [3684.2, -2612.4], "seen": "clear", "look": "shed", "storeys": 1, "storeyHeight": 2.7, "roof": "flat", "wall": "plaster", "colour": "#7c8582", "blind": true},
-  {"at": [3692.8, -2636.0], "seen": "partly", "look": "shed", "storeys": 1, "storeyHeight": 7.5, "roof": "slab", "pitch": 6, "cover": "sheet", "roofColour": "#555a61", "wall": "plaster", "colour": "#555a61", "blind": true},
+  {"at": [3692.8, -2636.0], "seen": "partly", "look": "shed", "storeys": 1, "storeyHeight": 7.5, "roof": "slab", "pitch": 6, "cover": "sheet", "roofColour": "#555a61", "wall": "plaster", "colour": "#555a61", "extras": ["panels"], "blind": true},
   {"at": [3835.7, -2572.7], "seen": "clear", "look": "shed", "storeys": 1, "storeyHeight": 3.4, "roof": "gable", "pitch": 10, "ridge": "along", "cover": "sheet", "roofColour": "#c3c6c6", "wall": "plaster", "colour": "#a3aaae", "blind": true},
   {"at": [4028.8, -2631.3], "seen": "clear", "look": "institution", "storeys": 1, "storeyHeight": 5.5, "roof": "flat", "wall": "plaster", "colour": "#353a45", "blind": true},
   {"at": [4064.2, -2631.2], "seen": "partly", "look": "institution", "storeys": 1, "storeyHeight": 3.6, "roof": "flat", "wall": "plaster", "colour": "#c9cccc"},
@@ -329,7 +329,7 @@
   {"at": [4144.1, -2543.5], "seen": "clear", "look": "cottage", "storeys": 1, "attic": true, "roof": "gable", "pitch": 38, "ridge": "along", "cover": "sheet", "roofColour": "#3f6b46", "wall": "brick", "colour": "#cfc6b0", "frames": "#f2f2ee", "windows": "tall", "extras": ["veranda", "chimney2"]},
   {"at": [4164.8, -2571.0], "seen": "clear", "look": "shed", "storeys": 1, "storeyHeight": 3, "roof": "slab", "pitch": 8, "cover": "slate", "roofColour": "#6d6a66", "wall": "plaster", "colour": "#8f8a80", "blind": true},
   {"at": [4174.5, -2530.0], "seen": "clear", "look": "eighties", "storeys": 1, "attic": true, "roof": "gable", "pitch": 42, "ridge": "along", "cover": "sheet", "roofColour": "#d0644a", "wall": "timber", "level": true, "colour": "#b98e58", "frames": "#5b3a26", "windows": "wide", "extras": ["porch"]},
-  {"at": [4237.9, -2725.5], "seen": "clear", "look": "institution", "storeys": 1, "storeyHeight": 13, "roof": "flat", "wall": "plaster", "colour": "#363c4a", "blind": true},
+  {"at": [4237.9, -2725.5], "seen": "clear", "look": "institution", "storeys": 1, "storeyHeight": 8.6, "roof": "flat", "wall": "plaster", "colour": "#363c4a", "extras": ["panels"], "blind": true},
   {"at": [4237.6, -2547.2], "gone": true},
   {"at": [4239.9, -2487.7], "seen": "partly", "look": "institution", "storeys": 2, "storeyHeight": 3, "roof": "gable", "pitch": 28, "ridge": "along", "cover": "sheet", "roofColour": "#b34a3c", "wall": "plaster", "colour": "#d3bd84", "accent": {"on": "piers", "wall": "brick", "colour": "#8a4436"}, "extras": ["tower"]},
   {"at": [4244.0, -2505.6], "seen": "partly", "look": "shed", "storeys": 1, "roof": "gable", "pitch": 25, "cover": "slate", "roofColour": "#6e5f55", "wall": "timber", "colour": "#5e4030"},
@@ -2364,7 +2364,7 @@
   [30056.0, 30160.0, -1, 8, {"birch": 0.35, "alder": 0.35, "willow": 0.3}, 15, 0.9],
   [30264.0, 30333.0, 1, 7, {"willow": 0.5, "birch": 0.3, "alder": 0.2}, 10, 0.9],
   [30403.0, 30450.0, 1, 6, {"birch": 0.45, "maple": 0.2, "spruce": 0.15, "pine": 0.2}, 18, 0.6],
-  [30458.0, 30600.0, 1, 7, {"birch": 0.4, "pine": 0.25, "maple": 0.2, "spruce": 0.15}, 19, 0.5]
+  [30458.0, 30573, 1, 7, {"birch": 0.4, "pine": 0.25, "maple": 0.2, "spruce": 0.15}, 19, 0.5]
 ],
 "open": [
   [3085.0, 3425.0, 1, 0, 72],
@@ -2396,7 +2396,8 @@
   [19650.0, 19830.0, -1, 0, 70],
   [19830.0, 19955.0, -1, 0, 60],
   [23535.0, 23590.0, -1, 0, 9],
-  [24476.0, 24533.0, -1, 2, 50]
+  [24476.0, 24533.0, -1, 2, 50],
+  [30812, 30925, -1, 7, 60]
 ],
 "fields": [
   [1768.0, 1812.0, -1, "grass"],

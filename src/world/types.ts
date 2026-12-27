@@ -39,7 +39,7 @@ export interface WorldMeta {
   limits?: [number, number][];
   /** Stretches of deep wood away from houses, where birds can be heard: [from, to]. */
   wild?: [number, number][];
-  fences: { k: 'fence' | 'hedge' | 'wall'; p: [number, number][] }[];
+  fences: { k: 'fence' | 'hedge' | 'wall'; p: [number, number][]; h?: number }[];
 }
 
 /**

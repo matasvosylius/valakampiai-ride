@@ -11,19 +11,28 @@ import { Sheet, coarser, pixels, type Tiles } from './tiles';
 export interface StreetData {
   x0: number; n1: number; step: number; w: number; h: number; range: number;
   kerbs: [number, number][][];
-  /** Raised pavements beside the loop: [from, to, side (+1 left), width, width at the far end, 1 if it is asphalt]. */
+  /** Raised pavements beside the loop: [from, to, side (+1 left), width, width at the far end, 1 if it is asphalt, 2 if crossroads.ts lays it]. */
   pavements: [number, number, number, number, number?, number?][];
   /** Raised pavement elsewhere, cut into pieces: corners as [east, north, east and north of the nearest asphalt], the slabs turned by `turn` degrees. */
   aprons: { turn: number; m: [number, number, number, number][][]; rim: [number, number, number, number][][] }[];
   /** A row or two of slabs that follows the kerb round a corner: points on the edge of the asphalt with the way out from it. */
   bands: { w: number; p: [number, number, number, number][] }[];
+  /** Only in Kazlų Rūda, see crossroads.ts. Paving cut into small pieces: kind, angle of its pattern in degrees, a corner [east, north], and outlines in centimetres from there. */
+  paved?: { k: number; a: number; o: [number, number]; p: number[][] }[];
+  /** Thin concrete borders of pavements. */
+  edging?: [number, number][][];
+  /** Where a kerb is let into the ground: [east, north, half length]. */
+  drops?: [number, number, number][];
+  /** Manholes [east, north, radius] and drains [east, north, compass heading of the street]. */
+  covers?: [number, number, number][];
+  drains?: [number, number, number][];
   /** Grass kept short, as polygons. */
   lawns: [number, number][][];
   /** Signs at a place of their own: [east, north, compass heading they face, height, plates from the top]. */
   signs: [number, number, number, number, string[]][];
   /** Other things there: [east, north, compass heading they face, what, side of the road, colour]. */
   things: [number, number, number, string, number?, string?][];
-  /** Painted lines away from the loop's own centre line: [e0, n0, e1, n1, width, 1 for yellow or 2 for a tyre mark]. */
+  /** Painted lines away from the loop's own centre line: [e0, n0, e1, n1, width, 1 for yellow, 2 for a tyre mark or 3 for fresher yellow]. */
   lines: [number, number, number, number, number, number?][];
   /** Give-way triangles: [east, north, way the tip points]. */
   teeth: [number, number, number, number][];

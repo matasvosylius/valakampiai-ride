@@ -389,6 +389,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   for (const s of drawn) for (const side of [-1, 1]) {
     if (side < 0 && Math.abs(s - 2662) < 3) continue; // that one hangs on the post by the bend, see SIGNS_SEEN
     // One on each side, just before the stripes for the traffic on that side, printed on both faces.
+    if (meta.tiles && info.signs.some((p) => p[4].includes('crossing') && Math.hypot(p[0] - route.at(s).x, p[1] - route.at(s).n) < 13)) continue;
     const q = site.find(s + side * 3.4, side, 0.85, 5);
     if (q) signPost(q.e, q.n, q.dx * side, q.dn * side, 2.95, [{ shape: 'square', w: 0.6, h: 0.6, key: 'crossing', y: 2.6, both: true }]);
   }
@@ -849,7 +850,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
             mesh.poly([f.p(0, 0.05, 0), f.p(w, at(w) + 0.05, 0), f.p(w, at(w) + 1.75, 0), f.p(0, 1.75, 0)], f.w, [[0, 0], [w, 0], [w, 1.7], [0, 1.7]], [1, 1, 1]);
           }
         } else if (k < n && fence.k === 'wall') {
-          const top = Math.max(y0, y0 + rise * w) - y0 + 1.7;
+          const top = Math.max(y0, y0 + rise * w) - y0 + (fence.h ?? 1.7);
           box(walls, f, 0, w, -Math.abs(rise) * w - 0.4, top, -0.11, 0.11, hex('#cfc9bd'), 'td' + (k ? 'l' : '') + (k < n - 1 ? 'r' : ''));
           box(paint, f, -0.02, w + 0.02, top, top + 0.06, -0.16, 0.16, GREY);
         } else if (k < n) {

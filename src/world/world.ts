@@ -78,7 +78,7 @@ export class World {
     const plants = await buildPlants(env, data, roads, q.grass, garden, lawnMask(ctx));
     const world = new World(renderer, scene, data, env, ctx, forest, plants.setDensity, brightness(data, env), quality);
     world.add(buildGround(env, data, surface));
-    world.add(buildStreets(env, data, surface));
+    world.add(await buildStreets(env, data, surface));
     world.add(buildRoad(env, data));
     for (const p of [forest, plants]) { world.parts.push(p); scene.add(p.object); }
     await forest.ready;

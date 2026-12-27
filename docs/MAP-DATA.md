@@ -39,6 +39,7 @@
 | Side roads, tracks, paths, water, bus stops, pylons, speed limits, street names, buildings | Overture Maps, which is made from OpenStreetMap. Buildings missing there come from Microsoft's outlines |
 | Woods: where the trees stand and how tall they are | The same open tree-height map as in Valakampiai. Which trees grow on each side of the road, how tall they are, how close to it the wood begins and how thick the undergrowth is, was judged by eye from Street View. About 5,000 trees along the edges were added for that |
 | What stands along the road: fences, gates, hedges, drives, single trees, verges, ditches, footpaths, kerbs, poles, lamps, signs, rails, bus stops, wells, letterboxes, carved posts | Noted by eye while looking along the whole loop in Street View, about 1,000 views, in `tools/ruda/notes.json`. Places are good to a few metres, heights and widths are estimates |
+| The crossroads of Kazlų Rūda: corners, kerbs, crossings, paint, tactile paving, signs, hedges and trees at each corner | Where streets, crossings and footpaths lie comes from the open map. Widths, radii, surfaces and everything else were noted by eye, junction by junction, in `tools/ruda/junctions.json`. Good to about a metre |
 | How wide the road is, how worn it is, and its lines | Noted the same way |
 | Houses | Real outlines. Walls, roofs, colours, storeys, porches and chimneys of about 360 houses are described by eye. Those hidden behind trees or far from the road are invented in the style of the area |
 | The wooden church of Bagotoji, the furniture factory, the carved posts and memorials | Modelled from written descriptions, not from pictures |
@@ -85,6 +86,20 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `road` | from, to, width, how light, how worn, width of the bare shoulder |
 | `walks` | from, to, side, distance, width, surface, whether there is a kerb |
 | `signs`, `things`, `posts`, `rails`, `poles`, `lamps`, `shelters` | place, side, distance, kind, colour |
+
+The crossroads of the town are small plans in `tools/ruda/junctions.json`, one for each place, read by `tools/ruda/crossroads.py`. `s` is the middle in metres along the loop. All other places are metres from there: to the right of the ride, then ahead. Directions are degrees, `0` ahead and `90` right; for a sign it is the way its face looks. The game draws them in `src/world/crossroads.ts`. What a plan can hold:
+
+| Part | What it is |
+|---|---|
+| `arms` | the side streets: line, width, surface, crossings, centre line, pavements |
+| `corners` | a corner and its radius |
+| `across`, `teeth`, `lines`, `blocks`, `marks` | crossings over the ridden road, give-way teeth, other paint |
+| `walks`, `hug`, `paved`, `along` | pavements: with a line of their own, or following the kerb |
+| `tar`, `cut`, `lawn`, `soil`, `bare` | more asphalt, less of it, grass, gravel, edges without a kerb |
+| `signs`, `posts`, `rails`, `covers`, `drains`, `cars` | what stands or lies there |
+| `trees`, `felled`, `plants`, `hedges`, `fences`, `graves` | what grows there, and what bounds the plots |
+
+Inside a plan's circle its own signs and things take the place of those from the other two files.
 
 The clouds are drawn on their own, in about two minutes. Do it again if the sun is moved, because its light on them is part of the picture:
 

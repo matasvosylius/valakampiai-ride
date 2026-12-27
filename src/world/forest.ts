@@ -264,6 +264,7 @@ export class Forest implements WorldPart {
       // Trees that grow in the light are broad for their height; young ones even more so.
       let sx = sy * lerp(0.86, 1.18, fat) * (leafy ? (edge ? 1.08 : 0.92) * (h < 10 ? 1.2 : 1) : !inside ? 1.15 : 1);
       if (crown > 0.5) sx = THREE.MathUtils.clamp(crown / (2 * this.half(kind)), sy * 0.45, sy * 2.2); // as wide as somebody saw it
+      const seen = crown > 0.5 && leafy; // a street tree, trimmed clear of the traffic: it keeps its width
       // Nobody rides through twigs: beside the road crowns start high, and they reach out only so far.
       if (leafy && clear < 5 * sx && !planted) {
         if (!known && (kind === YOUNG || kind === LINDEN)) kind = MAPLE;
@@ -282,8 +283,9 @@ export class Forest implements WorldPart {
           if (slim < sy * 0.4) {
             // A tree placed by hand stays, with a barer trunk if need be.
             if (!known) continue;
-            if (h > 9) kind = leafy ? BIRCH : data.long && kind >= SPRUCE && kind <= HIGH_SPRUCE ? HIGH_SPRUCE : 1;
-            low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx;
+            if (seen && h > 7) { kind = under(AVENUE, sy) > 0 ? MAPLE : AVENUE; sx = THREE.MathUtils.clamp(crown / (2 * this.half(kind)), sy * 0.45, sy * 2.2); }
+            else if (h > 9) kind = leafy ? BIRCH : data.long && kind >= SPRUCE && kind <= HIGH_SPRUCE ? HIGH_SPRUCE : 1;
+            low_ = under(kind, sy); slim = low_ > 0 && !(seen && h > 7) ? (clear - 0.12) / low_ : sx;
             if (slim < sy * 0.25) continue;
           }
           // Along the open road the edge of the wood is seen from far away: nothing there is squeezed, a birch or a pine takes its place.
@@ -295,11 +297,11 @@ export class Forest implements WorldPart {
           if (kind >= SPRUCE && kind <= HIGH_SPRUCE && slim < sx * (asked ? 0.5 : 0.75)) { kind = known || asked ? HIGH_SPRUCE : Math.floor(pick * 4); low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx; }
           sx = Math.min(sx, slim);
         }
-        const hang = clear < 6 ? under(kind, sy, 3.3) : 0; // trees on a slope stand a little deeper, so look somewhat higher up
+        const hang = clear < 6 ? seen ? this.lowReach(kind, sy, 2.4) : under(kind, sy, 3.3) : 0; // trees on a slope stand a little deeper, so look somewhat higher up
         if (hang > 0) { // in the crook of two kerbs there is less room than straight ahead
           let out = 0;
           for (let a = 0; a < 6.2; a += 0.524) out = Math.max(out, 0.1 - data.paving.gap(e + Math.cos(a) * hang * sx, n + Math.sin(a) * hang * sx));
-          if (out > 0.1) sx = Math.max(sy * (known ? 0.1 : 0.25), sx - (out * 1.3) / hang);
+          if (out > 0.1) sx = Math.max(seen ? sx * 0.75 : sy * (known ? 0.1 : 0.25), sx - (out * 1.3) / hang);
         }
         // A dead twig low on the trunk must not reach over paving either: turn the tree until it points elsewhere.
         if (clear < 6) for (let k = 0; k < 8 && twigs(kind, sy).some(([a, b]) => data.paving.gap(e + (a * Math.cos(turn) + b * Math.sin(turn)) * sx, n + (a * Math.sin(turn) - b * Math.cos(turn)) * sx) < 0.05); k++) turn += 0.785;

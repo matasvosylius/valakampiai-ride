@@ -207,6 +207,17 @@ export function farmThing({ paint, wood, metal, glass, walls, tall }: Pots, f: F
     case 'culvert': box(walls, f, -2, 2, -0.6, 0.3, -0.12, 0.12, CONCRETE); tube(paint, [f.p(0, -0.2, 0.12), f.p(0, -0.2, 0.13)], 0.32, 14, BLACK, true); return true;
     case 'bare trunk': tube(wood, [f.p(0, -0.3, 0), f.p(0.1, 7, 0), f.p(0.05, 15, 0.1)], [0.2, 0.16, 0.05], 8, c('#a08a72')); return true;
     case 'beehives': for (const [u, t] of [[-0.9, '#7d8a86'], [0, '#b08a3c'], [0.9, '#4f7a8a']] as const) { for (const k of [-0.18, 0.18]) box(wood, f, u + k - 0.04, u + k + 0.04, -0.1, 0.25, -0.2, 0.2, WOOD); box(paint, f, u - 0.26, u + 0.26, 0.25, 0.85, -0.25, 0.25, hex(t)); box(paint, f, u - 0.3, u + 0.3, 0.85, 0.92, -0.29, 0.29, GALV); box(paint, f, u - 0.12, u + 0.12, 0.3, 0.33, 0.25, 0.254, BLACK, 'b'); } return true;
+    case 'grave': { // a stone at the head, a frame of granite, flowers and a lantern
+      const t = hex(['#5a5a5c', '#77736e', '#8f8a83', '#4a3f3c', '#a39d94'][Math.floor(r() * 5)]!), h = 0.7 + r() * 0.5, w = 0.38 + r() * 0.35;
+      box(walls, f, -0.55, 0.55, -0.1, 0.16, -1.9, 0.1, mul(t, 0.9)); box(walls, f, -0.45, 0.45, 0.16, 0.18, -1.6, 0, hex(r() < 0.5 ? '#4b4034' : '#6f6a60'));
+      box(walls, f, -w - 0.08, w + 0.08, 0.16, 0.3, -1.9, -1.62, t); box(walls, f, -w, w, 0.3, 0.3 + h, -1.84, -1.68, t);
+      if (r() < 0.35) { box(walls, f, -0.05, 0.05, 0.3 + h, 0.72 + h, -1.8, -1.72, t); box(walls, f, -0.18, 0.18, 0.5 + h, 0.6 + h, -1.8, -1.72, t); }
+      const petal = hex(['#c23a4a', '#d8b23a', '#d9d4cf', '#a04a8c'][Math.floor(r() * 4)]!);
+      for (let k = 0; k < 7; k++) { const u = (r() - 0.5) * 0.6, z = -0.3 - r() * 1.1, y = 0.3 + r() * 0.12; tube(paint, [f.p(u, 0.17, z), f.p(u, y, z)], [0.05, 0.03], 4, hex('#46682e')); tube(paint, [f.p(u, y, z), f.p(u, y + 0.06, z)], [0.055, 0.02], 5, petal, true); }
+      tube(paint, [f.p(0.3, 0.17, -0.2), f.p(0.3, 0.36, -0.2)], 0.045, 7, hex('#a3262a'), true);
+      return true;
+    }
+    case 'camera pole': tube(metal, [f.p(0, -0.3, 0), f.p(0, 7.2, 0)], [0.09, 0.06], 9, GALV); box(paint, f, 0.08, 0.5, 3.6, 4.3, -0.13, 0.13, hex('#d5d8d8')); for (const k of [-1, 1]) { box(metal, f, Math.min(0, k * 0.45), Math.max(0, k * 0.45), 6.9, 6.95, -0.02, 0.02, GALV); box(paint, f, k * 0.45 - 0.07, k * 0.45 + 0.07, 6.72, 6.88, -0.06, 0.28, WHITE); } return true;
     case 'low post': tube(paint, [f.p(0, -0.2, 0), f.p(0, 0.72, 0), f.p(0, 0.76, 0)], [0.06, 0.055, 0.02], 9, c('#d8d6cf'), true); return true;
     case 'statue small': box(walls, f, -0.17, 0.17, -0.1, 0.3, -0.17, 0.17, CONCRETE); tube(paint, [f.p(0, 0.3, 0), f.p(0, 0.6, 0), f.p(0, 0.82, 0), f.p(0, 0.88, 0), f.p(0, 1.02, 0)], [0.14, 0.1, 0.12, 0.05, 0.06], 9, c('#e6e4de'), true); return true;
     case 'flower bowl': {

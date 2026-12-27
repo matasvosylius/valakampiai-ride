@@ -6,6 +6,7 @@ Outputs: public/data/ruda/world.json, height.bin, trees.bin, views.bin and the p
 """
 import ctypes, json, math, os, subprocess, tempfile, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+import crossroads
 from common import *
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter1d, maximum_filter, uniform_filter, zoom
@@ -243,6 +244,7 @@ for s0, s1, side, off, step, kind, tall in MORE('rows'):
     for k in range(int(long // step) + 1): p = beside((s0 + k * step + rng.uniform(-.4, .4)) % L, side, off); T_.append([*p, tall * rng.uniform(.88, 1.1), {'linden': 7}.get(kind, CODE[kind]), 0])
 for s, side, off, kind, tall, wide in MORE('trees'):
     if kind not in ('thuja', 'apple', 'dead') and tall >= 2.5: T_.append([*beside(s % L, side, off), tall, 7 if kind == 'linden' and off < 4 else CODE[kind], wide])
+for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R)): T_ += [[*j.xy((x, y)), tall, 7 if kind == 'linden' else CODE[kind], wide] for x, y, kind, tall, wide in j.q.get('trees', [])]
 T_ = np.array(T_); gone = cKDTree(T_[:, :2]).query(A[:, :2])[0] < 4.5; A, hgt, leafy = A[~gone], hgt[~gone], leafy[~gone]
 wide = np.r_[np.zeros(len(A)), T_[:, 4]]; A = np.vstack([A, np.c_[T_[:, :3], rtree.query(T_[:, :2])[0]]]); hgt = np.r_[hgt, T_[:, 2]]; leafy = np.r_[leafy, T_[:, 3].astype('u1')]
 # The edge of a noted wood stands where it was seen: two rows of trees where the map leaves a hole, and young ones between them where it was thick.

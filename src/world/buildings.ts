@@ -865,7 +865,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       const door = h.door?.edge === i ? h.door : undefined, garage = h.garage?.edge === i ? h.garage : undefined;
       const traits = Array.from({ length: g.n }, () => ({ narrow: !big && !shed && g.n > 1 && rnd() < 0.16, r: rnd() }));
       if (garage) open.push({ u0: garage.u - garage.w / 2, u1: garage.u + garage.w / 2, y0: Math.max(floor - 0.05, ground(garage.u) + 0.03), y1: Math.min(floor + 2.25, top - 0.15), kind: 'garage', cell: 0, level: 0 });
-      const facing = (Math.atan2(dn, -dx) * 180) / Math.PI, blind = L > 7 && !!fact?.blind?.some((b) => Math.abs(((b - facing + 540) % 360) - 180) < 40); // facing: the wall's outward compass direction
+      const facing = (Math.atan2(dn, -dx) * 180) / Math.PI, blind = L > 7 && (extra('panels') || !!fact?.blind?.some((b) => Math.abs(((b - facing + 540) % 360) - 180) < 40)); // facing: the wall's outward compass direction
       const stair = look === 'institution' && storeys > 1 && !extra('loggias') && L > 17 ? (door ? door.col : Math.floor(g.n / 2)) : -1;
       for (let s = cellar ? -1 : 0; s < storeys; s++) {
         const y = floor + s * sh;
@@ -977,6 +977,11 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         const wood = hex('#33251c'), beam = (u0: number, u1: number, y0: number, y1: number) => box(buf('plain'), f, u0, u1, y0, y1, 0, 0.035, wood, 'b');
         for (const y of [floor, floor + sh - 0.1, top - 0.17]) if (y < topAt(L / 2)) beam(0, L, y, y + 0.17);
         for (let k = 0; k <= g.n; k++) { const u = k === 0 ? 0.09 : k === g.n ? L - 0.09 : (g.at(k - 1) + g.at(k)) / 2; if (!door || Math.abs(u - door.u) > door.w) beam(u - 0.09, u + 0.09, floor + 0.17, top - 0.17); }
+      }
+      if (extra('panels') && L > 4) { // a hall of tall sheets on a foot of concrete, a pale pipe at every seam
+        const foot = hex('#aeada7'), n = Math.max(1, Math.round(L / 6));
+        box(buf('plaster'), f, -0.07, L + 0.07, base, floor + 0.3, 0, 0.09, foot, 'bd');
+        for (let k = 0; k <= n; k++) { const u = Math.min(L - 0.08, Math.max(0.08, (k / n) * L)); box(buf('plain'), f, u - 0.07, u + 0.07, floor + 0.3, top - 0.1, 0.02, 0.17, hex('#b9bdc0'), 'bd'); }
       }
       if (extra('bays') && L > 9) for (let u = 0.15; u < L; u += 0.42) if (!open.some((o) => o.level === 0 && u > o.u0 - 0.1 && u < o.u1 + 0.1)) box(buf('timber'), f, u, u + 0.07, floor - 0.05, floor + sh - 0.12, 0, 0.1, mul(wallCol, 0.8), 'bd');
       if (extra('loggias') && L > 14) for (let k = 1; k < g.n; k += 2) {

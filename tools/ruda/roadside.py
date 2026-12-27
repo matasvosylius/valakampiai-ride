@@ -4,7 +4,9 @@ Taken from the open map as far as it says so; what it leaves out comes from tool
 signs. Runs in seconds, after world.py and streets.py, and fills in what those two leave open in public/data/ruda/world.json and streets.json.
 """
 import json, math
+import crossroads
 from common import *
+from PIL import Image
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point
 
@@ -55,13 +57,18 @@ for o, f, go in sorted(own, key=lambda q: min(q[1](.02), q[1](.98)) if abs(q[1](
     if name and (not names or names[-1][1] != name): names.append([round(s), name])
 names[0][0] = 0
 
-signs, corners, posts = [], [], []
-taken = []
+corners, posts, taken = [], [], []
+# Where a crossroads was drawn corner by corner, its own signs stand there and no others.
+JUNCTIONS = crossroads.load(R, D, at); signs, corners, own_rails, own_things, own_cars = crossroads.beside_the_road(JUNCTIONS); taken += [np.array(q[:2]) for q in signs + corners + own_things]; own_signs = len(signs)
+PLANS = [(j.disc, j.q.get('kept', False), bool(j.q.get('signs'))) for j in JUNCTIONS]
+planned_crossings = crossroads.loop_crossings(JUNCTIONS, L)
+def planned(p, keys=()): q = Point(p); return any(disc.contains(q) and (not kept or has and 'crossing' in keys) for disc, kept, has in PLANS)
 def clear(p, r=1.5): return all(math.hypot(p[0] - q[0], p[1] - q[1]) > r for q in taken)
 def sign(s, side, keys, off=None, height=2.9, face=None, seen=False):
     """A post at `s`; `face` 1 looks at the ride, -1 at those who come the other way, else at the traffic on its own side. Where the signs were noted, no others are made up."""
     if not seen and MORE.covers(s): return
     face = face or -side
+    if planned(beside(s, side, off or 1), keys): return
     if off is None: off = 1.9 if speed(s) > 50 else .9
     for d in (0, 2, -2, 4, -4, 7, -7, 11):
         p = beside(s + d, side, off)
@@ -90,7 +97,7 @@ for t in things:
     if t['class'] not in ('give_way', 'stop') or t['g'].distance(line) > 40: continue
     p = t['g']; o = min((q for q in segments if q['class'] in CAR + ('service',)), key=lambda q: q['g'].distance(p)); g = o['g']; m = g.project(p); a, b = (np.array(shapely.line_interpolate_point(g, x).coords[0]) for x in (max(0, m - 3), min(g.length, m + 3)))
     dir_ = (b - a) / (np.hypot(*(b - a)) or 1) * (1 if t['tags'].get('direction') != 'backward' else -1); right = np.array([dir_[1], -dir_[0]]); q = clear_of_road(np.array(p.coords[0]) + right * 4.2 - dir_ * 2.5, 1.2)
-    if not clear(q, 6): continue
+    if planned(q) or not clear(q, 6): continue
     signs.append([round(float(q[0]), 2), round(float(q[1]), 2), round(math.degrees(math.atan2(-dir_[0], -dir_[1])) % 360, 1), 2.85, ['stop' if t['class'] == 'stop' else 'yield']]); taken.append(q); ways[round(along(p))] = 1
 joins = []
 for o in segments:
@@ -101,10 +108,10 @@ for o in segments:
     v /= np.hypot(*v); side = 1 if v @ LEFT[at(s)] > 0 else -1; joins.append((s, side, v, o))
 for s, side, v, o in joins:
     out = LEFT[at(s)] * side; u = v / max(.4, v @ out); base = R[at(s)] + u * (HALF[side][at(s)] + 3.6); q = clear_of_road(base + np.array([-v[1], v[0]]) * 4, 1.2)  # on the right of whoever comes out of the side road
-    if not any(abs(wrap(s - w)) < 25 for w in ways) and not any(q[5][0] in ('yield', 'stop') and abs(wrap(s - q[0])) < 25 for q in MORE('signs')) and clear(q, 5): signs.append([round(float(q[0]), 2), round(float(q[1]), 2), round(math.degrees(math.atan2(v[0], v[1])) % 360, 1), 2.85, ['yield']]); taken.append(q)
+    if not any(abs(wrap(s - w)) < 25 for w in ways) and not any(q[5][0] in ('yield', 'stop') and abs(wrap(s - q[0])) < 25 for q in MORE('signs')) and clear(q, 5) and not planned(q): signs.append([round(float(q[0]), 2), round(float(q[1]), 2), round(math.degrees(math.atan2(v[0], v[1])) % 360, 1), 2.85, ['yield']]); taken.append(q)
     if o['name'] and speed(s) <= 50:
         main = [n for a, n in names if a <= s + 1][-1]; q = R[at(s)] + u * (HALF[side][at(s)] + 1.8) + np.array([v[1], -v[0]]) * 4.6; q = clear_of_road(q, .9)
-        if clear(q, 3): corners.append([round(float(q[0]), 2), round(float(q[1]), 2), [[round(float(v[0]), 3), round(float(v[1]), 3), o['name']]] + ([] if main.startswith('Road') else [[round(float(D[at(s)][0]), 3), round(float(D[at(s)][1]), 3), main]])]); taken.append(q)
+        if clear(q, 3) and not planned(q): corners.append([round(float(q[0]), 2), round(float(q[1]), 2), [[round(float(v[0]), 3), round(float(v[1]), 3), o['name']]] + ([] if main.startswith('Road') else [[round(float(D[at(s)][0]), 3), round(float(D[at(s)][1]), 3), main]])]); taken.append(q)
 turns = [s for s in NOTES['turns']]  # where the loop itself turns off at a junction
 for s, side, v, o in sorted(joins, key=lambda q: q[0]):
     if speed(s) < 70 or any(abs(wrap(s - t)) < 60 for t in turns): continue
@@ -164,12 +171,14 @@ for a, b, step, only, kind in MORE('posts'):
 SHELTER = {'glass': 'steel shelter', 'steel': 'grey shelter', 'wood': 'wood shelter', 'brick': 'brick shelter'}
 spots += [[s % L, side, max(off, 1) + .8, SHELTER[kind], *colour] for s, side, off, kind, *colour in MORE('shelters') if kind != 'none']
 NAMES = {'big bin': 'container', 'tyre': 'tyres', 'logs': 'logs', 'log pile': 'logs', 'bus shelter': 'steel shelter', 'notice board': 'board', 'roadside cross': 'cross', 'letterbox': 'letterboxes', 'post box': 'letterboxes', 'car': 'parked car'}
-KNOWN = 'bench bin container recycling board billboard cross shrine boulder stone well transformer cabinet flag mirror bales logs tractor trailer swings greenhouse mast tyres stump carving letterboxes'.split() + ['water tower', 'wheelie bin', 'stork nest', 'picnic table', 'climbing frame', 'parked car', 'grey box', 'transformer tower', 'dark containers', 'satellite dish', 'fountain', 'statue', 'flower bed', 'pallets', 'silo', 'chimney', 'gas box', 'beehives', 'low post', 'statue small', 'flower bowl', 'gazebo', 'washing line', 'trampoline', 'ball bush', 'oak pillars', 'price tower', 'pumps', 'direction board', 'brushwood', 'heap', 'pole barrier', 'culvert', 'bare trunk', 'war memorial', 'pine shrine', 'striped mast', 'pollard', 'factory chimney', 'steel chimney', 'tank', 'steel box', 'wood chips', 'log wall', 'info pillar', 'advertising pillar', 'gantry', 'silos', 'substation', 'steep hut', 'hydrant', 'cable drums', 'portable toilet']
-cars, odd = [], {}
+KNOWN = 'bench bin container recycling board billboard cross shrine boulder stone well transformer cabinet flag mirror bales logs tractor trailer swings greenhouse mast tyres stump carving letterboxes'.split() + ['water tower', 'wheelie bin', 'stork nest', 'picnic table', 'climbing frame', 'parked car', 'grey box', 'transformer tower', 'dark containers', 'satellite dish', 'fountain', 'statue', 'flower bed', 'pallets', 'silo', 'chimney', 'gas box', 'beehives', 'low post', 'statue small', 'flower bowl', 'grave', 'camera pole', 'gazebo', 'washing line', 'trampoline', 'ball bush', 'oak pillars', 'price tower', 'pumps', 'direction board', 'brushwood', 'heap', 'pole barrier', 'culvert', 'bare trunk', 'war memorial', 'pine shrine', 'striped mast', 'pollard', 'factory chimney', 'steel chimney', 'tank', 'steel box', 'wood chips', 'log wall', 'info pillar', 'advertising pillar', 'gantry', 'silos', 'substation', 'steep hut', 'hydrant', 'cable drums', 'portable toilet']
+cars, odd = own_cars, {}; mouths = [a['short'] for j in JUNCTIONS for a in j.arms]
 for s, side, off, what, *colour in MORE('things'):
     what = NAMES.get(what, what)
     if what not in KNOWN: odd[what] = odd.get(what, 0) + 1; continue
     if what == 'ball bush': MORE.all.setdefault('trees', []).append([s, side, off, 'ball', 1.7, 1.7]); continue
+    if what == 'direction board' and planned(beside(s % L, side, off)): continue
+    if what == 'parked car' and any(a.distance(Point(beside(s % L, side, off))) < 6.5 for a in mouths): continue
     if what == 'parked car': p = beside(s % L, side, off); d = D[at(s % L)] if int(s) % 2 else -LEFT[at(s % L)] * side; cars.append([*np.round(p, 2).tolist(), *np.round(d, 3).tolist(), 1]); continue
     spots.append([s % L, side, off, what, *colour])
 if odd: print('things nobody can draw yet', odd)
@@ -200,6 +209,8 @@ for a, b, side, off in MORE('rails'):  # the same light rail where it was noted
     if not beside_path(a, b, side): continue
     run = [np.round(beside(s, side, off), 2).tolist() for s in MORE.span(a, b, 4)]
     barriers += [run[k:k + 46] for k in range(0, len(run) - 2, 45)]
+
+rails = own_rails + [q for q in rails if not planned(q[len(q) // 2])]; barriers = [q for q in barriers if not planned(q[len(q) // 2])]; out += own_things
 
 # ---------- high-voltage lines with the pylons of the map, and the low lines that were noted
 pylons, feet = [], [t for t in things if t['class'] in ('power_tower', 'power_pole')]
@@ -284,9 +295,51 @@ for b in world['buildings']:
     at_house = lambda list_: [q for q in list_ if q[2] == side and ((s - q[0]) % L) <= ((q[1] - q[0]) % L)]
     free = max([.8] + [q[3] + q[4] + .3 for q in at_house(MORE('walks')) if q[3] < 6] + [q[4] for q in at_house(MORE('verge')) if q[3] in ('sand', 'gravel', 'paved') and q[4] < 9])  # behind the footpath and the sand
     if lines or b['d'] < 42 or 30150 < s < 30830: b['yard'] = [round(min(lines), 1), 1] if lines else [round(min(free, max(.8, b['d'] - HALF[side][at(s)] - .5)), 1), 0]
+crossroads.yard_fronts(JUNCTIONS, front)
+# Where a fence was noted on a wall of the map, that wall is only its foot.
+seen_ = shapely.union_all([LineString(f[4]).buffer(6) for f in front['fences'] if len(f[4]) > 1])
+for f in world['fences']:
+    if f['k'] == 'wall' and seen_.intersection(LineString(f['p'])).length > 15: f['h'] = .45
 print('front', {k: len(v) for k, v in front.items()})
 
-world.update({'streets': names, 'limits': limits[1], 'stops': stops, 'lamps': [], 'wild': wild, 'shelters': shelter, 'benches': bench, 'bins': bins})
+# ---------- in town, nothing stands on the asphalt or in the way of those who walk
+under = crossroads.Underfoot(streets, np.asarray(Image.open(OUT + 'streets.png'))); in_town = lambda p: any(np.hypot(*(np.asarray(p[:2]) - j.o)) < 48 for j in JUNCTIONS); moved = 0
+def step_aside(list_, get=lambda q: q, road=.45, walk=.1):
+    global moved
+    for q in list(list_):
+        p = get(q)
+        if not in_town(p) or under.clear(p, road, walk): continue
+        to = under.aside(p, road, walk); moved += 1
+        if to is None: list_.remove(q)
+        else: p[:2] = to
+step_aside(signs, walk=-.45); step_aside(corners, walk=-.3); step_aside(lamps, road=.6); step_aside(poles, lambda q: q['p'], road=.6) if len(poles) else None
+step_aside(out, walk=-.2); step_aside(front['plants'], road=.8, walk=.4)
+def cleared(list_, points, wide):
+    """A fence or a hedge in the way moves back from the road by as much as it takes, or has a gap there."""
+    global moved
+    for q in list(list_):
+        p = q[points]
+        if not any(in_town(v) and not under.clear(v, .3 + wide(q), .05 + wide(q)) for v in p): continue
+        list_.remove(q); moved += 1; run = []
+        for v in p + [None]:
+            if v is not None:
+                i = int(rtree.query(v)[1]); away = np.asarray(v, float) - R[i]; off = np.hypot(*away); away /= max(.01, off); far = off > 12 and under(v)[1] < 0  # on the edge of a car park
+                to = next((np.round(np.asarray(v) + away * k, 2).tolist() for k in np.arange(0, 2.6, .2) if far or under.clear(np.asarray(v) + away * k, .3 + wide(q), .05 + wide(q))), None)
+                if to is not None: run.append(to); continue
+            if len(run) > 1: list_.append([*q[:points], run])
+            run = []
+cleared(front['fences'], 4, lambda q: 0); cleared(front['hedges'], 3, lambda q: q[2] / 2 * .8); print('stepped aside', moved)
+# Trees too: a planted one moves a little, and none grows through a car park.
+trees = np.fromfile(OUT + 'trees.bin', [('e', '<i2'), ('n', '<i2'), ('y', '<u2'), ('h', 'u1'), ('k', 'u1'), ('f', 'u1'), ('w', 'u1')]); at_ = np.c_[trees['e'], trees['n']] / 5.; keep = np.ones(len(trees), bool); felled = [(j.xy(q[:2]), q[2]) for j in JUNCTIONS for q in j.q.get('felled', [])]; own = cKDTree([j.xy(q[:2]) for j in JUNCTIONS for q in j.q.get('trees', [])])
+for i in sorted({int(i) for j in JUNCTIONS for i in np.flatnonzero(np.hypot(*(at_ - j.o).T) < 60)}):
+    p = at_[i]; car = any(math.hypot(p[0] - q[0], p[1] - q[1]) < 3 for q in cars)
+    if not car and under.clear(p, .7, .25): continue
+    to = None if car or trees['w'][i] == 0 and trees['k'][i] != 7 and under(p)[0] > .5 else under.aside(p, .7, .25, 2.6)
+    if to is None: keep[i] = False
+    else: trees['e'][i], trees['n'][i] = np.round(np.array(to) * 5)
+keep &= ~np.any([np.hypot(*(at_ - p).T) < r for p, r in felled] + [np.zeros(len(trees), bool)], axis=0) | (own.query(at_)[0] < 1) | (trees['w'] > 0) & (trees['h'] >= 90); trees = trees[keep]; trees[np.lexsort((trees['e'] // 320, trees['n'] // 320))].tofile(OUT + 'trees.bin'); print('trees taken away', int((~keep).sum()))
+
+world.update({'crossings': sorted([round(s, 1) for s in planned_crossings] + [s for s in world['crossings'] if all(abs(wrap(s - q)) > 14 for q in planned_crossings)]), 'streets': names, 'limits': limits[1], 'stops': stops, 'lamps': [], 'wild': wild, 'shelters': shelter, 'benches': bench, 'bins': bins})
 streets.update({'signs': signs, 'corners': corners, 'things': out, 'rails': rails, 'barriers': barriers, 'pylons': pylons, 'poles': poles, 'wires': wires, 'lamps': lamps, 'front': front, 'bays': cars})
 for name, o in (('world', world), ('streets', streets)): json.dump(o, open(f'{OUT}{name}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 print('signs', len(signs), 'corners', len(corners), 'things', len(out), 'rails', len(rails), 'barriers', len(barriers), sum(len(q) for q in barriers) * 4, 'pylons', [(k, len(p)) for k, _, p in pylons], 'lamps', len(lamps), 'stops', stops, 'bends', [(round(a), round(b)) for a, b, _ in bends], 'wild', sum(b - a for a, b in wild))

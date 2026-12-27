@@ -97,6 +97,35 @@ describe('the loop from Kazlų Rūda', () => {
     expect(bad).toEqual([]);
     expect(fences.length).toBeGreaterThan(200);
   });
+  it('has crossroads where the zebras lead from one pavement to another', () => {
+    const plans = JSON.parse(readFileSync(new URL('../tools/ruda/junctions.json', import.meta.url), 'utf8')) as { s: number; name: string; across?: [number, string][]; signs?: [number, number, number, number, string[]][] }[];
+    expect(plans.length).toBeGreaterThan(15);
+    for (const j of plans) for (const [y] of j.across ?? []) {
+      const s = (j.s + y + route.length) % route.length;
+      expect(world.crossings.some((c) => Math.abs(c - s) < 0.2), `the crossing of ${j.name}`).toBe(true);
+      const i = Math.round(s / route.ds) % route.count, p = route.at(i * route.ds);
+      // The kerb is lowered on both sides, so that nobody has to step down.
+      const low = streets.drops!.map(([e, n]) => [(e - p.x) * p.dn - (n - p.n) * p.dx, (e - p.x) * p.dx + (n - p.n) * p.dn] as const).filter(([, along]) => Math.abs(along) < 3);
+      expect(low.some(([across]) => across > 2 && across < 14), `a low kerb at ${j.name}, right`).toBe(true);
+      expect(low.some(([across]) => across < -2 && across > -14), `a low kerb at ${j.name}, left`).toBe(true);
+    }
+    // Every plate that a plan asks for is one that can be drawn, and stands somewhere.
+    const plates = new Set((streets.signs as [number, number, number, number, string[]][]).flatMap((q) => q[4]));
+    for (const j of plans) for (const [, , , , keys] of j.signs ?? []) for (const k of keys) expect(plates.has(k), `${k} at ${j.name}`).toBe(true);
+  });
+  it('lays no paving on the road that is ridden', () => {
+    const near = new Map<string, number[]>(), cell = (e: number, n: number) => `${Math.floor(e / 20)} ${Math.floor(n / 20)}`, bad: string[] = [];
+    for (let i = 0; i < route.count; i++) { const k = cell(data.x[i]!, data.n[i]!), list = near.get(k); if (list) list.push(i); else near.set(k, [i]); }
+    let pieces = 0;
+    for (const { k, o, p } of streets.paved!) for (const ring of p) {
+      pieces++; expect(k).toBeGreaterThanOrEqual(0); expect(k).toBeLessThan(6); expect(ring.length).toBeGreaterThanOrEqual(6); expect(ring.length % 2).toBe(0);
+      for (let v = 0; v < ring.length; v += 2) {
+        const e = o[0] + ring[v]! / 100, n = o[1] + ring[v + 1]! / 100;
+        for (const x of [-20, 0, 20]) for (const y of [-20, 0, 20]) for (const i of near.get(cell(e + x, n + y)) ?? []) if (Math.hypot(data.x[i]! - e, data.n[i]! - n) < Math.min(world.roadLeft[i]!, world.roadRight[i]!) - 0.4) { bad.push(`${e} ${n}`); break; }
+      }
+    }
+    expect(bad).toEqual([]); expect(pieces).toBeGreaterThan(5000);
+  });
   it('has notes for all of it, at places that exist', () => {
     const notes = JSON.parse(readFileSync(new URL('../tools/ruda/notes.json', import.meta.url), 'utf8')) as Record<string, unknown[][]> & { houses: { at: [number, number]; gone?: boolean }[] };
     let end = 0; // every stretch begins where the one before it ends
