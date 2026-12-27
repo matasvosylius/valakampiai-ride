@@ -8,9 +8,9 @@ Vercel only sends the files, 10 to 29 MB on the first visit; everything is drawn
 
 A merge to `main` doesn't change the site. Only a new version does:
 
-1. On a branch, `npm version 0.3.0 --no-git-tag-version` puts the number into `package.json` and `package-lock.json`. The last number is for faults put right, the middle one for something new. It starts with 0 for as long as the game still changes a lot.
+1. On a branch, `npm version 0.4.0 --no-git-tag-version` puts the number into `package.json` and `package-lock.json`. The last number is for faults put right, the middle one for something new. It starts with 0 for as long as the game still changes a lot.
 2. Merge it like any other change. Vercel then builds the site with everything that is on `main`.
-3. `gh release create v0.3.0 --generate-notes` writes down what is in it.
+3. `gh release create v0.4.0 --generate-notes` writes down what is in it.
 
 Vercel asks [tools/release.mjs](../tools/release.mjs) before every build. It compares the number with the one at `/version.txt` on the site and stops when they are the same; the deployment is then called *Canceled*. **Redeploy** in the menu of a deployment builds it all the same, for example after changing an environment variable. To go back, open **Deployments** at Vercel and choose **Instant Rollback**. No new version goes live after that until you choose **Undo Rollback** there.
 
