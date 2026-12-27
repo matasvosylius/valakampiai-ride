@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Route, type RouteData } from '../src/ride/route';
 import type { StreetData } from '../src/world/paving';
+import { footing, KERB_H, slabs } from '../src/world/footing';
+import type { WorldContext } from '../src/world/types';
 
 const read = <T>(f: string) => JSON.parse(readFileSync(new URL(`../public/data/${f}`, import.meta.url), 'utf8')) as T;
 const route = new Route(read<RouteData>('route.json')), streets = read<StreetData>('streets.json');
@@ -41,5 +43,22 @@ describe('streets around the loop', () => {
     expect(streets.centre[0]![0]).toBe(0);
     streets.centre.forEach(([s, mode], i) => { expect(mode).toBeLessThan(4); if (i) expect(s).toBeGreaterThan(streets.centre[i - 1]![0]); });
     expect(streets.centre.at(-1)![0]).toBeLessThan(route.length);
+  });
+});
+
+describe('what is under somebody beside the loop', () => {
+  // Straight on to the north on level ground that rises beside the road, with a pavement 2.6 m wide on the right.
+  const rise = (e: number) => 0.09 * Math.max(0, e - 4) ** 2, half = 4;
+  const road = { length: 1000, wrap: (s: number) => s, at: (s: number) => ({ x: 0, n: s, z: 0, dx: 0, dn: 1 }) };
+  const ctx = { route: road, way: road, roadHalfAt: () => half, heightAt: rise, paving: { info: { pavements: [[100, 200, -1, 2.6]] } } } as unknown as WorldContext;
+  const slab = (o: number) => Math.max(KERB_H - 0.008 - half * 0.018, rise(half + o) + 0.03);
+  it('is the slab they stand on, which is flat between its edges', () => {
+    const [, , a, b] = slabs(2.6) as [number, number, number, number];
+    for (const t of [0, 0.25, 0.5, 0.75]) expect(footing(ctx, 150, half + a + (b - a) * t)).toBeCloseTo(slab(a) + (slab(b) - slab(a)) * t, 6);
+  });
+  it('is the asphalt on the road, and the ground behind the pavement and where there is none', () => {
+    expect(footing(ctx, 150, 1)).toBeCloseTo(-0.018, 6);
+    expect(footing(ctx, 150, half + 3)).toBeCloseTo(rise(half + 3), 6);
+    expect(footing(ctx, 50, half + 1.5)).toBeCloseTo(rise(half + 1.5), 6);
   });
 });

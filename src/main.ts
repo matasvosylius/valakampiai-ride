@@ -519,7 +519,8 @@ async function main() {
     }
   };
   /** Everything that is drawn along the road follows the way the rider goes. */
-  const setWay = (soft: boolean) => { if (!ways || !world || !cameras) return; world.ctx.way = ways.route; if (soft) cameras.turned(ways.route); else cameras.way = ways.route; };
+  // The usual way round has to be the world's own route: whoever asks what lies beside the road (footing.ts, verge.ts) tells by it which side that is.
+  const setWay = (soft: boolean) => { if (!ways || !world || !cameras) return; world.ctx.way = ways.back ? ways.route : world.ctx.route; if (soft) cameras.turned(ways.route); else cameras.way = ways.route; };
   /** Nobody on the road, and the clock of the bus timetable set to `clock`. */
   const emptyRoad = (clock?: number) => { ways?.clear(clock); setWay(false); showTraffic(0); };
 
