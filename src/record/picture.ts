@@ -6,6 +6,8 @@ const FIRST = 6, WARM = 15, APART = 5;
 const COMPANY = 30;
 /** After this many riding seconds a newer picture is better than one that is just as good. */
 const STALE = 300;
+/** So many with friends, and at least so many seconds between two. A clearly better one takes the place of the last after so many. */
+const FRIENDS = 3, BETWEEN = 90, SOONER = 15, CLEARLY = 0.3;
 /** Any slower and they are only just starting, or about to stop. m/s */
 const ROLLING = 4;
 /** This much more makes a new best. */
@@ -26,7 +28,7 @@ export interface Moment {
   laps: readonly number[];
 }
 /** What a picture was taken for. */
-export type Reason = 'company' | 'push' | 'speed' | 'lap';
+export type Reason = 'friends' | 'company' | 'push' | 'speed' | 'lap';
 export interface Shot {
   reason: Reason;
   label: string;
@@ -54,6 +56,9 @@ export class Album {
   private readonly kept = new Map<Reason, Shot & { score: number }>();
   private readonly push = new Peak();
   private readonly fast = new Peak();
+  /** Those with friends, in the order they were taken. */
+  private friends: (Shot & { score: number })[] = [];
+  private met = -Infinity;
   private last = -Infinity;
   private looked = 0;
   private watts = 0;
@@ -66,7 +71,8 @@ export class Album {
   reset() {
     this.kept.clear();
     this.push.reset(); this.fast.reset();
-    this.last = -Infinity;
+    this.friends = [];
+    this.last = this.met = -Infinity;
     this.looked = this.watts = this.laps = 0;
     this.ride++;
   }
@@ -102,18 +108,45 @@ export class Album {
     const want = this.wants(m);
     if (!want) return;
     this.last = m.elapsed;
-    const k = Math.min(1, LONGEST / Math.max(drawn.width, drawn.height)), ride = this.ride, shown = display();
-    // Without a picture the ride is just as good, so nothing is said when it fails.
-    void this.compress(drawn, Math.round(drawn.width * k), Math.round(drawn.height * k)).then((file) => {
-      if (file && ride === this.ride) this.kept.set(want.reason, { ...want, at: m.elapsed, drawn: file, display: shown });
+    this.take(drawn, { ...want, at: m.elapsed, display: display() }, (shot) => this.kept.set(want.reason, shot));
+  }
+
+  /** Is it time for a picture with friends? `score` is what it is worth, see `worth` in together.ts. Ask before drawing it, as it is drawn from elsewhere. */
+  wantsFriends(m: Pick<Moment, 'elapsed' | 'speed'>, score: number): boolean {
+    const { friends } = this;
+    const last = friends.at(-1), since = m.elapsed - this.met;
+    if (m.speed < ROLLING || m.elapsed < FIRST) return false;
+    if (since < BETWEEN) return since >= SOONER && !!last && score > last.score + CLEARLY;
+    return friends.length < FRIENDS || this.weaker(m.elapsed, score) >= 0;
+  }
+  /** Which one makes room for a better one: the least of them. For one that is just as good, now and then, the one taken shortest before the next: so they come from the whole ride. */
+  private weaker(now: number, score: number) {
+    const all = this.friends, first = (by: (f: (typeof all)[number], i: number) => number) => all.reduce((i, f, j) => (by(f, j) < by(all[i]!, i) ? j : i), 0);
+    const least = first((f) => f.score), close = first((f, i) => (all[i + 1]?.at ?? now) - f.at);
+    return score > all[least]!.score + 0.1 ? least : now - all.at(-1)!.at > Math.max(STALE, now / 3) && score > all[close]!.score - 0.2 ? close : -1;
+  }
+  /** Call it like `look`. */
+  withFriends(drawn: HTMLCanvasElement, at: number, score: number, label: string, display: Shot['display']) {
+    this.met = at;
+    this.take(drawn, { reason: 'friends', score, label, at, display }, (shot) => {
+      const last = this.friends.at(-1);
+      if (last && at - last.at < BETWEEN) this.friends.pop();
+      else if (this.friends.length >= FRIENDS) this.friends.splice(Math.max(0, this.weaker(at, score)), 1);
+      this.friends.push(shot);
     });
   }
 
-  /** The pictures of this ride, no two of the same moment, and the one for a picture without the display. */
+  private take(drawn: HTMLCanvasElement, shot: Omit<Shot, 'drawn'> & { score: number }, keep: (shot: Shot & { score: number }) => void) {
+    const k = Math.min(1, LONGEST / Math.max(drawn.width, drawn.height)), { ride } = this;
+    // Without a picture the ride is just as good, so nothing is said when it fails.
+    void this.compress(drawn, Math.round(drawn.width * k), Math.round(drawn.height * k)).then((file) => { if (file && ride === this.ride) keep({ ...shot, drawn: file }); });
+  }
+
+  /** The pictures of this ride: with friends first, then no two of the same moment. And the one for a picture without the display. */
   get shots(): { shots: Shot[]; plain: Shot | null } {
     const all = (['lap', 'push', 'company', 'speed'] as const).flatMap((r) => this.kept.get(r) ?? []), shots: Shot[] = [];
     for (const s of all) if (shots.every((q) => Math.abs(q.at - s.at) >= SAME)) shots.push(s);
-    const order: Reason[] = ['company', 'push', 'speed', 'lap'];
-    return { shots: shots.sort((a, b) => order.indexOf(a.reason) - order.indexOf(b.reason)), plain: this.kept.get('company') ?? all[0] ?? null };
+    const order: Reason[] = ['company', 'push', 'speed', 'lap'], { friends } = this;
+    return { shots: [...friends, ...shots.sort((a, b) => order.indexOf(a.reason) - order.indexOf(b.reason))], plain: [...friends].sort((a, b) => b.score - a.score)[0] ?? this.kept.get('company') ?? all[0] ?? null };
   }
 }

@@ -218,8 +218,8 @@ export interface UiApi {
   showStart(): void;
   showRide(): void;
   update(state: RideState): void; // called every frame; must be cheap
-  /** A copy of the ride display as it stands, for a picture. */
-  display(): { el: Element; width: number; height: number };
+  /** A copy of the ride display as it stands, for a picture. `signs`: names to put over heads. */
+  display(signs?: Sign[]): { el: Element; width: number; height: number };
   /** Who rides along from other computers, or null when nobody is asked to. About once a second. */
   showFriends(now: Together | null): void;
   /** Names over the friends who can be seen; called every frame. */
