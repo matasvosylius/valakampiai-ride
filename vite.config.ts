@@ -56,6 +56,12 @@ const servers = (): Plugin => {
   return { name: 'servers', configureServer: (s) => serve(s.middlewares), configurePreviewServer: (s) => serve(s.middlewares) };
 };
 
+/** Says which version the site has. tools/release.mjs asks for it before the next one is built. */
+const version = (): Plugin => ({
+  name: 'version', apply: 'build',
+  generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.txt', source: `${(JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version}\n` }); },
+});
+
 interface Rule { source: string; has?: { type: string; key: string }[]; headers: { key: string; value: string }[] }
 
 /** What the finished site needs beyond Vite's own work. */
@@ -81,7 +87,7 @@ const site = (): Plugin => ({
 });
 
 export default defineConfig(({ command }) => ({
-  plugins: [site(), servers()],
+  plugins: [site(), servers(), version()],
   define: { __FILES__: JSON.stringify(addresses(command === 'build')) },
   server: {
     host: 'localhost',

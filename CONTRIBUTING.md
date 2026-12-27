@@ -19,7 +19,7 @@ npm test           # about two minutes
 npm run build      # checks the types and builds
 ```
 
-Fork the repository, make a branch, and open a pull request that says what changes for the rider. Begin the name of the branch with what it is: `feature/` for something new, `bug/` for something that is put right, `chore/` for everything else, for example `bug/downhill-spinning`. Once it is merged, the branch is deleted. Add a test when you change how something rides, counts or connects. The tests and the build run by themselves on every pull request.
+Fork the repository, make a branch, and open a pull request that says what changes for the rider. Begin the name of the branch with what it is: `feature/` for something new, `bug/` for something that is put right, `chore/` for everything else, for example `bug/downhill-spinning`. Once it is merged, the branch is deleted. The site changes with the next [version](docs/ONLINE.md#versions), not with the merge. Add a test when you change how something rides, counts or connects. The tests and the build run by themselves on every pull request.
 
 Without a trainer choose **Use the keyboard instead** and set your watts with the arrow keys. The pages in `dev/` show single things, for example http://localhost:5173/dev/bus.html.
 
