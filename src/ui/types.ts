@@ -100,8 +100,9 @@ export interface FriendRow {
   /** Can the two talk? Not if their page is from before there were voices (`old`), or if there is no direct way to them (`far`). Null: not known yet. */
   voice: 'yes' | 'old' | 'far' | null;
 }
-/** How the rider talks to friends: not at all, while holding a key, or all the time. They hear the others in any case. */
-export type Talk = 'off' | 'push' | 'open';
+/** The voice chat of the rider: none at all, only hearing the others, or also talking, while holding a key or all the time. */
+export type Talk = 'none' | 'listen' | 'push' | 'open';
+export const speaks = (t: Talk) => t === 'push' || t === 'open';
 /** What the microphone does: the browser asks whether it may open, it waits for the key, the others hear it, or Always on is muted. */
 export type Mic = 'off' | 'asks' | 'ready' | 'live' | 'muted';
 export interface VoiceNow {

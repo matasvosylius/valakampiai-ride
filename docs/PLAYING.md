@@ -43,13 +43,14 @@ You see each other where you really are, wherever on the loop that is and whiche
 
 ### Talking
 
-You hear your friends as soon as one of them talks, also without a microphone. To talk yourself, choose how under **Friends** once you are in the ride:
+Under **Friends** you choose your **Voice chat** before you join, and can change it later, also in a pause during the ride. Nobody needs a microphone:
 
-- **Off:** nobody hears you. It is like this until you choose something else.
+- **Off:** you hear nobody, and nobody hears you.
+- **Listen only:** you hear the others, and nobody hears you. It is like this until you choose something else.
 - **Push to talk:** they hear you only while you hold **V**, or the microphone button on a phone. It ends when you let go, and when you change to another window or page.
-- **Always on:** they hear you all the time. **V** or a tap on the microphone button mutes you, and lets you talk again. While the game is in the background nobody hears you.
+- **Always on:** they hear you, and you hear them, all the time. **V** or a tap on the microphone button mutes you, and lets you talk again. While the game is in the background nobody hears you.
 
-The browser asks for the microphone when you choose one of the last two. The microphone button is orange whenever the others hear you. A small orange microphone at a friend's name shows who talks, and the ride gets quieter meanwhile. Voices follow the **Sound** setting, and **M** silences them too.
+The browser asks for the microphone only with the last two. The microphone button is orange whenever the others hear you. A small orange microphone at a friend's name shows who talks, and the ride gets quieter meanwhile. Voices follow the **Sound** setting, and **M** silences them too.
 
 The game remembers your choice, but it never opens the microphone by itself: next time it stays closed until you press **V** or the button. Your trainer is loud, and the others hear it too: wear headphones, or choose **Push to talk**.
 

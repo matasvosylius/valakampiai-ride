@@ -1,5 +1,7 @@
 /** The link to a ride with friends: `/?ride=ABC234`. Small, because it is there from the start; everything else in this folder is loaded when somebody joins. */
-const KEPT = 'valakampiai-ride', NAME = 'valakampiai-name', LAST = 'valakampiai-last-ride';
+import type { Talk } from '../ui/types';
+
+const KEPT = 'valakampiai-ride', NAME = 'valakampiai-name', LAST = 'valakampiai-last-ride', TALK = 'valakampiai-talk';
 
 /** `in`: this tab has joined the ride, and does so again by itself when the page is loaded anew. */
 export interface Invite { ride: string; in: boolean }
@@ -32,3 +34,7 @@ export function keepLast(ride: string | null) { try { if (ride) localStorage.set
 /** What friends call the rider. */
 export const keptName = () => { try { return localStorage.getItem(NAME) ?? ''; } catch { return ''; } };
 export const keepName = (name: string) => { try { localStorage.setItem(NAME, name); } catch { /* they type it again */ } };
+
+/** The voice chat they chose last. Until they choose, they hear the others and nobody hears them. */
+export const keptTalk = (): Talk => { try { const t = localStorage.getItem(TALK); return t === 'none' || t === 'push' || t === 'open' ? t : 'listen'; } catch { return 'listen'; } };
+export const keepTalk = (t: Talk) => { try { localStorage.setItem(TALK, t); } catch { /* they choose it again */ } };

@@ -6,7 +6,7 @@ import { CameraMan } from './cameras';
 import { Relief, fetchOverview } from './overview/relief';
 import { FLIGHT, Overview, type Landing } from './overview/view';
 import type { Friends } from './friends/friends';
-import { invite, keepInvite, keepLast, keepName, keptName, lastRide } from './friends/invite';
+import { invite, keepInvite, keepLast, keepName, keepTalk, keptName, lastRide } from './friends/invite';
 import type { Place } from './friends/wire';
 import { encodeFit } from './record/fit';
 import { compress } from './record/compress';
@@ -247,11 +247,11 @@ async function main() {
     },
     leaveFriends() { friends?.leave(); friends = null; keepInvite(null); ui.showFriends(null); ui.showSigns([]); },
     // An open microphone can stop all other sound on a phone for a moment.
-    chooseTalk(how) { void friends?.voice.choose(how).then(() => sound.wake()); },
+    chooseTalk(how) { if (friends) void friends.voice.choose(how).then(() => sound.wake()); else keepTalk(how); },
     talk(down) {
       if (!friends) return;
       if (!down) friends.voice.release();
-      else if (!friends.voice.press()) ui.toast('Your microphone is off. Choose how to talk under Friends on the start page.');
+      else if (!friends.voice.press()) ui.toast('Your microphone is off. Pause the ride to change your voice chat.');
     },
     setPaused(p) { tick(); if (session) { session.paused = p; steer(); } },
     finish() {
@@ -412,7 +412,7 @@ async function main() {
 
   let nudged = 0;
   addEventListener('keydown', (e) => {
-    if (mode !== 'ride' || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    if (mode !== 'ride' || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.target instanceof HTMLInputElement) return;
     e.preventDefault();
     // Held down, a key repeats faster than a rider on a trainer would like.
     if (e.repeat && !(trainer instanceof SimulatedTrainer) && e.timeStamp - nudged < 160) return;

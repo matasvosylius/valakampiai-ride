@@ -5,10 +5,11 @@
  *   &group (riding with others)  &group=lead (in front)
  *   &strava=off|unconfigured|disconnected|connected  &speed=20 (time runs 20 times faster)  &at=2000 (metres)
  */
+import { keepTalk } from '../src/friends/invite';
 import { planAt, PLANS } from '../src/ride/plans';
 import { Route, ghostDistance, type RouteData } from '../src/ride/route';
 import { Ui } from '../src/ui/ui';
-import type { FriendRow, RideState, Settings, Together, VoiceNow } from '../src/ui/types';
+import { speaks, type FriendRow, type RideState, type Settings, type Together, type VoiceNow } from '../src/ui/types';
 import { parseWorkout, workoutAt, type Workout } from '../src/workouts/parse';
 
 const q = new URLSearchParams(location.search);
@@ -35,8 +36,9 @@ let workout: Workout | null = null;
 let riding = false;
 /** The code of the ride with friends: ?friends for four of them from the start, or made in the panel. */
 let together = q.has('friends') ? 'K7MWQ4' : null;
-/** How the rider talks to them: &talk=push|open from the start, &nomic (without a microphone), &talks (Rūta talks), &far (no direct way to Aistė). */
-const talk: VoiceNow = { how: 'off', mic: 'off', problem: null, deaf: q.has('deaf') };
+/** The voice chat with them: &talk=none|push|open from the start, &nomic (without a microphone), &talks (Rūta talks), &far (no direct way to Aistė). */
+const talk: VoiceNow = { how: 'listen', mic: 'off', problem: null, deaf: q.has('deaf') };
+if (q.get('talk') === 'none') talk.how = 'none';
 if (q.get('talk') === 'push') Object.assign(talk, { how: 'push', mic: 'ready' });
 if (q.get('talk') === 'open') Object.assign(talk, { how: 'open', mic: 'live' });
 const s = { t: 0, distance: 0, lap: 1, lapStart: 0, lastLap: null as number | null, paused: false, wt: 0, from: 0 };
@@ -64,7 +66,8 @@ const ui: Ui = new Ui(document.getElementById('ui')!, route, streets, {
   },
   leaveFriends() { together = null; ui.showFriends(null); },
   chooseTalk(how) {
-    if (q.has('nomic') && how !== 'off') Object.assign(talk, { how: 'off', mic: 'off', problem: 'No microphone found. Connect one, then try again.' });
+    if (!together) { keepTalk(how); return; }
+    if (q.has('nomic') && speaks(how)) Object.assign(talk, { how: 'listen', mic: 'off', problem: 'No microphone found. Connect one, then try again.' });
     else Object.assign(talk, { how, mic: how === 'open' ? 'live' : how === 'push' ? 'ready' : 'off', problem: null });
   },
   talk(down) { if (talk.how === 'push') talk.mic = down ? 'live' : 'ready'; else if (down && talk.how === 'open') talk.mic = talk.mic === 'live' ? 'muted' : 'live'; },

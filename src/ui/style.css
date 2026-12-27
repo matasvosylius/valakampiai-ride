@@ -343,6 +343,10 @@ kbd { display: grid; place-items: center; min-width: 1.75em; height: 1.75em; pad
 .band p { margin-top: .4rem; color: var(--bark); max-width: 30rem; font-size: 1.2rem; }
 .band .buttons { display: flex; flex-wrap: wrap; gap: .8rem; }
 .band button { font-size: 1.35rem; padding: .9rem 1.6rem; }
+/* The voice chat with friends, only while they stand */
+.band .talk { flex: 1 0 100%; max-width: 34rem; font-size: 1.1rem; }
+.band:not(.stands) .talk { display: none; }
+.band .talk .note { margin-top: .5rem; font-size: 1rem; }
 
 .toasts { font-size: max(1rem, calc(1.4 * var(--u))); position: absolute; top: 0; right: 0; left: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .toast { pointer-events: auto; display: flex; align-items: baseline; gap: 1rem; max-width: min(36em, 100%); padding: .6em 1em; background: var(--light); color: var(--on-sun); font-weight: 600; animation: arrive .18s ease-out; }
