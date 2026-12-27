@@ -4,7 +4,7 @@ import type { Reading } from '../trainer/codec';
 import type { Lap, Missed, Summary } from '../ui/types';
 import { workoutAt, type Workout } from '../workouts/parse';
 import { Erg } from './erg';
-import { gathering, stepSpeed, type RiderParams } from './physics';
+import { gathering, riderOf, stepSpeed, type RiderParams } from './physics';
 import { Sprint } from './sprint';
 import { PARTS, partAt } from '../board/compare';
 import { ghostDistance, ghostTime, type GhostLap, type Route } from './route';
@@ -18,6 +18,24 @@ const WHEEL = 0.7, HEAVIEST = 0.06, EVEN = 1.2;
 const DOWNHILL = 0.5;
 
 export type Command = { kind: 'grade'; grade: number } | { kind: 'power'; watts: number };
+
+/**
+ * A ride as it is written down, all but its samples, so that it can go on after the page was closed. When this changes, FORMAT in record/keeper.ts goes up.
+ * How fast they were is left out: they set off again from a stand.
+ */
+export interface Written {
+  distance: number; elapsed: number; riding: number; ascent: number; top: number;
+  base: number; back: boolean;
+  laps: number[]; lapFrom: number; lapStart: number; lapCounted: boolean; spoilt: Missed; work: number; parts: number[]; marks: LapMark[];
+  best: { seconds: number; watts: number; parts: number[] } | null;
+  pedals: boolean; counted: boolean;
+  riderKg: number; bikeKg: number;
+  /** The seconds of the lap that the ghost rides, which tell the ghosts apart. */
+  ghost: number | null; ghostLead: number;
+  workout: Workout | null;
+  /** The rider's own watts for the trainer to hold. */
+  erg: number | null;
+}
 
 /** Any slower and they stand. m/s */
 const STILL = 0.5;
@@ -87,6 +105,27 @@ export class Session {
     this.top = route.elevation(from);
     this.base = from;
     this.ghostLead = ghost ? ghostTime(ghost, route.wrap(from)) : 0;
+  }
+
+  /** To write the ride down. The samples are apart, because they only ever get more. */
+  written(): Written {
+    const { distance, elapsed, riding, ascent, top, base, back, lapFrom, lapStart, lapCounted, spoilt, work, best, pedals, counted, ghostLead, workout, rider: { riderKg, bikeKg } } = this;
+    return {
+      distance, elapsed, riding, ascent, top, base, back, lapFrom, lapStart, lapCounted, spoilt, work, best, pedals, counted, ghostLead, workout, riderKg, bikeKg,
+      laps: [...this.laps], parts: [...this.parts], marks: [...this.marks], ghost: this.ghost?.time ?? null, erg: this.erg.own,
+    };
+  }
+
+  /**
+   * A ride that was written down, to go on from there. The time away counts like a pause: the lap it falls into can't go on the list any more.
+   * `ways`: the loop the usual way round, and the other way.
+   */
+  static again(ways: readonly [Route, Route], { riderKg, bikeKg, ghost, workout, erg, ...was }: Written, samples: readonly Sample[], startedAt: number): Session {
+    const s = new Session(ways[was.back ? 1 : 0], riderOf(riderKg, bikeKg), ways[0].data.ghost.find((g) => g.time === ghost) ?? null, workout, startedAt);
+    Object.assign(s, was, { fair: false });
+    for (const q of samples) s.samples.push(q);
+    if (erg !== null) s.erg.hold(erg, 0);
+    return s;
   }
 
   /** Whether there are pedals to push. On the keyboard nothing gets too heavy, and the watts are simply followed. */

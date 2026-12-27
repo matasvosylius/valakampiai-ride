@@ -30,6 +30,12 @@ export function clock(seconds: number): string {
   return m < 60 ? `${m}:${two(t % 60)}` : `${Math.floor(m / 60)}:${two(m % 60)}:${two(t % 60)}`;
 }
 
+/** Unix milliseconds -> Today, 14:05, or 25 Dec, 14:05 */
+export function dayTime(at: number, now = Date.now()): string {
+  const d = new Date(at), ago = (days: number) => { const e = new Date(now); e.setDate(e.getDate() - days); return e.toDateString() === d.toDateString(); };
+  return `${ago(0) ? 'Today' : ago(1) ? 'Yesterday' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
 /** 45 -> 45 min, 75 -> 1 h 15, 120 -> 2 h. */
 export const lasts = (minutes: number) => minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${String(minutes % 60).padStart(2, '0')}` : ''}`;
 

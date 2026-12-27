@@ -7,14 +7,14 @@ import type { Route } from '../ride/route';
 import type { TrainerState } from '../trainer/types';
 import type { Workout } from '../workouts/parse';
 import { LEAST, MOST } from '../ride/erg';
-import { cancelled, clamp, clock, describe, h, icon, lasts, message, minutes, svg, type Child } from './dom';
+import { cancelled, clamp, clock, dayTime, describe, h, icon, lasts, message, minutes, svg, type Child } from './dom';
 import { Aim, Bunched, PlanBar, RecentWatts, ZoneBar, type Way } from './gauge';
 import { FastestLaps, totals as ridesSoFar } from './board';
 import { FriendsCard } from './friends';
 import { LoopDrawing, Marker, workoutChart } from './loop';
 import { Panels, type Tool } from './panels';
 import { Pins, type Place } from './pins';
-import type { MapPlace, MapView, RideState, Settings, Sign, StravaStatus, Summary, Talk, Together, UiActions, UiApi } from './types';
+import type { MapPlace, MapView, RideState, Settings, Sign, StravaStatus, Summary, Talk, Together, UiActions, UiApi, Unfinished } from './types';
 
 type Screen = 'start' | 'explore' | 'ride' | 'summary' | 'flight';
 
@@ -70,6 +70,9 @@ export class Ui implements UiApi {
   /** Watts to hold all the way, for whoever has no file. */
   private steady: number | null = null;
   private kept = false; // the finished ride was saved or uploaded
+  /** A ride from before to go on with, and whether the rider would rather start a new one. */
+  private unfinished: Unfinished | null = null;
+  private anew = false;
   private uploading = false;
   private uploadedTo: string | null = null;
 
@@ -217,15 +220,20 @@ export class Ui implements UiApi {
     const alone = h('button', { className: 'quiet', type: 'button', hidden: true, onclick: () => this.begin(false) }, 'Start from the place on the map instead');
     const tour = h('button', { className: 'secondary', type: 'button', title: 'Look around the loop from the road before you ride', onclick: () => void this.showExplore() }, icon('preview'), h('span', {}, 'Preview'));
     const goNote = h('p', { className: 'note', id: 'go-note' });
+    // ---- a ride that was cut off comes first, and the usual card only if they want a new one
+    const began = h('dd'), far = h('dd'), long = h('dd');
+    const resume = h('button', { className: 'primary', type: 'button', onclick: () => void this.resume() }), finish = h('button', { className: 'secondary', type: 'button', onclick: () => void this.actions.takeUp(true) }, 'Finish and save');
+    const swap = h('button', { className: 'quiet', type: 'button', onclick: () => { this.anew = !this.anew; this.renderStart(); } });
+    const left = h('div', { className: 'left' }, h('p', { className: 'from' }, h('i'), 'Your last ride isn’t finished'), h('dl', { className: 'figures' }, figure('Started', began), figure('Distance', far), figure('Time', long)), h('div', { className: 'choices' }, resume, finish));
     go.setAttribute('aria-describedby', 'go-note');
     const gear = h('div', { className: 'gear' }, choose, chosen, changeError);
     const card = h('section', { className: 'card trip', attrs: { 'aria-label': 'Your ride' } },
-      h('header', {}, h('i', { className: 'badge big' }, mark()), h('div', {}, h('h1', {}, data.name), where)),
+      h('header', {}, h('i', { className: 'badge big' }, mark()), h('div', {}, h('h1', {}, data.name), where)), left,
       h('p', { className: 'from' }, h('i'), street, place),
       h('dl', { className: 'figures' }, figure('One lap', h('dd', {}, `${this.km(length)} km`)), figure('Climbing', h('dd', {}, `${Math.round(this.loop.climb())} m`)), figure('Start height', height)),
       profile.box, h('p', { className: 'axis' }, h('span', {}, 'Drag to choose the start'), h('span', {}, `${Math.round(low)} to ${Math.round(high)} m`)),
       gear,
-      h('div', { className: 'launch' }, go, tour), alone, goNote);
+      h('div', { className: 'launch' }, go, tour), alone, goNote, swap);
 
     // ---- everything that is optional, one button each
     const strapName = h('strong', {}, 'Heart-rate strap'), strapState = h('span', {}, 'Optional');
@@ -283,7 +291,7 @@ export class Ui implements UiApi {
     return {
       el: h('main', { className: 'home day no-map', hidden: true }, this.pins.el, h('div', { className: 'options' }, this.panels.bar, this.panels.stack), card, tools, foot),
       card, where, tools, foot, choose, chooseText, connect, keyboard, connectError, gear, chosen, deviceName, deviceState, deviceTile, change, changeError,
-      heart, work, ghost, strap, strapName, strapState, strapButton, strapError, go, goText, alone, goNote,
+      heart, work, ghost, strap, strapName, strapState, strapButton, strapError, go, goText, alone, goNote, began, far, long, resume, swap,
       drop, file, simple, watts, workoutBox, workoutError, profile, flag, flagDot, place, street, height, tour, needle, stravaNote, stravaConnect, stravaLeave, stravaProblem,
     };
   }
@@ -315,6 +323,13 @@ export class Ui implements UiApi {
     if (TOUCH || !this.canConnect) { void this.chooseKeyboard().then(() => { if (this.onKeyboard) this.actions.start(this.startAt, beside); }); return; }
     s.connectError.textContent = 'Connect your trainer first, or use the keyboard.';
     s.connect.focus();
+  }
+
+  /** Goes on with the ride from before, on a trainer once that is connected again. The browser lets a page do that only after a click, so this click does both. */
+  private async resume() {
+    if (this.trainer.state === 'reconnecting') { this.start.changeError.textContent = 'Wait until the trainer is connected again.'; return; }
+    if (this.trainer.state !== 'connected') await (this.canConnect && !this.unfinished?.keys ? this.connectTrainer() : this.chooseKeyboard());
+    if (this.trainer.state === 'connected') await this.actions.takeUp(false);
   }
 
   private change(patch: Partial<Settings>) {
@@ -551,8 +566,18 @@ export class Ui implements UiApi {
     const lap = this.settings.ghostLap === null ? null : this.route.data.ghost[this.settings.ghostLap];
     s.ghost.label.textContent = lap ? `Ghost ${clock(lap.time)}` : 'No ghost';
 
+    const u = this.unfinished, waits = !!u && !this.anew;
+    s.card.classList.toggle('waits', waits);
+    // The trainer shows itself only when there is something to say or to choose.
+    s.card.classList.toggle('tried', known || !!s.connectError.textContent);
+    s.swap.hidden = !u;
+    s.swap.textContent = waits ? 'Start a new ride instead' : 'Back to your unfinished ride';
+    s.resume.disabled = busy;
+    s.resume.textContent = busy ? 'Connecting…' : 'Continue your ride';
+    if (u) { s.began.textContent = dayTime(u.started); s.far.textContent = `${this.km(u.metres)} km`; s.long.textContent = clock(u.seconds); }
+
     s.goText.textContent = this.besideWhom ? `Start beside ${this.besideWhom}` : 'Start ride';
-    s.alone.hidden = !this.besideWhom;
+    s.alone.hidden = !this.besideWhom || waits;
     s.el.inert = !this.loaded;
     this.look.ride.textContent = ready ? 'Ride from here' : 'Start here';
     s.goNote.hidden = !ready && this.canConnect;
@@ -1288,6 +1313,12 @@ export class Ui implements UiApi {
     void this.fastest.load();
     this.fitMap();
     this.map?.onMove();
+  }
+
+  showUnfinished(ride: Unfinished | null) {
+    if (ride?.started !== this.unfinished?.started) this.anew = false;
+    this.unfinished = ride;
+    this.renderStart();
   }
 
   /** Nothing but the picture while the camera flies between the map and the road. */

@@ -68,12 +68,14 @@ export class Album {
   /** `compress` turns what the game drew into a file, see compress.ts. */
   constructor(private readonly compress: (drawn: HTMLCanvasElement, width: number, height: number) => Promise<Blob | null>) {}
 
-  reset() {
+  /** `laps`: ridden already, on a ride from before. */
+  reset(laps = 0) {
     this.kept.clear();
     this.push.reset(); this.fast.reset();
     this.friends = [];
     this.last = this.met = -Infinity;
-    this.looked = this.watts = this.laps = 0;
+    this.looked = this.watts = 0;
+    this.laps = laps;
     this.ride++;
   }
 
