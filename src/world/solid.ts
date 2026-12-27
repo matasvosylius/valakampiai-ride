@@ -441,9 +441,9 @@ export const PAINTS = {
   mast: [0x151618, 0.5, 0.0, 0.14, 0],
 } satisfies Record<string, [number, number, number, number, number]>;
 export type Paint = keyof typeof PAINTS;
-/** The rider's own: a white frame with black parts, cream tyre walls and smoke grey bottles, white helmet, straps and shoes. */
+/** The rider's own: a white frame with everything else on it black, smoke grey bottles, white helmet, straps and shoes. */
 export const OWN: Partial<Record<Paint, readonly [number, number, number, number, number]>> = {
-  frame: [0xe6e7e6, 0.3, 0, 1, 0], tan: [0xc6b28e, 0.84, 0, 0, 0], rim: [0x232120, 0.42, 0, 0.35, 0], bottle: [0x47474c, 0.3, 0, 0.35, 0], bottleTop: [0x1b1b1c, 0.55, 0, 0, 0], saddle: [0x121213, 0.55, 0, 0, 0],
+  frame: [0xe6e7e6, 0.3, 0, 1, 0], tan: [0x151515, 0.86, 0, 0, 0], rim: [0x232120, 0.42, 0, 0.35, 0], bottle: [0x47474c, 0.3, 0, 0.35, 0], bottleTop: [0x1b1b1c, 0.55, 0, 0, 0], saddle: [0x121213, 0.55, 0, 0, 0],
   alloy: [0x6d6b67, 0.42, 1, 0, 0], helmet: [0xe9e9e7, 0.36, 0, 0.6, 0], strap: [0xcfcdc8, 0.85, 0, 0, 0], lens: [0x17161c, 0.06, 0.6, 1, 0], shoe: [0xe9e8e4, 0.4, 0, 0.3, 0], hair: [0x4a3320, 0.62, 0, 0, 0],
 };
 export const PAINT_LIST = Object.keys(PAINTS) as Paint[];

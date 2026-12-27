@@ -77,17 +77,17 @@ export function buildBike(kind: Bike, { hard, spokes, blur, chain, screen }: Fra
   put(spin([[-0.0435, 0], [-0.0435, 0.021], [-0.041, 0.0225], [0.041, 0.0225], [0.0435, 0.021], [0.0435, 0]], 18, BB), 'satin');
 
   // Fork, on the steering bone.
-  const blade = new Loft([st(F(own ? 0.362 : 0.349, 0.676, own ? 0.0105 : 0.006), own ? 0.015 : 0.022, own ? 0.032 : 0.024), st(F(own ? 0.3715 : 0.364, 0.652, own ? 0.0255 : 0.03), 0.0125, pick(0.022, 0.028, 0.034)), st(F(0.398, 0.545, 0.042), 0.0088, pick(0.0205, 0.0265, 0.034)), st(F(0.45, 0.42, 0.051), 0.0072, pick(0.0165, 0.02, 0.025)), st(F(0.492, 0.346, 0.0555), 0.0066, 0.0125)], 12, X, false, 2.2);
+  const blade = new Loft([st(F(own ? 0.3625 : 0.349, 0.676, own ? 0.0105 : 0.006), own ? 0.015 : 0.022, own ? 0.0275 : 0.024), st(F(own ? 0.3715 : 0.364, 0.652, own ? 0.027 : 0.03), 0.0125, pick(0.022, 0.028, 0.034)), st(F(0.398, 0.545, 0.042), 0.0088, pick(0.0205, 0.0265, 0.034)), st(F(0.45, 0.42, 0.051), 0.0072, pick(0.0165, 0.02, 0.025)), st(F(0.492, 0.346, 0.0555), 0.0066, 0.0125)], 12, X, false, 2.2);
   const steerer = cone(HEAD_LOW.clone().add(V(0, 0.002, 0)), F(0.352, 0.668), 0.0255, 0.021);
   // On the rider's own the crown carries on the shape of the head tube.
-  const neck = own ? new Loft([st(HEAD_LOW, 0.0292, 0.0395, 0.0292, 0.033), st(HEAD_LOW.clone().addScaledVector(STEER_AXIS, -0.022), 0.0305, 0.0375, 0.0305, 0.03)], 4, X, false, 2.4) : null;
+  const neck = own ? new Loft([st(HEAD_LOW, 0.0292, 0.0395, 0.0292, 0.021), st(HEAD_LOW.clone().addScaledVector(STEER_AXIS, -0.022), 0.0305, 0.0375, 0.0305, 0.016)], 4, X, false, 2.4) : null;
   const crown: Field = neck
     ? (x0, y, z) => { const x = Math.abs(x0); return cutOff(smin(blade.sd(x, y, z), neck.sd(x, y, z), 0.007), over(y, z, HEAD_LOW, -0.0008)); }
     : both((x, y, z) => smin(blade.sd(x, y, z), steerer(x, y, z), 0.02), 0.004);
   if (own) {
     // A thin dark line where the fork turns under the frame, and a cover where the stem stands on it.
     const ring = (at: V3, a: number, b: number, grow: number, [side, back, front]: [number, number, number], bone: number) => put(tube(new Loft([a, b].map((d) => st(at.clone().addScaledVector(STEER_AXIS, d), side, back, side, front)), 1), { segs: 40, rings: 1, capA: 0.0002, capB: 0.0002, onto: carbon, grow, reach: 0.005 }), 'satin', bone);
-    ring(HEAD_LOW, 0.0003, 0.0015, 0.0004, [0.0292, 0.033, 0.0395], B.frame); ring(HEAD_TOP, -0.0034, -0.0004, 0.0008, [0.0222, 0.0208, 0.0428], B.steer);
+    ring(HEAD_LOW, 0.0003, 0.0015, 0.0004, [0.0292, 0.024, 0.0395], B.frame); ring(HEAD_TOP, -0.0034, -0.0004, 0.0008, [0.0222, 0.0208, 0.0428], B.steer);
   }
   if (own) joint(crown, [0.585, 0.7], [-0.452, -0.292], 0.058, 0.0046, B.steer);
   put(fieldNormals(tube(blade, { segs: 12, rings: 11, onto: crown, reach: 0.02, capB: 0.012, from: own ? blade.where((c) => c.y < 0.597) : 0 }), crown), 'frame', B.steer, true);
@@ -169,18 +169,21 @@ export function buildBike(kind: Bike, { hard, spokes, blur, chain, screen }: Fra
   // Wheels. Both are built at the origin and moved to their axles.
   for (const [bone, at, rear] of [[B.wheelF, FRONT, false], [B.wheelR, REAR, true]] as const) {
     const m = place(at), add = (g: Mesh, paint: Paint, tint?: Tint) => hard.add(g, { bone, paint, matrix: m, tint });
-    const solid = tt && rear, deep = tt ? 0.232 : own ? 0.2652 : 0.2632, side: [number, number][] = [[0.006, 0.314], [0.0142, 0.3118], [0.0152, 0.298], [0.0138, lerp(0.298, deep, 0.49)], [0.0088, lerp(0.298, deep, 0.868)]];
+    const solid = tt && rear, deep = pick(0.2632, 0.2495, 0.232), wide = own ? 0.0157 : 0.0142, side: [number, number][] = own
+      ? [[0.006, 0.314], [0.0148, 0.3118], [0.0162, 0.303], [0.0166, 0.288], [0.0149, 0.2705], [0.0096, 0.2555]]
+      : [[0.006, 0.314], [0.0142, 0.3118], [0.0152, 0.298], [0.0138, lerp(0.298, deep, 0.49)], [0.0088, lerp(0.298, deep, 0.868)]];
     if (solid) add(spin([[0.006, 0.314], [0.0125, 0.3118], [0.0135, 0.29], [0.0205, 0.12], [0.026, 0.034], [0.026, 0.02], [-0.032, 0.02], [-0.032, 0.034], [-0.022, 0.12], [-0.0135, 0.29], [-0.0125, 0.3118], [-0.006, 0.314]], 54), 'rim');
     else add(spin([...side, [0, deep], ...side.map(([x, q]): [number, number] => [-x, q]).reverse()], 54), 'rim');
-    const arc = (a0: number, a1: number, n: number, e = 0): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const a = (lerp(a0, a1, i / n) * PI) / 180; return [(0.0142 + e) * Math.sin(a), 0.3258 + (0.0142 + e) * Math.cos(a)]; });
+    const arc = (a0: number, a1: number, n: number, e = 0): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const a = (lerp(a0, a1, i / n) * PI) / 180; return [(wide + e) * Math.sin(a), 0.3258 + (0.0142 + e) * Math.cos(a)]; });
     add(spin(arc(-58, 58, 4, 0.0003), 60), 'tread');
     add(spin(arc(56, 140, 2), 56), 'tan'); add(spin(arc(-140, -56, 2), 56), 'tan');
     const fl = rear ? [-0.031, 0.018] as const : [-0.028, 0.034] as const, half = rear ? 0.071 : 0.05;
     add(spin([[-half, 0], [-half, 0.0095], [fl[0] - 0.006, 0.013], [fl[0] - 0.0025, 0.024], [fl[0] + 0.0025, 0.024], [fl[0] + 0.007, 0.0125], [fl[1] - 0.007, 0.0125], [fl[1] - 0.0025, 0.024], [fl[1] + 0.0025, 0.024], [fl[1] + 0.006, 0.013], [half, 0.0095], [half, 0]], 18), 'satin');
     // Valve, the one thing that shows the wheel turning.
-    if (!solid) spokes.add(tube(new Loft([st(V(0, deep + 0.002, 0), 0.0026, 0.0026), st(V(0, deep - 0.041, 0), 0.0021, 0.0021)], 1), { segs: 6, rings: 1, capB: 0.003 }), { bone, paint: 'alloy', matrix: m });
+    if (!solid) spokes.add(tube(new Loft([st(V(0, deep + 0.002, 0), 0.0026, 0.0026), st(V(0, deep - (own ? 0.026 : 0.041), 0), 0.0021, 0.0021)], 1), { segs: 6, rings: 1, capB: 0.003 }), { bone, paint: 'alloy', matrix: m });
+    const foot = own ? 0.2525 : 0.267;
     for (let i = 0; i < (solid ? 0 : 24); i++) {
-      const out = i & 1, a = (i / 24) * 2 * PI, x = fl[out]!, lean = (i & 2 ? 1 : -1) * 0.95, h0 = V(x + (i & 2 ? 0.002 : -0.002), 0.0215 * Math.cos(a + lean), 0.0215 * Math.sin(a + lean)), h1 = V(x * 0.06, 0.267 * Math.cos(a), 0.267 * Math.sin(a));
+      const out = i & 1, a = (i / 24) * 2 * PI, x = fl[out]!, lean = (i & 2 ? 1 : -1) * 0.95, h0 = V(x + (i & 2 ? 0.002 : -0.002), 0.0215 * Math.cos(a + lean), 0.0215 * Math.sin(a + lean)), h1 = V(x * 0.06, foot * Math.cos(a), foot * Math.sin(a));
       const g = tube(new Loft([st(h0, 0.0006, 0.0013), st(h1, 0.0006, 0.0013)], 1), { segs: 4, rings: 1 });
       spokes.add(g, { bone, paint: 'satin', matrix: m });
     }
