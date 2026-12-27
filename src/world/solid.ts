@@ -70,6 +70,12 @@ export class Loft {
     }
   }
 
+  /** Arc-length position (0..1) of the first place along the centre line for which `test` holds. */
+  where(test: (c: V3) => boolean): number {
+    for (let i = 0; i <= 200; i++) if (test(this.frame(i / 200).c)) return i / 200;
+    return 1;
+  }
+
   /** Closest point on the centre line; fills s, u (side), v (front), w (past the end) and the radii there. */
   locate(x: number, y: number, z: number) {
     const { c, m } = this;
@@ -288,6 +294,47 @@ export function tube(loft: Loft, o: TubeOptions = {}): Mesh {
   return { p, i: idx };
 }
 
+/** The skin of a field that is the same left and right, between two heights and two depths and out to `wide`: its right half, open at the edges of the box. For joints that no single tube describes. */
+export function net(f: Field, [y0, y1]: [number, number], [z0, z1]: [number, number], wide: number, step: number): Mesh {
+  // The first layer of corners lies left of the middle, so the first row of points falls on it.
+  const nx = Math.ceil(wide / step) + 2, ny = Math.ceil((y1 - y0) / step) + 1, nz = Math.ceil((z1 - z0) / step) + 1, X0 = -step / 2, sy = (y1 - y0) / (ny - 1), sz = (z1 - z0) / (nz - 1);
+  const at = (i: number, j: number, k: number) => (i * ny + j) * nz + k, v = new Float64Array(nx * ny * nz), id = new Map<number, number>();
+  for (let i = 1; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
+    const d = v[at(i, j, k)] = f(X0 + i * step, y0 + j * sy, z0 + k * sz);
+    // Far from the skin the next few corners lie on the same side of it.
+    if (Math.abs(d) > 2.5 * step) for (let n = Math.floor((0.5 * Math.abs(d)) / sz); n > 0 && k < nz - 1; n--) v[at(i, j, ++k)] = d * 0.5;
+  }
+  for (let q = 0; q < ny * nz; q++) v[q] = v[q + ny * nz]!;
+  const p: number[] = [], idx: number[] = [], g = V(0, 0, 0);
+  /** The point of a cell: the middle of where its edges cross the skin, then drawn onto it. */
+  const point = (i: number, j: number, k: number) => {
+    const c = at(i, j, k), known = id.get(c);
+    if (known !== undefined) return known;
+    let x = 0, y = 0, z = 0, n = 0;
+    for (let e = 0; e < 12; e++) {
+      const axis = e >> 2, a = e & 1, b = (e >> 1) & 1, o = axis === 0 ? [0, a, b] : axis === 1 ? [a, 0, b] : [a, b, 0], d = [0, 0, 0]; d[axis] = 1;
+      const va = v[at(i + o[0]!, j + o[1]!, k + o[2]!)]!, vb = v[at(i + o[0]! + d[0]!, j + o[1]! + d[1]!, k + o[2]! + d[2]!)]!;
+      if (va < 0 === vb < 0) continue;
+      const s = va / (va - vb); x += o[0]! + d[0]! * s; y += o[1]! + d[1]! * s; z += o[2]! + d[2]! * s; n++;
+    }
+    const q = V(i ? X0 + (i + x / n) * step : 0, y0 + (j + y / n) * sy, z0 + (k + z / n) * sz);
+    gradient(f, q.x, q.y, q.z, 5e-4, g);
+    if (!i) g.x = 0;
+    const l = g.lengthSq();
+    for (let m = 0; m < 2 && l > 0.05; m++) q.addScaledVector(g, -clamp(f(q.x, q.y, q.z), -step / 2, step / 2) / l);
+    id.set(c, p.length / 3); p.push(q.x, q.y, q.z);
+    return p.length / 3 - 1;
+  };
+  for (let i = 1; i < nx - 1; i++) for (let j = 1; j < ny - 1; j++) for (let k = 1; k < nz - 1; k++) {
+    const a = v[at(i, j, k)]! < 0;
+    const quad = (out: boolean, q: number[]) => { if (out) idx.push(q[0]!, q[1]!, q[2]!, q[0]!, q[2]!, q[3]!); else idx.push(q[0]!, q[2]!, q[1]!, q[0]!, q[3]!, q[2]!); };
+    if (a !== v[at(i + 1, j, k)]! < 0) quad(a, [point(i, j - 1, k - 1), point(i, j, k - 1), point(i, j, k), point(i, j - 1, k)]);
+    if (a !== v[at(i, j + 1, k)]! < 0) quad(a, [point(i - 1, j, k - 1), point(i - 1, j, k), point(i, j, k), point(i, j, k - 1)]);
+    if (a !== v[at(i, j, k + 1)]! < 0) quad(a, [point(i - 1, j - 1, k), point(i, j - 1, k), point(i, j, k), point(i - 1, j, k)]);
+  }
+  return { p, i: idx };
+}
+
 /** A profile of [x, radius] points spun around the x axis. Runs clockwise, x to the right, radius up. */
 export function spin(profile: [number, number][], segs = 24, at = V(0, 0, 0)): Mesh {
   const p: number[] = [], idx: number[] = [], n = profile.length;
@@ -394,10 +441,10 @@ export const PAINTS = {
   mast: [0x151618, 0.5, 0.0, 0.14, 0],
 } satisfies Record<string, [number, number, number, number, number]>;
 export type Paint = keyof typeof PAINTS;
-/** The rider's own: a white frame with everything else on it black, white helmet, straps and shoes. */
+/** The rider's own: a white frame with black parts, cream tyre walls and smoke grey bottles, white helmet, straps and shoes. */
 export const OWN: Partial<Record<Paint, readonly [number, number, number, number, number]>> = {
-  frame: [0xe6e7e6, 0.3, 0, 1, 0], mast: [0xe6e7e6, 0.3, 0, 1, 0], tan: [0x151515, 0.86, 0, 0, 0], rim: [0x131415, 0.5, 0, 0.2, 0], bottle: [0x37342f, 0.3, 0, 0.3, 0], bottleTop: [0x101011, 0.6, 0, 0, 0], saddle: [0x121213, 0.55, 0, 0, 0],
-  alloy: [0x4c4d50, 0.42, 1, 0, 0], helmet: [0xe9e9e7, 0.36, 0, 0.6, 0], strap: [0xcfcdc8, 0.85, 0, 0, 0], lens: [0x17161c, 0.06, 0.6, 1, 0], shoe: [0xe9e8e4, 0.4, 0, 0.3, 0], hair: [0x4a3320, 0.62, 0, 0, 0],
+  frame: [0xe6e7e6, 0.3, 0, 1, 0], tan: [0xc6b28e, 0.84, 0, 0, 0], rim: [0x232120, 0.42, 0, 0.35, 0], bottle: [0x47474c, 0.3, 0, 0.35, 0], bottleTop: [0x1b1b1c, 0.55, 0, 0, 0], saddle: [0x121213, 0.55, 0, 0, 0],
+  alloy: [0x6d6b67, 0.42, 1, 0, 0], helmet: [0xe9e9e7, 0.36, 0, 0.6, 0], strap: [0xcfcdc8, 0.85, 0, 0, 0], lens: [0x17161c, 0.06, 0.6, 1, 0], shoe: [0xe9e8e4, 0.4, 0, 0.3, 0], hair: [0x4a3320, 0.62, 0, 0, 0],
 };
 export const PAINT_LIST = Object.keys(PAINTS) as Paint[];
 

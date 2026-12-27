@@ -6,7 +6,7 @@
  * on one flat skeleton, so the whole bike is one draw call and the clothes another.
  */
 import * as THREE from 'three';
-import { buildBike, letteringTexture, type Bike } from './bike';
+import { buildBike, type Bike } from './bike';
 import { buildBody, buildHelmet, type Lid } from './body';
 import { blurTexture, chainTexture, clothTextures, contactTexture } from './cloth';
 import { ownKit } from './kits';
@@ -55,7 +55,7 @@ export interface RiderPose {
 }
 
 /** `hard` is the bike with gloves and watch, `head` the helmet with glasses and hair. */
-export type Part = 'hard' | 'head' | 'cloth' | 'torso' | 'skin' | 'face' | 'spokes' | 'blur' | 'chain' | 'screen' | 'decal';
+export type Part = 'hard' | 'head' | 'cloth' | 'torso' | 'skin' | 'face' | 'spokes' | 'blur' | 'chain' | 'screen';
 export interface Look { build: Build; bike: Bike; lid: Lid }
 const OWN_LOOK: Look = { build: ME, bike: 'own', lid: 'open' };
 export interface Figure { parts: Record<Part, THREE.BufferGeometry>; inverses: THREE.Matrix4[] }
@@ -66,7 +66,6 @@ export interface Model extends Figure {
   chain: THREE.Texture;
   blur: THREE.Texture;
   contact: THREE.Texture;
-  lettering: THREE.Texture;
 }
 
 const t0 = new THREE.Matrix4(), t1 = V(0, 0, 0), t2 = V(0, 0, 0), q1 = new THREE.Quaternion(), euler = new THREE.Euler(), ONE = V(1, 1, 1);
@@ -89,7 +88,7 @@ const bodies = new Map<Build, ReturnType<typeof makeBody>>();
 function buildParts({ build, bike, lid }: Look): { b: Buckets; inverses: THREE.Matrix4[] } {
   let body = bodies.get(build);
   if (!body) bodies.set(build, (body = makeBody(build)));
-  const { torso, cloth, skin, gloves, face, hair } = body.parts, frame = buckets('hard', 'spokes', 'blur', 'chain', 'screen', 'decal'), head = new Bucket();
+  const { torso, cloth, skin, gloves, face, hair } = body.parts, frame = buckets('hard', 'spokes', 'blur', 'chain', 'screen'), head = new Bucket();
   buildBike(bike, frame, body.foot);
   buildHelmet(lid, head);
   frame.hard.join(gloves);
@@ -111,7 +110,7 @@ function* buildModel(): Generator<void, Model> {
   yield;
   const cloth = clothTextures(ownKit);
   yield;
-  return { parts, ghost, inverses, palette: paletteTextures(OWN), cloth, chain: chainTexture(), blur: blurTexture(), contact: contactTexture(), lettering: letteringTexture() };
+  return { parts, ghost, inverses, palette: paletteTextures(OWN), cloth, chain: chainTexture(), blur: blurTexture(), contact: contactTexture() };
 }
 
 /** Makes what all riders share ahead of the first of them. */
@@ -229,7 +228,6 @@ export class Rider {
     const cloth = lit(new THREE.MeshPhysicalMaterial({ map: m.cloth.map, normalMap: m.cloth.normal, roughness: 0.82, specularIntensity: 0.45, sheen: 0.12, sheenRoughness: 0.4, sheenColor: new THREE.Color(0.5, 0.46, 0.42), vertexColors: true, shadowSide: THREE.DoubleSide }));
     const skin = lit(new THREE.MeshPhysicalMaterial({ roughness: 0.56, specularIntensity: 0.7, sheen: 0.12, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.75, 0.3, 0.18), vertexColors: true }));
     this.mesh(m.parts.hard, hard); this.mesh(m.parts.cloth, cloth); this.mesh(m.parts.skin, skin);
-    this.mesh(m.parts.decal, lit(new THREE.MeshPhysicalMaterial({ map: m.lettering, transparent: true, alphaTest: 0.04, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), false).receiveShadow = true;
     for (const [g, mat] of [[m.parts.torso, cloth], [m.parts.head, hard], [m.parts.face, skin]] as const) this.swaps.push({ mesh: this.mesh(g, mat), shown: mat });
     this.chainTex = m.chain.clone();
     this.mesh(m.parts.chain, lit(new THREE.MeshStandardMaterial({ map: this.chainTex, roughness: 0.4, metalness: 0.85 })));
@@ -456,8 +454,8 @@ export class Rider {
     if (shared && --shared.users === 0) {
       for (const g of Object.values(shared.model.parts)) g.dispose();
       shared.model.ghost.dispose();
-      const { palette, cloth, chain, blur, contact, lettering } = shared.model;
-      for (const t of [palette.color, palette.orm, palette.glow, cloth.map, cloth.normal, chain, blur, contact, lettering]) t.dispose();
+      const { palette, cloth, chain, blur, contact } = shared.model;
+      for (const t of [palette.color, palette.orm, palette.glow, cloth.map, cloth.normal, chain, blur, contact]) t.dispose();
       shared = undefined;
     }
   }

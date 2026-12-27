@@ -22,7 +22,7 @@
 | Other cyclists | Invented: the people, their bikes, when they come and what they train |
 | The five teams | Real names. Their kits are drawn in code after photos, simplified and without sponsors' names; only Atletų kalvė's carries its maker's. The riders are nobody in particular, and that they meet you is made up |
 | The meeting place | The real bus stop by Lizdeikos g. 14 |
-| The rider and their bike | Drawn in code after a photo of the author: the white Trek Madone SLR 7 Gen 8, green and blue MAAP jersey, white helmet. A likeness, not a scan |
+| The rider and their bike | Drawn in code after a photo of the author: green and blue MAAP jersey, white helmet, and the white Trek Madone SLR 7 Gen 8, its proportions measured from that photo and from the maker's picture of the bike, without its lettering. A likeness, not a scan |
 | Riding in the wind shadow | Calculated. The savings are typical published values for riding close behind others, not measured on this loop |
 | Sounds | Invented in code: tyres, wind, freewheel, cars, the bus, leaves and birds. Leaves and birds are heard only on three stretches without houses: 0.68–1.06, 3.19–3.76 and 4.66–4.93 km. The birds are kinds that live in such a forest, their songs only imitated |
 | Time of day and weather | Invented, but they fit together: the sun stands where it does in Vilnius on a July evening a little after 19:00. The colour of the air is calculated for that sun, and the clouds are made up |
