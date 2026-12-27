@@ -9,7 +9,7 @@ import type { Workout } from '../workouts/parse';
 import { LEAST, MOST } from '../ride/erg';
 import { cancelled, clamp, clock, describe, h, icon, lasts, message, minutes, svg, type Child } from './dom';
 import { Aim, Bunched, PlanBar, RecentWatts, ZoneBar, type Way } from './gauge';
-import { FastestLaps } from './board';
+import { FastestLaps, totals as ridesSoFar } from './board';
 import { FriendsCard } from './friends';
 import { LoopDrawing, Marker, workoutChart } from './loop';
 import { Panels, type Tool } from './panels';
@@ -1127,7 +1127,7 @@ export class Ui implements UiApi {
   // ---------------------------------------------------------------- Summary
 
   private buildSummary() {
-    const totals = h('dl', { className: 'totals' });
+    const totals = h('dl', { className: 'totals' }), sum = h('p', { className: 'note', hidden: true });
     const laps = h('ol', { className: 'laps' });
     const noLaps = h('p', { className: 'note' }, `No full laps this time. One lap is ${(this.route.length / 1000).toFixed(2)} km.`);
     const save = h('button', { type: 'button', className: 'primary wide', onclick: () => { this.actions.saveFit(); this.kept = true; } }, 'Save FIT file');
@@ -1153,7 +1153,7 @@ export class Ui implements UiApi {
 
     return {
       el: h('main', { className: 'sheet done day', hidden: true },
-        h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), h('p', {}, this.route.data.name)), totals, again),
+        h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), h('p', {}, this.route.data.name)), totals, sum, again),
         h('section', { className: 'options' },
           h('div', { className: 'group' }, h('h2', {}, 'Laps'), laps, noLaps),
           this.fastest.after,
@@ -1162,7 +1162,7 @@ export class Ui implements UiApi {
               ' or ', out('https://app.trainingpeaks.com/', 'TrainingPeaks'), '.')),
           strava,
           picture)),
-      totals, shot, film, what, savePicture, picture, laps, noLaps, save, name, field, why, upload, connect, strava, link, problem, again,
+      totals, sum, shot, film, what, savePicture, picture, laps, noLaps, save, name, field, why, upload, connect, strava, link, problem, again,
     };
   }
 
@@ -1300,6 +1300,9 @@ export class Ui implements UiApi {
       ...(s.avgHeartRate === null ? [] : [row(String(Math.round(s.avgHeartRate)), 'average bpm')]),
       row(String(Math.round(s.ascent)), 'metres climbed'),
       ...(s.rep ? [row(`${s.rep.won < 0 ? '−' : '+'}${Math.abs(s.rep.won)}`, `rep points, ${s.rep.points} in all`)] : []));
+    const { sum } = this.summary, all = s.ridden;
+    sum.hidden = !all;
+    if (all) sum.textContent = all === 'keyboard' ? 'Rides with the keyboard don’t count for your kilometres or the leaderboard.' : `Added. All your rides so far: ${ridesSoFar(all)}.`;
     const best = Math.min(...s.laps);
     laps.replaceChildren(...s.laps.map((t) =>
       h('li', {}, h('b', {}, clock(Math.round(t))), t === best && s.laps.length > 1 ? h('small', {}, 'fastest') : null)));

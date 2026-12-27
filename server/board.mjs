@@ -5,8 +5,10 @@
  * each browser makes up a secret number once and sends it along. Only a digest of it is kept, which is also what tells a rider's own line in the
  * list. Kept are the name, the time with its splits around the loop, the average watts and the day. The weight is only used for the check and then forgotten.
  *
- * It also counts the full laps on a trainer and the people who rode them. After each lap a browser says so, and whether it was its first. Nothing
- * but the two numbers is kept, unless the rider has put their name on the list: then their laps are added up as well, for the list of the most km.
+ * It also counts the metres ridden on a trainer and the people who rode them. After each lap and each ride a browser says how many more there are,
+ * and whether they are its first. What each rider has ridden is added up as well, for the list of the most km, which counts in laps with parts of them.
+ *
+ * Nobody has to give a name: without one the list calls them "Rider" and a number. Whoever wants to stay off it sends no number of their own.
  */
 import { createHash } from 'node:crypto';
 
@@ -14,7 +16,7 @@ const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'X-Con
 /** Everybody may see the same answer for a little while, so a busy day costs the database next to nothing. */
 const SHARED = 'public, max-age=0, s-maxage=10';
 const SHOWN = 20, MAX_BYTES = 1500, TRIES = 12, TRY_SECONDS = 600, WEEK_KEPT = 15 * 86_400;
-const ALL = 'board:all', RIDERS = 'board:riders', LAPS = 'board:laps', MOST = 'board:most';
+const ALL = 'board:all', RIDERS = 'board:riders', /** Full laps, from the time when nothing else counted. The metres since then come on top. */ LAPS = 'board:laps', METRES = 'board:metres', MOST = 'board:most';
 
 // --- is this lap possible? ---
 
@@ -30,6 +32,9 @@ const BEST_LEGS = 7;
 /** The loop in equal parts, as in src/board/compare.ts, and the fewest seconds one of them can take: 263 m at 118 km/h. */
 export const PARTS = 20;
 const QUICKEST = 8;
+
+/** The most metres to be added in one go: nearly two laps. The game tells of each lap as it is ridden. */
+const AT_ONCE = 10_000;
 
 const between = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
 
@@ -53,6 +58,9 @@ export function cleanName(given) {
   const long = [...name].length;
   return long >= 2 && long <= 20 && /[\p{L}\p{N}]/u.test(name) && !/www\.|\.(com|lt|net|org|io|ru)\b/i.test(name) ? name : null;
 }
+
+/** What the list calls somebody who has given no name: always the same, and nothing they could be recognised by. */
+export const nameOf = (who, name) => name || `Rider ${1000 + (parseInt(who.slice(0, 8), 16) % 9000)}`;
 
 // --- where the times are kept ---
 
@@ -92,9 +100,11 @@ export function pretend(now = Date.now) {
     if (c === 'ZSCORE') { const v = get(sets, k).get(a[0]); return v === undefined ? null : String(v); }
     if (c === 'ZREM') return Number(get(sets, k).delete(a[0]));
     if (c === 'HSET') { get(hashes, k).set(a[0], a[1]); return 1; }
+    if (c === 'HSETNX') { if (get(hashes, k).has(a[0])) return 0; get(hashes, k).set(a[0], a[1]); return 1; }
     if (c === 'HMGET') return a.map((f) => get(hashes, k).get(f) ?? null);
     if (c === 'HDEL') return a.filter((f) => get(hashes, k).delete(f)).length;
     if (c === 'INCR') { const was = counts.get(k), n = was && was.until > now() ? was.n + 1 : 1; counts.set(k, { n, until: n === 1 ? Infinity : was.until }); return n; }
+    if (c === 'INCRBY') { const n = (counts.get(k)?.n ?? 0) + a[0]; counts.set(k, { n, until: Infinity }); return n; }
     if (c === 'GET') { const n = counts.get(k); return n && n.until > now() ? String(n.n) : null; }
     if (c === 'EXPIRE' && (hashes.has(k) || lists.has(k))) { ends.set(k, now() + a[0] * 1000); return 1; }
     if (c === 'EXPIRE') { const n = counts.get(k); if (n && (a[1] !== 'NX' || n.until === Infinity)) n.until = now() + a[0] * 1000; return 1; }
@@ -117,11 +127,15 @@ export async function best(send, list, n = SHOWN) {
   const [notes] = await send([['HMGET', `${list}:notes`, ...rows.map((r) => r.who)]]);
   return rows.map(({ who, ms }, i) => {
     const note = typeof notes[i] === 'string' ? JSON.parse(notes[i]) : notes[i] ?? {};
-    return { who, name: note.name ?? 'Rider', seconds: ms / 1000, watts: note.watts ?? null, day: note.day ?? null, parts: note.parts ?? null };
+    return { who, name: nameOf(who, note.name), seconds: ms / 1000, watts: note.watts ?? null, day: note.day ?? null, parts: note.parts ?? null };
   });
 }
 
-const kmOf = (laps) => Math.round((laps * ROAD.length) / 1000);
+/** With one decimal. */
+const kmOf = (laps) => Math.round((laps * ROAD.length) / 100) / 10, tenth = (laps) => Math.round(laps * 10) / 10;
+
+/** What everybody has ridden together, in laps. */
+const together = async (send) => { const [laps, metres] = await send([['GET', LAPS], ['GET', METRES]]); return Number(laps ?? 0) + Number(metres ?? 0) / ROAD.length; };
 
 /** Who has ridden the most. */
 export async function most(send, n = SHOWN) {
@@ -129,7 +143,7 @@ export async function most(send, n = SHOWN) {
   for (let i = 0; i < flat.length; i += 2) rows.push({ who: flat[i], laps: Number(flat[i + 1]) });
   if (!rows.length) return [];
   const [names] = await send([['HMGET', `${MOST}:notes`, ...rows.map((r) => r.who)]]);
-  return rows.map(({ who, laps }, i) => ({ who, name: names[i] ?? 'Rider', laps, km: kmOf(laps) }));
+  return rows.map(({ who, laps }, i) => ({ who, name: nameOf(who, names[i]), laps: tenth(laps), km: kmOf(laps) }));
 }
 
 /** Takes one rider off all lists. */
@@ -177,33 +191,52 @@ export function createBoard({ send = () => fromEnv(process.env), now = Date.now 
   const json = (status, body, cache = 'no-store') => new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, 'Cache-Control': cache } });
 
   async function count(db, request, sent) {
-    const who = sent.id === undefined ? null : lapOf(sent).who;
+    const who = sent.id === undefined ? null : lapOf(sent).who, { metres } = sent;
+    if (metres !== undefined && !(Number.isInteger(metres) && between(metres, 1, AT_ONCE))) throw new Refused(400, UNREAD);
     await knock(db, request, 'board:counts', now());
-    await db([['INCR', LAPS], ...(sent.first === true ? [['INCR', RIDERS]] : [])]);
-    // Only for riders who have put their name on the list and not taken it off since.
-    if (who && (await db([['HMGET', `${MOST}:notes`, who]]))[0][0] !== null) await credit(db, who, sent.laps);
-    return { counted: true };
+    // A page that was opened before parts of laps counted only says that there was another lap.
+    await db([metres === undefined ? ['INCR', LAPS] : ['INCRBY', METRES, metres], ...(sent.first === true ? [['INCR', RIDERS]] : [])]);
+    if (!who) return { counted: true };
+    await db([['HSETNX', `${MOST}:notes`, who, '']]);
+    await credit(db, who, sent.laps);
+    const [laps, [name]] = await db([['ZSCORE', MOST, who], ['HMGET', `${MOST}:notes`, who]]);
+    return { counted: true, who, name: nameOf(who, name), laps: tenth(Number(laps ?? 0)), km: kmOf(Number(laps ?? 0)) };
   }
 
-  /** Nobody has ridden more laps than everybody together. */
+  /** Nobody has ridden more than everybody together. */
   async function credit(db, who, laps) {
-    if (!Number.isInteger(laps) || laps < 1) return;
-    const [all] = await db([['GET', LAPS]]), n = Math.min(laps, Number(all ?? 0));
+    if (!between(laps, 0, 1e6)) return;
+    const n = Math.min(laps, await together(db));
     if (n) await db([['ZINCRBY', MOST, n, who]]);
   }
 
+  const chosen = (given) => { const name = cleanName(given); if (!name) throw new Refused(400, 'Choose a name of 2 to 20 letters or digits.'); return name; };
+
+  /** Puts a name to what is on the lists already. */
+  async function rename(db, request, sent) {
+    const { who } = lapOf(sent), name = chosen(sent.name);
+    await knock(db, request, 'board:tries', now());
+    const lists = [ALL, `board:week:${weekOf(now())}`], notes = await db(lists.map((list) => ['HMGET', `${list}:notes`, who])), [there] = await db([['HMGET', `${MOST}:notes`, who]]);
+    if (there[0] === null) throw new Refused(404, 'You are not on the list yet. Ride a little first.');
+    await db([['HSET', `${MOST}:notes`, who, name], ...lists.flatMap((list, i) => {
+      const note = typeof notes[i][0] === 'string' ? JSON.parse(notes[i][0]) : notes[i][0];
+      return note ? [['HSET', `${list}:notes`, who, JSON.stringify({ ...note, name })]] : [];
+    })]);
+    return { who, name };
+  }
+
   async function add(db, request, sent) {
-    const lap = lapOf(sent), name = cleanName(lap.name), wrong = wrongWith(lap);
-    if (!name) throw new Refused(400, 'Choose a name of 2 to 20 letters or digits.');
+    const lap = lapOf(sent), given = lap.name === undefined ? null : chosen(lap.name), wrong = wrongWith(lap);
     if (wrong) throw new Refused(422, WRONG[wrong]);
     await knock(db, request, 'board:tries', now());
+    const name = given ?? ((await db([['HMGET', `${MOST}:notes`, lap.who]]))[0][0] || '');
     const week = `board:week:${weekOf(now())}`, lists = [week, ALL], ms = Math.round(lap.seconds * 1000), note = JSON.stringify({ name, watts: Math.round(lap.watts), day: new Date(now()).toISOString().slice(0, 10), parts: lap.parts.map((p) => Math.round(p * 10) / 10) });
     const better = await db(lists.map((list) => ['ZADD', list, 'LT', 'CH', ms, lap.who]));
     await db([...lists.flatMap((list, i) => (better[i] ? [['HSET', `${list}:notes`, lap.who, note]] : [])), ['EXPIRE', week, WEEK_KEPT], ['EXPIRE', `${week}:notes`, WEEK_KEPT]]);
     await db([['HSET', `${MOST}:notes`, lap.who, name]]);
     await credit(db, lap.who, lap.laps);
     const [inWeek, inAll, stands, laps] = await db([['ZRANK', week, lap.who], ['ZRANK', ALL, lap.who], ['ZSCORE', ALL, lap.who], ['ZSCORE', MOST, lap.who]]);
-    return { who: lap.who, week: inWeek + 1, all: inAll + 1, best: Number(stands) / 1000, better: !!better[1], laps: Number(laps ?? 0), km: kmOf(Number(laps ?? 0)) };
+    return { who: lap.who, name: nameOf(lap.who, name), week: inWeek + 1, all: inAll + 1, best: Number(stands) / 1000, better: !!better[1], laps: tenth(Number(laps ?? 0)), km: kmOf(Number(laps ?? 0)) };
   }
 
   return async (request) => {
@@ -211,11 +244,11 @@ export function createBoard({ send = () => fromEnv(process.env), now = Date.now 
     try {
       if (request.method === 'GET') {
         if (!db) return json(200, { on: false });
-        const week = await best(db, `board:week:${weekOf(now())}`), all = await best(db, ALL), [riders, laps] = (await db([['GET', RIDERS], ['GET', LAPS]])).map((n) => Number(n ?? 0));
-        return json(200, { on: true, week, all, most: await most(db), riders, laps }, SHARED);
+        const week = await best(db, `board:week:${weekOf(now())}`), all = await best(db, ALL), [riders] = await db([['GET', RIDERS]]);
+        return json(200, { on: true, week, all, most: await most(db), riders: Number(riders ?? 0), laps: await together(db) }, SHARED);
       }
       if (!db) throw new Refused(503, 'The list is not available right now.');
-      if (request.method === 'POST') { const sent = await sentFrom(request); return json(200, await (sent.rode === true ? count(db, request, sent) : add(db, request, sent))); }
+      if (request.method === 'POST') { const sent = await sentFrom(request); return json(200, await (sent.rode === true ? count : sent.rename === true ? rename : add)(db, request, sent)); }
       if (request.method === 'DELETE') { await remove(db, lapOf(await sentFrom(request)).who, now()); return json(200, { removed: true }); }
       throw new Refused(405, 'The list doesn’t know that.');
     } catch (e) {
