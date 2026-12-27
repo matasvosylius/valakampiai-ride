@@ -12,7 +12,7 @@ A merge to `main` doesn't change the site. Only a new version does:
 2. Merge it like any other change. Vercel then builds the site with everything that is on `main`.
 3. `gh release create v1.2.0 --generate-notes` writes down what is in it.
 
-Vercel asks [tools/release.mjs](../tools/release.mjs) before every build. It compares the number with the one at `/version.txt` on the site and stops when they are the same; the deployment is then called *Canceled*. **Redeploy** in the menu of a deployment builds it all the same, for example after changing an environment variable. To go back, open **Deployments** at Vercel and choose **Instant Rollback**.
+Vercel asks [tools/release.mjs](../tools/release.mjs) before every build. It compares the number with the one at `/version.txt` on the site and stops when they are the same; the deployment is then called *Canceled*. **Redeploy** in the menu of a deployment builds it all the same, for example after changing an environment variable. To go back, open **Deployments** at Vercel and choose **Instant Rollback**. No new version goes live after that until you choose **Undo Rollback** there.
 
 | Device | Riding | Trainer |
 |---|---|---|
