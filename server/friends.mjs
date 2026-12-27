@@ -56,14 +56,15 @@ export function createFriends({ send = () => fromEnv(process.env), now = Date.no
 
   /**
    * Everything a browser does while it is in a ride. `join`: it has just come. `here`: a sign of life, answered with who else is there. `letters`: for
-   * others, `{ to, text }`. `at` is where it is and `want` the others whose place it asks for. `leave`: it goes.
+   * others, `{ to, text }`. `at` is where it is and `want` the others whose place it asks for. `leave`: it goes, and `at` is its last word.
    */
   async function call(db, request, o) {
     if (!isCode(o.ride) || typeof o.key !== 'string' || !/^[0-9a-f-]{36}$/.test(o.key)) throw new Refused(400, WORDS[2]);
     const ride = `ride:${o.ride}`, inside = `${ride}:in`, me = digest(`friend ${o.ride} ${o.key}`, 16), t = now();
     const letters = Array.isArray(o.letters) ? o.letters : [], want = (Array.isArray(o.want) ? o.want : []).filter(isId).slice(0, MOST);
     if (letters.length > MOST * 2 || !letters.every((l) => l && isId(l.to) && isText(l.text, MOST_LETTER)) || (o.at !== undefined && !isText(o.at, MOST_PLACE))) throw new Refused(400, WORDS[2]);
-    if (o.leave === true) { await db([['HDEL', inside, me], ['DEL', `${ride}:to:${me}`, `${ride}:at:${me}`]]); return { me }; }
+    const place = o.at === undefined ? [] : [['SET', `${ride}:at:${me}`, JSON.stringify([t, o.at]), 'EX', PLACE]];
+    if (o.leave === true) { await db([['HDEL', inside, me], ['DEL', `${ride}:to:${me}`], ...place]); return { me }; }
     if (o.join === true) {
       await knock(db, request, 'ride:joins', now(), JOINS);
       const [known] = await db([['GET', ride]]);
@@ -73,7 +74,7 @@ export function createFriends({ send = () => fromEnv(process.env), now = Date.no
     const here = o.join === true || o.here === true, commands = [['LPOP', `${ride}:to:${me}`, MOST * 4]], asked = {};
     const ask = (name, command) => { asked[name] = commands.push(command) - 1; };
     for (const l of letters) commands.push(['RPUSH', `${ride}:to:${l.to}`, JSON.stringify({ from: me, text: l.text })], ['EXPIRE', `${ride}:to:${l.to}`, LETTER]);
-    if (o.at !== undefined) commands.push(['SET', `${ride}:at:${me}`, JSON.stringify([t, o.at]), 'EX', PLACE]);
+    commands.push(...place);
     if (want.length) ask('places', ['MGET', ...want.map((id) => `${ride}:at:${id}`)]);
     // First they are in, then they look who else is: of two who come at the same moment at least one sees the other.
     if (here) { commands.push(['HSET', inside, me, String(t)], ['EXPIRE', inside, HERE + 30]); ask('riders', ['HGETALL', inside]); }

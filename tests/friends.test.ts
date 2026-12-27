@@ -143,6 +143,8 @@ describe('friends', () => {
     await wait(12);
     for (const r of [a, b, c]) { expect(r.f.count).toBe(2); expect(r.f.direct).toBe(2); }
     expect(a.heard.sort()).toEqual(['Rūta came', 'Tomas came']);
+    // Whoever was there before is no news.
+    expect(b.heard).not.toContain('Jonas came');
     for (const r of [a, b, c]) Object.assign(r.at, { riding: true, v: 9 });
     const before = calls['Jonas']!;
     await roll([a, b, c], 60);
@@ -164,6 +166,10 @@ describe('friends', () => {
     void a.f.join(); await wait(8); void c.f.join();
     await wait(10);
     expect([a.f.count, c.f.count]).toEqual([1, 1]);
+    // And when they leave, nobody waits for them.
+    c.f.leave();
+    await wait(5);
+    expect(a.heard).toEqual(['Tomas came', 'Tomas went']);
   });
 
   it('leave with a word, or are gone after a while without one', async () => {

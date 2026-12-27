@@ -27,9 +27,11 @@ export class Friends {
   private readonly timer: ReturnType<typeof setInterval>;
   private over = false;
   private shown = 0;
+  /** Who was in the ride already. */
+  private before = new Set<string>();
   /** Somebody came, went, or changed; or the connection did. Also once a second, as they ride on. */
   onChange = () => {};
-  /** Somebody has just come or gone. */
+  /** Somebody has just come or gone. Whoever was there before the rider is not news. */
   onNews = (_what: 'came' | 'went', _name: string) => {};
   trouble: string | null = null;
 
@@ -50,7 +52,7 @@ export class Friends {
     this.timer = setInterval(() => this.tell(), LOOK);
   }
 
-  join() { return this.meeting.join(); }
+  async join() { this.before = new Set(await this.meeting.join()); }
   leave(now = false) { if (this.over) return; this.over = true; clearInterval(this.timer); this.meeting.leave(now); this.all.clear(); }
   wake() { this.meeting.wake(); }
 
@@ -66,7 +68,7 @@ export class Friends {
       if (free < 0) this.slots.push(id); else this.slots[free] = id;
     }
     f.hear(news, age, now);
-    if (!before) this.onNews('came', news.name);
+    if (!before && !this.before.has(id)) this.onNews('came', news.name);
     if (!before || before.name !== news.name || before.riding !== news.riding) this.onChange();
   }
 

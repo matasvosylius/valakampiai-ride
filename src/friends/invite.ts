@@ -1,5 +1,5 @@
 /** The link to a ride with friends: `/?ride=ABC234`. Small, because it is there from the start; everything else in this folder is loaded when somebody joins. */
-const KEPT = 'valakampiai-ride', NAME = 'valakampiai-name';
+const KEPT = 'valakampiai-ride', NAME = 'valakampiai-name', LAST = 'valakampiai-last-ride';
 
 /** `in`: this tab has joined the ride, and does so again by itself when the page is loaded anew. */
 export interface Invite { ride: string; in: boolean }
@@ -24,6 +24,10 @@ export function takeInvite() {
   keepInvite({ ride, in: false });
   if (invite()?.ride === ride) history.replaceState(null, '', location.pathname);
 }
+
+/** The ride they were in last time. The link works for a week after anybody last used it, so the same friends can meet on the same road again and again. */
+export function lastRide(): string | null { try { return codeIn(localStorage.getItem(LAST) ?? ''); } catch { return null; } }
+export function keepLast(ride: string | null) { try { if (ride) localStorage.setItem(LAST, ride); else localStorage.removeItem(LAST); } catch { /* the link still works */ } }
 
 /** What friends call the rider. */
 export const keptName = () => { try { return localStorage.getItem(NAME) ?? ''; } catch { return ''; } };

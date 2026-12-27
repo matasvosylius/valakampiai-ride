@@ -5,7 +5,7 @@ import { CameraMan } from './cameras';
 import { Relief, fetchOverview } from './overview/relief';
 import { FLIGHT, Overview, type Landing } from './overview/view';
 import type { Friends } from './friends/friends';
-import { invite, keepInvite, keepName, keptName } from './friends/invite';
+import { invite, keepInvite, keepLast, keepName, keptName, lastRide } from './friends/invite';
 import type { Place } from './friends/wire';
 import { encodeFit } from './record/fit';
 import { compress } from './record/compress';
@@ -217,10 +217,17 @@ async function main() {
       friends = f;
       f.onChange = () => { if (friends === f) ui.showFriends(withFriends(f)); };
       f.onNews = (what, who) => ui.toast(what === 'came' ? `${who} is here` : `${who} has left`);
-      try { await f.join(); } catch (e) { f.leave(); if (friends === f) { friends = null; keepInvite(null); ui.showFriends(null); } throw e; }
+      try { await f.join(); } catch (e) {
+        f.leave();
+        // Without the internet for a moment the invitation still stands, but not if there is no such ride.
+        if ((e as { status?: number }).status === 404) { keepInvite(null); if (code === lastRide()) keepLast(null); }
+        if (friends === f) { friends = null; ui.showFriends(null); }
+        throw e;
+      }
       if (friends !== f) return;
       keepName(called);
       keepInvite({ ride: code, in: true });
+      keepLast(code);
       f.onChange();
     },
     leaveFriends() { friends?.leave(); friends = null; keepInvite(null); ui.showFriends(null); ui.showSigns([]); },
@@ -355,7 +362,7 @@ async function main() {
     const s = session, on = mode === 'ride' && s && ways, back = !!on && ways!.back, turn = on ? ways!.turn.angle : 0;
     if (!on || !s) return { riding: false, s: 0, x: 0, v: 0, dir: 1, turn: 0, power: 0, cadence: 0, rests: true, waves: false, blows: false };
     const v = s.paused ? 0 : s.speed;
-    return { riding: true, s: onMap(s.at), x: back ? -line : line, v: v * Math.cos(turn), dir: back ? -1 : 1, turn, power: s.paused ? 0 : s.power, cadence: s.paused ? 0 : s.legs, rests: s.paused || halt.foot > 0.5 || !!halt.away, waves: palm.left > 0, blows: nose.busy };
+    return { riding: true, s: onMap(s.at), x: back ? -line : line, v: v * Math.cos(turn), dir: back ? -1 : 1, turn, power: s.paused ? 0 : s.power, cadence: s.paused ? 0 : s.legs, rests: s.paused || halt.foot > 0.5 || !!halt.away, waves: palm.left > 0 && !s.paused, blows: nose.busy };
   }
   const withFriends = (f: Friends) => ({ ride: f.ride, trouble: f.trouble, beside: f.beside(0)?.name ?? null, friends: f.rows(mode === 'ride' && session ? { s: onMap(session.at), back: !!ways?.back } : null) });
   addEventListener('pagehide', () => friends?.leave(true));

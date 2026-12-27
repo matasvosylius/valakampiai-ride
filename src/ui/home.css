@@ -99,7 +99,7 @@
 .friends b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .friends span { color: var(--bark); font-size: .9rem; white-space: nowrap; }
 .friends:empty { display: none; }
-.panel .group > .primary { align-self: stretch; }
+.panel .group > :is(.primary, .secondary) { align-self: stretch; }
 .panel input::placeholder { color: var(--edge); }
 .trip > .quiet { display: block; margin: .5rem auto 0; font-size: .92rem; }
 

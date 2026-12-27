@@ -102,24 +102,27 @@ export class Meeting {
   /** Do they talk directly, or through the letterbox? */
   direct(id: string) { return !!this.links.get(id)?.open; }
 
-  /** Rejects with a readable Error if there is no such ride, or no room in it. */
-  async join() {
+  /** Resolves with those who are there already. Rejects with a readable Error if there is no such ride, or no room in it. */
+  async join(): Promise<string[]> {
     this.since = this.world.now();
     const a = await this.world.post({ ride: this.ride, key: this.key, join: true });
-    if (this.over) return;
-    this.me = a.me;
+    const { me, riders = [] } = a;
+    if (this.over) return riders;
+    this.me = me;
     this.seen = this.world.now();
-    for (const id of a.riders ?? []) void this.offer(this.link(id));
-    this.next(a.riders?.length ? 300 : ALONE);
+    for (const id of riders) void this.offer(this.link(id));
+    this.next(riders.length ? 300 : ALONE);
+    return riders;
   }
 
   /** `now`: the page is about to close. */
   leave(now = false) {
     if (this.over) return;
-    this.tell({ ...this.say(), bye: true });
+    const bye = { ...this.say(), bye: true };
+    this.tell(bye);
     this.over = true;
     clearTimeout(this.timer);
-    const body = { ride: this.ride, key: this.key, leave: true };
+    const body = { ride: this.ride, key: this.key, leave: true, at: write(bye, { t: 0, echo: 0, held: 0 }) };
     if (now) void fetch(URL, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     else void this.world.post(body).catch(() => null);
     // The last word needs a moment to get out.
@@ -268,7 +271,11 @@ export class Meeting {
       if (this.fails) { this.fails = 0; this.hears.trouble(null); }
       if (here) this.seen = t;
       for (const l of a.letters ?? []) this.read(l);
-      for (const [id, [raw, age]] of Object.entries(a.at ?? {})) { const m = read(raw); if (m && !this.direct(id) && this.links.has(id)) this.hears.news(id, m.news, (age + took / 2) / 1000); }
+      for (const [id, [raw, age]] of Object.entries(a.at ?? {})) {
+        const m = read(raw);
+        if (!m || this.direct(id) || !this.links.has(id)) continue;
+        if (m.news.bye) this.forget(id); else this.hears.news(id, m.news, (age + took / 2) / 1000);
+      }
       if (a.riders) this.compare(a.riders);
     } catch (e) {
       if (this.over) return;

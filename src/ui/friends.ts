@@ -1,9 +1,10 @@
 /** Riding with friends: the card on the start page, the list beside the map while riding, their dots, and their names over their heads. */
-import { codeIn, invite, keepInvite, keptName, linkTo } from '../friends/invite';
+import { codeIn, invite, keepInvite, keptName, lastRide, linkTo } from '../friends/invite';
 import { me } from '../board/client';
 import { h, message, type Child } from './dom';
 import { TOUCH } from './gestures';
 import { Marker } from './loop';
+import { meet, type Box } from './pins';
 import type { FriendRow, Sign, Together, UiActions } from './types';
 
 /** So many names fit beside the map; whoever is nearest comes first. */
@@ -25,11 +26,12 @@ export class FriendsCard {
   // ---- the card, before a ride
   private readonly name = h('input', { type: 'text', maxLength: 20, spellcheck: false, attrs: { autocomplete: 'nickname' }, onkeydown: (e) => { if (e.key === 'Enter') void this.join(this.invited); } });
   private readonly main = h('button', { type: 'button', className: 'primary', onclick: () => void this.join(this.invited) });
+  private readonly again = h('button', { type: 'button', className: 'secondary', onclick: () => void this.join(lastRide()) }, 'Back to the same friends as last time');
   private readonly fresh = h('button', { type: 'button', className: 'quiet', onclick: () => { this.invited = null; keepInvite(null); this.draw(); } }, 'Make a ride of your own instead');
   private readonly code = h('input', { type: 'text', spellcheck: false, placeholder: 'e.g. KM4X7P', attrs: { autocomplete: 'off', autocapitalize: 'characters' }, onkeydown: (e) => { if (e.key === 'Enter') this.typed(); } });
   private readonly other = h('div', { className: 'group' }, h('label', { className: 'field' }, h('span', {}, 'Or join with a link or code'), h('span', { className: 'box' }, this.code)), h('button', { type: 'button', className: 'secondary', onclick: () => this.typed() }, 'Join'));
   private readonly lead = h('p');
-  private readonly before = h('div', { className: 'group' }, this.lead, h('label', { className: 'field' }, h('span', {}, 'Your name'), h('span', { className: 'box' }, this.name)), this.main, this.fresh);
+  private readonly before = h('div', { className: 'group' }, this.lead, h('label', { className: 'field' }, h('span', {}, 'Your name'), h('span', { className: 'box' }, this.name)), this.main, this.again, this.fresh);
 
   // ---- and in one
   private readonly link = h('input', { type: 'text', readOnly: true, onfocus: () => this.link.select() });
@@ -45,7 +47,7 @@ export class FriendsCard {
   // ---- while riding
   readonly beside = h('ul', { className: 'mates', hidden: true, attrs: { 'aria-label': 'Friends' } });
   readonly signs = h('div', { className: 'signs', attrs: { 'aria-hidden': 'true' } });
-  private readonly names = new Map<number, { el: HTMLElement; seen: boolean }>();
+  private readonly names = new Map<number, { el: HTMLElement; seen: boolean; wide: number; tall: number }>();
   private readonly dots = new Map<string, [Marker, Marker]>();
 
   /** `boxes`: the map and the profile that show where they are. `move` puts two dots there. `changed` hears whenever the number of friends or whom to start beside may be another. */
@@ -59,7 +61,7 @@ export class FriendsCard {
   get waiting() { return !!this.invited && !this.now && !invite()?.in; }
 
   show(now: Together | null) {
-    if (now) this.invited = null;
+    this.invited = now ? null : invite()?.ride ?? null;
     this.now = now;
     this.draw();
   }
@@ -70,7 +72,9 @@ export class FriendsCard {
     this.other.hidden = !!now || !!invited;
     this.inside.hidden = !now;
     this.fresh.hidden = !invited;
-    put(this.lead, invited ? 'You are invited to a ride with friends.' : 'Ride the loop together, everybody at home on their own trainer. You see each other on the road, and can overtake and sit on a wheel.');
+    this.again.hidden = !!invited || !lastRide();
+    this.again.disabled = this.busy;
+    put(this.lead, invited ? 'You are invited to a ride with friends.' : 'Ride on the same road at the same time, everybody at home on their own trainer. You see each other, sit on each other’s wheel, overtake and wave.');
     put(this.main, this.busy ? 'One moment…' : invited ? 'Join the ride' : 'Make a ride');
     this.main.disabled = this.busy;
     if (now) {
@@ -78,7 +82,7 @@ export class FriendsCard {
       if (this.link.value !== link) { this.link.value = link; this.problem.textContent = ''; }
       if (!this.copied) put(this.share, TOUCH && 'share' in navigator ? 'Share the link' : 'Copy the link');
       this.rows(this.list, all, doing);
-      put(this.say, now.trouble ?? (!all.length ? 'Nobody else is here yet. The link works for a week after you last used it.' : now.beside ? `${now.beside} is on the road. Start, and you ride beside them.` : 'Start whenever you like. Whoever starts later comes out beside you.'));
+      put(this.say, now.trouble ?? (!all.length ? 'Nobody else is here yet. The link stays yours: it works for a week after anybody last used it.' : now.beside ? `${now.beside} is on the road. Start, and you ride beside them.` : 'Start whenever you like. Whoever starts later can come out beside you.'));
     }
     this.ride();
     this.changed(now, !!invited);
@@ -104,18 +108,23 @@ export class FriendsCard {
     }
   }
 
-  /** Names over heads. */
+  /** Names over heads. Whoever is nearest has theirs right there; one that would cover it goes a storey higher. */
   over(signs: Sign[]) {
     for (const n of this.names.values()) n.seen = false;
-    for (const { id, name, x, y, far } of signs) {
+    const taken: Box[] = [];
+    for (const { id, name, x, y, far } of signs.sort((a, b) => a.far - b.far)) {
       let n = this.names.get(id);
-      if (!n) { n = { el: h('span'), seen: true }; this.names.set(id, n); this.signs.append(n.el); }
+      if (!n) { n = { el: h('span'), seen: true, wide: 0, tall: 0 }; this.names.set(id, n); this.signs.append(n.el); }
       n.seen = true;
-      put(n.el, name);
-      n.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+      if (n.el.hidden) n.el.hidden = false;
+      if (n.el.textContent !== name) { n.el.textContent = name; n.wide = n.el.offsetWidth; n.tall = n.el.offsetHeight; }
+      const box: Box = [x - n.wide / 2 - 2, y - n.tall - 1, x + n.wide / 2 + 2, y + 1];
+      for (let hit; (hit = taken.find((t) => meet(t, box)));) { box[1] = hit[1] - n.tall - 3; box[3] = hit[1] - 1; }
+      taken.push(box);
+      n.el.style.transform = `translate(${(box[0] + 2).toFixed(1)}px, ${(box[1] + 1).toFixed(1)}px)`;
       n.el.style.opacity = Math.min(1, Math.max(0.35, 1.3 - far / 160)).toFixed(2);
     }
-    for (const n of this.names.values()) if (n.el.hidden === n.seen) n.el.hidden = !n.seen;
+    for (const n of this.names.values()) if (!n.seen && !n.el.hidden) n.el.hidden = true;
   }
 
   private typed() {
