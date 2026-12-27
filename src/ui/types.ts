@@ -31,7 +31,7 @@ export interface RideState {
   lapS: number; // place on the loop, metres past its start line
   lap: number; // 1-based
   lapTime: number;
-  elapsed: number;
+  riding: number; // seconds on the move since the start
   lastLap: number | null; // seconds
   /** For the list of the fastest laps: where this lap began, how far into it they are, and whether the last one may go on it. Null the other way round. */
   race: { from: number; metres: number; counted: boolean } | null;

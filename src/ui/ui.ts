@@ -688,6 +688,7 @@ export class Ui implements UiApi {
       lapTime: new Readout('v-mid', clock),
       gap: new Readout('v-small', (k) => (Math.abs(k) < 60 ? `${Math.abs(k)} s` : clock(Math.abs(k)))),
       lastLap: new Readout('v-small', clock),
+      riding: new Readout('', clock),
       distance: new Readout('', (k) => (k / 100).toFixed(2)),
       lap: new Readout('', (k) => `lap ${k}`),
       target: new Readout('v-mid', whole),
@@ -748,7 +749,7 @@ export class Ui implements UiApi {
     const repCell = cell('rep', r.rep, 'rep');
     const rivalPlace = h('b'), rivalText = document.createTextNode(''), rival = h('p', { className: 'rival', hidden: true, title: 'This lap against the fastest laps' }, rivalPlace, h('span', {}, rivalText));
     const place = h('section', { className: 'plate place', attrs: { 'aria-label': 'Map and lap' } }, map.box,
-      h('div', { className: 'laps-now' }, cell('', r.lapTime, r.lap.el), gapCell, lastLapCell, h('div', { className: 'far' }, cell('', r.distance, 'km'), repCell),
+      h('div', { className: 'laps-now' }, cell('', r.lapTime, r.lap.el), gapCell, lastLapCell, h('div', { className: 'far' }, cell('total', r.riding, 'total'), cell('', r.distance, 'km'), repCell),
         TOUCH ? h('button', { type: 'button', className: 'hold', title: 'Pause', attrs: { 'aria-label': 'Pause the ride' }, onclick: () => this.setPaused(true) }) : ''), rival);
 
     // ---- bottom right: the road
@@ -838,6 +839,7 @@ export class Ui implements UiApi {
 
     r.lapTime.set(Math.floor(state.lapTime));
     r.lap.set(state.lap);
+    r.riding.set(Math.floor(state.riding));
     r.distance.set(Math.floor(state.distance / 10));
     r.rep.set(state.rep);
     r.lastLap.set(state.lastLap === null ? null : Math.round(state.lastLap));
@@ -1081,7 +1083,7 @@ export class Ui implements UiApi {
         button('secondary', 'Finish ride', () => this.askFinish()));
     } else if (mode === 'finish') {
       title.textContent = 'Finish this ride?';
-      text.textContent = `${s ? `You have ridden ${(s.distance / 1000).toFixed(2)} km in ${clock(s.elapsed)}. ` : ''}You can save it on the next screen.`;
+      text.textContent = `${s ? `You have ridden ${(s.distance / 1000).toFixed(2)} km in ${clock(s.riding)}. ` : ''}You can save it on the next screen.`;
       buttons.replaceChildren(
         button('primary', 'Keep riding', () => this.setPaused(false)),
         button('secondary', 'Finish ride', () => { this.renderBand(null); this.actions.finish(); }));

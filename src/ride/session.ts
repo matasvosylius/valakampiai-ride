@@ -19,11 +19,16 @@ const DOWNHILL = 0.5;
 
 export type Command = { kind: 'grade'; grade: number } | { kind: 'power'; watts: number };
 
+/** Any slower and they stand. m/s */
+const STILL = 0.5;
+
 export class Session {
   speed = 0;
   /** Metres ridden. Laps are counted from wherever the ride began. */
   distance = 0;
   elapsed = 0;
+  /** The part of it they were on the move, seconds: without breaks and waiting. */
+  riding = 0;
   paused = false;
   power = 0;
   cadence = 0;
@@ -147,6 +152,7 @@ export class Session {
       this.distance += this.speed * h;
       this.base += (Math.cos(this.heading) - 1) * this.speed * h;
       this.elapsed += h;
+      if (this.speed > STILL) this.riding += h;
       this.work += this.power * h;
       const part = partAt(this.lapS, this.route.length);
       this.parts[part]! += h;
@@ -251,7 +257,7 @@ export class Session {
     const n = Math.max(1, this.samples.length), avg = (f: (s: Sample) => number) => this.samples.reduce((a, s) => a + f(s), 0) / n;
     const hr = this.samples.filter((s) => s.heartRate !== null), turning = this.samples.filter((s) => s.cadence > 0);
     return {
-      seconds: this.elapsed, metres: this.distance, avgPower: avg((s) => s.power),
+      seconds: this.riding, metres: this.distance, avgPower: avg((s) => s.power),
       maxPower: this.samples.reduce((a, s) => Math.max(a, s.power), 0),
       avgHeartRate: hr.length ? hr.reduce((a, s) => a + s.heartRate!, 0) / hr.length : null,
       avgCadence: turning.length ? turning.reduce((a, s) => a + s.cadence, 0) / turning.length : 0,

@@ -515,7 +515,7 @@ async function main() {
     for (const [at, name] of meta.streets) if (lapS >= at) street = name;
     return {
       speed: s.speed, power: s.power, cadence: s.cadence, heartRate: s.heartRate, grade: s.grade, elevation: route.elevation(lapS),
-      distance: s.distance, lapS, lap: s.laps.length + 1, lapTime: s.lapTime, elapsed: s.elapsed, lastLap: s.laps.at(-1) ?? null,
+      distance: s.distance, lapS, lap: s.laps.length + 1, lapTime: s.lapTime, riding: s.riding, lastLap: s.laps.at(-1) ?? null,
       race: s.back ? null : { from: s.lapBegan, metres: s.lapMetres, counted: s.lapCounted },
       ghostGap: s.ghostGap(), ghostLapS: g === null ? null : route.wrap(g), street,
       mode: s.workoutWatts !== null || erg !== null ? 'target' : 'hills', erg,
