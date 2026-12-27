@@ -19,9 +19,19 @@ npm test           # about two minutes
 npm run build      # checks the types and builds
 ```
 
-Fork the repository, make a branch, and open a pull request that says what changes for the rider. Begin the name of the branch with what it is: `feature/` for something new, `bug/` for something that is put right, `chore/` for everything else, for example `bug/downhill-spinning`. Once it is merged, the branch is deleted. The site changes with the next [version](docs/ONLINE.md#versions), not with the merge. Add a test when you change how something rides, counts or connects. The tests and the build run by themselves on every pull request.
+Fork the repository, make a branch, and open a pull request that says what changes for the rider. Begin the name of the branch with what it is: `feature/` for something new, `bug/` for something that is put right, `chore/` for everything else, for example `bug/downhill-spinning`. Once it is merged, the branch is deleted. Add a test when you change how something rides, counts or connects. The tests and the build run by themselves on every pull request.
 
 Without a trainer choose **Use the keyboard instead** and set your watts with the arrow keys. The pages in `dev/` show single things, for example http://localhost:5173/dev/bus.html.
+
+## Releases
+
+A merged change waits on `main` until the next release. Only a release changes [valakampiuziedas.lt](https://valakampiuziedas.lt).
+
+- **Leave the version number alone** in your pull request. The maintainer decides when a release goes out, and raises the number in a pull request of its own.
+- Versions look like `0.2.0`: the middle number goes up for something new, the last one when only faults are put right. `1.0.0` comes when the game no longer changes every few days.
+- What is in each one is listed under [Releases](https://github.com/matasvosylius/valakampiai-ride/releases). The title of your pull request ends up there, so write it for a rider: "Total riding time beside the kilometres", not "Update ui.ts".
+
+The steps are in [docs/ONLINE.md](docs/ONLINE.md#versions).
 
 ## Where map data may come from
 
