@@ -47,8 +47,8 @@ export class FriendsCard {
   private readonly share = h('button', { type: 'button', className: 'primary', onclick: () => void this.pass() });
   private readonly list = h('ul', { className: 'friends' });
   private readonly say = h('p', { className: 'note', attrs: { role: 'status' } });
-  private readonly inside = h('div', { className: 'group' }, h('label', { className: 'field' }, h('span', {}, 'Send this link to your friends'), h('span', { className: 'box' }, this.link)), this.share, this.list, this.say,
-    h('button', { type: 'button', className: 'quiet', onclick: () => this.actions.leaveFriends() }, 'Leave this ride'));
+  private readonly leave = h('button', { type: 'button', className: 'quiet', onclick: () => this.actions.leaveFriends() }, 'Leave this ride');
+  private readonly inside = h('div', { className: 'group' }, h('label', { className: 'field' }, h('span', {}, 'Send this link to your friends'), h('span', { className: 'box' }, this.link)), this.share, this.list, this.say, this.leave);
 
   private readonly problem = h('p', { className: 'problem', attrs: { role: 'alert' } });
   readonly body: HTMLElement[];
@@ -59,9 +59,9 @@ export class FriendsCard {
   private readonly names = new Map<number, { el: HTMLElement; seen: boolean; wide: number; tall: number }>();
   private readonly dots = new Map<string, [Marker, Marker]>();
 
-  /** `boxes`: the map and the profile that show where they are. `move` puts two dots there. `changed` hears whenever the number of friends or whom to start beside may be another. */
-  constructor(private readonly actions: Pick<UiActions, 'joinFriends' | 'leaveFriends'>, private readonly boxes: [HTMLElement, HTMLElement], private readonly move: (s: number, dots: [Marker, Marker]) => void, private readonly changed: (now: Together | null, invited: boolean) => void, privacy: Child) {
-    this.body = [this.before, this.other, this.inside, this.problem, h('p', { className: 'note' }, 'Friends in the ride see your name, whom you ride as (you choose that in Settings), where you are, your speed and your watts. Your browsers talk to each other directly, so their computers learn your internet address. ', privacy)];
+  /** `boxes`: the map and the profile that show where they are. `move` puts two dots there. `changed` hears whenever the number of friends or whom to start beside may be another. `who`: the choice whom to ride as. */
+  constructor(private readonly actions: Pick<UiActions, 'joinFriends' | 'leaveFriends'>, private readonly boxes: [HTMLElement, HTMLElement], private readonly move: (s: number, dots: [Marker, Marker]) => void, private readonly changed: (now: Together | null, invited: boolean) => void, private readonly who: HTMLElement, privacy: Child) {
+    this.body = [this.before, this.other, this.inside, this.problem, h('p', { className: 'note' }, 'Friends in the ride see your name, whom you ride as, where you are, your speed and your watts. Your browsers talk to each other directly, so their computers learn your internet address. ', privacy)];
     this.name.value = keptName() || me()?.name || '';
     this.draw();
   }
@@ -80,6 +80,9 @@ export class FriendsCard {
     this.before.hidden = !!now;
     this.other.hidden = !!now || !!invited;
     this.inside.hidden = !now;
+    // Right before the next step: joining, or once they are in, below the others.
+    const next = now ? this.leave : this.main;
+    if (this.who.nextElementSibling !== next) next.before(this.who);
     this.fresh.hidden = !invited;
     this.again.hidden = !!invited || !lastRide();
     this.again.disabled = this.busy;

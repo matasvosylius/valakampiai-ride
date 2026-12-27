@@ -93,6 +93,9 @@
 .who .radios .vest { background-position-x: 33.333%; }
 .who .radios .white { background-position-x: 66.667%; }
 .who .radios .violet { background-position-x: 100%; }
+.who.row .radios { grid-template-columns: repeat(4, 1fr); gap: .35rem; }
+.who.row .radios label > span { justify-content: flex-start; padding: .3rem .1rem .35rem; }
+.who.row .radios small { line-height: 1.15; }
 /* A dark ground would swallow the dark bikes, so the one who is chosen gets a frame. */
 .day .who .radios label:has(:checked) { border-color: var(--line); box-shadow: 0 0 0 2px var(--line); }
 .day .who .radios :checked + span { background: #eef3f8 !important; color: inherit; }
