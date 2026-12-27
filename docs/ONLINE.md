@@ -4,6 +4,16 @@ The game runs on [Vercel](https://vercel.com) as it is: import the repository th
 
 Vercel only sends the files, 10 to 29 MB on the first visit; everything is drawn on the visitor's own device. Phones and weak laptops get smaller pictures and a lighter forest. A phone that closes the page for want of memory gets a lighter version still the next time, for a week.
 
+## Versions
+
+A merge to `main` doesn't change the site. Only a new version does:
+
+1. On a branch, `npm version 1.2.0 --no-git-tag-version` puts the number into `package.json` and `package-lock.json`. The last number is for faults put right, the middle one for something new.
+2. Merge it like any other change. Vercel then builds the site with everything that is on `main`.
+3. `gh release create v1.2.0 --generate-notes` writes down what is in it.
+
+Vercel asks [tools/release.mjs](../tools/release.mjs) before every build. It compares the number with the one at `/version.txt` on the site and stops when they are the same; the deployment is then called *Canceled*. **Redeploy** in the menu of a deployment builds it all the same, for example after changing an environment variable. To go back, open **Deployments** at Vercel and choose **Instant Rollback**.
+
 | Device | Riding | Trainer |
 |---|---|---|
 | Laptop with Chrome or Edge | Yes | Yes |

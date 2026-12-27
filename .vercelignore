@@ -4,6 +4,9 @@
 !/server
 !/public
 !/src
+!/tools
+/tools/*
+!/tools/release.mjs
 !/index.html
 !/package.json
 !/package-lock.json

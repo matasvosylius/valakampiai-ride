@@ -1,7 +1,7 @@
 {
   "name": "valakampiai-ride",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Indoor cycling game: the Valakampiai loop in Vilnius, in the browser",
   "license": "MIT",
   "author": "Matas Vosylius (https://github.com/matasvosylius)",
