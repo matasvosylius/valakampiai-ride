@@ -23,6 +23,7 @@ let phone = false;
 /**
  * The game for phones and tablets. Their browsers close a page that takes much memory, so it leaves out what a ride doesn't need: the view from
  * above, bus 15, the finest shapes, and a good part of the points in every picture.
+ * Nor are edges smoothed, so a leaf is either there or not (`alphaToCoverage`): half of one would let the page behind the picture shine through.
  */
 export const usePhone = () => { phone = true; };
 export const onPhone = () => phone;

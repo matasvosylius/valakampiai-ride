@@ -393,7 +393,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
   plaster.repeat.set(1 / 3, 1 / 3);
   const materials: Record<Mat, THREE.MeshStandardMaterial> = {
     leaf: std({ map: leafTexture(), roughness: 0.95 }, 'leaf'),
-    cards: std({ map: sprigs(), alphaTest: 0.42, alphaToCoverage: true, ...leafy }, 'cards'),
+    cards: std({ map: sprigs(), alphaTest: 0.42, alphaToCoverage: !onPhone(), ...leafy }, 'cards'),
     plain: std({ roughness: 0.6 }, 'plain'),
     timber: std({ ...procedural('timber'), roughness: 0.82 }, 'timber'),
     stone: std({ map: plaster, color: new THREE.Color(1.75, 1.75, 1.75), roughness: 0.95 }, 'stone'), // the photo is darker than real render

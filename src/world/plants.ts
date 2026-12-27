@@ -88,7 +88,7 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
   /** What grows in the field here, see CROPS. */
   const cropAt = (e: number, n: number) => (data.long ? Math.round(data.long.sun.at(e, n, 2, 0) / 32) : 0);
 
-  const grassMat = new THREE.MeshStandardMaterial({ map: texture('/assets/tex/grass_tufts.png', 'color'), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8, vertexColors: true });
+  const grassMat = new THREE.MeshStandardMaterial({ map: texture('/assets/tex/grass_tufts.png', 'color'), alphaTest: 0.4, alphaToCoverage: !onPhone(), side: THREE.DoubleSide, roughness: 0.8, vertexColors: true });
   grassMat.map!.wrapT = THREE.ClampToEdgeWrapping;
   env.patch(grassMat, { key: 'grass', translucent: 0.3, extend: (s) => { grow(s, 0.10, !!data.long); leafLight(s, { wrap: 0.25, atlas: 1024, bounce: 1.2 }); } });
   const batches: Batch[] = [], radius: number[] = []; // radius: how far a plant of size 1 reaches sideways, blowing in the wind
@@ -116,7 +116,7 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
       if (!src) continue;
       if (!mat) {
         mat = (src.material as THREE.MeshStandardMaterial).clone();
-        Object.assign(mat, { normalMap: null, alphaMap: alpha, alphaTest: 0.4, alphaToCoverage: true, transparent: false, side: THREE.DoubleSide, metalness: 0, vertexColors: true });
+        Object.assign(mat, { normalMap: null, alphaMap: alpha, alphaTest: 0.4, alphaToCoverage: !onPhone(), transparent: false, side: THREE.DoubleSide, metalness: 0, vertexColors: true });
         env.patch(mat, { key: 'fern', translucent: 0.4, extend: (s) => { grow(s, 0.02, !!data.long); leafLight(s, { wrap: 0.25 }); } });
       }
       const geo = src.geometry.clone();
