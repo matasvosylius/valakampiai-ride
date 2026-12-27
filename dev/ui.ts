@@ -7,7 +7,7 @@
 import { planAt, PLANS } from '../src/ride/plans';
 import { Route, ghostDistance, type RouteData } from '../src/ride/route';
 import { Ui } from '../src/ui/ui';
-import type { RideState, Settings } from '../src/ui/types';
+import type { FriendRow, RideState, Settings, Together } from '../src/ui/types';
 import { parseWorkout, workoutAt, type Workout } from '../src/workouts/parse';
 
 const q = new URLSearchParams(location.search);
@@ -32,6 +32,8 @@ const zwo = `<workout_file><name>${q.has('long')
 
 let workout: Workout | null = null;
 let riding = false;
+/** The code of the ride with friends: ?friends for four of them from the start, or made in the panel. */
+let together = q.has('friends') ? 'K7MWQ4' : null;
 const s = { t: 0, distance: 0, lap: 1, lapStart: 0, lastLap: null as number | null, paused: false, wt: 0, from: 0 };
 const look = { on: false, s: 0, v: 0 };
 const started = performance.now();
@@ -49,6 +51,13 @@ const ui: Ui = new Ui(document.getElementById('ui')!, route, streets, {
     ui.setHeartRateName('TICKR 77A0');
   },
   async useKeyboard() { ui.setTrainer('connected', 'Keyboard rider'); },
+  async joinFriends(ride, name) {
+    await wait(500);
+    if (q.has('fail')) throw new Error('There is no ride with this code any more. Ask for a new link.');
+    console.info('riding as', name);
+    together = ride ?? 'K7MWQ4';
+  },
+  leaveFriends() { together = null; ui.showFriends(null); },
   start(from) { s.from = from; begin(); },
   explore(on) { Object.assign(look, { on, v: 0 }); },
   exploreTo(at) { look.s = at; },
@@ -76,6 +85,13 @@ const ui: Ui = new Ui(document.getElementById('ui')!, route, streets, {
   newRide() { ui.showStart(); },
 }, settings);
 
+/** Four friends: one far ahead, one on the wheel, one the other way round, and one who hasn't started. */
+function friends(): Together {
+  const row = (id: string, name: string, state: FriendRow['state'], gap: number | null, towards = false): FriendRow =>
+    ({ id, name, state, gap: riding ? gap : null, towards, power: state === 'rides' ? 190 + gap! % 40 : 0, s: gap === null ? null : route.wrap(s.from + s.distance + gap) });
+  return { ride: together!, friends: [row('a', 'Marius Kazlauskas', 'rides', 1480), row('b', 'Rūta', 'rides', -3), row('c', 'Tomas', 'rides', -240, true), row('d', 'Aistė', 'waits', null)], beside: 'Rūta', trouble: q.has('fail') ? 'No connection to the site. Trying again.' : null };
+}
+
 function begin() {
   const at = Number(q.get('at') ?? 0);
   Object.assign(s, { t: 0, distance: at, lap: 1 + Math.floor(at / route.length), lapStart: 0, lastLap: null, paused: false, wt: Number(q.get('wt') ?? 0) });
@@ -100,6 +116,7 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 function step(now: number, dt: number) {
+  if (together) ui.showFriends(friends());
   if (look.on) { look.s = route.wrap(look.s + look.v * dt); ui.updateExplore(look.s); }
   if (riding) {
     const lapS = route.wrap(s.from + s.distance);
