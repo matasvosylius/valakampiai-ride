@@ -28,6 +28,8 @@ export interface Plot {
 }
 
 const INDOORS = 0.5; // grass ends under the walls, not in front of them
+/** On a long loop the gardens of one square of so many metres are made together, from so far ahead, and kept until so far behind. */
+const GROUP = 128, AHEAD = 440, BEHIND = 620;
 const REACH = 78; // houses farther than this from the road keep a bare plot
 const mul = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 const pick = <T>(r: number, l: readonly T[]): T => l[Math.min(l.length - 1, Math.floor(r * l.length))]!;
@@ -176,7 +178,10 @@ export function layPlots(ctx: WorldContext): Plot[] {
 /** Tells whether a spot is mown garden, so that wild grass can stay out of it. */
 export function yardMask(ctx: WorldContext): (e: number, n: number) => boolean {
   const boxes = layPlots(ctx).map(({ poly }) => ({ poly, x0: Math.min(...poly.map((q) => q[0])), x1: Math.max(...poly.map((q) => q[0])), y0: Math.min(...poly.map((q) => q[1])), y1: Math.max(...poly.map((q) => q[1])) }));
-  return (e, n) => boxes.some((b) => e > b.x0 && e < b.x1 && n > b.y0 && n < b.y1 && within(b.poly, e, n) > 0);
+  // Asked hundreds of thousands of times: only the plots of the same square come into question.
+  const square = (e: number, n: number) => Math.floor(e / 64) * 4096 + Math.floor(n / 64), by = new Map<number, typeof boxes>();
+  for (const b of boxes) for (let e = Math.floor(b.x0 / 64); e * 64 <= b.x1; e++) for (let n = Math.floor(b.y0 / 64); n * 64 <= b.y1; n++) { const k = e * 4096 + n, l = by.get(k); if (l) l.push(b); else by.set(k, [b]); }
+  return (e, n) => !!by.get(square(e, n))?.some((b) => e > b.x0 && e < b.x1 && n > b.y0 && n < b.y1 && within(b.poly, e, n) > 0);
 }
 
 /** Tells whether short grass may stand here: on a garden's lawn, clear of its fence, paths and walls. */
@@ -198,14 +203,14 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
   const site = new Site(ctx, trees), { heightAt, route } = ctx;
 
   const chunks = new Map<string, Buf>(), lawns = new Map<string, Lawn>();
-  /** Houses stand in a few groups round the loop; each group is one set of meshes, so that seldom more than one is drawn. */
-  const region = (e: number, n: number) => (n > 480 ? (e < -580 ? 'corner' : e < 60 ? 'north' : 'lane') : e < -560 ? 'west' : e < 600 ? 'south' : n > -150 ? 'wood' : 'east');
+  /** Houses stand in a few groups round the loop; each group is one set of meshes, so that seldom more than one is drawn. On a long loop they stand everywhere, and squares do the same. */
+  const long = !!ctx.meta.tiles, region = (e: number, n: number) => (long ? `${Math.floor(e / GROUP)},${Math.floor(n / GROUP)}` : n > 480 ? (e < -580 ? 'corner' : e < 60 ? 'north' : 'lane') : e < -560 ? 'west' : e < 600 ? 'south' : n > -150 ? 'wood' : 'east');
   const bufs = (e: number, n: number) => { const r = region(e, n); return (m: Mat): Buf => { const k = `${m}|${r}`; let b = chunks.get(k); if (!b) chunks.set(k, (b = new Buf())); return b; }; };
   const ground = (e: number, n: number): V3 => [e, heightAt(e, n), -n];
   const loopGap = (e: number, n: number, near: P2[]) => { let d = Infinity; for (let i = 0; i + 1 < near.length; i++) d = Math.min(d, toSegment(e, n, near[i]!, near[i + 1]!)); return d; };
 
-  for (const [k, plot] of plots.entries()) {
-    if (k % 6 === 5) await pause();
+  /** Everything that belongs to one plot. It stops for breath between its parts, as on a long loop this is done while riding. */
+  const furnish = function* (plot: Plot): Generator<undefined> {
     const { house: h, poly, edges, ways } = plot, { R } = h, rnd = seeded(h.index + 90001), buf = bufs(R.cx, R.cy), big = h.look === 'institution';
     const near: P2[] = [];
     for (let s = 0; s < route.length; s += 4) { const q = route.at(s); if (Math.hypot(q.x - R.cx, q.n - R.cy) < 110) near.push([q.x, q.n]); }
@@ -224,6 +229,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
     if (!lawn) lawns.set(key, (lawn = new Lawn()));
     lawn.lay(poly, heightAt, proud, plot.fence === 'none' ? 0.22 : 1, (e, n) => site.wall(e, n) < 0 ? INDOORS : Math.min(site.paved(e, n) - 0.12, site.wall(e, n) + 0.6, wayGap(e, n) + 0.2), plot.front === 'wood' ? 0.92 : 0.95 + rnd() * 0.2, rnd());
 
+    yield;
     // ================================================================ paths and drives
     const paverCol = pick(rnd(), [[1, 1, 1], [0.92, 0.86, 0.8], [1.02, 0.84, 0.74], [0.8, 0.8, 0.82]] as RGB[]);
     for (const w of ways) {
@@ -244,6 +250,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
     const look: Look = { wire: h.look === 'modern' || rnd() < 0.4 ? GRAPHITE : GREEN, wood: h.look === 'modern' ? hex('#5a4a3e', 1.5) : pick(rnd(), [BROWN, hex('#7d5a3a', 1.6), hex('#8f897d', 1.5), hex('#4b3a2c', 1.6)]), stone: h.look === 'villa' ? mul(h.wallCol, 0.95) : hex('#b9b3a6'), high: 1.5 + rnd() * 0.3, board: BOARDS[h.index % BOARDS.length]! };
     const gates: { p: P2; inE: number; inN: number }[] = [];
     if (plot.fence !== 'none') for (const e of edges) {
+      yield;
       const L = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
       if (L < 0.8 || (!plot.round && e.tag !== 'road')) continue;
       if (e.other !== undefined) { const o = plots.find((q) => q.house.index === e.other); if (o && o.fence !== 'none' && o.round && o.house.index < h.index) continue; } // the neighbour's
@@ -281,6 +288,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
       });
     }
 
+    yield;
     // ================================================================ planting and garden things
     const taken: [number, number, number][] = [];
     const room = (e: number, n: number, r: number, wall = 0.4) => within(poly, e, n) > r && offRoad(e, n) > r + 1 && site.paved(e, n) > r + 0.25 && site.wall(e, n) > r + wall && wayGap(e, n) > r + 0.2 && site.trunk(e, n) > r * 0.6 + 0.3 && !taken.some((t) => Math.hypot(t[0] - e, t[1] - n) < t[2] + r);
@@ -321,12 +329,14 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
       for (let u = 0.7; u + 1 < L - 0.5; u += 1) { const x = e.a[0] + du * (u + 0.5) - dn * 0.8, y = e.a[1] + dn * (u + 0.5) + du * 0.8; if (!room(x, y, 0.45) || !room(x - du * 0.5, y - dn * 0.5, 0.15)) continue; const a = ground(x - du * 0.5, y - dn * 0.5), b = ground(x + du * 0.5, y + dn * 0.5); hedge(buf, new Frame(a, [b[0] - a[0], b[1] - a[1], b[2] - a[2]], [0, 1, 0]), 1, 1.65, 0.36, dark + 0.2, rnd, 'lr'); taken.push([x, y, 0.3]); }
     }
     if (!big && plot.front !== 'wood' && !(plot.front === 'lawn' && plot.fence === 'none')) for (const e of edges) if (e.tag === 'side' && rnd() < 0.3) { const high = 1.9 + rnd() * 1.4; along(e, 0.9, 1.02, 0.45, (x, y) => thuja(x, y, high * (0.92 + rnd() * 0.16), 0.55)); }
+    yield;
     // mountain pines on the front lawn
     for (let k = 0, m = plot.front === 'pines' ? 4 + Math.floor(rnd() * 4) : rnd() < 0.4 ? 2 : 0; k < m; k++) { const r = 0.6 + rnd() * 0.55, at = spot(14, r, (e, n) => -offRoad(e, n) * 0.25); if (at) { bush(at[0], at[1], 0, r, r * (0.8 + rnd() * 0.35), 1, [0.62, 0.74, 0.55], Math.round(r * r * 90)); claim(at[0], at[1], r); } }
     // low shrubs against the walls
     for (let k = 0, m = big ? 12 : 5 + Math.floor(rnd() * 5); k < m; k++) { const r = 0.4 + rnd() * 0.4, at = spot(16, r, (e, n) => -site.wall(e, n) * 1.6 - offRoad(e, n) * 0.08); if (at) { const kind = rnd() < 0.3 ? 3 : 2; bush(at[0], at[1], 0, r, r * (0.85 + rnd() * 0.5), kind, pick(rnd(), [[0.8, 0.95, 0.6], [0.95, 1, 0.7], [0.7, 0.85, 0.62], [1.1, 0.8, 0.6]] as RGB[]), Math.round(r * r * 110)); claim(at[0], at[1], r); } }
     // apple trees, and a spruce now and then
     if (plot.front !== 'wood') for (let k = 0, m = big ? 3 : 1 + Math.floor(rnd() * 3); k < m; k++) {
+      yield;
       const at = spot(20, 1.7, (e, n) => site.wall(e, n) * 0.4);
       if (!at) continue;
       claim(at[0], at[1], 1.8);
@@ -341,6 +351,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
       }
     }
 
+    yield;
     // shed, woodpile, bins
     const back = (e: number, n: number) => offRoad(e, n) * 0.3;
     if (!big && h.area < 330 && rnd() < 0.45) {
@@ -372,7 +383,8 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
       if (site.paved(e, n) < 0.5 || offRoad(e, n) < 1.5 || site.wall(e, n) < 0.25 || wayGap(e, n) < 0.35) continue;
       wheelie(buf, Frame.facing(e, n, heightAt(e, n), binAt.e + (rnd() - 0.5) * 0.3, binAt.n + (rnd() - 0.5) * 0.3), pick(k ? rnd() : 0, [hex('#24282a'), hex('#1f4a2e'), hex('#6b5a1c'), hex('#1d3557')]));
     }
-  }
+  };
+  if (!long) for (const [k, plot] of plots.entries()) { if (k % 6 === 5) await pause(); const work = furnish(plot); while (!work.next().done); }
 
   // ================================================================ along the verge
   /** First clear spot beside the loop near distance s. */
@@ -383,12 +395,12 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
     }
     return undefined;
   };
-  for (const [s, side] of [[2190, -1], [2342, 1]] as const) for (const k of [0, 1]) {
+  if (!long) for (const [s, side] of [[2190, -1], [2342, 1]] as const) for (const k of [0, 1]) {
     const at = verge(s + k * 1.7, side, 0.85), q = route.at(s);
     if (at) container(bufs(at[0], at[1]), Frame.facing(at[0], at[1], heightAt(at[0], at[1]), q.dn * side, -q.dx * side), k ? hex('#23282b') : hex('#1f4a30'));
   }
   const stones = seeded(77);
-  for (let s = 4246; s < 4300; s += 2.6 + stones() * 2.2) { // boulders that keep cars off the grass
+  if (!long) for (let s = 4246; s < 4300; s += 2.6 + stones() * 2.2) { // boulders that keep cars off the grass
     const r = 0.2 + stones() * 0.24, at = verge(s, 1, r, 1.1);
     if (!at) continue;
     const o = ground(at[0], at[1]);
@@ -422,7 +434,8 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
       .replace('#include <lights_physical_fragment>', matt);
   });
 
-  const object = new THREE.Group(), meshes: { mesh: THREE.Mesh; far: number }[] = [];
+  type Shown = { mesh: THREE.Mesh; far: number };
+  const object = new THREE.Group(), meshes: Shown[] = [];
   object.name = 'yards';
   let triangles = 0;
   const FAR: Record<Mat | 'lawn', number> = { leaf: 260, cards: 140, plain: 260, timber: 260, stone: 260, wire: 130, pavers: 260, lawn: 420 };
@@ -437,12 +450,50 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
     meshes.push({ mesh, far: FAR[kind] });
     object.add(mesh);
   };
-  for (const l of lawns.values()) add(l.geometry(), grass, 'lawn', false);
-  for (const [k, b] of chunks) if (b.idx.length) { const kind = k.split('|')[0] as Mat; add(b.geometry(), materials[kind], kind, kind === 'leaf' || kind === 'plain' || kind === 'timber' || kind === 'stone'); }
+  const finish = () => {
+    for (const l of lawns.values()) add(l.geometry(), grass, 'lawn', false);
+    for (const [k, b] of chunks) if (b.idx.length) { const kind = k.split('|')[0] as Mat; add(b.geometry(), materials[kind], kind, kind === 'leaf' || kind === 'plain' || kind === 'timber' || kind === 'stone'); }
+    lawns.clear(); chunks.clear();
+  };
+  finish();
+  const show = (list: Shown[], camera: THREE.Camera) => { for (const { mesh, far } of list) mesh.visible = mesh.geometry.boundingBox!.distanceToPoint(camera.position) < far; };
   object.userData.stats = { triangles, draws: meshes.length, plots: plots.length };
+  if (!long) return { object, update(camera) { show(meshes, camera); } };
+
+  // ================================================================ a long loop: gardens are made ahead of the rider and cleared away behind them
+  interface Group { plots: Plot[]; box: THREE.Box3; meshes: Shown[] | null }
+  const groups = new Map<string, Group>(), corner = new THREE.Vector3();
+  for (const p of plots) {
+    const key = region(p.house.R.cx, p.house.R.cy), g = groups.get(key) ?? { plots: [], box: new THREE.Box3(), meshes: null };
+    groups.set(key, g); g.plots.push(p);
+    for (const [e, n] of p.poly) g.box.expandByPoint(corner.set(e, heightAt(e, n), -n));
+  }
+  let busy: { g: Group; work: Generator<undefined> } | null = null;
+  const all = function* (g: Group) { for (const p of g.plots) { yield* furnish(p); yield; } };
+  const step = () => {
+    if (!busy!.work.next().done) return;
+    const from = meshes.length;
+    finish();
+    busy!.g.meshes = meshes.splice(from);
+    busy = null;
+  };
   return {
     object,
-    update(camera) { for (const { mesh, far } of meshes) mesh.visible = mesh.geometry.boundingBox!.distanceToPoint(camera.position) < far; },
+    update(camera) {
+      let next: Group | null = null, least = AHEAD;
+      for (const g of groups.values()) {
+        const d = g.box.distanceToPoint(camera.position);
+        if (g.meshes) {
+          if (d > BEHIND) { for (const { mesh } of g.meshes) { object.remove(mesh); mesh.geometry.dispose(); } g.meshes = null; } else show(g.meshes, camera);
+        } else if (d < least) { least = d; next = g; }
+      }
+      // One that is half made is finished first, unless the view has jumped to another place.
+      if (busy && (busy.g.box.distanceToPoint(camera.position) > BEHIND)) { busy = null; lawns.clear(); chunks.clear(); }
+      if (!busy && next) busy = { g: next, work: all(next) };
+      if (!busy) return;
+      const till = performance.now() + (least < 30 ? 1e4 : least < 130 ? 12 : 1.5);
+      while (busy && performance.now() < till) step();
+    },
   };
 }
 
