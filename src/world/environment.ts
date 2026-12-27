@@ -1,6 +1,6 @@
 /** Sky, sun, haze and baked forest light, shared by everything in the scene. */
 import * as THREE from 'three';
-import { mapFile } from '../maps';
+import { inValakampiai, mapFile } from '../maps';
 import { loadSky, skyDome, skyReflection, type Sky } from './sky';
 import { share } from './textures';
 import { placeGlsl, placesTexture } from './tiles';
@@ -91,7 +91,7 @@ export class Environment {
     };
     this.sky = skyDome(air);
     this.reflect();
-    scene.environmentIntensity = 0.8;
+    scene.environmentIntensity = inValakampiai(0.8, 1.08); // open country: more sky, so a paler shade
 
     this.sun = new THREE.DirectionalLight(air.sun, 7.4);
     this.sun.castShadow = true;

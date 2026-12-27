@@ -8,7 +8,7 @@ import type { Sheet } from './tiles';
 
 /** Metres along the side of a square and of one stretch of road: the same as in tools/ruda/world.py. */
 export const PLOT = 64, LEG = 64;
-/** Bytes of one tree in trees.bin: east and north in fifths of a metre, height of the ground in centimetres, how tall in sixths of a metre, kind, 16 m steps it is seen from, one spare. */
+/** Bytes of one tree in trees.bin: east and north in fifths of a metre, height of the ground in centimetres, how tall in sixths of a metre, kind, 16 m steps it is seen from, and how wide its crown is in tenths of a metre if that was noted. */
 export const TREE_BYTES = 10;
 /** Squares this many away from the rider are planted whatever can be seen: their trees throw shadows onto the road. */
 const CLOSE = 2;
@@ -40,12 +40,12 @@ export class Stock {
   /** Its western and northern edge. */
   corner(square: number): { x: number; z: number } { return { x: (square % this.across) * PLOT - this.half, z: Math.floor(square / this.across) * PLOT - this.half }; }
 
-  /** The trees of one square, six numbers each: east, north, height of the ground, how tall, kind (forest.ts), metres from which on nobody sees it. */
+  /** The trees of one square, six numbers each: east, north, height of the ground, how tall, kind (forest.ts) with a thousandth for each tenth of a metre of a noted crown, metres from which on nobody sees it. */
   trees(square: number): Float32Array {
     const [from, n] = this.plots.get(square) ?? [0, 0], out = new Float32Array(n * 6), v = this.view;
     for (let i = 0; i < n; i++) {
       const o = (from + i) * TREE_BYTES;
-      out.set([v.getInt16(o, true) / 5, v.getInt16(o + 2, true) / 5, this.hmin + v.getUint16(o + 4, true) / 100, v.getUint8(o + 6) / 6, v.getUint8(o + 7), v.getUint8(o + 8) * 16], i * 6);
+      out.set([v.getInt16(o, true) / 5, v.getInt16(o + 2, true) / 5, this.hmin + v.getUint16(o + 4, true) / 100, v.getUint8(o + 6) / 6, v.getUint8(o + 7) + v.getUint8(o + 9) / 1000, v.getUint8(o + 8) * 16], i * 6);
     }
     return out;
   }

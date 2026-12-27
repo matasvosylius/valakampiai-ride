@@ -90,6 +90,21 @@ describe('the loop from Kazlų Rūda', () => {
     for (const [what, list] of [['sign', streets.signs], ['lamp', streets.lamps ?? []], ['thing', streets.things], ['pole', streets.poles.map((q) => q.p)], ['rail', (streets.barriers ?? []).flat()]] as const) for (const q of list as [number, number, ...unknown[]][]) if (off(q[0], q[1]) < (what === 'rail' ? 0.25 : 0.35)) bad.push(`${what} ${q.join(' ')}`);
     expect(bad).toEqual([]);
   });
+  it('leaves the road clear of the fences, hedges and gardens noted beside it', () => {
+    const near = (e: number, n: number) => { let best = Infinity, at = 0; for (let i = 0; i < route.count; i++) { const d = (data.x[i]! - e) ** 2 + (data.n[i]! - n) ** 2; if (d < best) { best = d; at = i; } } return Math.sqrt(best) - Math.min(world.roadLeft[at]!, world.roadRight[at]!); };
+    const { fences, gates, hedges, plants } = streets.front!, bad: string[] = [];
+    for (const [what, points] of [['fence', fences.flatMap((f) => f[4])], ['gate', gates.flatMap((g) => [g[3], g[4]])], ['hedge', hedges.flatMap((h) => h[3])], ['plant', plants.map((q): [number, number] => [q[0], q[1]])]] as const) for (const [e, n] of points) if (near(e, n) < 0.3) bad.push(`${what} ${e} ${n}`);
+    expect(bad).toEqual([]);
+    expect(fences.length).toBeGreaterThan(200);
+  });
+  it('has notes for all of it, at places that exist', () => {
+    const notes = JSON.parse(readFileSync(new URL('../tools/ruda/notes.json', import.meta.url), 'utf8')) as Record<string, unknown[][]> & { houses: { at: [number, number]; gone?: boolean }[] };
+    let end = 0; // every stretch begins where the one before it ends
+    for (const [from, to] of (notes.done as [number, number][]).sort((a, b) => a[0] - b[0])) { expect(from).toBeLessThanOrEqual(end + 1); end = to; }
+    expect(end).toBeGreaterThan(route.length - 2);
+    for (const key of ['fences', 'hedges', 'drives', 'trees', 'rows', 'woods', 'fields', 'verge', 'walks', 'road', 'signs', 'things']) for (const [s] of notes[key]!) if (!((s as number) >= 0 && (s as number) <= route.length)) throw new Error(`${key} at ${s} m`);
+    for (const h of notes.houses.filter((q) => !q.gone)) expect(world.buildings.some((b) => Math.hypot(b.p.reduce((v, q) => v + q[0], 0) / b.p.length - h.at[0], b.p.reduce((v, q) => v + q[1], 0) / b.p.length - h.at[1]) < 2), `house at ${h.at}`).toBe(true);
+  });
   it('has squares that fit their pictures', () => {
     const size = (name: string) => { const b = readFileSync(file(name)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
     for (const [name, t] of [['ground.png', world.tiles!], ['land.png', world.tiles!], ['sun.png', world.tiles!], ['streets.png', (streets as unknown as { tiles: Tiles }).tiles]] as const) {

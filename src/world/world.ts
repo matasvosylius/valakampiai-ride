@@ -174,7 +174,7 @@ export class World {
   /** Open up in the shade and close down in the sun, as an eye or a camera does. */
   expose(s: number, dt: number) {
     const i = Math.floor(this.data.route.wrap(s + 12) / this.data.route.ds) % this.bright.length;
-    const want = THREE.MathUtils.lerp(1.85, 0.92, Math.pow(this.bright[i]!, 0.6));
+    const want = THREE.MathUtils.lerp(1.85, 0.92, Math.pow(this.bright[i]!, 0.6)) * (this.data.long ? 1.2 : 1); // wide fields, high sun
     const now = this.renderer.toneMappingExposure;
     this.renderer.toneMappingExposure = dt > 1 ? want : now + (want - now) * (1 - Math.exp(-dt / 1.4));
     // An eye takes in dark woods and bright sky at once, so the sky is held back where the picture opens up.

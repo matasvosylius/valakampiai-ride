@@ -3,7 +3,7 @@
 | What | Licence |
 |---|---|
 | The code, and the sounds, sky, people, bikes and vehicles it draws | [MIT](LICENSE) |
-| Map data: `public/data/`, `public/assets/overview/`, `tools/places.json`, `tools/roadsides.json`, `tools/ruda/seen.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/), because it is made from OpenStreetMap. The sources below keep their own terms |
+| Map data: `public/data/`, `public/assets/overview/`, `tools/places.json`, `tools/roadsides.json`, `tools/ruda/seen.json`, `tools/ruda/notes.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/), because it is made from OpenStreetMap. The sources below keep their own terms |
 | Textures, plant models and street lamp in `public/assets/` | [CC0](https://polyhaven.com/license) |
 | Names, logos and kits of teams and brands | Not part of any licence here, see below |
 

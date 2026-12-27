@@ -332,6 +332,7 @@ class Site {
 
 export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   const { meta, route, heightAt } = ctx, site = await Site.create(ctx), rnd = seeded(77), { info } = ctx.paving;
+  const farm = meta.tiles ? await import('./farmyard') : null; // what stands along a country road, only one map has it
   const streets = [...new Set(info.corners ? info.corners.flatMap((c) => c[2].map((b) => b[2])) : [...meta.streets.map((s) => s[1]), ...SIDE_STREETS.map((s) => s[3])])];
   const atlas = signAtlas(streets, [...new Set(meta.stops.map((s) => s[2]))].filter(Boolean), info.corners ? info.signs.flatMap((s) => s[4]) : []);
   const metal = new Buf(), paint = new Buf(), faces = new Buf(), wood = new Buf(), glass = new Buf(), pavers = new Buf(), mesh = new Buf(), hedge = new Buf(), walls = new Buf(), cable = new Buf(), tall = new Buf();
@@ -567,18 +568,19 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   }
 
   // ================================================================ things noted at the roadside
-  type Spot = { s: number; side: 1 | -1; q: { e: number; n: number; dx: number; dn: number }; what: Thing; own?: boolean };
+  type Spot = { s: number; side: 1 | -1; q: { e: number; n: number; dx: number; dn: number }; what: Thing; own?: boolean; colour?: string };
   const spots: Spot[] = [...SEEN.map(([s, side, off, what]): Spot => ({ s, side, q: site.beside(s, side, off), what })),
-    ...info.things.map(([e, n, deg, what, side = 1]): Spot => { const a = (deg * Math.PI) / 180, k = side > 0 ? 1 : -1; return { s: e, side: k, q: { e, n, dx: -Math.cos(a) * k, dn: Math.sin(a) * k }, what: what as Thing, own: true }; }),
+    ...info.things.map(([e, n, deg, what, side = 1, colour]): Spot => { const a = (deg * Math.PI) / 180, k = side > 0 ? 1 : -1; return { s: e, side: k, q: { e, n, dx: -Math.cos(a) * k, dn: Math.sin(a) * k }, what: what as Thing, own: true, ...(colour && { colour }) }; }),
     ...(info.lamps ?? []).filter((l) => l[3] !== 'steel').map(([e, n, deg, kind]): Spot => { const a = (deg * Math.PI) / 180; return { s: e, side: 1, q: { e, n, dx: -Math.cos(a), dn: Math.sin(a) }, what: kind === 'wood' ? 'wood lamp pole' : 'lamp pole', own: true }; })];
-  for (const { s, side, q, what, own } of spots) {
+  for (const { s, side, q, what, own, colour } of spots) {
     const y = heightAt(q.e, q.n), toRoad: P2 = [q.dn * side, -q.dx * side], f = Frame.facing(q.e, q.n, y, toRoad[0], toRoad[1]);
     if (!own && (site.gap(q.e, q.n) < 0.3 || ctx.paving.gap(q.e, q.n) < 0.12)) continue;
     site.take(q.e, q.n, what === 'boulder' ? 0.8 : 0.3);
     const post = (h: number, r0: number, r1: number, col: RGB, buf = paint) => tube(buf, [[q.e, y - 0.3, -q.n], [q.e, y + h, -q.n]], [r0, r1], 10, col, true);
     if (what === 'marker') marker(q, side);
+    else if (own && farm?.farmThing({ paint, wood, metal, glass, walls, tall }, f, what, colour)) { /* drawn */ }
     else if (what === 'bench') seat(f, 1.8);
-    else if (what === 'carving' || what === 'cross') carving(wood, f, what === 'cross', Math.round(q.e));
+    else if (what === 'carving' || what === 'cross') carving(wood, f, what === 'cross', Math.round(q.e), colour);
     else if (what === 'water tower') waterTower(tall, f);
     else if (what === 'mast') mast(tall, tall, f);
     else if (what === 'bin') bin(q.e, q.n);
@@ -623,7 +625,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
       for (let k = 0; k < 6; k++) box(paint, f, -0.48, 0.1 + ((k * 37) % 5) * 0.08, 1.4 - k * 0.08, 1.43 - k * 0.08, 0.021, 0.023, hex('#6a6d6c'), 'b');
       box(wood, f, -0.78, 0.78, 2.15, 2.2, -0.2, 0.2, WOOD);
     } else if (what === 'container' || what === 'recycling') {
-      const col = what === 'container' ? hex('#2f5a3a') : hex('#26282a'), lid = what === 'container' ? hex('#27492f') : hex('#23508a');
+      const col = colour ? hex(colour) : what === 'container' ? hex('#2f5a3a') : hex('#26282a'), lid = colour ? mulled(col) : what === 'container' ? hex('#27492f') : hex('#23508a');
       box(paint, f, -0.62, 0.62, 0.16, 1.12, -0.4, 0.42, col);
       box(paint, f, -0.66, 0.66, 1.12, 1.24, -0.46, 0.48, lid);
       for (const u of [-0.5, 0.5]) for (const w of [-0.32, 0.32]) box(paint, f, u - 0.07, u + 0.07, 0, 0.16, w - 0.04, w + 0.04, BLACK);
@@ -682,7 +684,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
       tube(paint, [[q.e, y + 0.04, -q.n], [q.e, y + 0.82, -q.n]], [0.04, 0.036], 10, hex('#e0531a', 1.2), true);
       for (const h of [0.45, 0.64]) tube(paint, [[q.e, y + h, -q.n], [q.e, y + h + 0.09, -q.n]], [0.042, 0.042], 10, WHITE);
     } else if (what === 'wheelie bin') {
-      const col = hex('#23452e');
+      const col = hex(colour ?? '#23452e');
       box(paint, f, -0.27, 0.27, 0.08, 1, -0.32, 0.34, col); box(paint, f, -0.3, 0.3, 1, 1.09, -0.36, 0.39, mulled(col));
       for (const u of [-0.24, 0.24]) box(paint, f, u - 0.03, u + 0.03, 0, 0.2, -0.36, -0.16, BLACK);
     } else if (what === 'apples') { // the fruit on a tree that stands here

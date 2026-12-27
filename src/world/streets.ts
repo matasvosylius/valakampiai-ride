@@ -207,19 +207,26 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
       posts.poly([[-0.1, 1], [0.1, 1], [0.1, 0], [-0.1, 0]].map(([w, t]): V3 => f.p(k * (t ? 2.0 : 1.5), 9.066, w!)), [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], hex('#d9d6c4'));
     }
   }
-  const heads: V3[][] = info.poles.map(({ p: [e, n], strut, kind }, i) => {
+  const heads: V3[][] = info.poles.map(({ p: [e, n], strut, kind, high = 9.2, wires: count = 4, lamp }, i) => {
     const post = kind === 'wood' ? hex('#75695a') : concrete;
     const y = surface.at(e, n), to = info.poles[Math.min(info.poles.length - 1, i + 1)]!.p, from = info.poles[Math.max(0, i - 1)]!.p;
     const f = Frame.facing(e, n, y, to[0] - from[0], to[1] - from[1]);
-    tube(posts, [f.p(0, -0.4, 0), f.p(0, 4.4, 0), f.p(0, 9.2, 0)], [0.17, 0.135, 0.1], 8, post, true);
-    box(posts, f, -0.75, 0.75, 8.72, 8.8, -0.14, -0.06, steel);
-    if (strut) { const q = surface.at(strut[0], strut[1]); tube(posts, [[strut[0], q - 0.3, -strut[1]], f.p(0, 7.4, 0)], [0.14, 0.1], 8, post); }
-    return [-0.68, -0.25, 0.25, 0.68].map((u) => { tube(posts, [f.p(u, 8.8, -0.1), f.p(u, 8.96, -0.1)], [0.045, 0.03], 7, glaze, true); return f.p(u, 8.96, -0.1); });
+    tube(posts, [f.p(0, -0.4, 0), f.p(0, high * 0.48, 0), f.p(0, high, 0)], [0.17, 0.135, 0.1], 8, post, true);
+    if (strut) { const q = surface.at(strut[0], strut[1]); tube(posts, [[strut[0], q - 0.3, -strut[1]], f.p(0, high * 0.8, 0)], [0.14, 0.1], 8, post); }
+    if (lamp !== undefined) {
+      const a = (lamp * Math.PI) / 180, g = Frame.facing(e, n, y, Math.sin(a), Math.cos(a)), v = high - 0.75;
+      tube(posts, [g.p(0, v - 0.5, 0.08), g.p(0, v, 0.32), g.p(0, v + 0.12, 1.45)], 0.026, 6, steel);
+      box(posts, g, -0.12, 0.12, v + 0.07, v + 0.17, 1.4, 1.98, hex('#8a8d8c'));
+    }
+    // Four bare wires on a crossbar, or the newer kind, all of them twisted into one.
+    if (count < 2) return [f.p(0, high - 0.32, -0.12)];
+    box(posts, f, -0.75, 0.75, high - 0.48, high - 0.4, -0.14, -0.06, steel);
+    return (count === 2 ? [-0.55, 0.55] : count === 3 ? [-0.68, 0, 0.68] : [-0.68, -0.25, 0.25, 0.68]).map((u) => { tube(posts, [f.p(u, high - 0.4, -0.1), f.p(u, high - 0.24, -0.1)], [0.045, 0.03], 7, glaze, true); return f.p(u, high - 0.24, -0.1); });
   });
   const wires = new Buf();
-  for (const [a, b] of info.wires) heads[a]!.forEach((A, k) => {
-    const B = heads[b]![k]!, l = Math.hypot(B[0] - A[0], B[2] - A[2]);
-    tube(wires, Array.from({ length: 13 }, (_, i): V3 => { const t = i / 12; return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - l * 0.1 * t * (1 - t), A[2] + (B[2] - A[2]) * t]; }), 0.011, 3, black);
+  for (const [a, b] of info.wires) heads[a]!.forEach((A, k, all) => {
+    const B = heads[b]![Math.min(k, heads[b]!.length - 1)]!, l = Math.hypot(B[0] - A[0], B[2] - A[2]);
+    tube(wires, Array.from({ length: 13 }, (_, i): V3 => { const t = i / 12; return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - l * 0.1 * t * (1 - t), A[2] + (B[2] - A[2]) * t]; }), all.length > 1 ? 0.011 : 0.022, 3, black);
   });
 
   const deck = info.bridge ? raiseBridge(info.bridge, { walk, posts, strip }, (e, n) => surface.at(e, n)) : new Buf();
@@ -233,7 +240,8 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
     mesh.receiveShadow = true;
     pieces.add(mesh, reach);
   };
-  add(kerbs, env.patch(new THREE.MeshStandardMaterial({ map: kerbTexture(), color: 0xd0cdc3, roughness: 0.93, vertexColors: true }), { key: 'kerb' }), 'kerbs', false, 400);
+  add(kerbs, env.patch(new THREE.MeshStandardMaterial({ map: kerbTexture(), color: data.long ? 0x9d978b : 0xd0cdc3, // old and worn out there
+      roughness: 0.93, vertexColors: true }), { key: 'kerb' }), 'kerbs', false, 400);
   add(bank, groundMaterial(env, data, false), 'kerb banks', false, 400);
   add(walk, env.patch(new THREE.MeshStandardMaterial({ map: slabTexture(), roughness: 0.92, vertexColors: true }), { key: 'pavement' }), 'pavements', false, 500);
   const white_ = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });

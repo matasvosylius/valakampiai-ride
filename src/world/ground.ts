@@ -50,8 +50,8 @@ export function streetMap(data: WorldData, anisotropy = 1): { glsl: string; unif
 /** What grows in the fields of the long loop, by the number tools/ruda/world.py gives them: the colour seen from above and how tall it stands at the end of June. 6 is the grassy seam between two fields, 7 a meadow. */
 export const CROPS: { name: string; colour: [number, number, number]; tall: number }[] = [
   { name: 'grass', colour: [0, 0, 0], tall: 0 },
-  { name: 'wheat', colour: [0.180, 0.246, 0.058], tall: 0.85 }, { name: 'barley', colour: [0.372, 0.312, 0.128], tall: 0.75 }, { name: 'rape', colour: [0.104, 0.188, 0.046], tall: 0.85 },
-  { name: 'maize', colour: [0.085, 0.142, 0.038], tall: 0.7 }, { name: 'clover', colour: [0.098, 0.168, 0.042], tall: 0.4 },
+  { name: 'wheat', colour: [0.158, 0.252, 0.046], tall: 0.85 }, { name: 'barley', colour: [0.262, 0.292, 0.086], tall: 0.75 }, { name: 'rape', colour: [0.104, 0.188, 0.046], tall: 0.85 },
+  { name: 'maize', colour: [0.105, 0.185, 0.044], tall: 0.7 }, { name: 'soil', colour: [0.196, 0.146, 0.100], tall: 0 },
   { name: 'seam', colour: [0.112, 0.182, 0.046], tall: 0.8 }, { name: 'meadow', colour: [0.100, 0.184, 0.040], tall: 0.6 },
 ];
 /** GLSL: `int cropAt(vec2 p)` and the colour of the fields. */
@@ -67,6 +67,7 @@ const fieldGlsl = (half: number) => /* glsl */ `
     vec3 c = uCrops[k] * (0.80 + 0.40 * n2) * (0.88 + 0.24 * n1) * (0.90 + 0.20 * n3);
     vec2 g = floor(p / 640.0); float turn = 0.6 + 2.0 * hash12(g + float(k)); vec2 along = vec2(cos(turn), sin(turn)); float x = dot(p, vec2(-along.y, along.x)), w = fwidth(x);
     if (k >= 1 && k <= 3) { float t = abs(abs(mod(x, 24.0) - 12.0) - 0.95); c *= 1.0 - 0.45 * (1.0 - smoothstep(0.2, 0.2 + w + 0.1, t)) * min(1.0, 0.5 / (w + 0.1)); }
+    if (k == 5) c *= 0.86 + 0.28 * smoothstep(0.1, 0.4, abs(fract(x / 0.42) - 0.5)) * clamp(1.0 - w * 3.0, 0.0, 1.0); // harrowed
     if (k == 4) c = mix(vec3(0.150, 0.115, 0.075), c, mix(smoothstep(0.10, 0.34, abs(fract(x / 0.75) - 0.5)), 0.72, clamp(w * 3.0, 0.0, 1.0)));
     return c;
   }`;
@@ -117,7 +118,7 @@ export function groundMaterial(env: Environment, data: WorldData, verge: boolean
           // Moss and bilberry over brown needle litter, as under Lithuanian pines.
           vec3 needles = fl * vec3(0.78, 0.52, 0.33), moss = fl * vec3(0.52, 0.66, 0.22);
           forest = mix(mix(forest, needles, 0.62), mix(forest, moss, 0.72), smoothstep(0.38, 0.62, n1 * 0.6 + n2 * 0.4)) * 0.80;
-          grass = mix(gl * vec3(0.72, 0.98, 0.34), gl * vec3(0.94, 1.03, 0.43), smoothstep(0.45, 0.75, n2)) * 0.95;
+          grass = mix(gl * vec3(0.72, 0.98, 0.34), gl * vec3(0.94, 1.03, 0.43), smoothstep(0.45, 0.75, n2)) * ${tiles ? 'vec3(0.88, 1.0, 0.50)' : '0.95'};
           vec3 sand = mix(vec3(0.42, 0.33, 0.22), vec3(0.54, 0.45, 0.32), n3) * (0.75 + 0.5 * n1);
           float wood = smoothstep(0.25, 0.75, cov.g + (n1 - 0.5) * 0.5);
           ${tiles ? 'int crop = cropAt(p + vec2(n1 - 0.5, n3 - 0.5) * 1.6); if (crop > 0) grass = mix(grass, field(p, crop, n1, n2, n3), 0.86);' : ''}
@@ -135,6 +136,7 @@ export function groundMaterial(env: Environment, data: WorldData, verge: boolean
           float path = smoothstep(-aa, aa, sd.g) * (1.0 - hard);
           sandy = max(sandy * (1.0 - smoothstep(-3.0, -1.0, max(sd.r, sd.g))), smoothstep(-0.35, 0.25, sd.b + (n1 - 0.5) * 0.9 + (n3 - 0.5) * 0.3) * 0.92);
           vec3 trodden = mix(sand, fl * vec3(0.80, 0.60, 0.42), wood * 0.75);
+          ${data.long ? 'trodden = mix(trodden * vec3(0.60, 0.55, 0.50), c, 0.8 * smoothstep(0.44, 0.60, n2 * 0.65 + n1 * 0.35)); // brown earth there, half grown over' : ''}
           // Beside any paving: a strip of dust and grit, then short worn grass.
           float beside = max(sd.r, sd.g) + (n3 - 0.5) * 0.25 + (n1 - 0.5) * 0.35;
           vec3 gritty = mix(fl * vec3(0.66, 0.56, 0.42), vec3(0.32, 0.30, 0.25) * (0.6 + 0.8 * texture2D(tRoad, p / 1.3).r * 3.0), 0.55);
@@ -146,10 +148,11 @@ export function groundMaterial(env: Environment, data: WorldData, verge: boolean
           float e = vEdge + (n3 - 0.5) * 0.30 + (n1 - 0.5) * 0.45;
           vec3 near = mix(verge_, needles * 1.05, smoothstep(0.55, 0.75, n1) * wood * 0.6);
           c = mix(near, c, smoothstep(1.0, 2.8, e));
-          sandy *= smoothstep(0.7, 1.6, e);
+          sandy *= ${data.long ? 'mix(1.0, smoothstep(0.7, 1.6, e), smoothstep(0.1, -0.3, sd.b))' : 'smoothstep(0.7, 1.6, e)'}; // bare shoulders reach the asphalt
           kept = max(kept, 1.0 - smoothstep(1.4, 3.2, e));
           c = mix(c, gritty, 1.0 - smoothstep(0.02, 0.42, e));
           hard *= smoothstep(-0.02, 0.03, vEdge) * smoothstep(0.05, 0.14, sd.r + vEdge);` : ''}
+          ${data.long ? 'c *= mix(vec3(1.0), vec3(0.86, 1.0, 0.50), kept * (1.0 - 0.8 * wood)) * mix(vec3(1.0), vec3(0.78, 1.0, 0.68), kept * (1.0 - 0.8 * wood) * smoothstep(0.75, 0.35, n3 * 0.4 + n2 * 0.6)); // rain enough there: the verge is green, only here and there dry' : ''}
           c = mix(c, trodden, sandy);
           c = mix(c, gritty, smoothstep(-0.30, -0.02, beside) * 0.85);
           vec2 aq = p / 1.9;
@@ -166,14 +169,14 @@ export function groundMaterial(env: Environment, data: WorldData, verge: boolean
             as *= 1.0 - 0.13 * oil;
             float ed = smoothstep(0.42, 0.0, sd.r + (n1 - 0.5) * 0.6 + (n3 - 0.5) * 0.2);
             as = mix(as, gritty * 1.02, ed * 0.5${verge ? ' * smoothstep(0.3, 1.2, vEdge)' : ''});
-            c = mix(c, as, hard);
+            c = mix(c, as${data.long ? ' * vec3(1.72, 1.68, 1.60)' : ''}, hard);
           }
           if (path > 0.0) {
             // Concrete slabs, laid in offset rows.
             vec2 q = mat2(0.94, 0.34, -0.34, 0.94) * p / vec2(0.4, 0.2); q.x += step(1.0, mod(q.y, 2.0)) * 0.5;
             vec2 qf = abs(fract(q) - 0.5); float ga = aa * 1.6 + 0.004;
             float joint = max(smoothstep(0.488 - ga, 0.5, qf.x), smoothstep(0.476 - ga, 0.5, qf.y)) * (1.0 - smoothstep(0.05, 0.4, aa));
-            vec3 slab = vec3(0.24, 0.23, 0.215) * (0.80 + 0.28 * hash12(floor(q)) + 0.22 * n1);
+            vec3 slab = vec3(${data.long ? '0.33, 0.32, 0.30' : '0.24, 0.23, 0.215'}) * (0.80 + 0.28 * hash12(floor(q)) + 0.22 * n1);
             c = mix(c, mix(slab, slab * 0.5, joint), path);
           }
           c *= 0.82 + 0.36 * n2;

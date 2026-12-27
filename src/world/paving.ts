@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { mapFile } from '../maps';
+import type { Front } from './front';
 import { Sheet, coarser, pixels, type Tiles } from './tiles';
 
 /** Red-and-white posts, power poles, bays and so on: see tools/streets.py. Positions are [east, north]. */
@@ -20,8 +21,8 @@ export interface StreetData {
   lawns: [number, number][][];
   /** Signs at a place of their own: [east, north, compass heading they face, height, plates from the top]. */
   signs: [number, number, number, number, string[]][];
-  /** Other things there: [east, north, compass heading they face, what]. */
-  things: [number, number, number, string, number?][];
+  /** Other things there: [east, north, compass heading they face, what, side of the road, colour]. */
+  things: [number, number, number, string, number?, string?][];
   /** Painted lines away from the loop's own centre line: [e0, n0, e1, n1, width, 1 for yellow or 2 for a tyre mark]. */
   lines: [number, number, number, number, number, number?][];
   /** Give-way triangles: [east, north, way the tip points]. */
@@ -43,7 +44,7 @@ export interface StreetData {
   posts: [number, number][];
   /** Tall lamps with an arm to each side. */
   twins: [number, number][];
-  poles: { p: [number, number]; strut?: [number, number]; kind?: 'wood' | 'concrete' }[];
+  poles: { p: [number, number]; strut?: [number, number]; kind?: 'wood' | 'concrete'; /** Height and number of wires, if not 9.2 m and 4. */ high?: number; wires?: number; /** Compass heading its lamp faces. */ lamp?: number }[];
   wires: [number, number][];
   /** Only on the long loop: name posts at corners as [east, north, [way the blade points, name][]], lamps as [east, north, compass heading they face, kind], guard rails, and high-voltage lines as [thousands of volts, cables, pylons]. */
   corners?: [number, number, [number, number, string][]][];
@@ -58,6 +59,10 @@ export interface StreetData {
   /** Verges that are cut short: [from, to, side, metres from the asphalt]. */
   mown?: [number, number, number, number][];
   bridge?: { a: [number, number]; dir: [number, number]; len: number; top: number; shift: number };
+  /** Only on the long loop: fences, hedges, drives and garden trees along the front of the yards. */
+  front?: Front;
+  /** State of the asphalt from this distance on: [distance, 0 fresh and dark to 1 old and pale, 0 perfect to 3 cracked and patched, metres of bare earth at its edges]. */
+  asphalt?: [number, number, number, number][];
   /** Set where the picture is kept in squares. */
   tiles?: Tiles;
 }

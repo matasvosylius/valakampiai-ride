@@ -39,11 +39,13 @@ export interface HouseFact {
   /** Pale fields around and below the windows. */
   panels?: string;
   windows?: 'tall' | 'ribbon' | 'wide';
-  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage')[];
+  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | 'church')[];
   /** Compass directions that a wall without windows faces; a short one keeps a single window at its left end. */
   blind?: number[];
   parapet?: number;
   fence?: FenceKind;
+  /** The ridge runs along the shorter side. */
+  turn?: boolean;
   /** What grows along the front. */
   front?: 'thuja' | 'hedge' | 'pines' | 'lawn' | 'wood';
 }
@@ -83,8 +85,8 @@ export const HOUSE_FACTS: HouseFact[] = [
 
 /** The same along the loop from Kazlų Rūda, for the few buildings everybody remembers. */
 const LANDMARKS: HouseFact[] = [
-  // The wooden church of Bagotoji, ochre with white windows and two towers beside the door.
-  { at: [-4553, -2069], seen: 'clear', look: 'institution', storeys: 2, storeyHeight: 3.8, roof: 'hip', cover: 'sheet', roofColour: '#8d9493', pitch: 34, wall: 'timber', colour: '#a07429', frames: '#ece9e0', windows: 'tall', extras: ['towers'], fence: 'timber', front: 'lawn' },
+  // The wooden church of Bagotoji, see church.ts.
+  { at: [-4553, -2069], seen: 'clear', look: 'institution', extras: ['church'], fence: 'none', front: 'lawn' },
   // The furniture factory: long dark walls of sheet metal.
   ...([[4238, -2725], [4018, -2718], [3989, -2782], [3671, -2715]] as const).map(([e, n]): HouseFact => ({ at: [e, n], seen: 'clear', look: 'shed', storeys: 1, storeyHeight: 9.5, roof: 'flat', parapet: 0.4, wall: 'timber', colour: '#2b313b', blind: [0, 60, 120, 180, 240, 300], fence: 'none', front: 'lawn' })),
 ];
@@ -114,12 +116,14 @@ export function byUse(use: string, area: number, n: number): Omit<HouseFact, 'at
   }
 }
 
-export function factFor(p: readonly (readonly [number, number])[], use?: string, area = 0): HouseFact | undefined {
+/** `noted`: what world.json says about this very house, on the long loop. */
+export function factFor(p: readonly (readonly [number, number])[], use?: string, area = 0, noted?: Partial<HouseFact>): HouseFact | undefined {
   const e = p.reduce((s, q) => s + q[0], 0) / p.length, n = p.reduce((s, q) => s + q[1], 0) / p.length;
   for (const de of [0, -1, 1]) for (const dn of [0, -1, 1]) {
     const f = byPlace.get(`${Math.round(e) + de},${Math.round(n) + dn}`);
-    if (f) return f;
+    if (f) return noted ? { ...f, ...noted } : f;
   }
   const at: [number, number] = [Math.round(e), Math.round(n)], kind = use && byUse(use, area, Math.abs(at[0] * 7 + at[1]));
-  return kind ? { at, seen: 'partly', ...kind } : undefined;
+  // A fence of its own is not drawn there: what stands along the road is noted apart from the houses.
+  return kind || noted ? { at, seen: 'partly', ...kind, ...noted } : undefined;
 }

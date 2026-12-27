@@ -37,12 +37,14 @@
 | The way of the loop | The roads in the open map, 31.8 km. The idea came from a ride of the author's; the recording itself isn't part of the game |
 | Hills | Two open surveys of the land, with the trees taken off and evened out along the road. Checked against the heights recorded on that ride: the same hills, usually within about 2 m. Short steep bits are rounder than in reality |
 | Side roads, tracks, paths, water, bus stops, pylons, speed limits, street names, buildings | Overture Maps, which is made from OpenStreetMap. Buildings missing there come from Microsoft's outlines |
-| Woods: where the trees stand and how tall they are | The same open tree-height map as in Valakampiai. How much pine, spruce and broadleaf grows on each stretch was judged by eye from Street View |
-| How wide the road is, its lines, the bike path behind a rail from Jūrė to Judrarūdė, lamps, guard rails, guide posts, poles, rows of trees | Noted by eye from about 60 places in Street View, in `tools/ruda/seen.json`. Between those places everything is assumed to go on the same way |
-| Signs | Set by rule from the map: limits, places, side roads and bends. A few were seen |
-| Houses | Real outlines. Their looks are invented in the style of the area, from what the map says they are for. Only the church of Bagotoji and the furniture factory are drawn after what they look like |
-| Fields | Bounded by the real roads and ditches. What grows on them is made up |
-| Gardens, fences, cars and cyclists | Invented |
+| Woods: where the trees stand and how tall they are | The same open tree-height map as in Valakampiai. Which trees grow on each side of the road, how tall they are, how close to it the wood begins and how thick the undergrowth is, was judged by eye from Street View. About 5,000 trees along the edges were added for that |
+| What stands along the road: fences, gates, hedges, drives, single trees, verges, ditches, footpaths, kerbs, poles, lamps, signs, rails, bus stops, wells, letterboxes, carved posts | Noted by eye while looking along the whole loop in Street View, about 900 views, in `tools/ruda/notes.json`. Places are good to a few metres, heights and widths are estimates |
+| How wide the road is, how worn it is, and its lines | Noted the same way |
+| Houses | Real outlines. Walls, roofs, colours, storeys, porches and chimneys of about 360 houses are described by eye. Those hidden behind trees or far from the road are invented in the style of the area |
+| The wooden church of Bagotoji, the furniture factory, the carved posts and memorials | Modelled from written descriptions, not from pictures |
+| Signs | Those that were seen, and the rest by rule from the map: limits, places, side roads and bends |
+| Fields | Bounded by the real roads and ditches. What grows on them, or bare soil, is what was seen; where nothing could be told, it is made up |
+| Gardens behind the fences, cars and cyclists | Invented. A few parked cars stand where some were seen |
 
 The newest Street View pictures show the end of the bike path at Judrarūdė still being built, so there it is a guess.
 
@@ -67,7 +69,22 @@ tools/ruda/roadside.py    signs, lamps, poles, rails
 tools/shrink.py data/ruda smaller pictures for phones
 ```
 
-What was noted by eye is in `tools/ruda/seen.json`: change it there, then run the last four again.
+What was noted by eye is in two files: `tools/ruda/seen.json` for what holds over long stretches, and `tools/ruda/notes.json` for single things. Where both speak of the same place, `notes.json` wins. Change it there, then run the last four again.
+
+In `notes.json` a place is given as metres along the loop, the side (`1` is left of the ride, `-1` right) and metres from the edge of the asphalt. The lists:
+
+| List | One entry |
+|---|---|
+| `houses` | by number of the building: walls, roof, colours, storeys, windows and extras, in the words of `src/world/house-facts.ts` |
+| `fences`, `hedges` | from, to, side, distance, kind, height, colour or width |
+| `drives` | place, side, width, surface, length, gate |
+| `trees`, `rows` | place, side, distance, kind, height, width of the crown |
+| `woods` | from, to, side, distance, shares of each kind of tree, height, undergrowth from 0 to 1 |
+| `open` | where the tree map shows trees that are gone |
+| `verge` | from, to, side, what it is, width, whether there is a ditch |
+| `road` | from, to, width, how light, how worn, width of the bare shoulder |
+| `walks` | from, to, side, distance, width, surface, whether there is a kerb |
+| `signs`, `things`, `posts`, `rails`, `poles`, `lamps`, `shelters` | place, side, distance, kind, colour |
 
 The clouds are drawn on their own, in about two minutes. Do it again if the sun is moved, because its light on them is part of the picture:
 

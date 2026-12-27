@@ -29,16 +29,16 @@ function grow(shader: THREE.WebGLProgramParametersWithUniforms, sway: number, fi
       transformed.y -= 0.04 * (1.0 - up_);
       transformed.x += (sin(uTime * 1.6 + root.x * 0.7 + root.z * 0.5) + 0.5 * sin(uTime * 3.7 + root.x * 2.1)) * ${sway.toFixed(3)} * position.y * up_;
       float patch_ = fbm(root.xz * 0.037 + 11.0), wood = ${fields ? 'mod(floor(instanceColor.g), 20.0)' : 'floor(instanceColor.g)'} * 0.1;
-      vec3 meadow = mix(vec3(0.151, 0.206, 0.071), vec3(0.197, 0.216, 0.090), smoothstep(0.45, 0.75, patch_));
+      vec3 meadow = mix(vec3(0.151, 0.206, 0.071), vec3(0.197, 0.216, 0.090), smoothstep(0.45, 0.75, patch_))${fields ? ' * vec3(0.92, 1.05, 0.52)' : ''};
       vGround = vec4(mix(meadow, vec3(0.152, 0.136, 0.063), wood) * (0.82 + 0.36 * patch_) * uMatch, max(smoothstep(10.0, 55.0, away) * 0.85, 1.0 - up_));
       ${fields ? /* glsl */ `int crop = int(instanceColor.g / 20.0); vCrop = crop > 0 ? 1.0 : 0.0;
       if (crop > 0) { float n2 = fbm(root.xz * 0.037 + 11.0); vGround.rgb = uCrops[crop] * (0.80 + 0.40 * n2) * (0.82 + 0.36 * n2) * uMatch; }` : ''}`)
     // Colour needs only brightness and warmth; the rest of the two numbers carries the woods overhead, and the third the reach.
     .replace('#include <color_vertex>', /* glsl */ `#include <color_vertex>
       float warm = fract(instanceColor.g) - 0.5;
-      vColor = color * instanceColor.r * vec3(1.0 + warm, 1.0, 1.0 - warm);`);
+      vColor = color * instanceColor.r * vec3(1.0 + warm, 1.0, 1.0 - warm)${fields ? ' * vec3(0.90, 1.03, 0.58)' : ''};`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vGround;${fields ? ' varying float vCrop;' : ''}`)
-    .replace('#include <color_fragment>', `#include <color_fragment>${fields ? '\n// Corn has the colour of its field; the picture of the grass gives it light and dark.\nif (vCrop > 0.5) diffuseColor.rgb = vGround.rgb * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 6.0, 0.35, 1.9);' : ''}
+    .replace('#include <color_fragment>', `#include <color_fragment>${fields ? '\n// Corn has the colour of its field; the picture of the grass gives it light and dark.\nif (vCrop > 0.5) diffuseColor.rgb = vGround.rgb * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 7.5, 0.65, 1.9) * vec3(0.88, 1.0, 0.62);' : ''}
       diffuseColor.rgb = mix(diffuseColor.rgb, vGround.rgb, vGround.a);`);
 }
 
@@ -163,29 +163,32 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
       if (edge < 0.2 || (edge < 1.8 && land.atStop(e, n, 5))) continue;
       const depth = land.depth(e, n), forest = land.forest(e, n), shade = smoothstep(land.cover(e, n), 0.25, 0.75), sun = sunny(x, z), hills = noise(e / 7, n / 7), drift = noise(e / 19 + 30, n / 19);
       const inside = forest * smoothstep(depth, 3, 9);
-      let kind: number, s = lerp(0.8, 1.2, size), p: number;
+      let kind: number, s = lerp(0.8, 1.2, size), p: number, small = false;
       const verge = smoothstep(gap, 0.3, 1.8), crop = forest < 0.5 ? cropAt(e, n) : 0;
+      if (crop === 5) continue; // bare soil
       if (crop > 0 && crop < 7) {
         // Sown by a machine: thick and even, and all of one height.
-        kind = crop <= 2 || (crop === 6 && pick < 0.5) ? seeds : crop === 6 ? herbs : crop === 5 && pick < 0.3 ? herbs : lawn[i & 1]!;
+        kind = crop <= 2 || (crop === 6 && pick < 0.35) ? seeds : crop === 6 && pick < 0.5 ? herbs : lawn[i & 1]!;
         p = 1; s = (CROPS[crop]!.tall / 0.46) * lerp(0.9, 1.08, size) * lerp(0.92, 1.06, hills);
       } else if (inside > 0.5 && pick < 0.86) {
         // Forest floor: drifts of bilberry and fern between bare needle litter.
         if (pick < 0.045 && ferns.length) { kind = ferns[Math.floor(pick * 1000) % ferns.length]!; p = drift > 0.45 ? 0.8 : 0.15; s = lerp(0.6, 1.2, size); }
-        else { kind = berries; p = smoothstep(hills * 0.6 + drift * 0.4, 0.36, 0.62) * lerp(0.8, 0.2, land.broad(e, n)); s *= 0.95; } // litter under broadleaf trees
+        else { kind = berries; p = smoothstep(hills * 0.6 + drift * 0.4, 0.36, 0.62) * lerp(0.8, 0.2, land.broad(e, n)) * (data.long ? 1 - smoothstep(land.airy(e, n), 0.7, 0.95) : 1); s *= 0.95; } // litter under broadleaf trees
       } else {
         const lush = lerp(0.45, 1, Math.max(sun, 1 - forest)), keep = shortHere(near, e, n), mown = Math.max((1 - smoothstep(land.toHouse(e, n), 20, 40)) * (1 - forest), keep > 0 ? smoothstep(keep - edge + hills * 1.5, 0, 1.5) : 0);
         p = lerp(1, 0.42, inside) * lerp(0.9, 1, lush) * lerp(0.92, 1, hills);
         // Mown or trodden short by the asphalt, long where it meets the bushes or lies open.
         if (edge < 4 && land.atStop(e, n, 7.5)) s *= lerp(0.4, 1, smoothstep(edge, 1.8, 3.8));
         s *= lerp(0.46, lerp(0.7, 1.25, lush), verge) * lerp(0.85, 1.15, hills) * lerp(1, 0.5, mown);
+        if (data.long && mown > 0.5) { if (roll > 0.12) continue; small = true; } // hardly a tuft stands up from a mown verge
         kind = mown > 0.5 ? lawn[i & 1]! : pick < 0.06 + 0.16 * smoothstep(drift, 0.5, 0.8) * verge ? herbs : pick > 0.985 - 0.17 * verge * lush * smoothstep(hills, 0.35, 0.8) ? seeds : lawn[i & 1]!;
+        if (data.long && !small && edge < 7) s *= kind === herbs ? 0.7 : 1.4; // a country verge is mown once a year
       }
       if (roll > p) continue;
       // Only as broad as the room it has: no blade may lie on paving, whatever way the plant is turned.
       const fits = Math.min(gap - 0.05, edge - 0.05, dirt + 0.15) / radius[kind]!;
       if (fits < 0.3) continue;
-      let wide = crop > 0 && crop < 7 ? lerp(0.85, 1.1, size) : kind === berries || ferns.includes(kind) ? s : Math.max(lerp(0.48, 0.74, verge), s);
+      let wide = crop > 0 && crop < 7 ? lerp(0.85, 1.1, size) : kind === berries || ferns.includes(kind) ? s : Math.max(small ? 0.26 : lerp(0.48, 0.74, verge), s);
       if (wide > fits) { s *= Math.max(0.65, fits / wide); wide = fits; }
       if (land.garden(e, n, wide * radius[kind]! * 1.05)) {
         if (!lawnAt?.(e, n)) continue;

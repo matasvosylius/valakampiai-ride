@@ -24,6 +24,8 @@ export function sizeOfPlate(key: string): PlateSize {
   if (key.startsWith('dir:')) return [key.startsWith('dir:l') ? 'left' : key.startsWith('dir:r') ? 'right' : 'plate', 1.5, 0.33];
   if (key.startsWith('km:')) return ['plate', 0.42, 0.3];
   if (key.startsWith('chevron')) return ['plate', 0.6, 0.6];
+  if (key.startsWith('brown:')) return ['plate', 1.25, 0.32];
+  if (key === 'white plate' || key === 'blue plate') return ['plate', 0.6, 0.2];
   return (WARNINGS as readonly string[]).includes(key) ? ['warning', 0.9, 0.9] : ['disc', 0.7, 0.7];
 }
 
@@ -109,6 +111,21 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     g.fillStyle = PALE; fitted(text, 256 + k * 22 - (km ? 34 : 0), 60, km ? 330 : 400, 62);
     if (km) { g.textAlign = 'right'; g.font = 'bold 56px Arial, Helvetica, sans-serif'; g.fillText(km, k < 0 ? 446 : 490, 60); }
   });
+  for (const key of all.filter((k) => k.startsWith('brown:'))) put(key, 512, 114, () => { g.fillStyle = PALE; g.fillRect(0, 0, 512, 114); g.fillStyle = '#5a3417'; g.fillRect(6, 6, 500, 102); g.fillStyle = PALE; fitted(key.slice(6), 256, 60, 460, 58); });
+  x = 0; y += row; row = 0;
+  // Bans and orders: a red ring, or a blue disc.
+  const ring = (draw: () => void) => () => { g.fillStyle = RED; g.fillRect(0, 0, 256, 256); g.fillStyle = '#f0f0ee'; g.beginPath(); g.arc(128, 128, 97, 0, 7); g.fill(); g.fillStyle = g.strokeStyle = INK; g.lineCap = 'butt'; draw(); };
+  const discs: Record<string, () => void> = {
+    'no trucks': ring(() => { g.fillRect(58, 92, 88, 56); g.fillRect(150, 106, 40, 42); for (const cx of [84, 124, 170]) { g.beginPath(); g.arc(cx, 156, 13, 0, 7); g.fill(); } }),
+    'no overtaking': ring(() => { for (const [cx, col] of [[98, RED], [158, INK]] as const) { g.fillStyle = col; g.fillRect(cx - 25, 116, 50, 34); g.fillRect(cx - 18, 96, 36, 22); g.fillRect(cx - 24, 148, 12, 14); g.fillRect(cx + 12, 148, 12, 14); } }),
+    'cycle path': () => {
+      g.fillStyle = PALE; g.fillRect(0, 0, 256, 256); g.fillStyle = BLUE; g.beginPath(); g.arc(128, 128, 122, 0, 7); g.fill(); g.strokeStyle = PALE; g.lineWidth = 8;
+      for (const cx of [84, 172]) { g.beginPath(); g.arc(cx, 150, 32, 0, 7); g.stroke(); }
+      stroke(8, 84, 150, 108, 104, 154, 104, 172, 150); stroke(8, 108, 104, 128, 150, 154, 104, 148, 84, 164, 84); stroke(8, 84, 150, 128, 150);
+    },
+  };
+  for (const key of all.filter((k) => k in discs)) put(key, 256, 256, discs[key]!);
+  for (const [key, back, ink] of [['white plate', PALE, '#3a3c3e'], ['blue plate', BLUE, PALE]] as const) if (all.includes(key)) put(key, 192, 64, () => { g.fillStyle = back; g.fillRect(0, 0, 192, 64); g.fillStyle = ink; g.fillRect(22, 26, 148, 13); });
   x = 0; y += row; row = 0;
   for (const key of all.filter((k) => k.startsWith('km:'))) put(key, 128, 92, () => { g.fillStyle = PALE; g.fillRect(0, 0, 128, 92); g.fillStyle = BLUE; g.fillRect(4, 4, 120, 84); g.fillStyle = PALE; fitted(key.slice(3), 64, 49, 108, 62); });
   return y + row;
@@ -227,8 +244,8 @@ export function mast(metal: Buf, solid: Buf, f: Frame, high = 48): void {
 }
 
 /** A carved oak post with a little roof, as they stand by Lithuanian roads. `cross`: with a cross on top. */
-export function carving(wood: Buf, f: Frame, cross = false, seed = 1): void {
-  const r = seeded(seed), oak: RGB = hex('#7a5b3c', 0.9 + r() * 0.3), high = 2.9 + r() * 0.7;
+export function carving(wood: Buf, f: Frame, cross = false, seed = 1, colour = '#7a5b3c'): void {
+  const r = seeded(seed), oak: RGB = hex(colour, 0.9 + r() * 0.3), high = 2.9 + r() * 0.7;
   tube(wood, [f.p(0, -0.3, 0), f.p(0, 0.5, 0), f.p(0, 0.6, 0), f.p(0, 1.5, 0), f.p(0, 1.6, 0), f.p(0, high, 0)], [0.24, 0.24, 0.19, 0.2, 0.25, 0.17], 10, oak, true);
   box(wood, f, -0.21, 0.21, high - 0.85, high - 0.1, 0.02, 0.24, PINE);
   for (const k of [-1, 1]) box(wood, new Frame(f.p(k * 0.17, high + 0.06, 0), [f.u[0] * 0.82, -k * 0.57, f.u[2] * 0.82], [f.u[0] * k * 0.57, 0.82, f.u[2] * k * 0.57]), -0.26, 0.26, 0, 0.05, -0.34, 0.34, oak);

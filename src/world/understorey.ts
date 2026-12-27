@@ -3,6 +3,7 @@
  * Also what all foliage shares: leaf shading, soft level changes, distant pictures and maps of the open and wooded land.
  */
 import * as THREE from 'three';
+import { inValakampiai } from '../maps';
 import type { WorldData } from './data';
 import { SHADOW_BOTTOM, SHADOW_RADIUS, SHADOW_TOP, type Environment } from './environment';
 import { NOISE } from './noise.glsl';
@@ -81,7 +82,7 @@ function soft(s: THREE.WebGLProgramParametersWithUniforms) {
 }
 
 /** Leaves and needles in a wood swallow most of the light that falls on them. */
-const LEAF: { bounce: number; sun: [number, number, number] } = { bounce: 1.25, sun: [0.60, 0.62, 0.44] };
+const LEAF: { bounce: number; sun: [number, number, number] } = inValakampiai({ bounce: 1.25, sun: [0.60, 0.62, 0.44] }, { bounce: 1.7, sun: [0.92, 0.96, 0.56] });
 
 export function leafMaterial(env: Environment, uFade: THREE.IUniform, tall: number, lift: string, key: string): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({
@@ -643,7 +644,7 @@ export class Understorey {
       const depth = land.depth(e, n), airy = land.airy(e, n), lush = noise(e / 9 + 40, n / 9), group = noise(e / 23, n / 23 + 70);
       // Thin and broken: drifts of young growth at the edge with gaps between them, where trunks and the dark of the wood show.
       let p = lerp(road < 45 ? 0.24 : 0.05, 0.62, 1 - smoothstep(depth, 7, 15)) * forest * lerp(0.12, 1.35, smoothstep(lush * 0.6 + group * 0.4, 0.28, 0.68));
-      p *= 1 - 0.62 * airy;
+      p *= 1 - (data.long ? 0.95 : 0.62) * airy;
       const house = land.toHouse(e, n);
       if (house < 22) p *= house < 9 ? 0.06 : 0.35;
       if (roll > p) continue;
@@ -672,6 +673,7 @@ export class Understorey {
       if (house < 4 + wide || land.garden(e, n, radius[kind]! * s * 1.05)) continue;
       const sh = s * lerp(0.88, 1.16, (size * 3.7) % 1), m = new THREE.Matrix4().compose(pos.set(e, y - 0.05, -n), q.setFromAxisAngle(Y, turn), sc.set(s, sh, s));
       const l = lerp(0.80, 1.20, tone), hue = ((tone * 5.3) % 1 - 0.5) * 0.22, c = new THREE.Color(l * (1 + hue), l, l * (1 - hue * 1.2));
+      if (data.long && kind !== SPRUCE && kind !== PINE) { c.r *= 0.93; c.b *= 0.62; }
       items.push({ x: e, y, z: -n, kind, front: depth < 5.5, m, c });
       stands.push({ x: e, y: y - 0.05, z: -n, w: radius[kind]! * 2 * s, h: b.H * 1.08 * sh, cell: kind, tint: c, flip: tone > 0.5, far: this.seen?.far('bush', e, -n) ?? Infinity });
     }

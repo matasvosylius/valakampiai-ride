@@ -15,7 +15,7 @@ export const PACKED: Record<string, Column[]> = {
   '/data/trees.bin': [col(4), col(4), col(4), col(4), col(4), col(4, 'drop')],
   '/data/ruda/height.bin': [col(2, 'grid')],
   // As in stock.ts; the last byte is spare.
-  '/data/ruda/trees.bin': [col(2, 'step'), col(2, 'step'), col(2), col(1), col(1), col(1), col(1, 'drop')],
+  '/data/ruda/trees.bin': [col(2, 'step'), col(2, 'step'), col(2), col(1), col(1), col(1), col(1)],
   '/assets/overview/trees.bin': [col(2, 'step'), col(2), col(1), col(1), col(1), col(1)],
 };
 

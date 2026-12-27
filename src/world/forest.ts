@@ -12,6 +12,9 @@ import type { RoadIndex } from './ground';
 import type { WorldPart } from './types';
 import { Batch, Land, Patches, Understorey, arrived, distant, fade, leafMaterial, noise, offstage, photograph, shades, sooner, time, widest, type Distant, type Garden, type Plant, type Stand } from './understorey';
 
+/** The picture of the bark is redder than the trunks around Kazlų Rūda. */
+const LONG_BARK = inValakampiai<THREE.ColorRepresentation>(0xffffff, new THREE.Color(0.74, 0.98, 1.22));
+
 export interface ForestOptions { near: number; mid: number; garden?: Garden; seen?: Seen }
 
 const KINDS: { species: Species; seed: number }[] = [
@@ -98,7 +101,7 @@ export class Forest implements WorldPart {
       const g = this.shape(i, 0), birch = k.species === 'birch';
       return {
         half: this.half(i), top: 20.8, parts: [
-          new THREE.Mesh(g.wood, new THREE.MeshBasicMaterial({ map: birch ? null : bark, color: birch ? new THREE.Color(0.24, 0.23, 0.21) : 0xffffff, vertexColors: true })),
+          new THREE.Mesh(g.wood, new THREE.MeshBasicMaterial({ map: birch ? null : bark, color: birch ? new THREE.Color(0.24, 0.23, 0.21) : LONG_BARK, vertexColors: true })),
           new THREE.Mesh(g.leaves, new THREE.MeshBasicMaterial({ map, alphaTest: 0.35, vertexColors: true, side: THREE.DoubleSide })),
         ],
       };
@@ -208,10 +211,10 @@ export class Forest implements WorldPart {
   private read(t: Float32Array, r: () => number) {
     const { data, roads } = this, land = this.land!, items: Parameters<Patches['add']>[0] = [], stands: Stand[] = [], river = data.meta.river.level;
     const q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3(), bays = data.paving.info.bays ?? [];
-    const under = (kind: number, sy: number, top = 2.6) => this.lowReach(kind, sy, top), twigs = (kind: number, sy: number) => this.twigs(kind, sy);
+    const under = (kind: number, sy: number, top = 2.6) => this.lowReach(kind, sy, data.long && kind >= AVENUE ? 2.2 : top), twigs = (kind: number, sy: number) => this.twigs(kind, sy);
     const wall = (e: number, n: number) => this.wall(e, n);
     for (let i = 0; i < t.length; i += 6) {
-      const e = t[i]!, n = t[i + 1]!, y = t[i + 2]!, type = t[i + 4]!, h = Math.max(type >= 2 ? 1.5 : 4, t[i + 3]!), roll = r(), pick = r(), spin = r(), tone = r(), fat = r();
+      const e = t[i]!, n = t[i + 1]!, y = t[i + 2]!, type = data.long ? Math.floor(t[i + 4]! + 1e-4) : t[i + 4]!, crown = data.long ? (t[i + 4]! - type) * 100 : 0, h = Math.max(type >= 2 ? 1.5 : 4, t[i + 3]!), roll = r(), pick = r(), spin = r(), tone = r(), fat = r();
       let turn = spin * 6.28;
       const road = land.road(e, n), low = y - river < 5, asked = data.long && type === 3, planted = data.long && type === 7, known = asked ? undefined : KNOWN[Math.round(type)], sy = h / TREE_H;
       let clear = 99; // metres to the nearest asphalt or footway
@@ -260,33 +263,36 @@ export class Forest implements WorldPart {
       } else kind = !leafy ? conifer() : pick < 0.25 ? MAPLE : pick < 0.42 ? LINDEN : pick < 0.60 ? OAK : pick < 0.70 ? YOUNG : pick < 0.85 ? BIRCH : BIRCH2;
       // Trees that grow in the light are broad for their height; young ones even more so.
       let sx = sy * lerp(0.86, 1.18, fat) * (leafy ? (edge ? 1.08 : 0.92) * (h < 10 ? 1.2 : 1) : !inside ? 1.15 : 1);
+      if (crown > 0.5) sx = THREE.MathUtils.clamp(crown / (2 * this.half(kind)), sy * 0.45, sy * 2.2); // as wide as somebody saw it
       // Nobody rides through twigs: beside the road crowns start high, and they reach out only so far.
       if (leafy && clear < 5 * sx && !planted) {
         if (!known && (kind === YOUNG || kind === LINDEN)) kind = MAPLE;
         const over = kind >= AVENUE ? 3.2 : h > 14 ? 2.6 : h > 9 ? 1.1 : 0.3;
         sx = Math.min(sx, Math.max(sy * 0.55, (clear + over) / this.half(kind)));
       }
-      if (!known && kind >= SPRUCE && kind <= HIGH_SPRUCE && clear < 4) kind = Math.floor(pick * 4);
+      if (!known && !asked && kind >= SPRUCE && kind <= HIGH_SPRUCE && clear < 4) kind = Math.floor(pick * 4);
       if (road < 400) {
         // And no branch low enough to touch hangs over paving at all.
         let low_ = under(kind, sy);
         if (clear > 3.9 && low_ * sx > 3.8) for (let a = 0; a < 6.2; a += 0.785) if (data.paving.gap(e + Math.cos(a) * low_ * sx, n + Math.sin(a) * low_ * sx) < 0.2) clear = 3.9;
         if (low_ * sx > clear - 0.12) {
           let slim = (clear - 0.12) / low_;
+          // Somebody saw a broad crown here: over a road or a footway it has been cut clear from below, not from the side.
+          if (crown > 0.5 && leafy && h > 7 && slim < sx * 0.85) { kind = pick < 0.5 ? AVENUE : AVENUE + 1; sx = THREE.MathUtils.clamp(crown / (2 * this.half(kind)), sy * 0.45, sy * 2.2); low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx; }
           if (slim < sy * 0.4) {
             // A tree placed by hand stays, with a barer trunk if need be.
             if (!known) continue;
-            if (h > 9) kind = leafy ? BIRCH : 1;
+            if (h > 9) kind = leafy ? BIRCH : data.long && kind >= SPRUCE && kind <= HIGH_SPRUCE ? HIGH_SPRUCE : 1;
             low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx;
             if (slim < sy * 0.25) continue;
           }
           // Along the open road the edge of the wood is seen from far away: nothing there is squeezed, a birch or a pine takes its place.
           if (data.long && !known && slim < sx * 0.8) {
-            kind = leafy ? (pick < 0.5 ? BIRCH : BIRCH2) : Math.floor(pick * 4); low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx;
-            if (slim < sx * 0.55) continue;
+            kind = leafy ? (pick < 0.5 ? BIRCH : BIRCH2) : asked ? HIGH_SPRUCE : Math.floor(pick * 4); low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx;
+            if (slim < sx * (asked ? 0.4 : 0.55)) continue;
           }
           // A spruce squeezed into a column looks wrong; a pine with a high crown fits there.
-          if (kind >= SPRUCE && kind <= HIGH_SPRUCE && slim < sx * 0.75) { kind = known ? HIGH_SPRUCE : Math.floor(pick * 4); low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx; }
+          if (kind >= SPRUCE && kind <= HIGH_SPRUCE && slim < sx * (asked ? 0.5 : 0.75)) { kind = known || asked ? HIGH_SPRUCE : Math.floor(pick * 4); low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx; }
           sx = Math.min(sx, slim);
         }
         const hang = clear < 6 ? under(kind, sy, 3.3) : 0; // trees on a slope stand a little deeper, so look somewhat higher up
@@ -310,7 +316,8 @@ export class Forest implements WorldPart {
           sx *= slim;
         }
       }
-      const l = lerp(0.80, 1.18, tone), hue = ((tone * 7.7) % 1 - 0.5) * (leafy ? 0.2 : 0.12), c = new THREE.Color(l * (1 + hue), l, l * (1 - hue));
+      const l = lerp(0.80, 1.18, tone) * (data.long ? leafy ? 1.32 : 1.1 : 1), hue = ((tone * 7.7) % 1 - 0.5) * (leafy ? 0.2 : 0.12), c = new THREE.Color(l * (1 + hue), l, l * (1 - hue));
+      if (data.long && leafy) { c.r *= 0.93; c.b *= 0.62; } // fresh leaves, full of sun
       if (road < NEAR_LOOP) items.push({ x: e, y, z: -n, kind, m: new THREE.Matrix4().compose(pos.set(e, y - 0.08, -n), q.setFromAxisAngle(Y, turn), sc.set(sx, sy, sx)), c });
       stands.push({ x: e, y: y - 0.08, z: -n, w: 2 * this.half(kind) * sx, h: 20.8 * sy, cell: kind, tint: c, flip: turn > 3.14, far: data.long ? t[i + 5]! : this.o.seen?.far('tree', e, -n) ?? Infinity });
     }
@@ -327,7 +334,10 @@ export class Forest implements WorldPart {
       key: birch ? 'birch' : 'wood', lift: LIFT,
       extend: (s) => {
         fade(s, uFade, TREE_H);
-        if (!birch) return;
+        if (!birch) {
+          if (inValakampiai(false, true)) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(1.05, 1.0, 0.92) * dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15)), diffuseColor.rgb, 0.35);');
+          return;
+        }
         // Dark horizontal nicks, a few black scars, and a rough grey foot.
         s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}`)
           .replace('#include <map_fragment>', /* glsl */ `

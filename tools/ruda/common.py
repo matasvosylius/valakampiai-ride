@@ -1,5 +1,5 @@
-"""What all tools of the Kazlų Rūda loop share: the local frame, the open map, the terrain and the tree heights."""
-import json, math
+"""What all tools of the Kazlų Rūda loop share: the local frame, the open map, the terrain, the tree heights and the notes taken by eye."""
+import json, math, os
 import numpy as np
 import pyarrow.parquet as pq
 import rasterio
@@ -57,3 +57,13 @@ class Ground:
         second = map_coordinates(self.c, [(self.bb.top - la) / self.res[1] - .5, (lo - self.bb.left) / self.res[0] - .5], order=1, mode='nearest')
         a, b = (map_coordinates(q, [(self.t.t - my) / c - .5, (mx - self.t.l) / c - .5], order=1, mode='nearest') for q in self.trees)
         return (first - .5 * a + second - b) / 2
+
+class Noted:
+    """tools/ruda/notes.json: what somebody saw along the road, metre by metre, in the words of docs/MAP-DATA.md. Where it says nothing (outside `done`), seen.json and the usual rules hold."""
+    def __init__(self, length):
+        self.L = length; self.all = json.load(open('tools/ruda/notes.json')) if os.path.exists('tools/ruda/notes.json') else {}; self.done = self.all.get('done', [])
+    def __call__(self, key): return self.all.get(key, [])
+    def covers(self, s): return any(a <= s % self.L < b for a, b in self.done)
+    def span(self, a, b, step):
+        """Points from a to b along the loop, also across its start."""
+        long = (b - a) % self.L; n = max(1, round(long / step)); return [(a + long * k / n) % self.L for k in range(n + 1)]

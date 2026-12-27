@@ -1,5 +1,6 @@
 /** Grows plants in code: trees and bushes made of real branches, each carrying pictures of leafy or needled sprays. */
 import * as THREE from 'three';
+import { inValakampiai } from '../maps';
 
 /** All trees are built this tall, then scaled. Bushes are built in real metres. */
 export const TREE_H = 20;
@@ -201,11 +202,14 @@ const HABITS: Record<Exclude<Species, 'pine' | 'spruce'>, Habit> = {
   oak: { look: ['oak'], foot: [0.18, 0.24], R: [3.8, 4.5], belly: 0.48, open: 0.5, limbs: 30, per: 9, size: 1.75, slope: [0.15, 1.0], droop: 0.1, tint: [1.02, 1, 0.96], trunk: 0.21, stems: 1, dark: 0.34, shut: 1 },
   linden: { look: ['hazel'], foot: [0.10, 0.16], R: [3.1, 3.7], belly: 0.34, open: 0.6, limbs: 36, per: 7, size: 1.75, slope: [0.1, 1.1], droop: 0.45, tint: [0.94, 1, 0.94], trunk: 0.18, stems: 1, dark: 0.34, shut: 0.25 },
   // A linden along a street, its lower branches cut off long ago.
-  avenue: { look: ['hazel'], foot: [0.30, 0.35], R: [3.9, 4.6], belly: 0.34, open: 0.55, limbs: 40, per: 7, size: 1.8, slope: [0.25, 1.1], droop: 0.1, tint: [0.94, 1, 0.94], trunk: 0.19, stems: 1, dark: 0.34, shut: 0.2 },
+  avenue: { look: ['hazel'], foot: [0.24, 0.27], R: [4.3, 5.0], belly: 0.36, open: 0.45, limbs: 54, per: 7, size: 1.9, slope: [0.25, 1.1], droop: 0.1, tint: [0.94, 1, 0.94], trunk: 0.33, stems: 1, dark: 0.34, shut: 0.2 },
   birch: { look: ['birch'], foot: [0.30, 0.42], R: [2.1, 2.7], belly: 0.32, open: 0.4, limbs: 32, per: 7, size: 1.75, slope: [0.45, 1.15], droop: 1.3, tint: [1, 1, 0.98], trunk: 0.12, stems: 1, dark: 0.42, shut: 0 },
   alder: { look: ['alder'], foot: [0.12, 0.2], R: [2.6, 3.1], belly: 0.32, open: 0.5, limbs: 34, per: 7, size: 1.7, slope: [0.2, 0.9], droop: 0.15, tint: [1, 1, 1], trunk: 0.15, stems: 1, dark: 0.36, shut: 1 },
   poplar: { look: ['alder', 'birch', 'cherry'], foot: [0.16, 0.24], R: [3.0, 3.8], belly: 0.5, open: 0.45, limbs: 34, per: 7, size: 1.8, slope: [0.35, 1.15], droop: 0.4, tint: [1.08, 1.08, 1.12], trunk: 0.21, stems: 1, dark: 0.36, shut: 0.1 },
 };
+
+/** Where the bark of a pine turns from grey to orange, as a share of its height. The dense woods around Kazlų Rūda keep their trunks grey for longer. */
+const LONG = inValakampiai(false, true), HIGH: [number, number] = LONG ? [0.36, 0.66] : [0.26, 0.56];
 
 export function growTree(species: Species, seed: number, detail: Detail): TreeShape {
   const r = rng(seed), wood = new Mesher(), leaves = new Mesher(), pine = species === 'pine', spruce = species === 'spruce', H = TREE_H;
@@ -219,7 +223,8 @@ export function growTree(species: Species, seed: number, detail: Detail): TreeSh
     if (spruce) return [0.62, 0.55, 0.50];
     if (!pine) return [0.44, 0.48, 0.48];
     // Grey-brown plates below, flaking orange above: what makes a Scots pine a Scots pine.
-    const k = smoothstep(t, 0.26, 0.56);
+    const k = smoothstep(t, ...HIGH);
+    if (LONG) return [lerp(0.47, 1.28, k), lerp(0.45, 0.80, k), lerp(0.44, 0.52, k)];
     return [lerp(0.60, 1.50, k), lerp(0.57, 0.90, k), lerp(0.56, 0.56, k)];
   };
   const twig: RGB = pine ? [1.25, 0.80, 0.52] : spruce ? [0.5, 0.42, 0.36] : species === 'birch' ? [0.8, 0.75, 0.7] : [0.36, 0.37, 0.35];
