@@ -1,6 +1,7 @@
 /**
  * The other cyclists on the loop: two builds, road and time trial bikes, and people with their own kit, bike, helmet, skin and
- * size. The five teams wear the jerseys of real amateur teams of Vilnius (see kits.ts); the people themselves are invented.
+ * size. The five teams wear the jerseys of real amateur teams of Vilnius (see kits.ts); those people are invented. The three friends
+ * have the clothes, helmets, glasses and bikes of friends of the author, but nobody's face and nobody's name.
  *
  * Each person is one draw call: bike, clothes, skin and spokes share a mesh and a material that tells them apart by `aKind`.
  */
@@ -14,10 +15,10 @@ import { iblWithTrees, shade } from './cars';
 import { Saddle } from '../ride/saddle';
 import { LEGS } from '../ride/bunch';
 import { footing } from './footing';
-import { kitTexture, worn, type Kit } from './kits';
+import { kitTexture, worn, type Kit, type Outfit } from './kits';
 import { buildFigure, forgetBodies, prepareRider, Rider, type Figure, type Model, type Part } from './rider';
-import { MAN, WOMAN, type Build } from './skeleton';
-import { PAINT_LIST, PAINTS, paletteTextures, type Paint } from './solid';
+import { BEARDED, LONG, MAN, WOMAN, type Build } from './skeleton';
+import { PAINT_LIST, PAINTS, paletteTextures, SAME_AS, type OWN, type Paint } from './solid';
 import { small } from './textures';
 import { breathe } from './thrift';
 import type { WorldContext, WorldPart } from './types';
@@ -34,7 +35,7 @@ export interface CyclistsPart extends WorldPart {
 // ───────────────────────────────────────────────────────────── who they are
 
 interface Person {
-  build: 'man' | 'woman';
+  build: 'man' | 'woman' | 'bearded' | 'long';
   /** Road bikes unless it says otherwise, and which helmet. */
   bike?: Bike;
   lid?: Lid;
@@ -43,8 +44,14 @@ interface Person {
   /** Metres of padding round the middle. */
   girth: number;
   skin: [number, number, number];
-  /** A team's, or their own. */
-  kit: Team | Kit;
+  /** Bottles on the bike, if not two. */
+  bottles?: number;
+  /** A team's or a friend's, or an invented one. */
+  kit: Outfit | Kit;
+  /** Who they ride with, if the kit doesn't say it. */
+  group?: Team;
+  /** Paint that shines differently from everybody else's. */
+  finish?: typeof OWN;
   /** Colours of the bike and of what they wear on head, hands and feet. */
   paint: Partial<Record<Paint, string>>;
   /** The rear light: flashing or steady. */
@@ -90,7 +97,7 @@ const PEOPLE: Person[] = [
 const WHITE = '#ecebe7', BLACK = '#19191b', BARE = 'bare', carbon = { tan: '#161616', rim: '#17181a', mast: '#17181a' };
 const BODIES: Pick<Person, 'build' | 'size' | 'girth' | 'skin' | 'lid'>[] = [
   { build: 'man', size: 1.0, girth: 0, skin: FAIR, lid: 'open' }, { build: 'man', size: 0.975, girth: 0.004, skin: TANNED }, { build: 'woman', size: 0.955, girth: 0, skin: FAIR }, { build: 'man', size: 1.03, girth: 0.014, skin: FAIR, lid: 'open' }];
-const RIDES: Record<Team, Person['paint'][]> = {
+const RIDES: Record<(typeof TEAMS)[number], Person['paint'][]> = {
   energus: [{ frame: '#2e1a30', helmet: WHITE, shoe: WHITE, glove: BARE, lens: '#26303a' }, { frame: '#2e1a30', helmet: WHITE, shoe: WHITE, glove: BARE, lens: '#7fa6c9' }, { frame: '#1b1c1f', helmet: WHITE, shoe: WHITE, glove: BARE, hair: '#8a6236', lens: '#26303a' }, { frame: '#2e1a30', helmet: WHITE, shoe: WHITE, glove: BLACK, lens: '#7fa6c9' }],
   siandien: [{ frame: '#e4e5e4', mast: '#e4e5e4', helmet: '#a9adb0', shoe: WHITE, glove: BLACK, lens: '#1d1f22' }, { frame: '#e4e5e4', mast: '#e4e5e4', helmet: WHITE, shoe: WHITE, glove: WHITE, lens: '#5a3416' }, { frame: '#2f4a52', helmet: WHITE, shoe: WHITE, glove: BLACK, hair: '#3a2416', lens: '#24303a' }, { frame: '#1b1c1f', helmet: BLACK, shoe: WHITE, glove: BLACK, lens: '#1d1f22' }],
   colibri: [{ frame: '#1d2147', helmet: WHITE, shoe: WHITE, glove: BLACK, lens: '#26222e' }, { frame: '#b7b2a6', helmet: BLACK, shoe: BLACK, glove: BLACK, lens: '#1d1f22' }, { frame: '#e3e4e4', mast: '#e3e4e4', helmet: WHITE, shoe: WHITE, glove: '#1d2147', hair: '#5a3a20', lens: '#40162a' }, { frame: '#1b1c1f', helmet: WHITE, shoe: WHITE, glove: BLACK, lens: '#26222e' }],
@@ -99,13 +106,28 @@ const RIDES: Record<Team, Person['paint'][]> = {
 };
 for (const team of TEAMS) RIDES[team].forEach((paint, i) => PEOPLE.push({ ...BODIES[i]!, kit: team, flash: i !== 1, paint: { ...carbon, ...paint } }));
 
+/** The author's friends, after photos of them and their bikes. */
+PEOPLE.push(
+  // A satin black aero bike with bronze stretches on deep rims.
+  { build: 'bearded', bike: 'aero', lid: 'smooth', bottles: 0, size: 1.02, girth: 0.004, skin: FAIR, kit: 'vest', group: 'friends', flash: false, finish: { frame: [0, 0.46, 0.15, 0.22, 0], rim: [0, 0.4, 0.1, 0.4, 0] },
+    paint: { ...carbon, frame: '#151619', rim2: '#39311b', helmet: '#e3e6e0', lens: '#1f63b8', watch: '#1b1c1f', hair: '#3a2a1c', shoe: WHITE } },
+  // A light bike, red in front and black behind, with a white bolt on the head tube.
+  { build: 'long', bike: 'light', bottles: 1, size: 0.99, girth: 0, skin: FAIR, kit: 'white', group: 'friends', flash: false, finish: { rim: [0, 0.42, 0, 0.35, 0], helmet: [0, 0.3, 0, 0.8, 0] },
+    paint: { ...carbon, frame: '#131315', frame2: '#a50b09', flash: '#e6e6e4', fork: '#131315', helmet: '#17171a', helmet2: '#850a10', lens: '#f0561a', glasses: '#ecebe8', bottle: '#17181a', bottleTop: '#a50b09', shoe: WHITE } },
+  // The same frame in midnight violet, and the jersey of the rider.
+  { build: 'bearded', bike: 'light', lid: 'open', size: 1.0, girth: 0.004, skin: FAIR, kit: 'own', group: 'friends', flash: false, finish: { rim: [0, 0.5, 0, 0.25, 0] },
+    paint: { ...carbon, frame: '#0f0c1c', frame2: '#1b1340', fork: '#181138', helmet: '#e9e9e7', lens: '#1fa59a', watch: '#1b1c1f', hair: '#3a2a1c', bottle: '#1b1c1e', bottleTop: '#26272a', shoe: '#3a3c40', strap: '#d5d4d0' } },
+);
+
 // ───────────────────────────────────────────────────────────── paint
 
 /** One pixel per paint; alpha marks the rear light. */
-function palette({ paint, skin }: Person): THREE.Texture {
+function palette({ paint, skin, group }: Person): THREE.Texture {
   const d = new Uint8Array(PAINT_LIST.length * 4);
   PAINT_LIST.forEach((name, i) => {
-    const own = paint[name], c = (own === BARE ? new THREE.Color(...skin) : own ? worn(own, 0.75) : new THREE.Color(PAINTS[name][0])).convertLinearToSRGB();
+    let from = name;
+    while (!paint[from] && SAME_AS[from]) from = SAME_AS[from]!;
+    const own = paint[from], c = (own === BARE ? new THREE.Color(...skin) : own ? worn(own, group === 'friends' ? 1 : 0.75) : new THREE.Color(PAINTS[from][0])).convertLinearToSRGB();
     d.set([c.r * 255, c.g * 255, c.b * 255, name === 'light' ? 255 : 0].map(Math.round), i * 4);
   });
   const t = new THREE.DataTexture(d, PAINT_LIST.length, 1);
@@ -266,13 +288,14 @@ class Drops {
 export async function buildCyclists(ctx: WorldContext, count: number): Promise<CyclistsPart> {
   const t0 = performance.now(), object = new THREE.Group();
   object.name = 'cyclists';
-  const BUILDS: Record<Person['build'], Build> = { man: MAN, woman: WOMAN }, figures = new Map<string, { build: Build; figure: Figure; levels: THREE.BufferGeometry[] }>(), kits = new Map<Team | Kit, THREE.Texture>(), orm = paletteTextures().orm;
-  const nameOf = ({ build, bike = 'road', lid = 'vents' }: Person) => `${build} ${bike} ${lid}`;
+  const BUILDS: Record<Person['build'], Build> = { man: MAN, woman: WOMAN, bearded: BEARDED, long: LONG }, figures = new Map<string, { build: Build; figure: Figure; levels: THREE.BufferGeometry[] }>(), kits = new Map<Outfit | Kit, THREE.Texture>(), orm = paletteTextures().orm;
+  const shine = (finish: typeof OWN) => { const { color, glow, orm } = paletteTextures(finish); color.dispose(); glow.dispose(); return orm; };
+  const nameOf = ({ build, bike = 'road', lid = 'vents', bottles = 2 }: Person) => `${build} ${bike} ${lid} ${bottles}`;
   for (const person of PEOPLE) {
     const name = nameOf(person), build = BUILDS[person.build];
     if (!kits.has(person.kit)) { kits.set(person.kit, kitTexture(person.kit, small() ? 512 : 1024)); await breathe(); }
     if (figures.has(name)) continue;
-    const figure = buildFigure({ build, bike: person.bike ?? 'road', lid: person.lid ?? 'vents' }), full = merge(figure);
+    const figure = buildFigure({ build, bike: person.bike ?? 'road', lid: person.lid ?? 'vents', bottles: person.bottles }), full = merge(figure);
     figures.set(name, { build, figure, levels: [full, thin(full, 0.016), thin(full, 0.042)] });
     await breathe();
   }
@@ -284,7 +307,7 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
     const { build, figure, levels } = figures.get(nameOf(person))!, dials: Dials = { uSpin: { value: 0 }, uLight: { value: 0 }, uGone: { value: 0 } }, meshes: THREE.SkinnedMesh[] = [];
     let blur!: THREE.SkinnedMesh;
     const rider = new Rider(ctx, { other: { build, figure, tt: person.bike === 'tt', dress(mesh, own) {
-      const mat = dress(ctx, person, kits.get(person.kit)!, orm, own, dials);
+      const mat = dress(ctx, person, kits.get(person.kit)!, person.finish ? shine(person.finish) : orm, own, dials);
       for (const g of levels) meshes.push(mesh(g, mat));
       blurMat ??= ctx.patch(new THREE.MeshStandardMaterial({ map: own.blur, roughness: 0.55, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
       blur = mesh(figure.parts.blur, blurMat, false);
@@ -292,7 +315,7 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
     rider.object.scale.setScalar(person.size);
     rider.object.visible = false;
     object.add(rider.object);
-    return { person, group: person.bike === 'tt' ? 'tri' : typeof person.kit === 'string' ? person.kit : 'own', rider, dials, meshes, blur, slot: -1, look: -1, lean: 0, blink: 0, on: false, level: 0, down: 0, saddle: new Saddle(), blew: 0, trait: (i * 0.618) % 1 };
+    return { person, group: person.group ?? (person.bike === 'tt' ? 'tri' : typeof person.kit === 'string' ? person.kit : 'own'), rider, dials, meshes, blur, slot: -1, look: -1, lean: 0, blink: 0, on: false, level: 0, down: 0, saddle: new Saddle(), blew: 0, trait: (i * 0.618) % 1 };
   });
   figures.clear();
   const drops = new Drops(ctx);

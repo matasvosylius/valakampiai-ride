@@ -373,7 +373,58 @@ function kalve(s: Sheet) {
   s.box('pocket', 0, 0, 1, 0.07, WHITE); s.box('torso', 0, 0.02, 1, 0.045, '#c65fc0');
 }
 
-const TEAM_KITS: Record<Team, (s: Sheet) => void> = { energus, siandien, colibri, topteam, kalve };
+// ───────────────────────────────────────────────────────────── three friends
+
+/** A thin black wind vest over a bright yellow-green jersey full of short slanting dashes; black shorts. */
+function vest(s: Sheet) {
+  const NEON = '#b4d51c', INK = '#191d14', BLACK = '#121315';
+  s.all(BLACK, 'torso', 'pocket', 'collar', 'shorts', 'shortsL'); s.all(NEON, 'sleeve', 'sleeveL'); s.all('#eeece7', 'sock');
+  s.box('torso', 0, 0, 1, 0.172, NEON);
+  // Every row is moved a little against the one above, so that the dashes never join into stripes.
+  const dashes = (g: CanvasRenderingContext2D, w: number, h: number) => {
+    const across = 0.0082, down = 0.0112;
+    g.strokeStyle = INK; g.lineCap = 'butt';
+    for (let j = Math.floor(-h / down); j <= h / down; j++) for (let i = Math.floor(-w / across) - 1; i <= w / across + 1; i++) {
+      const x = (i + ((((j * 0.36) % 1) + 1) % 1)) * across, y = j * down + 0.0012 * lattice(i, j, 11);
+      g.lineWidth = 0.0029; g.beginPath(); g.moveTo(x - 0.0023, y + 0.0042); g.lineTo(x + 0.0023, y - 0.0042); g.stroke();
+      g.lineWidth = 0.0008; g.beginPath(); g.moveTo(x - 0.0023, y + 0.0042); g.lineTo(x - 0.0046, y + 0.0072); g.stroke();
+    }
+  };
+  for (const c of ['sleeve', 'sleeveL'] as const) { s.at(c, 0.575, 0.5, (g) => dashes(g, 0.24, 0.15));
+    // The very top of the shoulder is one row of the picture drawn out: there the dashes only darken the colour.
+    s.box(c, 0, 0, 1.15, 0.022, '#7d9420'); s.box(c, 0, 0.9, 1.15, 0.908, 'rgba(25,29,20,0.55)'); }
+  for (const u of [0, 0.25, 0.5, 0.75]) s.at('torso', u, 0.086, (g) => { g.beginPath(); g.rect(-0.1251, -0.0534, 0.2502, 0.1068); g.clip(); dashes(g, 0.14, 0.06); });
+  // The hem of the vest, its zip in a flat seam, light folds of thin cloth, and a small round badge on the left of the chest.
+  s.box('torso', 0, 0.172, 1, 0.2, '#0a0b0c');
+  s.points(['torso', 'pocket'], ({ c, v, x, y, z }, was) => { if (c === 'torso' && v < 0.2) return null; const k = 1 + 0.42 * noise(x * 16 + y * 7, y * 26, z * 16); return [was[0] * k, was[1] * k, was[2] * k]; });
+  for (const u of [0, 1]) s.box('torso', u - 0.011, 0.172, u + 0.011, 1, '#0c0d0e');
+  s.at('torso', 0.1, 0.74, (g) => { g.fillStyle = '#e9eae8'; g.beginPath(); g.arc(0, 0, 0.0085, 0, 7); g.fill(); g.strokeStyle = '#1a1b1d'; g.lineWidth = 0.0011; g.beginPath(); g.arc(0, 0, 0.0068, 0, 7); g.stroke(); g.lineWidth = 0.0017; for (const a of [0.5, 1.55, 2.6]) { g.beginPath(); g.moveTo(-0.0036 * Math.cos(a), -0.0036 * Math.sin(a)); g.lineTo(0.0036 * Math.cos(a), 0.0036 * Math.sin(a)); g.stroke(); } });
+  s.zip('#2a2c2f');
+}
+
+/** Off-white with long sleeves, four dark letters down each arm, a blue zip pull; navy shorts. */
+function white(s: Sheet) {
+  const CLOTH_WHITE = '#efede7', INK = '#2b3034', BLUE = '#2f6fd0';
+  s.all(CLOTH_WHITE, 'torso', 'pocket', 'sleeve', 'sleeveL', 'collar', 'sock'); s.all('#2a3452', 'shorts', 'shortsL');
+  // A fine honeycomb in the knit.
+  s.points(['torso', 'pocket', 'sleeve', 'sleeveL', 'sock'], ({ u, v }, was) => { const k = 0.985 + 0.02 * Math.sin(u * 900) * Math.sin(v * 520); return [was[0] * k, was[1] * k, was[2] * k]; });
+  for (const c of ['sleeve', 'sleeveL'] as const) s.at(c, 0.68, 0.45, (g) => {
+    g.fillStyle = INK; g.textAlign = 'center'; g.font = `italic 700 100px ${FONT.replace('"Arial Black", ', '')}`;
+    // They stand across the arm, one below the other, on a slight bow.
+    [...'MAAP'].forEach((letter, i) => { const t = i - 1.5; g.save(); g.translate(0.006 - 0.0035 * t * t, t * 0.043); g.rotate(Math.PI / 2 - 0.1 * t); g.scale(0.034 / 72, 0.034 / 72); g.fillText(letter, 0, 36); g.restore(); });
+  });
+  s.zip('#c9c7c1');
+  s.at('torso', 0, 0.9, (g) => { g.fillStyle = BLUE; g.fillRect(-0.0022, -0.006, 0.0044, 0.014); });
+  // A pocket with a zip on the right hip, and a small mark beside it.
+  s.at('torso', 0.8, 0.27, (g) => { g.strokeStyle = '#8d8f90'; g.lineWidth = 0.0022; g.beginPath(); g.moveTo(-0.004, -0.032); g.lineTo(0.004, 0.026); g.stroke(); g.fillStyle = BLUE; g.fillRect(-0.0072, -0.034, 0.0036, 0.012); });
+  s.at('torso', 0.93, 0.2, (g) => { g.strokeStyle = INK; g.lineWidth = 0.0012; for (const x of [-0.003, 0, 0.003]) { g.beginPath(); g.moveTo(x - 0.004, 0.005); g.lineTo(x, -0.004); g.lineTo(x + 0.004, 0.005); g.stroke(); } });
+  s.seams(); s.box('pocket', 0, 0.95, 1, 1, '#dcdad3');
+  s.pair('shorts', 0, 0.9, 1.15, 1, '#232c47');
+}
+
+/** The kits of real teams and people; one of the friends has the same jersey as the rider. */
+export type Outfit = Exclude<Team, 'friends'> | 'vest' | 'white' | 'own';
+const OUTFITS: Record<Outfit, (s: Sheet) => void> = { energus, siandien, colibri, topteam, kalve, vest, white, own: (s) => ownKit(s.canvas) };
 
 // ───────────────────────────────────────────────────────────── everybody else
 
@@ -415,14 +466,14 @@ function plain(s: Sheet, chosen: Kit) {
   s.box('pocket', 0, 0.9, 1, 1, kit.trim);
 }
 
-/** The kit of a team, or an invented one, ready to wear. */
-export function kitTexture(kit: Team | Kit, size = 1024): THREE.Texture {
+/** The kit of a team or of a friend, or an invented one, ready to wear. */
+export function kitTexture(kit: Outfit | Kit, size = 1024): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const s = new Sheet(canvas);
   if (typeof kit !== 'string') plain(s, kit);
   else {
-    TEAM_KITS[kit](s);
+    OUTFITS[kit](s);
     // The same daylight for the teams, though their colours keep more of their strength.
     s.points(Object.keys(CLOTH) as Cloth[], (_p, [r, g, b]) => { const grey = r * 0.3 + g * 0.6 + b * 0.1; return [lerp(grey, r, 0.9) * 0.88, lerp(grey, g, 0.9) * 0.88, lerp(grey, b, 0.9) * 0.88]; });
   }

@@ -439,8 +439,16 @@ export const PAINTS = {
   screen: [0x101214, 0.15, 0, 0.6, 0],
   /** Post and clamps, which may differ from the frame. */
   mast: [0x151618, 0.5, 0.0, 0.14, 0],
+  /** Second colours: the front of a frame, a mark on its head tube, the fork, parts of the rims, and the sides of a helmet. */
+  frame2: [0x16304a, 0.34, 0.1, 1, 0],
+  flash: [0xe8e8e6, 0.34, 0, 1, 0],
+  fork: [0x16304a, 0.36, 0.3, 1, 0],
+  rim2: [0x0f1012, 0.4, 0.55, 0.3, 0],
+  helmet2: [0xe4e2dc, 0.3, 0, 0.8, 0],
 } satisfies Record<string, [number, number, number, number, number]>;
 export type Paint = keyof typeof PAINTS;
+/** What a second colour is for those who have only one. */
+export const SAME_AS: Partial<Record<Paint, Paint>> = { frame2: 'frame', flash: 'frame2', fork: 'frame', rim2: 'rim', helmet2: 'helmet' };
 /** The rider's own: a white frame with everything else on it black, smoke grey bottles, white helmet, straps and shoes. */
 export const OWN: Partial<Record<Paint, readonly [number, number, number, number, number]>> = {
   frame: [0xe6e7e6, 0.3, 0, 1, 0], tan: [0x151515, 0.86, 0, 0, 0], rim: [0x232120, 0.42, 0, 0.35, 0], bottle: [0x47474c, 0.3, 0, 0.35, 0], bottleTop: [0x1b1b1c, 0.55, 0, 0, 0], saddle: [0x121213, 0.55, 0, 0, 0],

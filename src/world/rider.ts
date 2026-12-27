@@ -56,7 +56,7 @@ export interface RiderPose {
 
 /** `hard` is the bike with gloves and watch, `head` the helmet with glasses and hair. */
 export type Part = 'hard' | 'head' | 'cloth' | 'torso' | 'skin' | 'face' | 'spokes' | 'blur' | 'chain' | 'screen';
-export interface Look { build: Build; bike: Bike; lid: Lid }
+export interface Look { build: Build; bike: Bike; lid: Lid; /** Bottles on the bike, if it isn't the usual number. */ bottles?: number }
 const OWN_LOOK: Look = { build: ME, bike: 'own', lid: 'open' };
 export interface Figure { parts: Record<Part, THREE.BufferGeometry>; inverses: THREE.Matrix4[] }
 export interface Model extends Figure {
@@ -85,11 +85,11 @@ function makeBody(build: Build) {
 }
 /** Bodies take longest, and several people share one, so they are kept until the crowd is ready. */
 const bodies = new Map<Build, ReturnType<typeof makeBody>>();
-function buildParts({ build, bike, lid }: Look): { b: Buckets; inverses: THREE.Matrix4[] } {
+function buildParts({ build, bike, lid, bottles }: Look): { b: Buckets; inverses: THREE.Matrix4[] } {
   let body = bodies.get(build);
   if (!body) bodies.set(build, (body = makeBody(build)));
   const { torso, cloth, skin, gloves, face, hair } = body.parts, frame = buckets('hard', 'spokes', 'blur', 'chain', 'screen'), head = new Bucket();
-  buildBike(bike, frame, body.foot);
+  buildBike(bike, frame, body.foot, bottles);
   buildHelmet(lid, head);
   frame.hard.join(gloves);
   return { b: { ...frame, head: head.join(hair), torso, cloth, skin, face }, inverses: body.inverses };

@@ -30,7 +30,7 @@ describe('the bikes', () => {
     buildBike(kind, { hard: bucket, spokes: bucket, blur: bucket, chain: bucket, screen: bucket }, new THREE.Matrix4());
     return parts;
   };
-  it.each(['own', 'road', 'tt'] as const)('%s: every part has a shape, and none is too heavy to draw', (kind) => {
+  it.each(['own', 'road', 'tt', 'aero', 'light'] as const)('%s: every part has a shape, and none is too heavy to draw', (kind) => {
     const parts = build(kind);
     let triangles = 0;
     for (const m of parts) { expect(m.i.length).toBeGreaterThan(0); expect(m.p.every(Number.isFinite)).toBe(true); expect(Math.max(...m.i)).toBeLessThan(m.p.length / 3); triangles += m.i.length / 3; }

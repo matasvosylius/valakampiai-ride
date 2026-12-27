@@ -1,35 +1,44 @@
 /** The road bike, generated in code. */
 import * as THREE from 'three';
 import { B, BB, CRANK, F, FRONT, HEAD_LOW, HEAD_TOP, PI, REAR, STEER_AXIS, V, X, Y, clamp, lerp, smooth, type V3 } from './skeleton';
-import { Bucket, Loft, both, circle, cogRadius, cone, fieldNormals, from, net, place, plate, smin, spin, st, toothed, tube, type Bind, type Field, type Mesh, type Paint, type Tint, type TubeOptions } from './solid';
+import { Bucket, Loft, both, circle, cogRadius, cone, cut as split, fieldNormals, from, net, place, plate, smin, spin, st, toothed, tube, type Bind, type Field, type Mesh, type Paint, type Tint, type TubeOptions } from './solid';
 
-/** The rider's own white aero bike, the classic one most others ride, and a time trial bike. */
-export type Bike = 'own' | 'road' | 'tt';
+/** The rider's own white aero bike, the classic one most others ride, a time trial bike, and those of the author's friends: one with deep flat tubes, and light ones in two colours. */
+export type Bike = 'own' | 'road' | 'tt' | 'aero' | 'light';
 /** Where the parts of a bike go. */
 export interface Frame { hard: Bucket; spokes: Bucket; blur: Bucket; chain: Bucket; screen: Bucket }
 
-export function buildBike(kind: Bike, { hard, spokes, blur, chain, screen }: Frame, footM: THREE.Matrix4) {
-  const own = kind === 'own', tt = kind === 'tt', pick = <T>(road: T, mine: T, trial: T) => (own ? mine : tt ? trial : road);
+export function buildBike(kind: Bike, { hard, spokes, blur, chain, screen }: Frame, footM: THREE.Matrix4, bottles = 2) {
+  const own = kind === 'own', tt = kind === 'tt', aero = kind === 'aero', light = kind === 'light', pick = <T>(road: T, mine: T, trial: T, flat = road, thin = road) => (own ? mine : tt ? trial : aero ? flat : light ? thin : road);
+  /** Stem and bars of one piece on a tall block, and deep black rims. */
+  const block1 = own || aero, deeper = own || aero || light;
   const put = (m: Mesh, paint: Paint, bone: Bind = B.frame, mirror = false, tint?: Tint) => hard.add(m, { bone, paint, mirror, tint });
 
   // Frame: tubes pushed out onto one blended surface, so the joints flow like moulded carbon.
   const down = new Loft(pick(
     [st(F(0.318, 0.752), 0.026, 0.034), st(F(0.27, 0.69), 0.024, 0.03), st(F(0.1, 0.49), 0.025, 0.028), st(F(-0.05, 0.315), 0.031, 0.03), st(F(-0.088, 0.272), 0.034, 0.03)],
     [st(F(0.325, 0.738), 0.023, 0.044), st(F(0.27, 0.672), 0.0225, 0.041), st(F(0.22, 0.6115), 0.0225, 0.0385), st(F(0.124, 0.503), 0.0225, 0.032), st(F(0.032, 0.391), 0.024, 0.0245), st(F(-0.022, 0.326), 0.028, 0.024), st(F(-0.088, 0.272), 0.034, 0.032)],
-    [st(F(0.318, 0.74), 0.022, 0.05), st(F(0.27, 0.68), 0.0195, 0.048), st(F(0.1, 0.474), 0.0195, 0.047), st(F(-0.05, 0.306), 0.024, 0.042), st(F(-0.088, 0.272), 0.034, 0.034)]), 12, X, false, 2.5);
+    [st(F(0.318, 0.74), 0.022, 0.05), st(F(0.27, 0.68), 0.0195, 0.048), st(F(0.1, 0.474), 0.0195, 0.047), st(F(-0.05, 0.306), 0.024, 0.042), st(F(-0.088, 0.272), 0.034, 0.034)],
+    [st(F(0.318, 0.742), 0.022, 0.043), st(F(0.27, 0.68), 0.0205, 0.0405), st(F(0.1, 0.476), 0.0205, 0.0395), st(F(-0.05, 0.306), 0.025, 0.038), st(F(-0.088, 0.272), 0.034, 0.034)],
+    [st(F(0.322, 0.744), 0.024, 0.036), st(F(0.27, 0.68), 0.0235, 0.0335), st(F(0.1, 0.478), 0.0235, 0.031), st(F(-0.05, 0.31), 0.0295, 0.03), st(F(-0.088, 0.272), 0.034, 0.031)]), 12, X, false, 2.5);
   const top = new Loft(pick(
     [st(F(0.305, 0.794), 0.021, 0.024), st(F(0.2, 0.787), 0.019, 0.018), st(F(-0.08, 0.752), 0.0165, 0.0145), st(F(-0.226, 0.728), 0.016, 0.017)],
     [st(F(0.305, 0.794), 0.021, 0.0195), st(F(0.25, 0.7945), 0.021, 0.019), st(F(0.2, 0.793), 0.0205, 0.0185), st(F(0.1, 0.7835), 0.018, 0.015), st(F(-0.05, 0.7655), 0.0165, 0.0148), st(F(-0.1385, 0.753), 0.0168, 0.0148), st(F(-0.185, 0.7445), 0.0168, 0.0155), st(F(-0.208, 0.7405), 0.0155, 0.0145)],
-    [st(F(0.31, 0.79), 0.02, 0.032), st(F(0.2, 0.789), 0.017, 0.027), st(F(-0.08, 0.776), 0.0155, 0.026), st(F(-0.226, 0.766), 0.015, 0.03)]), 10, X, false, 2.4);
+    [st(F(0.31, 0.79), 0.02, 0.032), st(F(0.2, 0.789), 0.017, 0.027), st(F(-0.08, 0.776), 0.0155, 0.026), st(F(-0.226, 0.766), 0.015, 0.03)],
+    [st(F(0.31, 0.79), 0.02, 0.024), st(F(0.2, 0.7845), 0.0178, 0.0165), st(F(-0.08, 0.7575), 0.016, 0.0135), st(F(-0.222, 0.743), 0.0155, 0.0145)],
+    // Swells towards the head tube.
+    [st(F(0.305, 0.7845), 0.0225, 0.0285), st(F(0.2, 0.784), 0.021, 0.0222), st(F(0.05, 0.7715), 0.019, 0.0165), st(F(-0.1, 0.7525), 0.0175, 0.0148), st(F(-0.2, 0.7375), 0.0168, 0.0145), st(F(-0.224, 0.733), 0.016, 0.0145)]), 10, X, false, 2.4);
   const seat = new Loft(pick(
     [st(F(-0.091, 0.272), 0.03, 0.026), st(F(-0.118, 0.36), 0.019, 0.024, 0.019, 0.021), st(F(-0.18, 0.57), 0.015, 0.025, 0.015, 0.021), st(F(-0.233, 0.752), 0.0155, 0.026, 0.0155, 0.022)],
     [st(F(-0.091, 0.272), 0.03, 0.028), st(F(-0.1285, 0.37), 0.0175, 0.02), st(F(-0.15, 0.45), 0.0145, 0.0195), st(F(-0.1765, 0.55), 0.014, 0.0205), st(F(-0.2015, 0.65), 0.0142, 0.0218), st(F(-0.216, 0.71), 0.0142, 0.0215)],
     // Cut out round the back wheel.
-    [st(F(-0.091, 0.272), 0.03, 0.03), st(F(-0.096, 0.36), 0.0165, 0.036, 0.0165, 0.026), st(F(-0.122, 0.48), 0.0145, 0.042, 0.0145, 0.026), st(F(-0.175, 0.61), 0.014, 0.044, 0.014, 0.034), st(F(-0.222, 0.76), 0.014, 0.038, 0.014, 0.036)]), 12);
+    [st(F(-0.091, 0.272), 0.03, 0.03), st(F(-0.096, 0.36), 0.0165, 0.036, 0.0165, 0.026), st(F(-0.122, 0.48), 0.0145, 0.042, 0.0145, 0.026), st(F(-0.175, 0.61), 0.014, 0.044, 0.014, 0.034), st(F(-0.222, 0.76), 0.014, 0.038, 0.014, 0.036)],
+    [st(F(-0.091, 0.272), 0.03, 0.03), st(F(-0.099, 0.36), 0.0165, 0.032, 0.0165, 0.026), st(F(-0.127, 0.48), 0.0145, 0.034, 0.0145, 0.026), st(F(-0.172, 0.605), 0.0145, 0.036, 0.0145, 0.03), st(F(-0.22, 0.748), 0.0145, 0.033, 0.0145, 0.031)]), 12);
   const headTube = new Loft(own
     // Deep from front to back: a nose ahead of the steerer, and a web to the tubes behind it.
     ? [st(HEAD_TOP, 0.0225, 0.043, 0.0225, 0.021), st(HEAD_TOP.clone().lerp(HEAD_LOW, 0.5), 0.022, 0.0415, 0.022, 0.044), st(HEAD_LOW, 0.0292, 0.0395, 0.0292, 0.033)]
-    : [st(HEAD_TOP, 0.022, 0.025, 0.022, tt ? 0.046 : 0.029), st(HEAD_TOP.clone().lerp(HEAD_LOW, 0.5), 0.0215, 0.026, 0.0215, tt ? 0.056 : 0.035), st(HEAD_LOW, 0.0255, 0.026, 0.0255, tt ? 0.04 : 0.03)], 6, X, false, own ? 2.4 : 2);
+    : light ? [st(HEAD_TOP, 0.0225, 0.028, 0.0225, 0.036), st(HEAD_TOP.clone().lerp(HEAD_LOW, 0.5), 0.022, 0.0285, 0.022, 0.046), st(HEAD_LOW, 0.0275, 0.031, 0.0275, 0.036)]
+    : [st(HEAD_TOP, 0.022, 0.025, 0.022, tt || aero ? 0.046 : 0.029), st(HEAD_TOP.clone().lerp(HEAD_LOW, 0.5), 0.0215, 0.026, 0.0215, tt || aero ? 0.056 : 0.035), st(HEAD_LOW, 0.0255, 0.026, 0.0255, tt || aero ? 0.04 : 0.03)], 6, X, false, own ? 2.4 : 2);
   // The rider's own: the post is a part of the frame. It stands behind the seat tube, carried by the top tube alone, and is cut off below at a slant.
   const mast = own ? new Loft([st(F(-0.2125, 0.70), 0.0155, 0.0212), st(F(-0.2288, 0.75), 0.0152, 0.0212), st(F(-0.2465, 0.805), 0.0135, 0.0206), st(F(-0.266, 0.8645), 0.0128, 0.0196)], 8, X, false, 2.4) : null;
   const cut = (y: number, z: number) => (z - 0.2486) * 0.247 - (y - 0.7364) * 0.968;
@@ -38,11 +47,14 @@ export function buildBike(kind: Bike, { hard, spokes, blur, chain, screen }: Fra
   // The head tube is cut off square under the stem, and the fork square under the head tube.
   const over = (y: number, z: number, at: V3, d: number = 0) => (y - at.y) * STEER_AXIS.y + (z - at.z) * STEER_AXIS.z - d;
   const cutOff = (a: number, b: number) => -smin(-a, -b, 0.005);
+  // They are the top tube, bent down: thin already where they leave it, with air between them.
+  const arms1 = [st(F(-0.148, 0.7435, 0.0085), 0.0085, 0.0105), st(F(-0.1715, 0.7225, 0.0105), 0.0088, 0.0108), st(F(-0.194, 0.6995, 0.0135), 0.0082, 0.0104), st(F(-0.2205, 0.6705, 0.019), 0.0076, 0.0098), st(F(-0.2745, 0.6125, 0.0315), 0.007, 0.0095), st(F(-0.345, 0.5365, 0.045), 0.0065, 0.0093), st(F(-0.42, 0.4525, 0.057), 0.0062, 0.0092), st(F(-0.488, 0.35, 0.068), 0.0065, 0.0125)];
   const stay = new Loft(pick(
     [st(F(-0.196, 0.632, 0.004), 0.011, 0.012), st(F(-0.25, 0.578, 0.03), 0.0085, 0.0085), st(F(-0.38, 0.45, 0.052), 0.0068, 0.0085), st(F(-0.485, 0.352, 0.068), 0.0065, 0.011)],
-    // They are the top tube, bent down: thin already where they leave it, with air between them.
-    [st(F(-0.148, 0.7435, 0.0085), 0.0085, 0.0105), st(F(-0.1715, 0.7225, 0.0105), 0.0088, 0.0108), st(F(-0.194, 0.6995, 0.0135), 0.0082, 0.0104), st(F(-0.2205, 0.6705, 0.019), 0.0076, 0.0098), st(F(-0.2745, 0.6125, 0.0315), 0.007, 0.0095), st(F(-0.345, 0.5365, 0.045), 0.0065, 0.0093), st(F(-0.42, 0.4525, 0.057), 0.0062, 0.0092), st(F(-0.488, 0.35, 0.068), 0.0065, 0.0125)],
-    [st(F(-0.165, 0.572, 0.004), 0.011, 0.014), st(F(-0.225, 0.54, 0.033), 0.0065, 0.013), st(F(-0.38, 0.428, 0.052), 0.0058, 0.0135), st(F(-0.487, 0.352, 0.068), 0.0065, 0.013)]), 12);
+    arms1,
+    [st(F(-0.165, 0.572, 0.004), 0.011, 0.014), st(F(-0.225, 0.54, 0.033), 0.0065, 0.013), st(F(-0.38, 0.428, 0.052), 0.0058, 0.0135), st(F(-0.487, 0.352, 0.068), 0.0065, 0.013)],
+    [st(F(-0.172, 0.612, 0.004), 0.011, 0.0135), st(F(-0.235, 0.568, 0.033), 0.0065, 0.012), st(F(-0.38, 0.44, 0.052), 0.0058, 0.012), st(F(-0.487, 0.352, 0.068), 0.0065, 0.013)],
+    arms1), 12);
   const chainstay = new Loft(own
     ? [st(F(-0.085, 0.268, 0.022), 0.016, 0.022), st(F(-0.16, 0.2805, 0.036), 0.009, 0.0195), st(F(-0.25, 0.296, 0.044), 0.009, 0.0165), st(F(-0.36, 0.313, 0.054), 0.0085, 0.0145), st(F(-0.46, 0.33, 0.064), 0.0075, 0.0138), st(F(-0.495, 0.338, 0.068), 0.007, 0.0155)]
     : [st(F(-0.085, 0.268, 0.022), 0.016, 0.022), st(F(-0.16, 0.277, 0.036), 0.0085, 0.019), st(F(-0.33, 0.308, 0.052), 0.0085, 0.0125), st(F(-0.495, 0.338, 0.068), 0.0065, 0.013)], 10);
@@ -57,7 +69,22 @@ export function buildBike(kind: Bike, { hard, spokes, blur, chain, screen }: Fra
     d = smin(d, smin(own ? cutOff(seat.sd(x, y, z), lid(y, z)) : seat.sd(x, y, z), shell(x, y, z), 0.025), lerp(0.006, 0.022, soft));
     return smin(d, smin(stay.sd(x, y, z), chainstay.sd(x, y, z), 0.012), lerp(0.014, 0.016, soft));
   };
-  const frameTube = (l: Loft, segs: number, rings: number, mirror = false, o: TubeOptions = {}) => put(fieldNormals(tube(l, { segs, rings, onto: carbon, reach: 0.022, capB: 0.008, ...o }), carbon), 'frame', B.frame, mirror);
+  /** The light ones have the head tube and most of the top tube in a second colour, with a mark in the shape of a bolt on either side. */
+  const coloured = (m: Mesh, mirror: boolean) => {
+    const rest: [Mesh, Paint][] = [];
+    if (light) {
+      const [front, back] = split(m, (_x, y, z) => Math.min(-z - 0.025 + 0.5 * (y - 0.77), y - 0.713 + 0.29 * (-z - 0.22)));
+      rest.push([back, 'frame']); m = front;
+      for (const bolt of [[[0.2985, 0.7015], [0.323, 0.7265], [0.3165, 0.777]], [[0.3125, 0.7155], [0.3415, 0.7485], [0.3205, 0.7415]]] as [number, number][][]) {
+        // One edge after the other: a mark smaller than the triangles it lies on would get lost otherwise.
+        let mark = m;
+        const round = bolt.map(([f, h], i) => { const [g, k] = bolt[(i + 1) % bolt.length]!, [on, off] = split(mark, (_x, y, z) => (y - h) * (g - f) - (-z - f) * (k - h)); mark = on; return off; });
+        rest.push([mark, 'flash'], ...round.slice(1).map((q): [Mesh, Paint] => [q, 'frame2'])); m = round[0]!;
+      }
+    }
+    for (const [q, paint] of [...rest, [m, light ? 'frame2' : 'frame'] as [Mesh, Paint]]) if (q.i.length) put(fieldNormals(q, carbon), paint, B.frame, mirror);
+  };
+  const frameTube = (l: Loft, segs: number, rings: number, mirror = false, o: TubeOptions = {}) => coloured(tube(l, { segs, rings, onto: carbon, reach: 0.022, capB: 0.008, ...o }), mirror);
   frameTube(chainstay, 8, 9, true);
   /** A joint as one skin, drawn from the field: right half here, left half its mirror image. */
   const joint = (f: Field, ys: [number, number], zs: [number, number], wide: number, step: number, bone: Bind = B.frame, paint: Paint = 'frame') => put(fieldNormals(net(f, ys, zs, wide, step), f, 0.0012), paint, bone, true);
@@ -73,11 +100,11 @@ export function buildBike(kind: Bike, { hard, spokes, blur, chain, screen }: Fra
     put(fieldNormals(level(tube(mast, { segs: 18, rings: 4, from: mast.where((c) => c.y > high - 0.013), onto: carbon, reach: 0.022 })), carbon), 'frame');
     put(level(tube(new Loft([st(F(-0.266, 0.8645), 0.0131, 0.0199), st(F(-0.2728, 0.886), 0.0131, 0.0193), st(F(-0.279, 0.906), 0.0131, 0.019), st(F(-0.2835, 0.92), 0.013, 0.021, 0.013, 0.0188), st(F(-0.288, 0.934), 0.0125, 0.0245, 0.0125, 0.0192)], 10, X, false, 2.4), { segs: 18, rings: 7, capB: 0.004 })), 'satin');
   } else { frameTube(down, 14, 11); frameTube(top, 12, 8); frameTube(seat, 12, 10); frameTube(stay, 8, 9, true); }
-  if (!own) put(fieldNormals(tube(headTube, { segs: 18, rings: 7, capA: 0.004, capB: 0.003, onto: carbon, reach: 0.012 }), carbon), 'frame');
+  if (!own) coloured(tube(headTube, { segs: 18, rings: 7, capA: 0.004, capB: 0.003, onto: carbon, reach: 0.012 }), false);
   put(spin([[-0.0435, 0], [-0.0435, 0.021], [-0.041, 0.0225], [0.041, 0.0225], [0.0435, 0.021], [0.0435, 0]], 18, BB), 'satin');
 
   // Fork, on the steering bone.
-  const blade = new Loft([st(F(own ? 0.3625 : 0.349, 0.676, own ? 0.0105 : 0.006), own ? 0.015 : 0.022, own ? 0.0275 : 0.024), st(F(own ? 0.3715 : 0.364, 0.652, own ? 0.027 : 0.03), 0.0125, pick(0.022, 0.028, 0.034)), st(F(0.398, 0.545, 0.042), 0.0088, pick(0.0205, 0.0265, 0.034)), st(F(0.45, 0.42, 0.051), 0.0072, pick(0.0165, 0.02, 0.025)), st(F(0.492, 0.346, 0.0555), 0.0066, 0.0125)], 12, X, false, 2.2);
+  const blade = new Loft([st(F(own ? 0.3625 : 0.349, 0.676, own ? 0.0105 : 0.006), own ? 0.015 : 0.022, own ? 0.0275 : 0.024), st(F(own ? 0.3715 : 0.364, 0.652, own ? 0.027 : 0.03), 0.0125, pick(0.022, 0.028, 0.034, 0.0265)), st(F(0.398, 0.545, 0.042), 0.0088, pick(0.0205, 0.0265, 0.034, 0.0245)), st(F(0.45, 0.42, 0.051), 0.0072, pick(0.0165, 0.02, 0.025, 0.019)), st(F(0.492, 0.346, 0.0555), 0.0066, 0.0125)], 12, X, false, 2.2);
   const steerer = cone(HEAD_LOW.clone().add(V(0, 0.002, 0)), F(0.352, 0.668), 0.0255, 0.021);
   // On the rider's own the crown carries on the shape of the head tube.
   const neck = own ? new Loft([st(HEAD_LOW, 0.0292, 0.0395, 0.0292, 0.021), st(HEAD_LOW.clone().addScaledVector(STEER_AXIS, -0.022), 0.0305, 0.0375, 0.0305, 0.016)], 4, X, false, 2.4) : null;
@@ -90,15 +117,15 @@ export function buildBike(kind: Bike, { hard, spokes, blur, chain, screen }: Fra
     ring(HEAD_LOW, 0.0003, 0.0015, 0.0004, [0.0292, 0.024, 0.0395], B.frame); ring(HEAD_TOP, -0.0034, -0.0004, 0.0008, [0.0222, 0.0208, 0.0428], B.steer);
   }
   if (own) joint(crown, [0.585, 0.7], [-0.452, -0.292], 0.058, 0.0046, B.steer);
-  put(fieldNormals(tube(blade, { segs: 12, rings: 11, onto: crown, reach: 0.02, capB: 0.012, from: own ? blade.where((c) => c.y < 0.597) : 0 }), crown), 'frame', B.steer, true);
+  put(fieldNormals(tube(blade, { segs: 12, rings: 11, onto: crown, reach: 0.02, capB: 0.012, from: own ? blade.where((c) => c.y < 0.597) : 0 }), crown), light ? 'fork' : 'frame', B.steer, true);
   const bridge = new Loft([st(F(0.366, 0.648, -0.031), 0.02, 0.013), st(F(0.356, 0.667, -0.017), 0.022, 0.018), st(F(0.352, 0.672), 0.024, 0.02), st(F(0.356, 0.667, 0.017), 0.022, 0.018), st(F(0.366, 0.648, 0.031), 0.02, 0.013)], 8, V(0, 0, -1), true);
-  if (!own) put(fieldNormals(tube(bridge, { segs: 12, rings: 6, onto: crown, reach: 0.012 }), crown), 'frame', B.steer);
+  if (!own) put(fieldNormals(tube(bridge, { segs: 12, rings: 6, onto: crown, reach: 0.012 }), crown), light ? 'fork' : 'frame', B.steer);
 
   // Seatpost, saddle, rear light.
   if (!own) {
-    const post = tt ? 0.032 : 0.0195;
+    const post = pick(0.0195, 0.0195, 0.032, 0.0285);
     put(tube(new Loft([st(F(-0.228, 0.735), 0.0115, post), st(F(-0.272, 0.885), 0.0115, post), st(F(-0.283, 0.925), 0.013, 0.02)], 6, X, false, 2.3), { segs: 14, rings: 3, capB: 0.006 }), 'mast');
-    if (!tt) put(tube(new Loft([st(F(-0.25, 0.8205), 0.0185, 0.0235), st(F(-0.2465, 0.8205 - 0.012), 0.0185, 0.0235)], 1), { segs: 4, rings: 1 }), 'satin');
+    if (!tt && !aero) put(tube(new Loft([st(F(-0.25, 0.8205), 0.0185, 0.0235), st(F(-0.2465, 0.8205 - 0.012), 0.0185, 0.0235)], 1), { segs: 4, rings: 1 }), 'satin');
   }
   if (own) put(spin([[-0.027, 0], [-0.027, 0.0065], [-0.025, 0.0082], [0.025, 0.0082], [0.027, 0.0065], [0.027, 0]], 14, F(-0.287, 0.9395)), 'dark');
   else put(spin([[-0.027, 0], [-0.027, 0.009], [-0.024, 0.0115], [0.024, 0.0115], [0.027, 0.009], [0.027, 0]], 14, F(-0.284, 0.933)), 'dark');
@@ -117,29 +144,30 @@ export function buildBike(kind: Bike, { hard, spokes, blur, chain, screen }: Fra
   };
   put(fieldNormals(tube(seatShape, { segs: 22, rings: own ? 18 : 12, capA: own ? 0.003 : 0.007, capB: 0.009, onto: saddle }), saddle, 0.002), 'saddle');
   const lamp = tt ? F(-0.291, 0.845) : F(-0.276, 0.845);
-  if (!own) put(from(new THREE.CapsuleGeometry(0.0135, 0.026, 5, 12), place(lamp, new THREE.Quaternion().setFromAxisAngle(X, 0.285))), 'light');
-  if (!own && !tt) put(tube(new Loft([st(F(-0.255, 0.862), 0.0145, 0.011), st(F(-0.249, 0.838), 0.0145, 0.011)], 1), { segs: 10, rings: 1, capA: 0.004, capB: 0.004 }), 'satin');
+  const lamps = tt || kind === 'road';
+  if (lamps) put(from(new THREE.CapsuleGeometry(0.0135, 0.026, 5, 12), place(lamp, new THREE.Quaternion().setFromAxisAngle(X, 0.285))), 'light');
+  if (kind === 'road') put(tube(new Loft([st(F(-0.255, 0.862), 0.0145, 0.011), st(F(-0.249, 0.838), 0.0145, 0.011)], 1), { segs: 10, rings: 1, capA: 0.004, capB: 0.004 }), 'satin');
 
   if (tt) aeroBars(put); else {
     // Stem and bars in one piece, bar tape, hoods and levers.
-    const clampAt = own ? F(0.4, 0.889) : F(0.399, 0.882);
-    if (!own) put(tube(new Loft([st(HEAD_TOP.clone().addScaledVector(STEER_AXIS, -0.004), 0.0215, 0.0235), st(HEAD_TOP.clone().addScaledVector(STEER_AXIS, 0.018), 0.0195, 0.0215)], 1), { segs: 16, rings: 1 }), 'satin', B.steer);
-    const stem = new Loft(own
+    const clampAt = block1 ? F(0.4, 0.889) : F(0.399, 0.882);
+    if (!block1) put(tube(new Loft([st(HEAD_TOP.clone().addScaledVector(STEER_AXIS, -0.004), 0.0215, 0.0235), st(HEAD_TOP.clone().addScaledVector(STEER_AXIS, 0.018), 0.0195, 0.0215)], 1), { segs: 16, rings: 1 }), 'satin', B.steer);
+    const stem = new Loft(block1
       ? [st(F(0.292, 0.8785), 0.0188, 0.0165), st(F(0.305, 0.8808), 0.0195, 0.0182), st(F(0.335, 0.8845), 0.0205, 0.018), st(F(0.365, 0.8878), 0.021, 0.0158), st(F(0.396, 0.8898), 0.023, 0.0132), st(F(0.414, 0.8895), 0.024, 0.0115)]
       : [st(F(0.266, 0.856), 0.017, 0.013, 0.017, 0.015), st(F(0.289, 0.8605), 0.0205, 0.0145, 0.0205, 0.0205), st(F(0.335, 0.87), 0.0165, 0.0125, 0.0165, 0.016), st(F(0.385, 0.8815), 0.021, 0.0115, 0.021, 0.0125), st(F(0.407, 0.883), 0.024, 0.009, 0.024, 0.009)], 10, X, false, 2.5);
     const flat = new Loft([
-      st(clampAt.clone(), 0.0165, 0.0115), st(F(0.4, own ? 0.8885 : 0.882, 0.05), 0.0205, 0.0095), st(F(0.402, own ? 0.8855 : 0.8815, 0.11), 0.021, 0.0085), st(F(0.407, 0.881, 0.16), 0.0175, 0.0105), st(F(0.424, 0.8805, 0.1935), 0.0135, 0.0135),
+      st(clampAt.clone(), 0.0165, 0.0115), st(F(0.4, block1 ? 0.8885 : 0.882, 0.05), 0.0205, 0.0095), st(F(0.402, block1 ? 0.8855 : 0.8815, 0.11), 0.021, 0.0085), st(F(0.407, 0.881, 0.16), 0.0175, 0.0105), st(F(0.424, 0.8805, 0.1935), 0.0135, 0.0135),
       st(F(0.452, 0.879, 0.2085), 0.0125, 0.0125), st(F(0.476, 0.867, 0.2115), 0.0125, 0.0125), st(F(0.4885, 0.838, 0.213), 0.0125, 0.0125), st(F(0.482, 0.803, 0.2145), 0.0125, 0.0125), st(F(0.459, 0.774, 0.2155), 0.0125, 0.0125),
       st(F(0.42, 0.7605, 0.217), 0.0125, 0.0125), st(F(0.362, 0.763, 0.2195), 0.0125, 0.0125)], 46, V(0, 0, -1), true);
     // The rider's own stem stands on the head tube as one tall block, as deep as the tube below it.
-    const up = (d: number) => HEAD_TOP.clone().addScaledVector(STEER_AXIS, d), block = own ? new Loft([st(up(-0.006), 0.0222, 0.0212, 0.0222, 0.0424), st(up(0.03), 0.0198, 0.0195, 0.0198, 0.0428), st(up(0.085), 0.0185, 0.0185, 0.0185, 0.043)], 6, X, false, 2.4) : null;
+    const up = (d: number) => HEAD_TOP.clone().addScaledVector(STEER_AXIS, d), block = block1 ? new Loft([st(up(-0.006), 0.0222, 0.0212, 0.0222, 0.0424), st(up(0.03), 0.0198, 0.0195, 0.0198, 0.0428), st(up(0.085), 0.0185, 0.0185, 0.0185, 0.043)], 6, X, false, 2.4) : null;
     // Its roof slopes up from the back edge and then runs level into the arm.
     const roof = (y: number, z: number) => cutOff((z + 0.262) * 0.438 + (y - 0.8785) * 0.898, y - 0.902);
     const cockpit: Field = both((x, y, z) => { const d = smin(stem.sd(x, y, z), flat.sd(x, y, z), 0.022); return block ? smin(d, cutOff(block.sd(x, y, z), roof(y, z)), 0.009) : d; }, 0.003);
     if (block) joint(cockpit, [0.798, 0.915], [-0.432, -0.25], 0.05, 0.0044, B.steer, 'carbon');
     else put(fieldNormals(tube(stem, { segs: 16, rings: 9, capA: 0.006, capB: 0.004, onto: cockpit }), cockpit), 'carbon', B.steer);
     const tapeFrom = flat.at[3]!;
-    put(fieldNormals(tube(flat, { segs: 14, from: own ? flat.where((c) => Math.abs(c.x) > 0.044) : 0, to: tapeFrom + 0.02, rings: 8, onto: cockpit }), cockpit), 'carbon', B.steer, true);
+    put(fieldNormals(tube(flat, { segs: 14, from: block1 ? flat.where((c) => Math.abs(c.x) > 0.044) : 0, to: tapeFrom + 0.02, rings: 8, onto: cockpit }), cockpit), 'carbon', B.steer, true);
     const wraps = 17, laps: number[] = [];
     for (let i = 0; i < wraps; i++) for (const e of [0, 0.86]) laps.push(lerp(tapeFrom, 1, (i + e) / wraps));
     put(tube(flat, { segs: 10, rings: [...laps, 1], grow: 0.0028, capB: 0.004, wave: (s) => (((s - tapeFrom) / (1 - tapeFrom)) * wraps % 1 < 0.5 ? 0.0009 : 0) }), 'tape', B.steer, true);
@@ -153,13 +181,13 @@ export function buildBike(kind: Bike, { hard, spokes, blur, chain, screen }: Fra
   }
 
   // Bike computer on its out-front mount.
-  const unit = new THREE.Quaternion().setFromAxisAngle(X, 0.2), unitAt = pick(F(0.47, 0.9), F(0.503, 0.9135), F(0.5, 0.952));
+  const unit = new THREE.Quaternion().setFromAxisAngle(X, 0.2), unitAt = pick(F(0.47, 0.9), F(0.503, 0.9135), F(0.5, 0.952), F(0.503, 0.9135));
   const face = new THREE.Shape();
   const w = 0.0255, h = 0.0415, r = 0.007;
   face.moveTo(-w + r, -h); face.lineTo(w - r, -h); face.quadraticCurveTo(w, -h, w, -h + r); face.lineTo(w, h - r); face.quadraticCurveTo(w, h, w - r, h); face.lineTo(-w + r, h); face.quadraticCurveTo(-w, h, -w, h - r); face.lineTo(-w, -h + r); face.quadraticCurveTo(-w, -h, -w + r, -h);
   const flatOut = new THREE.Quaternion().setFromAxisAngle(X, -PI / 2), unitQ = unit.clone().multiply(flatOut);
   put(from(new THREE.ExtrudeGeometry(face, { depth: 0.011, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 1, curveSegments: 3 }), place(unitAt, unitQ)), 'glasses', B.steer);
-  if (own) put(tube(new Loft([st(F(0.408, 0.8835), 0.012, 0.005), st(F(0.45, 0.8945), 0.0085, 0.0035), st(F(0.5, 0.9085), 0.014, 0.004)], 5), { segs: 10, rings: 5, capB: 0.01 }), 'satin', B.steer);
+  if (block1) put(tube(new Loft([st(F(0.408, 0.8835), 0.012, 0.005), st(F(0.45, 0.8945), 0.0085, 0.0035), st(F(0.5, 0.9085), 0.014, 0.004)], 5), { segs: 10, rings: 5, capB: 0.01 }), 'satin', B.steer);
   else if (!tt) put(tube(new Loft([st(F(0.405, 0.878), 0.012, 0.005), st(F(0.44, 0.889), 0.009, 0.0035), st(F(0.468, 0.8955), 0.014, 0.004)], 4), { segs: 10, rings: 4, capB: 0.01 }), 'satin', B.steer);
   const plane = new THREE.PlaneGeometry(0.0445, 0.0725);
   const uvs = plane.getAttribute('uv').array.slice();
@@ -169,19 +197,25 @@ export function buildBike(kind: Bike, { hard, spokes, blur, chain, screen }: Fra
   // Wheels. Both are built at the origin and moved to their axles.
   for (const [bone, at, rear] of [[B.wheelF, FRONT, false], [B.wheelR, REAR, true]] as const) {
     const m = place(at), add = (g: Mesh, paint: Paint, tint?: Tint) => hard.add(g, { bone, paint, matrix: m, tint });
-    const solid = tt && rear, deep = pick(0.2632, 0.2495, 0.232), wide = own ? 0.0157 : 0.0142, side: [number, number][] = own
+    const solid = tt && rear, deep = tt ? 0.232 : deeper ? 0.2495 : 0.2632, wide = deeper ? 0.0157 : 0.0142, side: [number, number][] = deeper
       ? [[0.006, 0.314], [0.0148, 0.3118], [0.0162, 0.303], [0.0166, 0.288], [0.0149, 0.2705], [0.0096, 0.2555]]
       : [[0.006, 0.314], [0.0142, 0.3118], [0.0152, 0.298], [0.0138, lerp(0.298, deep, 0.49)], [0.0088, lerp(0.298, deep, 0.868)]];
     if (solid) add(spin([[0.006, 0.314], [0.0125, 0.3118], [0.0135, 0.29], [0.0205, 0.12], [0.026, 0.034], [0.026, 0.02], [-0.032, 0.02], [-0.032, 0.034], [-0.022, 0.12], [-0.0135, 0.29], [-0.0125, 0.3118], [-0.006, 0.314]], 54), 'rim');
-    else add(spin([...side, [0, deep], ...side.map(([x, q]): [number, number] => [-x, q]).reverse()], 54), 'rim');
+    else {
+      const hoop = spin([...side, [0, deep], ...side.map(([x, q]): [number, number] => [-x, q]).reverse()], 54);
+      // Two stretches of the rim across from each other are of another colour.
+      const [some, others] = aero ? split(hoop, (_x, y, z) => (y * 0.42 + z * 0.9075) ** 2 - 0.68 * (y * y + z * z)) : [null, hoop];
+      if (some) add(some, 'rim2');
+      add(others, 'rim');
+    }
     const arc = (a0: number, a1: number, n: number, e = 0): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const a = (lerp(a0, a1, i / n) * PI) / 180; return [(wide + e) * Math.sin(a), 0.3258 + (0.0142 + e) * Math.cos(a)]; });
     add(spin(arc(-58, 58, 4, 0.0003), 60), 'tread');
     add(spin(arc(56, 140, 2), 56), 'tan'); add(spin(arc(-140, -56, 2), 56), 'tan');
     const fl = rear ? [-0.031, 0.018] as const : [-0.028, 0.034] as const, half = rear ? 0.071 : 0.05;
     add(spin([[-half, 0], [-half, 0.0095], [fl[0] - 0.006, 0.013], [fl[0] - 0.0025, 0.024], [fl[0] + 0.0025, 0.024], [fl[0] + 0.007, 0.0125], [fl[1] - 0.007, 0.0125], [fl[1] - 0.0025, 0.024], [fl[1] + 0.0025, 0.024], [fl[1] + 0.006, 0.013], [half, 0.0095], [half, 0]], 18), 'satin');
     // Valve, the one thing that shows the wheel turning.
-    if (!solid) spokes.add(tube(new Loft([st(V(0, deep + 0.002, 0), 0.0026, 0.0026), st(V(0, deep - (own ? 0.026 : 0.041), 0), 0.0021, 0.0021)], 1), { segs: 6, rings: 1, capB: 0.003 }), { bone, paint: 'alloy', matrix: m });
-    const foot = own ? 0.2525 : 0.267;
+    if (!solid) spokes.add(tube(new Loft([st(V(0, deep + 0.002, 0), 0.0026, 0.0026), st(V(0, deep - (deeper ? 0.026 : 0.041), 0), 0.0021, 0.0021)], 1), { segs: 6, rings: 1, capB: 0.003 }), { bone, paint: 'alloy', matrix: m });
+    const foot = deeper ? 0.2525 : 0.267;
     for (let i = 0; i < (solid ? 0 : 24); i++) {
       const out = i & 1, a = (i / 24) * 2 * PI, x = fl[out]!, lean = (i & 2 ? 1 : -1) * 0.95, h0 = V(x + (i & 2 ? 0.002 : -0.002), 0.0215 * Math.cos(a + lean), 0.0215 * Math.sin(a + lean)), h1 = V(x * 0.06, foot * Math.cos(a), foot * Math.sin(a));
       const g = tube(new Loft([st(h0, 0.0006, 0.0013), st(h1, 0.0006, 0.0013)], 1), { segs: 4, rings: 1 });
@@ -281,11 +315,11 @@ export function buildBike(kind: Bike, { hard, spokes, blur, chain, screen }: Fra
 
   // Bottles and cages.
   if (own) { aeroBottle(put, F(-0.0238, 0.349), F(0.625, 0.781), 0.062); aeroBottle(put, F(-0.106, 0.365), F(-0.26, 0.966), -0.02); }
-  for (const [a, b, off, at] of [[F(0.318, 0.752), F(-0.088, 0.272), tt ? 0.09 : 0.073, tt ? 0.42 : 0.34], [F(-0.233, 0.752), F(-0.091, 0.272), tt ? 0 : -0.067, 0.4]] as const) {
-    if (own || !off) continue;
+  for (const [n, [a, b, off, at]] of ([[F(0.318, 0.752), F(-0.088, 0.272), tt ? 0.09 : 0.073, tt ? 0.42 : 0.34], [F(-0.233, 0.752), F(-0.091, 0.272), tt ? 0 : -0.067, 0.4]] as const).entries()) {
+    if (own || !off || n >= bottles) continue;
     const d = b.clone().sub(a).normalize(), up = V(0, d.z, -d.y).multiplyScalar(Math.sign(off)), c = a.clone().lerp(b, at).addScaledVector(up, Math.abs(off));
     // Aero bottles are slimmer than round ones.
-    const m = place(c, new THREE.Quaternion().setFromUnitVectors(X, d.clone().negate())), slim = kind === 'road' ? 1 : 0.78;
+    const m = place(c, new THREE.Quaternion().setFromUnitVectors(X, d.clone().negate())), slim = kind === 'road' || light ? 1 : 0.78;
     if (slim < 1) m.premultiply(new THREE.Matrix4().makeScale(slim, 1, 1));
     hard.add(spin([[-0.088, 0], [-0.088, 0.031], [-0.083, 0.0362], [0.005, 0.0365], [0.012, 0.0335], [0.022, 0.0335], [0.029, 0.0365], [0.058, 0.0365], [0.07, 0.032]], 18), { bone: B.frame, paint: 'bottle', matrix: m });
     hard.add(spin([[0.068, 0.0335], [0.082, 0.0335], [0.089, 0.029], [0.093, 0.012], [0.108, 0.0105], [0.111, 0]], 16), { bone: B.frame, paint: 'bottleTop', matrix: m });

@@ -19,8 +19,9 @@ interface Moving {
 
 /** The amateur teams of Vilnius that ride here. */
 export const TEAMS = ['energus', 'siandien', 'colibri', 'topteam', 'kalve'] as const;
-export type Team = (typeof TEAMS)[number];
-export const TEAM_NAMES: Record<Team, string> = { energus: 'Energus Cycling', siandien: 'Šiandien lengvai', colibri: 'Colibri Cycling', topteam: 'Top Team Cycling', kalve: 'Atletų kalvė' };
+/** The author's own friends wait at the stop as well, always all three. */
+export type Team = (typeof TEAMS)[number] | 'friends';
+export const TEAM_NAMES: Record<Team, string> = { energus: 'Energus Cycling', siandien: 'Šiandien lengvai', colibri: 'Colibri Cycling', topteam: 'Top Team Cycling', kalve: 'Atletų kalvė', friends: 'Draugai' };
 
 export interface Vehicle extends Moving {
   kind: 'car' | 'bus';
