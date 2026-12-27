@@ -8,7 +8,7 @@ import { Friends } from '../src/friends/friends';
 import { codeIn } from '../src/friends/invite';
 import type { Answer, World } from '../src/friends/link';
 import { cleanName, read, write, type News, type Place } from '../src/friends/wire';
-import { gapText } from '../src/ui/friends';
+import { gapText, nameClear } from '../src/ui/friends';
 
 const L = 5268.7;
 const news = (n: Partial<News> = {}): News => ({ name: 'Jonas', riding: true, s: 100, x: 1.25, v: 9, dir: 1, turn: 0, power: 200, cadence: 88, rests: false, waves: false, blows: false, bye: false, ...n });
@@ -237,6 +237,11 @@ describe('a link', () => {
   it('is understood in any form', () => {
     for (const t of ['https://ride.test/?ride=KM4X7P', '?a=1&ride=km4x7p&b', 'KM4X7P', ' km4-x7p ', 'KM4 X7P']) expect(codeIn(t)).toBe('KM4X7P');
     for (const t of ['', 'https://ride.test/', '?ride=KM4', '?ride=KM4X7PQQ', 'hello there']) expect(codeIn(t)).toBeNull();
+  });
+  it('names come up as the rider gets near', () => {
+    expect([200, 60, 52.5, 40, 5].map((far) => nameClear(far, false))).toEqual([0, 0, 0.5, 1, 1]);
+    // Who comes the other way passes within seconds.
+    expect([120, 80, 20].map((far) => nameClear(far, true))).toEqual([0, 1, 1]);
   });
   it('gaps are easy to read', () => {
     expect([2, -5, 45.4, -120, 2345].map(gapText)).toEqual(['with you', 'with you', '+45 m', '−120 m', '+2.3 km']);

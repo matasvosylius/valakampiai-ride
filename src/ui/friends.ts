@@ -10,6 +10,15 @@ import type { FriendRow, Sign, Together, UiActions } from './types';
 /** So many names fit beside the map; whoever is nearest comes first. */
 const LINES = 5, NEAR = 6;
 
+/**
+ * How clearly the name of somebody so many metres away can be read, from 0 to 1. It comes up as the rider gets near, as on the road, where you know a
+ * friend once you are close. Somebody who comes the other way is there sooner, so their name starts from further off.
+ */
+export function nameClear(far: number, towards: boolean) {
+  const from = towards ? 110 : 60;
+  return Math.min(1, Math.max(0, (from - far) / (from / 4)));
+}
+
 /** How far ahead (+) or behind (-) somebody is. */
 export const gapText = (gap: number) => (Math.abs(gap) < NEAR ? 'with you' : `${gap > 0 ? '+' : '−'}${Math.abs(gap) < 1000 ? `${Math.round(Math.abs(gap))} m` : `${(Math.abs(gap) / 1000).toFixed(1)} km`}`);
 const doing = (f: FriendRow) => (f.state === 'waits' ? 'on the start page' : f.state === 'silent' ? 'connection lost' : f.state === 'rests' ? 'standing' : `riding at ${f.power} W${f.towards ? ', the other way round' : ''}`);
@@ -112,7 +121,7 @@ export class FriendsCard {
   over(signs: Sign[]) {
     for (const n of this.names.values()) n.seen = false;
     const taken: Box[] = [];
-    for (const { id, name, x, y, far } of signs.sort((a, b) => a.far - b.far)) {
+    for (const { id, name, x, y, clear } of signs.sort((a, b) => a.far - b.far)) {
       let n = this.names.get(id);
       if (!n) { n = { el: h('span'), seen: true, wide: 0, tall: 0 }; this.names.set(id, n); this.signs.append(n.el); }
       n.seen = true;
@@ -122,7 +131,7 @@ export class FriendsCard {
       for (let hit; (hit = taken.find((t) => meet(t, box)));) { box[1] = hit[1] - n.tall - 3; box[3] = hit[1] - 1; }
       taken.push(box);
       n.el.style.transform = `translate(${(box[0] + 2).toFixed(1)}px, ${(box[1] + 1).toFixed(1)}px)`;
-      n.el.style.opacity = Math.min(1, Math.max(0.35, 1.3 - far / 160)).toFixed(2);
+      n.el.style.opacity = clear.toFixed(2);
     }
     for (const n of this.names.values()) if (!n.seen && !n.el.hidden) n.el.hidden = true;
   }

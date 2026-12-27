@@ -36,6 +36,7 @@ import { BleTrainer, connectHeartRate } from './trainer/ble';
 import { SimulatedTrainer } from './trainer/simulated';
 import type { Trainer } from './trainer/types';
 import type { MapPlace, RideState, Settings, Sign, Summary, UiActions } from './ui/types';
+import { nameClear } from './ui/friends';
 import { Ui } from './ui/ui';
 import { parseWorkout, type Workout } from './workouts/parse';
 import { buildBuildings } from './world/buildings';
@@ -546,16 +547,17 @@ async function main() {
   /** Draws everybody who is on the road just now. */
   let seen: Cyclist[] = [];
   const showTraffic = (dt: number) => { const all = ways?.traffic.shown; seen = all?.cyclists ?? []; cars?.drive(all?.cars ?? [], dt); buses?.drive(all?.cars ?? [], dt); others?.drive(all?.cyclists ?? [], dt); };
-  /** The names of the friends over their heads. */
+  /** The names of the friends over their heads, once the rider gets near. */
   const showNames = () => {
     if (!friends || !world || !ways) return;
     const { camera } = world, { clientWidth: w, clientHeight: h } = world.renderer.domElement, signs: Sign[] = [];
     camera.updateMatrixWorld();
     for (const c of seen) {
       if (!isFriend(c.slot)) continue;
-      const p = ways.route.at(c.s), at = new THREE.Vector3(p.x + p.dn * c.x, p.z + 1.95, -(p.n - p.dx * c.x)), far = at.distanceTo(camera.position);
+      const p = ways.route.at(c.s), at = new THREE.Vector3(p.x + p.dn * c.x, p.z + 1.95, -(p.n - p.dx * c.x)), far = at.distanceTo(camera.position), clear = nameClear(far, c.dir < 0);
+      if (!clear) continue;
       at.project(camera);
-      if (far < 220 && far > 1.5 && Math.abs(at.z) < 1 && Math.abs(at.x) < 1.05 && Math.abs(at.y) < 1.05) signs.push({ id: c.slot, name: friends.nameOf(c.slot - FRIEND), x: ((at.x + 1) / 2) * w, y: ((1 - at.y) / 2) * h, far });
+      if (far > 1.5 && Math.abs(at.z) < 1 && Math.abs(at.x) < 1.05 && Math.abs(at.y) < 1.05) signs.push({ id: c.slot, name: friends.nameOf(c.slot - FRIEND), x: ((at.x + 1) / 2) * w, y: ((1 - at.y) / 2) * h, far, clear });
     }
     ui.showSigns(signs);
   };

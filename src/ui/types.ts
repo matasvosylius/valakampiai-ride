@@ -100,8 +100,8 @@ export interface Together {
   /** What is wrong with the connection, or null. */
   trouble: string | null;
 }
-/** A name over somebody on the road, CSS pixels. */
-export interface Sign { id: number; name: string; x: number; y: number; far: number }
+/** A name over somebody on the road, CSS pixels. `clear` is from 0, not there yet, to 1. */
+export interface Sign { id: number; name: string; x: number; y: number; far: number; clear: number }
 
 export interface UiActions {
   /** Opens the browser's Bluetooth chooser. Rejects with a readable Error. */
