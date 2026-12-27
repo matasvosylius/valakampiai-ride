@@ -78,6 +78,9 @@ export interface Summary {
   ridden?: Ridden | 'keyboard' | null;
 }
 
+/** A ride from before that was not finished, for the start page: when it began (Unix milliseconds), metres, seconds on the move, and whether it was ridden with the keyboard. */
+export interface Unfinished { started: number; metres: number; seconds: number; keys: boolean }
+
 /** A lap as the list of the fastest checks it. */
 export type Missed = 'pause' | 'back' | 'short' | null;
 export interface Lap { seconds: number; watts: number; riderKg: number; bikeKg: number; /** Seconds on each part of the loop, see src/board/compare.ts. */ parts: number[] }
@@ -135,6 +138,8 @@ export interface UiActions {
   useKeyboard(): Promise<void>;
   /** Begin a ride `from` metres past the loop's start line, or `beside` the friends who ride already. */
   start(from: number, beside?: boolean): void;
+  /** Goes on with the unfinished ride, or takes it straight to the screen after a ride (`finished`). */
+  takeUp(finished: boolean): Promise<void>;
   /** Ride with friends: a new ride, or the one with this code. Rejects with a readable Error. */
   joinFriends(ride: string | null, name: string): Promise<void>;
   leaveFriends(): void;
@@ -216,6 +221,8 @@ export interface StravaStatus { running: boolean; configured: boolean; connected
 
 export interface UiApi {
   showStart(): void;
+  /** The ride that the start page offers to continue, or none. */
+  showUnfinished(ride: Unfinished | null): void;
   showRide(): void;
   update(state: RideState): void; // called every frame; must be cheap
   /** A copy of the ride display as it stands, for a picture. `signs`: names to put over heads. */

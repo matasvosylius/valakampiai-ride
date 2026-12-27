@@ -67,6 +67,10 @@ class FitWriter {
   }
 }
 
+/** There is a sample every second. More seconds than this between two of them were a pause, or the time until a ride went on after the page was closed. */
+const PAUSE = 5;
+const paused = (before: Sample | undefined, s: Sample) => !!before && s.time - before.time > PAUSE;
+
 const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const max = (a: number[]) => (a.length ? a.reduce((x, y) => Math.max(x, y), -Infinity) : null);
 
@@ -75,10 +79,10 @@ function summary(s: Sample[]) {
   const last = s.at(-1)!;
   const hr = s.flatMap((x) => (x.heartRate ? [x.heartRate] : []));
   const cad = s.map((x) => x.cadence).filter((c) => c > 0);
-  let up = 0;
-  for (let i = 1; i < s.length; i++) up += Math.max(0, s[i]!.ele - s[i - 1]!.ele);
+  let up = 0, away = 0;
+  for (let i = 1; i < s.length; i++) { up += Math.max(0, s[i]!.ele - s[i - 1]!.ele); if (paused(s[i - 1], s[i]!)) away += s[i]!.time - s[i - 1]!.time; }
   return {
-    start: first.time, end: last.time, seconds: last.time - first.time, metres: last.distance - first.distance, up,
+    start: first.time, end: last.time, seconds: last.time - first.time, /** Without the pauses. */ timer: last.time - first.time - away, metres: last.distance - first.distance, up,
     avgHr: mean(hr), maxHr: max(hr), avgCad: mean(cad), avgPower: mean(s.map((x) => x.power)), maxPower: max(s.map((x) => x.power)),
     maxSpeed: max(s.map((x) => x.speed)),
   };
@@ -92,12 +96,14 @@ export function encodeFit(samples: Sample[], laps: LapMark[], utcOffsetSeconds =
   const all = summary(samples);
   w.message(0, 0, [[0, 'enum', 4], [1, 'u16', 255], [2, 'u16', 1], [3, 'u32z', all.start], [4, 'u32', ts(all.start)]]);
   w.message(1, 21, [[253, 'u32', ts(all.start)], [0, 'enum', 0], [1, 'enum', 0]]);
-  for (const s of samples) {
+  samples.forEach((s, i) => {
+    const before = samples[i - 1];
+    if (paused(before, s)) for (const [time, kind] of [[before!.time, 4], [s.time, 0]] as const) w.message(1, 21, [[253, 'u32', ts(time)], [0, 'enum', 0], [1, 'enum', kind]]);
     w.message(2, 20, [
       [253, 'u32', ts(s.time)], [0, 's32', semi(s.lat)], [1, 's32', semi(s.lon)], [2, 'u16', (s.ele + 500) * 5],
       [3, 'u8', s.heartRate], [4, 'u8', s.cadence], [5, 'u32', s.distance * 100], [6, 'u16', s.speed * 1000], [7, 'u16', s.power],
     ]);
-  }
+  });
   w.message(1, 21, [[253, 'u32', ts(all.end)], [0, 'enum', 0], [1, 'enum', 4]]);
   const marks = laps.filter((l) => l.end - l.start > 1);
   const used = marks.length ? marks : [{ start: 0, end: samples.length }];
@@ -105,19 +111,19 @@ export function encodeFit(samples: Sample[], laps: LapMark[], utcOffsetSeconds =
     const s = summary(samples.slice(l.start, l.end));
     w.message(3, 19, [
       [254, 'u16', i], [253, 'u32', ts(s.end)], [0, 'enum', 9], [1, 'enum', 1], [2, 'u32', ts(s.start)],
-      [7, 'u32', s.seconds * 1000], [8, 'u32', s.seconds * 1000], [9, 'u32', s.metres * 100],
+      [7, 'u32', s.seconds * 1000], [8, 'u32', s.timer * 1000], [9, 'u32', s.metres * 100],
       [15, 'u8', s.avgHr], [16, 'u8', s.maxHr], [17, 'u8', s.avgCad], [19, 'u16', s.avgPower], [20, 'u16', s.maxPower], [21, 'u16', s.up],
     ]);
   });
   w.message(4, 18, [
     [254, 'u16', 0], [253, 'u32', ts(all.end)], [0, 'enum', 8], [1, 'enum', 1], [2, 'u32', ts(all.start)], [5, 'enum', 2], [6, 'enum', 58],
-    [7, 'u32', all.seconds * 1000], [8, 'u32', all.seconds * 1000], [9, 'u32', all.metres * 100],
-    [14, 'u16', (all.metres / Math.max(1, all.seconds)) * 1000], [15, 'u16', (all.maxSpeed ?? 0) * 1000],
+    [7, 'u32', all.seconds * 1000], [8, 'u32', all.timer * 1000], [9, 'u32', all.metres * 100],
+    [14, 'u16', (all.metres / Math.max(1, all.timer)) * 1000], [15, 'u16', (all.maxSpeed ?? 0) * 1000],
     [16, 'u8', all.avgHr], [17, 'u8', all.maxHr], [18, 'u8', all.avgCad], [20, 'u16', all.avgPower], [21, 'u16', all.maxPower],
     [22, 'u16', all.up], [25, 'u16', 0], [26, 'u16', used.length],
   ]);
   w.message(5, 34, [
-    [253, 'u32', ts(all.end)], [0, 'u32', all.seconds * 1000], [1, 'u16', 1], [2, 'enum', 0], [3, 'enum', 26], [4, 'enum', 1],
+    [253, 'u32', ts(all.end)], [0, 'u32', all.timer * 1000], [1, 'u16', 1], [2, 'enum', 0], [3, 'enum', 26], [4, 'enum', 1],
     [5, 'u32', ts(all.end) + utcOffsetSeconds],
   ]);
   return w.finish();

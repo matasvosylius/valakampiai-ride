@@ -3,6 +3,7 @@
  *   ?screen=start|ride|summary  &workout  &long  &nobt  &fail  &noghost  &hr=0  &bg=bright
  *   &counts (after the ride: on the trainer, with a lap for the list)  &counts=short (without one)  &counts=keys (with the keyboard)
  *   &group (riding with others)  &group=lead (in front)
+ *   &left (on the start page: a ride that was not finished)  &left=keys (ridden with the keyboard)
  *   &strava=off|unconfigured|disconnected|connected  &speed=20 (time runs 20 times faster)  &at=2000 (metres)
  */
 import { keepTalk } from '../src/friends/invite';
@@ -72,6 +73,7 @@ const ui: Ui = new Ui(document.getElementById('ui')!, route, streets, {
   },
   talk(down) { if (talk.how === 'push') talk.mic = down ? 'live' : 'ready'; else if (down && talk.how === 'open') talk.mic = talk.mic === 'live' ? 'muted' : 'live'; },
   start(from) { s.from = from; begin(); },
+  async takeUp(finished) { ui.showUnfinished(null); if (finished) end(); else begin(); },
   explore(on) { Object.assign(look, { on, v: 0 }); },
   exploreTo(at) { look.s = at; },
   explorePace(v) { look.v = v; },
@@ -210,6 +212,7 @@ if (q.has('workout') || q.has('long')) {
   await wait(50);
 }
 const screen = q.get('screen') ?? 'start';
+if (q.has('left')) ui.showUnfinished({ started: Date.now() - 52 * 60_000, metres: 21_340, seconds: 2495, keys: q.get('left') === 'keys' });
 if (screen === 'start') {
   const load = () => {
     const f = Math.min(1, (performance.now() - started) / 2500);

@@ -16,7 +16,7 @@ const SOFT = 1.5;
 
 export class Erg {
   /** The watts the rider chose. They wait while the trainer follows a team. */
-  private own: number | null = null;
+  own: number | null = null;
   /** What a team needs from the rider just now, while the trainer follows it, and how much of that has reached the pedals. */
   private team: number | null = null;
   private soft = 0;

@@ -1,6 +1,6 @@
 /** Valakampių žiedas: ties the world, the trainer, the ride and the screens together. */
 import * as THREE from 'three';
-import { lapDone, rideDone } from './board/client';
+import { lapDone, rideDone, waiting } from './board/client';
 import { Meter, ridden } from './board/ridden';
 import { CameraMan } from './cameras';
 import { Relief, fetchOverview } from './overview/relief';
@@ -10,8 +10,10 @@ import { invite, keepInvite, keepLast, keepName, keepTalk, keptName, lastRide } 
 import type { Place } from './friends/wire';
 import { encodeFit } from './record/fit';
 import { compress } from './record/compress';
+import { Keeper, type Kept } from './record/keeper';
 import { Album } from './record/picture';
 import { screenshot } from './record/screenshot';
+import { BrowserShelf } from './record/shelf';
 import { pose, REACH, stretch, withNames, worth } from './record/together';
 import { FRIEND, isFriend, MOST_FRIENDS } from './ride/company';
 import { cueShape } from './ride/cue';
@@ -141,6 +143,23 @@ async function main() {
 
   /** Adds up what is ridden, for the rider and for everybody. */
   const meter = new Meter(route.length);
+  /** Writes the ride down in this browser, in case the page is closed. */
+  const keeper = new Keeper(new BrowserShelf(), navigator.locks);
+  /** A ride from before that was not finished, and the fastest lap it came with: the list has heard of that one. */
+  let unfinished: Kept | null = null, heard: number | null = null;
+  /** What the ride has counted is written down first: so nothing counts twice when it goes on from there. */
+  const keep = () => {
+    if (mode !== 'ride' || !session) return;
+    meter.keep();
+    keeper.write(session, { counted: meter.counted, keys: trainer instanceof SimulatedTrainer ? trainer.watts : null, won: rep.won, greeted: rep.greeted }, performance.now() / 1000);
+  };
+  /** Offers the last unfinished ride on the start page, if there is one. */
+  const offer = async () => {
+    const found = await keeper.look();
+    if (mode !== 'menu') return;
+    unfinished = found;
+    ui.showUnfinished(found && { started: found.samples[0]!.time * 1000, metres: found.ride.distance, seconds: found.ride.riding, keys: found.keys !== null });
+  };
 
   const attach = async (t: Trainer) => {
     if (trainer && trainer !== t) await trainer.disconnect();
@@ -183,44 +202,98 @@ async function main() {
     ];
   };
 
+  /** Down on the road with this ride, new or from before. */
+  const setOff = (s: Session) => {
+    overview?.close();
+    tick(); // waiting time on the start screen is not riding time
+    session = s;
+    ui.showUnfinished(unfinished = null);
+    // The others ride at the pace this rider holds at those watts, partly sheltered.
+    for (const road of ways?.roads ?? []) road.legs(settings.ftp, s.rider);
+    together = false;
+    rideClock = owed = 0;
+    halt.reset();
+    stood = false;
+    legsRest(false);
+    saddle.reset();
+    nose.reset();
+    album.reset(s.laps.length);
+    standing.ghost = 1;
+    mode = 'ride';
+    emptyRoad(RIDE_FROM + s.elapsed, s.back);
+    cameras?.jump();
+    if (small()) overview?.release();
+    ui.showRide();
+    void keepAwake();
+  };
+  /** The screen after a ride. The ride stays written down until the rider has saved it, uploaded it or left it. `keys`: ridden with the keyboard. */
+  const end = (s: Session, keys: boolean) => {
+    s.paused = true;
+    steer();
+    keep();
+    mode = 'summary';
+    void rideDone();
+    glide = onMap(s.at);
+    cameras?.jump();
+    ui.showUnfinished(unfinished = null);
+    const sum = s.summary();
+    // A lap from before the page was closed is on the list already, unless it still waits for that.
+    if (sum.best?.seconds === heard && !waiting()) sum.best = null;
+    ui.showSummary({ ...sum, pictures: develop(), rep: { won: rep.won, points: rep.points, greeted: rep.greeted }, ridden: meter.counted ? ridden() : keys ? 'keyboard' : null });
+    void wake?.release();
+    void stravaStatus().then((status) => ui.setStrava(status));
+  };
+  /** An unfinished ride is being fetched. */
+  let taking = false;
+
   const actions: UiActions = {
     async connectTrainer() { await attach(await BleTrainer.choose()); },
     async connectHeartRate() { ui.setHeartRateName(await connectHeartRate((bpm) => session?.heart(bpm))); },
     async useKeyboard() { await attach(new SimulatedTrainer()); },
     async start(from, beside = false) {
       await dressed;
-      if (mode === 'flight') return;
+      if (mode === 'flight' || taking) return;
       // Friends ride on while the camera flies down, so it goes to where they will be by then.
       const among = (later: number) => (beside ? friends?.beside(later)?.s : undefined) ?? from;
       if (mode === 'menu') { from = among(overview && !reduced ? FLIGHT : 0); await fly(from, false, () => standAt(from)); }
       from = among(0);
-      overview?.close();
-      tick(); // waiting time on the start screen is not riding time
-      const g = settings.ghostLap === null ? null : route.data.ghost[settings.ghostLap] ?? null;
-      session = new Session(route, riderOf(settings.riderKg, settings.bikeKg), g, workout, Date.now() / 1000, from);
+      const g = settings.ghostLap === null ? null : route.data.ghost[settings.ghostLap] ?? null, s = new Session(route, riderOf(settings.riderKg, settings.bikeKg), g, workout, Date.now() / 1000, from);
       if (steady !== null) {
         if (trainer instanceof SimulatedTrainer) trainer.watts = steady;
-        else { session.erg.hold(steady, 0); localStorage.setItem(ERG, String(held = steady)); }
+        else { s.erg.hold(steady, 0); localStorage.setItem(ERG, String(held = steady)); }
       }
-      // The others ride at the pace this rider holds at those watts, partly sheltered.
-      for (const road of ways?.roads ?? []) road.legs(settings.ftp, session.rider);
-      together = false;
-      rideClock = owed = 0;
-      rep.start();
+      heard = null;
+      keeper.begin();
       meter.start();
-      halt.reset();
-      stood = false;
-      legsRest(false);
-      saddle.reset();
-      nose.reset();
-      album.reset();
-      standing.ghost = 1;
-      mode = 'ride';
-      emptyRoad(RIDE_FROM);
-      cameras?.jump();
-      if (small()) overview?.release();
-      ui.showRide();
-      void keepAwake();
+      rep.start();
+      setOff(s);
+    },
+    async takeUp(finished) {
+      await dressed;
+      if (mode !== 'menu' || taking || !unfinished) return;
+      taking = true;
+      try {
+        const kept = await keeper.take(unfinished.id);
+        if (!kept || !ways) { ui.toast('This ride goes on in another tab, or was saved there.'); void offer(); return; }
+        const { ride } = kept, at = ride.base + ride.distance;
+        if (!finished) {
+          emptyRoad(RIDE_FROM + ride.elapsed, ride.back);
+          await fly(onMap(at), false, () => standAt(at, false)); // the ghost is somewhere else by now
+        }
+        const s = Session.again(ways.routes, ride, kept.samples, Date.now() / 1000);
+        if (trainer instanceof SimulatedTrainer) { trainer.watts = ride.erg ?? kept.keys ?? trainer.watts; s.erg.off(); }
+        else if (ride.erg !== null) held = ride.erg;
+        heard = ride.best?.seconds ?? null;
+        meter.start(s.distance, s.elapsed, kept.counted);
+        rep.start();
+        Object.assign(rep, { won: kept.won, greeted: kept.greeted });
+        if (!finished) { setOff(s); return; }
+        overview?.close();
+        if (small()) overview?.release();
+        album.reset();
+        emptyRoad(undefined, s.back);
+        end(session = s, kept.keys !== null);
+      } finally { taking = false; }
     },
     async joinFriends(ride, name) {
       const { Friends, cleanName, open } = await import('./friends/friends'), called = cleanName(name);
@@ -255,20 +328,7 @@ async function main() {
       else if (!friends.voice.press()) ui.toast('Your microphone is off. Pause the ride to change your voice chat.');
     },
     setPaused(p) { tick(); if (session) { session.paused = p; steer(); } },
-    finish() {
-      tick();
-      if (!session) return;
-      session.paused = true;
-      steer();
-      mode = 'summary';
-      meter.keep();
-      void rideDone();
-      glide = onMap(session.at);
-      cameras?.jump();
-      ui.showSummary({ ...session.summary(), pictures: develop(), rep: { won: rep.won, points: rep.points, greeted: rep.greeted }, ridden: meter.counted ? ridden() : trainer instanceof SimulatedTrainer ? 'keyboard' : null });
-      void wake?.release();
-      void stravaStatus().then((s) => ui.setStrava(s));
-    },
+    finish() { tick(); if (session) end(session, trainer instanceof SimulatedTrainer); },
     async loadWorkout(file) { return (workout = parseWorkout(file.name, await file.text(), settings.ftp)); },
     clearWorkout() { workout = null; },
     holdWatts(watts) { steady = watts === null ? null : holdable(watts); },
@@ -370,18 +430,19 @@ async function main() {
       if (halt.asked) { halt.ask(); halt.heed(); legsRest(false); }
       ways.ask();
     },
-    saveFit() { save(new Blob([fit()], { type: 'application/octet-stream' }), 'fit'); },
+    saveFit() { save(new Blob([fit()], { type: 'application/octet-stream' }), 'fit'); void keeper.drop(); },
     savePicture(picture) { save(picture, 'jpg'); },
     // Asked again afterwards: a failed upload can mean that Strava ended the connection.
-    uploadToStrava: (name) => stravaUpload(fit(), name).finally(() => void stravaStatus().then((s) => ui.setStrava(s))),
+    uploadToStrava: (name) => stravaUpload(fit(), name).then((url) => { void keeper.drop(); return url; }).finally(() => void stravaStatus().then((s) => ui.setStrava(s))),
     disconnectStrava: () => stravaDisconnect().finally(async () => ui.setStrava(await stravaStatus())),
     connectStrava: () => stravaConnect().then(async () => ui.setStrava(await stravaStatus())),
-    async newRide() { if (world?.gone) { location.reload(); return; } session = null; album.reset(); void wake?.release(); await toMap(); mode = 'menu'; ui.showStart(); },
+    async newRide() { const dropped = keeper.drop(); if (world?.gone) { await dropped; location.reload(); return; } session = null; album.reset(); void wake?.release(); await toMap(); mode = 'menu'; ui.showStart(); void offer(); },
   };
   const places: MapPlace[] = (await above)?.meta.places ?? [];
   const ui = new Ui(document.getElementById('ui')!, route, meta.streets, actions, settings, places);
   ui.showStart();
   ui.setLoading(0, false, 'Reading the map…');
+  void offer();
   void stravaStatus().then((s) => ui.setStrava(s));
 
   /** Where the rider is just now, for the friends. */
@@ -392,8 +453,8 @@ async function main() {
     return { riding: true, s: onMap(s.at), x: back ? -line : line, v: v * Math.cos(turn), dir: back ? -1 : 1, turn, power: s.paused ? 0 : s.power, cadence: s.paused ? 0 : s.legs, rests: s.paused || halt.foot > 0.5 || !!halt.away, waves: palm.left > 0 && !s.paused, blows: nose.busy, who: settings.rideAs };
   }
   const withFriends = (f: Friends) => ({ ride: f.ride, trouble: f.trouble, voice: f.talk, beside: f.beside(0)?.name ?? null, friends: f.rows(mode === 'ride' && session ? { s: onMap(session.at), back: !!ways?.back } : null) });
-  addEventListener('pagehide', () => friends?.leave(true));
-  addEventListener('pageshow', (e) => { if (e.persisted) rejoin(); });
+  addEventListener('pagehide', () => { friends?.leave(true); tick(); keep(); keeper.rest(); });
+  addEventListener('pageshow', (e) => { if (e.persisted) { rejoin(); void keeper.wake(); } });
   addEventListener('online', () => friends?.wake());
   /** The page was loaded anew: back into the same ride. */
   const rejoin = () => {
@@ -420,8 +481,9 @@ async function main() {
     nudged = e.timeStamp;
     actions.nudge(e.key === 'ArrowUp' ? 10 : -10);
   });
-  addEventListener('beforeunload', (e) => { if (mode === 'ride' && session && session.elapsed > 30) e.preventDefault(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) return; friends?.wake(); if (mode === 'ride') void keepAwake(); });
+  addEventListener('beforeunload', (e) => { if (mode === 'ride' && session && session.elapsed > 30 && !(world?.gone && keeper.keeps)) e.preventDefault(); });
+  // A phone may close a page in the background at any time, and never says so.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { tick(); keep(); return; } friends?.wake(); if (mode === 'ride') void keepAwake(); if (mode === 'menu' && !taking) void offer(); });
 
   // Drag the picture to look around while exploring.
   const view = document.getElementById('game')!;
@@ -462,8 +524,7 @@ async function main() {
     const laps = session.laps.length, sprinting = session.sprint.on;
     session.advance(dt, rideClock);
     const real = !(trainer instanceof SimulatedTrainer), lapped = real && session.laps.length > laps;
-    meter.move(session.distance, session.elapsed, real);
-    if (lapped) meter.keep();
+    if (meter.move(session.distance, session.elapsed, real) || lapped || keeper.due(now / 1000)) keep();
     if (lapped) void lapDone(session.laps.at(-1) === session.best?.seconds ? session.bestLap : null);
     if (now - steerAt > 1000 || session.sprint.on !== sprinting) { steerAt = now; steer(); }
   };
@@ -548,15 +609,15 @@ async function main() {
       wears = who;
     } catch (e) { console.error(e); }
   };
-  /** The rider, and the ghost if there is one, waiting at `s`, with the camera behind them. */
-  const standAt = (s: number) => {
+  /** The rider, and the ghost if there is one `beside` them, waiting at `s`, with the camera behind them. */
+  const standAt = (s: number, beside = settings.ghostLap !== null) => {
     if (!cameras || !world) return;
-    for (const [r, right, on] of [[rider, LINE, true], [ghost, GHOST_LINE, settings.ghostLap !== null]] as const) {
+    for (const [r, right, on] of [[rider, LINE, true], [ghost, GHOST_LINE, beside]] as const) {
       if (!r) continue;
       place(r, s, right);
       r.object.visible = on;
       r.setFirstPerson(r === rider && cameras.view === 'eyes');
-      r.update({ speed: 0, cadence: 0, power: 0, grade: route.grade(s), lean: 0, rest: 1 }, 0);
+      r.update({ speed: 0, cadence: 0, power: 0, grade: (ways?.route ?? route).grade(s), lean: 0, rest: 1 }, 0);
       r.object.updateMatrixWorld(true);
     }
     cameras.jump();
@@ -652,8 +713,8 @@ async function main() {
   /** Everything that is drawn along the road follows the way the rider goes. */
   // The usual way round has to be the world's own route: whoever asks what lies beside the road (footing.ts, verge.ts) tells by it which side that is.
   const setWay = (soft: boolean) => { if (!ways || !world || !cameras) return; world.ctx.way = ways.back ? ways.route : world.ctx.route; if (soft) cameras.turned(ways.route); else cameras.way = ways.route; };
-  /** Nobody on the road, and the clock of the bus timetable set to `clock`. */
-  const emptyRoad = (clock?: number) => { ways?.clear(clock); setWay(false); showTraffic(0); };
+  /** Nobody on the road, and the clock of the bus timetable set to `clock`. `back`: the rider goes the other way round. */
+  const emptyRoad = (clock?: number, back = false) => { ways?.clear(clock); if (ways) ways.back = back; setWay(false); showTraffic(0); };
 
   const ray = new THREE.Raycaster(), spot = new THREE.Vector2();
   /** The other cyclist under the pointer. */
@@ -793,7 +854,7 @@ async function main() {
         // It has to be made anew. By itself where nobody loses anything by it, but not over and over.
         const again = Number(sessionStorage.getItem('valakampiai-again') ?? 0);
         if (mode !== 'ride' && mode !== 'summary' && Date.now() - again > 60_000) { sessionStorage.setItem('valakampiai-again', String(Date.now())); location.reload(); }
-        else ui.toast(`The picture is gone: this device ran out of graphics memory.${mode === 'ride' ? ' Your ride still counts. Finish and save it, then reload the page.' : ' Reload the page.'}`, 'error');
+        else ui.toast(`The picture is gone: this device ran out of graphics memory.${mode !== 'ride' ? ' Reload the page.' : keeper.keeps ? ' Your ride is kept. Reload the page to continue it.' : ' Your ride still counts. Finish and save it, then reload the page.'}`, 'error');
         return;
       }
       if (lost) { ui.toast('The picture is gone: this device ran out of graphics memory. Your ride carries on.'); return; }

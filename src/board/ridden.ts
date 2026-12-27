@@ -44,24 +44,26 @@ export class Meter {
   /** `length`: metres in a lap. */
   constructor(private readonly length: number) {}
 
-  start() { this.distance = this.elapsed = this.metres = this.seconds = 0; this.counted = false; }
+  /** A ride that goes on after the page was closed starts where it was, `counted` if it is among the rider's own already. */
+  start(distance = 0, elapsed = 0, counted = false) { this.distance = distance; this.elapsed = elapsed; this.metres = this.seconds = 0; this.counted = counted; }
 
-  /** How far the ride has got. What is ridden with the keyboard (not `real`) doesn't count. */
-  move(distance: number, elapsed: number, real: boolean) {
+  /** How far the ride has got. What is ridden with the keyboard (not `real`) doesn't count. True when it was written down just now. */
+  move(distance: number, elapsed: number, real: boolean): boolean {
     if (real) { this.metres += distance - this.distance; this.seconds += elapsed - this.elapsed; }
     this.distance = distance;
     this.elapsed = elapsed;
-    if (this.seconds >= EVERY) this.keep();
+    return this.seconds >= EVERY && this.keep();
   }
 
-  keep() {
-    if (this.metres < (this.counted ? 1e-6 : SHORTEST)) return;
+  /** False if there is nothing to write down yet. */
+  keep(): boolean {
+    if (this.metres < (this.counted ? 1e-6 : SHORTEST)) return false;
     const was = ridden() ?? { rides: 0, metres: 0, seconds: 0, since: today() };
     const now: Ridden = { ...was, rides: was.rides + (this.counted ? 0 : 1), metres: was.metres + this.metres, seconds: was.seconds + this.seconds };
     try { localStorage.setItem(RIDDEN, JSON.stringify(now)); } catch { /* then there are no totals */ }
     put(OWED, owed() + this.metres / this.length);
     put(UNTOLD, untold() + this.metres);
     this.metres = this.seconds = 0;
-    this.counted = true;
+    return this.counted = true;
   }
 }

@@ -88,6 +88,15 @@ Everything you ride on a trainer counts by itself, from the first 100 metres, al
 
 You need not type anything. The list calls you "Rider" and a number until you give a name, after a ride or under **Leaderboard**. To stay off it, press **Keep me off the list** or, once you are on it, **Remove me**. Rides with the keyboard don't count.
 
+## If the page closes in the middle of a ride
+
+The game saves your ride in your own browser every few seconds, once you have ridden for a minute. After a crash, a reload or a closed page, open the game again in the same browser, and the start page offers it:
+
+- **Continue your ride** connects your trainer again and puts you back on the same spot, standing, with the same distance, times, laps and climbing. A workout goes on where it was, and so do the watts you held. The time away counts like a pause, so that lap doesn't go on the leaderboard. A team has ridden on without you, and the pictures from before are gone.
+- **Finish and save** shows the usual page after a ride, with everything up to there.
+
+It stays there until you save the file, upload it, or leave it without saving, also if you start a new ride first.
+
 ## Pictures from the ride
 
 The game takes a few screenshots by itself, with your watts, speed, lap and training on them: with the team, at your hardest push, at your top speed and after your fastest lap. When you ride with friends, up to three show you together, taken from in front so that every face is in them, with their names. After the ride, choose one and press **Save picture**, as often as you like. One of them comes without numbers. They stay in your browser until you save them, and are gone once you go back to the map.
