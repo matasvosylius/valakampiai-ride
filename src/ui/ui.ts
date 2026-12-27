@@ -1393,10 +1393,12 @@ export class Ui implements UiApi {
   }
 
   /** The ride display as it stands: the numbers, without what only matters at the moment or can be pressed. */
-  display() {
+  display(signs: Sign[] = []) {
     const el = this.hud.el.cloneNode(true) as HTMLElement;
     for (const x of el.querySelectorAll('.keys, .how, .notice, .stop, .offer, .pop, .mates, .map .marker.mate, .profile .marker.mate, button, [hidden]')) x.remove();
-    return { el, width: innerWidth, height: innerHeight };
+    // Names only where they were asked for: in a picture with friends.
+    const names = signs.map((s) => h('span', { attrs: { style: `left:${s.x.toFixed(1)}px;top:${s.y.toFixed(1)}px;transform:translate(-50%,-100%)` } }, s.name));
+    return { el: names.length ? h('div', { attrs: { style: 'display:contents' } }, h('div', { className: 'signs' }, ...names), el) : el, width: innerWidth, height: innerHeight };
   }
 
   showRep(by: number, note?: string) {

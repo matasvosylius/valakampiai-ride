@@ -12,6 +12,7 @@ import { encodeFit } from './record/fit';
 import { compress } from './record/compress';
 import { Album } from './record/picture';
 import { screenshot } from './record/screenshot';
+import { pose, REACH, stretch, withNames, worth } from './record/together';
 import { FRIEND, isFriend, MOST_FRIENDS } from './ride/company';
 import { cueShape } from './ride/cue';
 import { FIRST, holdable } from './ride/erg';
@@ -590,18 +591,41 @@ async function main() {
   let seen: Cyclist[] = [];
   const showTraffic = (dt: number) => { const all = ways?.traffic.shown; seen = all?.cyclists ?? []; cars?.drive(all?.cars ?? [], dt); buses?.drive(all?.cars ?? [], dt); others?.drive(all?.cyclists ?? [], dt); };
   /** The names of the friends over their heads, once the rider gets near. */
-  const showNames = () => {
-    if (!friends || !world || !ways) return;
+  const showNames = () => { if (friends) ui.showSigns(namesInView()); };
+  /** `up` and `ahead`: from the middle of the bike to where the name goes, metres. */
+  const namesInView = (up = 1.95, ahead = 0): Sign[] => {
+    if (!friends || !world || !ways) return [];
     const { camera } = world, { clientWidth: w, clientHeight: h } = world.renderer.domElement, signs: Sign[] = [];
     camera.updateMatrixWorld();
     for (const c of seen) {
       if (!isFriend(c.slot)) continue;
-      const p = ways.route.at(c.s), at = new THREE.Vector3(p.x + p.dn * c.x, p.z + 1.95, -(p.n - p.dx * c.x)), far = at.distanceTo(camera.position), clear = nameClear(far, c.dir < 0);
+      const p = ways.route.at(c.s + ahead), at = new THREE.Vector3(p.x + p.dn * c.x, p.z + up, -(p.n - p.dx * c.x)), far = at.distanceTo(camera.position), clear = nameClear(far, c.dir < 0);
       if (!clear) continue;
       at.project(camera);
       if (far > 1.5 && Math.abs(at.z) < 1 && Math.abs(at.x) < 1.05 && Math.abs(at.y) < 1.05) signs.push({ id: c.slot, name: friends.nameOf(c.slot - FRIEND), talks: friends.talksAt(c.slot - FRIEND), x: ((at.x + 1) / 2) * w, y: ((1 - at.y) / 2) * h, far, clear });
     }
-    ui.showSigns(signs);
+    return signs;
+  };
+  /** Now and then a picture of the rider with the friends who are near, taken from ahead of them. The screen never shows it: the usual view is drawn right after. */
+  const takeTogether = () => {
+    if (!friends || !world || !ways || !session || session.paused || halt.away || ways.turn.busy || world.gone) return;
+    const at = session.at, near = seen.filter((c) => isFriend(c.slot) && c.dir > 0 && c.v > 2 && c.rest < 0.1 && Math.abs(c.turn) < 0.1 && Math.abs(c.s - at) < REACH).sort((a, b) => Math.abs(a.s - at) - Math.abs(b.s - at));
+    if (!near.length) return;
+    // Whoever is close. The others only if they don't make everybody small.
+    const all = [{ s: at, x: line }, ...near.filter((c, i) => !i || Math.abs(c.s - at) < 9)], score = worth(all);
+    if (!album.wantsFriends(session, score)) return;
+    const { shown } = ways.traffic, [from, to] = stretch(all), clear = (o: { s: number }) => o.s < from || o.s > to, there = pose(ways.route, all, world.camera.aspect);
+    if (!there || !shown.cars.every((c) => clear({ s: c.s - 4 }) && clear(c) && clear({ s: c.s + 4 })) || !shown.cyclists.every((c) => near.some((f) => f.slot === c.slot) || clear(c))) return;
+    const { camera } = world, was = { at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov }, spare = ghost?.object.visible;
+    camera.position.copy(there.from); camera.lookAt(there.to); camera.fov = there.fov; camera.updateProjectionMatrix();
+    rider?.setFirstPerson(false);
+    if (ghost) ghost.object.visible = false;
+    focus.copy(there.from).lerp(there.to, 0.8);
+    world.render(focus, 0);
+    album.withFriends(world.renderer.domElement, session.elapsed, score, withNames(near.slice(0, all.length - 1).map((c) => friends!.nameOf(c.slot - FRIEND))), ui.display(namesInView(1.72, 0.4)));
+    camera.position.copy(was.at); camera.quaternion.copy(was.turn); camera.fov = was.fov; camera.updateProjectionMatrix();
+    rider?.setFirstPerson(cameras!.view === 'eyes');
+    if (ghost) ghost.object.visible = spare!;
   };
   /** Says what has just happened between the rider and a group. */
   /** Whether they rode with a group at the last look. */
@@ -743,6 +767,7 @@ async function main() {
         world.expose(glide, dt);
       }
     }
+    if (mode === 'ride') takeTogether();
     // Aim the shadows at the stretch of road in view.
     const dir = world.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
     focus.copy(world.camera.position).addScaledVector(dir, 30);

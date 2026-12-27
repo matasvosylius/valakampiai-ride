@@ -90,7 +90,7 @@ You need not type anything. The list calls you "Rider" and a number until you gi
 
 ## Pictures from the ride
 
-The game takes a few screenshots by itself, with your watts, speed, lap and training on them: with the team, at your hardest push, at your top speed and after your fastest lap. After the ride, choose one and press **Save picture**, as often as you like. One of them comes without numbers. They stay in your browser until you save them, and are gone once you go back to the map.
+The game takes a few screenshots by itself, with your watts, speed, lap and training on them: with the team, at your hardest push, at your top speed and after your fastest lap. When you ride with friends, up to three show you together, taken from in front so that every face is in them, with their names. After the ride, choose one and press **Save picture**, as often as you like. One of them comes without numbers. They stay in your browser until you save them, and are gone once you go back to the map.
 
 ## Keys
 
