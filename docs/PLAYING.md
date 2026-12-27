@@ -2,6 +2,8 @@
 
 The game opens on a tilted map of the loop. The ride starts on Lizdeikos g., 2.68 km into the loop. To start somewhere else, click the line or drag the height profile. **Start ride** flies you down to the road; click or press a key to skip the flight. **Preview** lets you travel the loop without riding, at riding pace, 4 times or 12 times faster.
 
+**Settings → Ride as** chooses who you are on the road: the rider on the white bike, which is the usual one, or one of three friends of the author, in their own clothes and on their own bikes. It changes only what you look like. Your speed follows the weights you typed in.
+
 It is a July evening with a low sun and summer clouds. You are not alone on the loop:
 
 - **Cars:** a few. In a ten-minute lap about seven come towards you and one or two overtake.
@@ -12,9 +14,9 @@ Cars and buses keep to the side of you, wait behind you when there is no room, a
 
 ## Riding with a team
 
-Five Vilnius teams ride here: **Energus Cycling, Šiandien lengvai, Colibri Cycling, Top Team Cycling** and **Atletų kalvė**. A group is always one team, and never more than four people with you in it. The sixth group is called **Draugai**, friends: three people who always ride together. There are three ways to join one:
+Five Vilnius teams ride here: **Energus Cycling, Šiandien lengvai, Colibri Cycling, Top Team Cycling** and **Atletų kalvė**. A group is always one team, and never more than four people with you in it. There are three ways to join one:
 
-- **At the bus stop by Lizdeikos g. 14**, just after the usual start. Up to three teams wait there, each with its own training. Draugai are always the first of them, out for something easy. Press **→** to pull in and choose in peace, or press **1**, **2** or **3** as you ride up and that team comes along. **←** takes you back onto the road alone. The stop across the road works the same when you ride the other way.
+- **At the bus stop by Lizdeikos g. 14**, just after the usual start. Up to three teams wait there, each with its own training. Press **→** to pull in and choose in peace, or press **1**, **2** or **3** as you ride up and that team comes along. **←** takes you back onto the road alone. The stop across the road works the same when you ride the other way.
 - **Catch a group ahead of you** and press **J**.
 - **A group that storms past** is doing intervals. Catch it when it eases off, and press **J**.
 
@@ -30,13 +32,13 @@ Up to eight of you can ride on the same road at the same time, everybody at home
 2. Send the link to your friends. They open it, type their name and join.
 3. Start when you like. If somebody rides already, your button says **Start beside** and their name: you come out just ahead of them and roll off together, or behind them if they stand. You can also start from any place on the map.
 
-You see each other where you really are, wherever on the loop that is and whichever way round you ride. As you come near a friend, their name appears over their head. You can sit on a friend's wheel, which saves watts on your trainer as well, overtake, take turns at the front, wave and stop together. The list beside the map shows who is there and how far ahead (+) or behind (−) of you they are, and everybody is a dot on the map.
+You see each other where you really are, wherever on the loop that is and whichever way round you ride. Everybody looks like the one they chose under **Settings → Ride as**. If two of you choose the same, one of them is shown in other clothes. As you come near a friend, their name appears over their head. You can sit on a friend's wheel, which saves watts on your trainer as well, overtake, take turns at the front, wave and stop together. The list beside the map shows who is there and how far ahead (+) or behind (−) of you they are, and everybody is a dot on the map.
 
 - **The link stays yours.** It works for a week after anybody last used it, so the same friends can meet on the same road again. **Back to the same friends as last time** takes you there without it.
 - **Everybody rides on their own watts.** Nobody is pulled along. Whoever is stronger sits in the wind, or eases off, as on the road.
 - **Cars, buses and the other cyclists are your own.** A friend may steer round a bus that you don't have. Each of you gets room from the cars on your own screen.
 - If you press **Pause**, your friends see you standing with a foot on the ground.
-- Your friends see your name, where you are, your speed, watts and cadence, and nothing of your heart rate or weight. [What else happens to them](https://valakampiuziedas.lt/privacy.html#friends).
+- Your friends see your name, whom you ride as, where you are, your speed, watts and cadence, and nothing of your heart rate or weight. [What else happens to them](https://valakampiuziedas.lt/privacy.html#friends).
 
 ## Holding your watts (ERG)
 

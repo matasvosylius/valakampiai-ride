@@ -21,7 +21,7 @@
 | Extra buses | Invented. The real timetable leaves long gaps, so an extra bus 15 joins ahead of you when you have had none in front for about ten minutes. It stops at the same stops. There is never more than one bus near you |
 | Other cyclists | Invented: the people, their bikes, when they come and what they train |
 | The five teams | Real names. Their kits are drawn in code after photos, simplified and without sponsors' names; only Atletų kalvė's carries its maker's. The riders are nobody in particular, and that they meet you is made up |
-| Draugai, the three friends | Drawn in code after photos of the author's friends: clothes, helmets, glasses, beards and bikes, the bikes without their lettering. Faces, heights, and whatever the photos don't show are made up, and nobody is named |
+| The three friends you can ride as | Drawn in code after photos of friends of the author: clothes, helmets, glasses, beards and bikes, the bikes without their lettering. Faces, heights, and whatever the photos don't show are made up, and nobody is named |
 | The meeting place | The real bus stop by Lizdeikos g. 14 |
 | The rider and their bike | Drawn in code after a photo of the author: green and blue MAAP jersey, white helmet, and the white Trek Madone SLR 7 Gen 8, its proportions measured from that photo and from the maker's picture of the bike, without its lettering. A likeness, not a scan |
 | Riding in the wind shadow | Calculated. The savings are typical published values for riding close behind others, not measured on this loop |
