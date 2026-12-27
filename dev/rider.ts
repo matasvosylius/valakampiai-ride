@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { devStage } from '../src/world/devstage';
-import { Rider, type RiderPose } from '../src/world/rider';
+import { isWho, WHO } from '../src/ride/road-users';
+import { costume, Rider, type RiderPose } from '../src/world/rider';
+
+// rider.html: the rider on flat asphalt; ?who=vest, white or violet shows one of the friends.
+// rider.html?pictures shows all four side by side, for the choice in Settings. Save that picture as src/ui/riders.webp.
+const query = new URLSearchParams(location.search), who = query.get('who'), worn = await costume(isWho(who) ? who : 'own');
 
 const pose: RiderPose = { speed: 0, cadence: 0, power: 220, grade: 0, lean: 0 };
 let rider!: Rider, ghost!: Rider, built = 0;
@@ -8,7 +13,7 @@ const S = 300;
 
 const stage = await devStage((ctx) => {
   const t0 = performance.now();
-  rider = new Rider(ctx);
+  rider = new Rider(ctx, { as: worn });
   built = performance.now() - t0;
   ghost = new Rider(ctx, { ghost: true });
   const p = ctx.route.at(S), heading = Math.atan2(-p.dx, p.dn);
@@ -149,3 +154,40 @@ function flipped() {
 
 Object.assign(window, { rider, ghost, pose, view, firstPerson, measure, slip, count, flipped, built });
 view([-2.6, 1.5, -2.6], [0, 0.85, 0]);
+
+/** Everybody on nothing: seen before black and before white, the difference tells how much shines through. */
+async function pictures(w = 236, h = 272, fine = 3) {
+  const all = document.createElement('canvas'), one = document.createElement('canvas'), W = w * fine, H = h * fine, gl = renderer.getContext();
+  all.width = w * WHO.length; all.height = h; one.width = W; one.height = H;
+  const g = all.getContext('2d')!, o = one.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  renderer.setPixelRatio(1); renderer.setSize(W, H); camera.aspect = W / H;
+  for (const m of scene.children) if ((m as THREE.Mesh).isMesh) m.visible = false;
+  scene.background = null;
+  renderer.toneMappingExposure = 1.75;
+  for (const [i, name] of WHO.entries()) {
+    const r = new Rider(stage.ctx, { as: await costume(name) });
+    r.object.position.copy(rider.object.position); r.object.quaternion.copy(rider.object.quaternion);
+    rider.object.visible = false;
+    scene.add(r.object);
+    r.update({ ...pose, power: 0 }, 0);
+    view([3.35, 1.3, 2.75], [0, 0.835, 0.01], 26.4);
+    // The sun over the shoulder of whoever looks.
+    sun.position.copy(sun.target.position).add(new THREE.Vector3(2.2, 4.5, -4.6).applyQuaternion(r.object.quaternion).multiplyScalar(8));
+    const shot = (ink: number) => { const d = new Uint8Array(W * H * 4); renderer.setClearColor(ink, 1); renderer.render(scene, camera); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, d); return d; };
+    const black = shot(0x000000), white = shot(0xffffff), out = o.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const p = ((H - 1 - y) * W + x) * 4, q = (y * W + x) * 4, a = 1 - (white[p + 1]! - black[p + 1]!) / 255;
+      for (let e = 0; e < 3; e++) out.data[q + e] = a > 0 ? black[p + e]! / a : 0;
+      out.data[q + 3] = a * 255;
+    }
+    o.putImageData(out, 0, 0);
+    g.drawImage(one, i * w, 0, w, h);
+    r.dispose();
+  }
+  const img = new Image();
+  img.src = all.toDataURL('image/webp', 0.8);
+  document.body.replaceChildren(img);
+  document.title = 'done';
+}
+if (query.has('pictures')) await pictures();

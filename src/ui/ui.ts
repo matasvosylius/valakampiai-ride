@@ -1,7 +1,7 @@
 import './style.css';
 import './home.css';
 import { TOUCH } from './gestures';
-import { TEAM_NAMES, type Team } from '../ride/road-users';
+import { TEAM_NAMES, type Team, type Who } from '../ride/road-users';
 import { failed, loaded, loading } from '../loading/loader';
 import type { Route } from '../ride/route';
 import type { TrainerState } from '../trainer/types';
@@ -20,6 +20,9 @@ type Screen = 'start' | 'explore' | 'ride' | 'summary' | 'flight';
 
 /** Travelling speeds while looking around the loop, m/s. */
 const PACES = [{ v: 8.4, name: 'Riding pace' }, { v: 34, name: '4× faster' }, { v: 100, name: '12× faster' }];
+
+/** The four to ride as. Their pictures are in riders.webp, side by side in this order. */
+const FIGURES: [Who, string][] = [['own', 'White bike'], ['vest', 'Black vest'], ['white', 'White jersey'], ['violet', 'Violet bike']];
 
 /** A piece of text that is only written when its number changes. */
 class Readout {
@@ -260,7 +263,7 @@ export class Ui implements UiApi {
       'Map data © ', out('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors'),
       '. Tree heights: Meta and World Resources Institute, CC BY 4.0, source imagery © 2016 Maxar. Terrain: ', out('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Tilezen and its sources'),
       '. Textures and plants: ', out('https://polyhaven.com', 'Poly Haven'), '. The view from above is painted from the same data. Land more than 2 km away is partly made up.');
-    this.panels.add('settings', 'settings', 'Settings', this.buildNumbers(), 
+    this.panels.add('settings', 'settings', 'Settings', this.buildWho(), this.buildNumbers(),
       this.slider('difficulty', 'Trainer difficulty', 'How much of each hill you feel in the pedals. Your speed always follows the real hill.', (v) => `${v}%`),
       this.slider('sound', 'Sound', 'Tyres, wind, birds and traffic. M switches it off and on while you ride.', (v) => (v ? `${v}%` : 'Off'), true),
       this.buildQuality(),
@@ -329,6 +332,12 @@ export class Ui implements UiApi {
       ...this.route.data.ghost.map((g, i) => ({ value: i, body: [h('b', {}, clock(g.time)), h('small', {}, `${Math.round(g.avgPower)} W`)] })),
       { value: null, body: [h('small', {}, 'No ghost')] },
     ], this.settings.ghostLap, (ghostLap) => { this.change({ ghostLap }); this.renderStart(); });
+  }
+
+  private buildWho() {
+    const all = this.radios<Who>('who', 'Ride as', 'who', FIGURES.map(([value, name]) => ({ value, body: [h('i', { className: value }), h('small', {}, name)] })), this.settings.rideAs, (rideAs) => this.change({ rideAs }));
+    all.append(h('p', { className: 'note' }, 'Friends in the same ride see you like this.'));
+    return all;
   }
 
   private buildQuality() {

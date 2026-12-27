@@ -4,7 +4,7 @@ import { sizeOf, Traffic } from '../src/ride/traffic';
 import { dice, facts, route } from './traffic-ride';
 
 const L = route.length, apart = (a: number, b: number) => ((((a - b) % L) + L * 1.5) % L) - L / 2;
-const friend = (f: Partial<Companion> = {}): Companion => ({ slot: 0, dir: 1, s: 0, x: 1.25, v: 9, turn: 0, power: 200, cadence: 88, rests: false, waves: false, blows: false, team: null, look: 0.4, ...f });
+const friend = (f: Partial<Companion> = {}): Companion => ({ slot: 0, dir: 1, s: 0, x: 1.25, v: 9, turn: 0, power: 200, cadence: 88, rests: false, waves: false, blows: false, team: null, who: null, look: 0.4, ...f });
 
 /** The rider and friends ride on, each at their own speed. */
 function together(seed: number, minutes: number, me: { s: number; v: number }, others: { s: number; v: number; dir?: 1 | -1; x?: number; rests?: boolean }[], watch: (t: Traffic, time: number) => void) {

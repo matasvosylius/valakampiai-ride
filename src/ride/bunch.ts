@@ -67,7 +67,7 @@ export function manners(r: Other, off: number, dt: number, random: () => number)
 }
 
 /** Most that are out at once: those who come the other way, and those who go the rider's way, at the stop included. */
-export const LONERS = 3, ALONG = 7, CYCLISTS = LONERS + ALONG;
+export const LONERS = 3, ALONG = 6, CYCLISTS = LONERS + ALONG;
 const HALF = 0.9;
 /** Metres right of the centre line, in their own direction. */
 const LINE = 2.45;

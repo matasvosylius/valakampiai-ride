@@ -62,7 +62,7 @@ export class Friend {
 export function worthTelling(last: { news: News; at: number } | null, n: News, now: number): boolean {
   if (!last) return true;
   const { news: l } = last, t = now - last.at;
-  if (l.riding !== n.riding || l.rests !== n.rests || l.waves !== n.waves || l.blows !== n.blows || l.dir !== n.dir || l.name !== n.name || l.bye !== n.bye) return true;
+  if (l.riding !== n.riding || l.rests !== n.rests || l.waves !== n.waves || l.blows !== n.blows || l.dir !== n.dir || l.name !== n.name || l.who !== n.who || l.bye !== n.bye) return true;
   if (!n.riding) return t >= 4;
   if (t >= 1 || n.turn !== l.turn) return true;
   return Math.abs(l.s + l.dir * l.v * t - n.s) > 0.12 || Math.abs(l.x - n.x) > 0.1 || Math.abs(l.power - n.power) > 40;

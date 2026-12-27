@@ -3,6 +3,7 @@
  * ride with friends (`import()` in src/main.ts), so that nobody else has to wait for it.
  */
 import type { Companion } from '../ride/company';
+import type { Who } from '../ride/road-users';
 import type { FriendRow } from '../ui/types';
 import { apart, Friend, worthTelling } from './friend';
 import { browser, Meeting, type World } from './link';
@@ -16,7 +17,7 @@ const LOOK = 200;
 /** Whoever starts from a standstill loses as much on somebody riding along as they ride in so many seconds, both at the same watts. */
 const LEAD = 8;
 
-/** Between 0 and 1, always the same for the same friend: chooses the body, the kit and the bike they are drawn with. */
+/** Between 0 and 1, always the same for the same friend: chooses the body, the kit and the bike of those who don't look like the figure they chose. */
 const lookOf = (id: string) => parseInt(id.slice(0, 6), 16) / 0x1000000;
 
 export class Friends {
@@ -86,14 +87,18 @@ export class Friends {
 
   /** Those on the road, for somebody who goes the usual way, or `back` the other way round. */
   road(back: boolean): Companion[] {
-    const out: Companion[] = [], now = this.now;
+    const out: Companion[] = [], now = this.now, seen = [this.self().who];
     for (const f of this.all.values()) {
       const n = f.news;
-      if (!n || !f.rides(now)) continue;
+      if (!n) continue;
+      // No two look the same: whoever was here first keeps the figure, the next one with it wears something else.
+      const who = seen.includes(n.who) ? null : n.who;
+      seen.push(n.who);
+      if (!f.rides(now)) continue;
       const dir = (back ? -n.dir : n.dir) as 1 | -1;
       out.push({
         slot: this.slots.indexOf(f.id), dir, s: back ? this.length - f.s : f.s, x: back ? -n.x : n.x, v: f.v, turn: n.turn, power: n.power, cadence: n.cadence,
-        rests: n.rests, waves: n.waves, blows: n.blows, team: null, look: lookOf(f.id),
+        rests: n.rests, waves: n.waves, blows: n.blows, team: null, who, look: lookOf(f.id),
       });
     }
     return out;
@@ -110,6 +115,8 @@ export class Friends {
     });
     return rows.sort((a, b) => (b.gap ?? -1e6) - (a.gap ?? -1e6) || (a.name < b.name ? -1 : 1));
   }
+  /** Whom the others ride as, or will once they start. */
+  get figures(): Who[] { const mine = this.self().who; return [...this.all.values()].flatMap((f) => (f.news && f.news.who !== mine ? f.news.who : [])); }
   get count() { return this.all.size; }
   /** How many of them this browser talks to without the site in between. */
   get direct() { return [...this.all.keys()].filter((id) => this.meeting.direct(id)).length; }

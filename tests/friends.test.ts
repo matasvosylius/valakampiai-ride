@@ -11,12 +11,12 @@ import { cleanName, read, write, type News, type Place } from '../src/friends/wi
 import { gapText, nameClear } from '../src/ui/friends';
 
 const L = 5268.7;
-const news = (n: Partial<News> = {}): News => ({ name: 'Jonas', riding: true, s: 100, x: 1.25, v: 9, dir: 1, turn: 0, power: 200, cadence: 88, rests: false, waves: false, blows: false, bye: false, ...n });
+const news = (n: Partial<News> = {}): News => ({ name: 'Jonas', riding: true, s: 100, x: 1.25, v: 9, dir: 1, turn: 0, power: 200, cadence: 88, rests: false, waves: false, blows: false, bye: false, who: 'own', ...n });
 const stamp = { t: 5000, echo: 4000, held: 20 };
 
 describe('a message', () => {
   it('arrives as it was sent, and is short', () => {
-    const n = news({ s: 1234.56, x: -1.4, v: 11.25, dir: -1, turn: 1.57, waves: true, blows: true, name: 'Šarūnas Ž.' }), text = write(n, stamp);
+    const n = news({ s: 1234.56, x: -1.4, v: 11.25, dir: -1, turn: 1.57, waves: true, blows: true, who: 'violet', name: 'Šarūnas Ž.' }), text = write(n, stamp);
     expect(read(text)).toEqual({ news: n, stamp });
     expect(text.length).toBeLessThan(100);
     expect(read(write(news({ riding: false, rests: true, bye: true }), stamp))!.news).toMatchObject({ riding: false, rests: true, bye: true, dir: 1 });
@@ -24,8 +24,8 @@ describe('a message', () => {
   it('is left out if nobody on a bike could have sent it', () => {
     const good = JSON.parse(write(news(), stamp)) as unknown[], bad = (i: number, v: unknown) => JSON.stringify(good.map((q, k) => (k === i ? v : q)));
     expect(read(JSON.stringify(good))).not.toBeNull();
-    // Another version, no number, a number too large, off the road, faster than anybody, a name with a tag, no name.
-    for (const [i, v] of [[0, 2], [5, 'x'], [5, null], [5, 1e9], [6, 50], [7, 90], [9, -5], [9, 1e6], [4, 0.5], [4, 64], [11, '<b>'], [11, ''], [11, 'www.x.lt'], [11, 7]] as const) expect(read(bad(i, v)), `${i} ${String(v)}`).toBeNull();
+    // Another version, no number, a number too large, off the road, faster than anybody, nobody one can ride as, a name with a tag, no name.
+    for (const [i, v] of [[0, 2], [5, 'x'], [5, null], [5, 1e9], [6, 50], [7, 90], [9, -5], [9, 1e6], [4, 0.5], [4, 64], [11, 4], [11, -1], [11, 1.5], [11, 'vest'], [12, '<b>'], [12, ''], [12, 'www.x.lt'], [12, 7]] as const) expect(read(bad(i, v)), `${i} ${String(v)}`).toBeNull();
     for (const t of ['', '{}', '[]', 'null', '[1', JSON.stringify([...good, 1]), 'x'.repeat(5000), 7, null, new ArrayBuffer(8)]) expect(read(t)).toBeNull();
   });
   it('has a name anybody may read', () => {
@@ -159,6 +159,23 @@ describe('friends', () => {
     await roll([a, b, c], 60);
     expect([a.f.direct, b.f.direct, c.f.direct]).toEqual([1, 1, 0]);
     for (const r of [a, b, c]) for (const o of [a, b, c]) if (o !== r) expect(Math.abs(r.f.rows({ s: 0, back: false }).find((q) => q.name === (o === a ? 'Jonas' : o === b ? 'Rūta' : 'Tomas'))!.s! - o.at.s)).toBeLessThan(1.5);
+  });
+
+  it('look like the one they ride as, but no two alike', async () => {
+    const { rider, open } = site(), ride = await open(), on = { riding: true, v: 9 };
+    const a = rider('Jonas', ride, { ...on, who: 'own' }), b = rider('Rūta', ride, { ...on, who: 'vest' }), c = rider('Tomas', ride, { ...on, who: 'own' }), d = rider('Ona', ride, { ...on, who: 'vest' });
+    for (const r of [a, b, c, d]) { void r.f.join(); await wait(3); }
+    await wait(12);
+    const seen = (r: typeof a) => Object.fromEntries(r.f.road(false).map((q) => [r.f.nameOf(q.slot), q.who]));
+    // Tomas has chosen the same as Jonas: Jonas sees him in other clothes. Of Rūta and Ona whoever Jonas knew first keeps hers.
+    expect(seen(a)).toEqual({ Rūta: 'vest', Tomas: null, Ona: null });
+    expect(a.f.figures).toEqual(['vest', 'vest']);
+    expect(seen(b)).toMatchObject({ Ona: null });
+    expect(Object.values(seen(b)).filter((w) => w === 'own').length).toBe(1);
+    // Somebody chooses again.
+    c.at.who = 'white';
+    await wait(3);
+    expect(seen(a)).toMatchObject({ Tomas: 'white' });
   });
 
   it('are seen soon by the others even in a browser that can’t connect directly at all', async () => {

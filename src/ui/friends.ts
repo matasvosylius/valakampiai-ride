@@ -61,7 +61,7 @@ export class FriendsCard {
 
   /** `boxes`: the map and the profile that show where they are. `move` puts two dots there. `changed` hears whenever the number of friends or whom to start beside may be another. */
   constructor(private readonly actions: Pick<UiActions, 'joinFriends' | 'leaveFriends'>, private readonly boxes: [HTMLElement, HTMLElement], private readonly move: (s: number, dots: [Marker, Marker]) => void, private readonly changed: (now: Together | null, invited: boolean) => void, privacy: Child) {
-    this.body = [this.before, this.other, this.inside, this.problem, h('p', { className: 'note' }, 'Friends in the ride see your name, where you are, your speed and your watts. Your browsers talk to each other directly, so their computers learn your internet address. ', privacy)];
+    this.body = [this.before, this.other, this.inside, this.problem, h('p', { className: 'note' }, 'Friends in the ride see your name, whom you ride as (you choose that in Settings), where you are, your speed and your watts. Your browsers talk to each other directly, so their computers learn your internet address. ', privacy)];
     this.name.value = keptName() || me()?.name || '';
     this.draw();
   }

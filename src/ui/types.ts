@@ -1,5 +1,6 @@
 import type { Workout } from '../workouts/parse';
 import type { Meeting, Offer, Training } from '../ride/packs';
+import type { Who } from '../ride/road-users';
 import type { PullIn } from '../ride/pull-in';
 import type { TrainerState } from '../trainer/types';
 
@@ -14,6 +15,8 @@ export interface Settings {
   quality: 'high' | 'medium' | 'low';
   /** How loud the ride is, 0 (silent) to 1. */
   sound: number;
+  /** Whom they ride as. */
+  rideAs: Who;
 }
 
 export interface RideState {

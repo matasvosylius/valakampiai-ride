@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Cyclist } from '../src/ride/road-users';
+import { WHO, type Cyclist } from '../src/ride/road-users';
 import { buildCyclists } from '../src/world/cyclists';
 import { loadWorldData } from '../src/world/data';
 import { Environment } from '../src/world/environment';
@@ -8,7 +8,7 @@ import '../src/world/world';
 
 // cyclists.html: the other cyclists on flat asphalt in the game's own light. In the console:
 // look([forward, up, right], [forward, up, right], lens) places the camera, row(gap, change) lines them up, turn(degrees) sets their heading,
-// who('colibri' | 'tri' | null) chooses a team, triathletes, or people in their own kit.
+// who('colibri' | 'tri' | null) chooses a team, triathletes, or people in their own kit; await friends() the four somebody can ride as.
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -40,7 +40,8 @@ const look = (from: [number, number, number], to: [number, number, number] = [0,
 };
 /** Lines them up side by side; `change` alters each of them, `sec` lets them ride on that long. */
 const row = (gap = 1.1, change: (c: Cyclist, i: number) => void = () => {}, sec = 1) => { list.forEach((c, i) => { Object.assign(c, { s: 0, x: (i - (some - 1) / 2) * gap, wave: 0, gaze: 0, rest: 0, way: 0, turn: 0, blow: 0, cue: 0, v: 8, cadence: 86, power: 180 }); change(c, i); }); for (let t = 0; t < sec; t += 1 / 30) cyclists.drive(list.slice(0, some), 1 / 30); draw(); };
-const who = (kind: Cyclist['team'] | 'tri') => { const tri = kind === 'tri'; some = tri || kind === 'friends' ? 3 : kind ? 4 : 7; list.forEach((c, i) => Object.assign(c, { tri, team: tri ? null : kind, look: ((i + 0.5) / some) % 1 + ['energus', 'siandien', 'colibri', 'topteam', 'kalve', 'tri', 'friends'].indexOf(kind ?? '') * 1e-4 })); row(); };
+const who = (kind: Cyclist['team'] | 'tri') => { const tri = kind === 'tri'; some = tri ? 3 : kind ? 4 : 7; list.forEach((c, i) => Object.assign(c, { tri, team: tri ? null : kind, who: null, look: ((i + 0.5) / some) % 1 + ['energus', 'siandien', 'colibri', 'topteam', 'kalve', 'tri'].indexOf(kind ?? '') * 1e-4 })); row(); };
+const friends = async () => { await cyclists.prepare(WHO); who(null); some = 4; list.forEach((c, i) => { c.who = WHO[i] ?? null; }); row(); };
 const fit = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); draw(); };
 addEventListener('resize', fit);
 /** Milliseconds a frame with these cyclists and without them, read back so the graphics card has really finished. */
@@ -52,7 +53,7 @@ const cost = (count = 4, frames = 40) => {
   cyclists.object.visible = true;
   return { with: +mid(a).toFixed(2), without: +mid(b).toFixed(2) };
 };
-Object.assign(window, { THREE, scene, camera, renderer, cyclists, list, look, row, who, draw, cost, built, stats: cyclists.object.userData.stats, turn: (deg: number) => { heading = deg; row(); } });
+Object.assign(window, { THREE, scene, camera, renderer, cyclists, list, look, row, who, friends, draw, cost, built, stats: cyclists.object.userData.stats, turn: (deg: number) => { heading = deg; row(); } });
 fit();
 row();
 look([5, 1.5, 0]);

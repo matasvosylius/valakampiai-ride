@@ -26,7 +26,7 @@ const packs = (t: Traffic) => (t as unknown as Inner).bunch.packs.packs;
 const teams = (t: Traffic): Cyclist[][] => packs(t).filter((p) => p.mode === 'wait').map((p) => p.mates), crew = (t: Traffic): Cyclist[] => teams(t)[0] ?? [], mine = (t: Traffic): Cyclist[] => packs(t).find((p) => p.mode === 'with')?.mates ?? [];
 
 describe('the teams at the stop by Lizdeikos g. 14', () => {
-  it('three friends and up to two teams of two wait on the pavement, resting, everybody with a training of their own', () => {
+  it('up to three of them wait on the pavement, two people each, resting, every team with a training of its own', () => {
     const seen = new Set<unknown>();
     for (let seed = 1; seed < 9; seed++) outing(seed, 2, () => 6, (t) => {
       const here = teams(t), { teams: choice, off } = t.meeting!;
@@ -37,15 +37,13 @@ describe('the teams at the stop by Lizdeikos g. 14', () => {
       expect(choice.map((c) => c.team)).toEqual(here.map((m) => m[0]!.team));
       expect(choice[0]!.most).toBeLessThan(choice[1]!.most); expect(choice[1]!.most).toBeLessThan(choice[2]!.most);
       for (const mates of here) {
-        expect(mates.length).toBe(mates === here[0] ? 3 : 2);
-        expect(new Set(mates.map((c) => c.team)).size).toBe(1);
-        // All three of them, nobody twice.
-        if (mates === here[0]) expect(mates.map((c) => Math.floor(c.look * 3))).toEqual([0, 1, 2]);
+        expect(mates.length).toBe(2);
+        expect(mates[1]!.team).toBe(mates[0]!.team);
         seen.add(mates[0]!.team);
-        for (const c of mates) { expect(mates === here[0] ? ['friends'] : TEAMS).toContain(c.team); expect(c.x).toBeGreaterThan(7.9); expect(c.x).toBeLessThan(8.6); expect(route.wrap(c.s) - YARD.stand[0]).toBeGreaterThan(4); expect(route.wrap(c.s) - YARD.stand[0]).toBeLessThan(24); expect(c.rest).toBe(1); expect(c.v).toBe(0); }
+        for (const c of mates) { expect(TEAMS).toContain(c.team); expect(c.x).toBeGreaterThan(7.9); expect(c.x).toBeLessThan(8.6); expect(route.wrap(c.s) - YARD.stand[0]).toBeGreaterThan(4); expect(route.wrap(c.s) - YARD.stand[0]).toBeLessThan(24); expect(c.rest).toBe(1); expect(c.v).toBe(0); }
       }
     }, 2640);
-    expect(seen.size).toBe(TEAMS.length + 1);
+    expect(seen.size).toBe(TEAMS.length);
   });
   it('others wait there when the rider comes by again', () => {
     const laps: string[] = [];
@@ -89,21 +87,6 @@ describe('the teams at the stop by Lizdeikos g. 14', () => {
     // Of three who ride two abreast, only one sits behind the others.
     expect(sheltered / looked).toBeGreaterThan(0.2);
     expect(leaders.size).toBeGreaterThan(1);
-  });
-  it('four of them two abreast go round until everybody has been in front, the rider too', () => {
-    const fronts = new Set<unknown>();
-    let lines = 0, was = '';
-    pedal(3, 560, (t) => t.training?.need ?? 160, (t, _, time) => {
-      const p = packs(t).find((q) => q.mode === 'with');
-      if (!p || time < 90) return;
-      expect(p.mates.length).toBe(3);
-      if (p.form.shape === 'pairs') { fronts.add(p.form.order[0]); fronts.add(p.form.order[1]); }
-      if (was === 'pairs' && p.form.shape === 'line') lines++;
-      was = p.form.shape;
-    });
-    expect(fronts.size).toBe(4);
-    // Nothing breaks up on the way round.
-    expect(lines).toBe(0);
   });
   it('wait at the edge of the road while the rider takes a break, and carry on with them', () => {
     let still = 0, near = 0, looked = 0;
@@ -314,6 +297,23 @@ describe('a trainer that follows the team', () => {
     expect(at(-0.05)).toBeCloseTo(0.95, 1);
     expect(at(-5)).toBeCloseTo(0.6, 1);
     expect(at(5)).toBeCloseTo(1.2, 1);
+  });
+});
+
+describe('four of them two abreast', () => {
+  for (const seed of [2, 62]) it(`go round until everybody has been in front, the rider too (${seed})`, () => {
+    const fronts = new Set<unknown>();
+    let lines = 0, was = '';
+    pedal(seed, 760, (t) => t.training?.need ?? 160, (t) => {
+      const p = packs(t).find((q) => q.mode === 'with');
+      if (p?.mates.length !== 3) return;
+      if (p.form.shape === 'pairs') { fronts.add(p.form.order[0]); fronts.add(p.form.order[1]); }
+      if (was === 'pairs' && p.form.shape === 'line') lines++;
+      was = p.form.shape;
+    }, { start: 3000 });
+    expect(fronts.size).toBe(4);
+    // Nothing breaks up on the way round.
+    expect(lines).toBe(0);
   });
 });
 

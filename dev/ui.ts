@@ -19,7 +19,7 @@ const json = async (url: string) => (await fetch(url)).json();
 const route = new Route((await json('/data/route.json')) as RouteData);
 const { streets } = (await json('/data/world.json')) as { streets: [number, string][] };
 
-const settings: Settings = { riderKg: 74, bikeKg: 8.2, ftp: 250, difficulty: 0.5, ghostLap: q.has('noghost') ? null : 2, quality: 'high', sound: 0.5 };
+const settings: Settings = { riderKg: 74, bikeKg: 8.2, ftp: 250, difficulty: 0.5, ghostLap: q.has('noghost') ? null : 2, quality: 'high', sound: 0.5, rideAs: 'own' };
 
 const zwo = `<workout_file><name>${q.has('long')
   ? 'Week 14 Thursday – Sweet spot over-unders with progressive warmup, cadence drills &amp; Donaudampfschifffahrtsgesellschaftskapitän finish'

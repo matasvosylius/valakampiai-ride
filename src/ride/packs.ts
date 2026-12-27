@@ -1,6 +1,6 @@
 /**
- * Cyclists who go the rider's way: two to four in a group, the rider counted in. At the bus stop by Lizdeikos g. 14 the
- * three friends and up to two teams wait, each for a training of its own; a small group ahead can be caught, and a few from a team who do intervals storm past.
+ * Cyclists who go the rider's way: two to four in a group, the rider counted in. At the bus stop by Lizdeikos g. 14 up to three
+ * teams wait, each for a training of its own; a small group ahead can be caught, and a few from a team who do intervals storm past.
  * Whoever comes near one is asked whether they want to ride along, and whoever pulls in at the stop (pull-in.ts) picks a team there. Together they follow a plan (see plans.ts) and take turns at the
  * front (formation.ts). Everybody holds the watts of the plan, the same uphill, downhill, at the front and on the wheel, and the group
  * rolls as fast as that takes the rider. It eases off or catches up a little, but it doesn't wait for a rider who can't hold them, nor chase one who rides away.
@@ -132,11 +132,11 @@ export interface Yard {
 /** The two stops by Lizdeikos g. 14, one on each side: the one for the usual way round, and the one across the road as those see it who ride the other way. */
 export const YARD: Yard = {
   stand: [2763.4, 7.25], along: 7.42, narrows: 2790, end: 2815,
-  teams: [[[2773.2, 8.24, -0.26, 1], [2770.9, 8.42, 0.3, 2], [2768.6, 8.2, -0.22, 0]], [[2778.4, 8.22, -0.3, 0], [2776.1, 8.47, 0.34, 1]], [[2786, 8.42, 0.28, 1], [2783.7, 8.2, -0.26, 2]]],
+  teams: [[[2770.9, 8.42, 0.3, 2], [2768.6, 8.2, -0.22, 0]], [[2778.4, 8.22, -0.3, 0], [2776.1, 8.47, 0.34, 1]], [[2786, 8.42, 0.28, 1], [2783.7, 8.2, -0.26, 2]]],
 };
 export const yardBack = (L: number): Yard => ({
   stand: [L - 2735.4, 7.25], along: 7.6, narrows: L - 2698, end: L - 2684,
-  teams: [[[L - 2725.1, 8.32, -0.26, 1], [L - 2727.4, 8.5, 0.3, 2], [L - 2729.7, 8.3, -0.22, 0]], [[L - 2719.9, 8.5, -0.3, 0], [L - 2722.2, 8.75, 0.34, 1]], [[L - 2712.3, 8.7, 0.28, 1], [L - 2714.6, 8.45, -0.26, 2]]],
+  teams: [[[L - 2727.4, 8.5, 0.3, 2], [L - 2729.7, 8.3, -0.22, 0]], [[L - 2719.9, 8.5, -0.3, 0], [L - 2722.2, 8.75, 0.34, 1]], [[L - 2712.3, 8.7, 0.28, 1], [L - 2714.6, 8.45, -0.26, 2]]],
 });
 /** One of each for whoever comes by: something easy, something steady, something hard. */
 const MENU: Plan[][] = [[PLANS.zone2, PLANS.zone2, PLANS.recovery], [PLANS.tempo, PLANS.sweet], [PLANS.intervals, PLANS.sprints]];
@@ -323,12 +323,12 @@ export class Packs {
   }
   /** The teams take turns. One group is always one team: they don't ride mixed. */
   private team(): Team { if (this.turn < 0) this.turn = Math.floor(this.random() * TEAMS.length); return TEAMS[this.turn++ % TEAMS.length]!; }
-  /** The three friends take the first place at the stop, and as many teams of two as there is room for the others. */
+  /** As many teams of two as there is room for take their places at the stop. */
   private meet(me: number) {
     this.yard.teams.forEach((places, k) => {
       const n = places.length, slots = this.slots(n);
       if (slots.length < n) return;
-      const team = k ? this.team() : 'friends';
+      const team = this.team();
       this.pack('crew', 'wait', 0, 9, this.pick(...MENU[k]!), slots.map((slot, i) => { const [s, x, turn, way] = places[i]!; return Object.assign(this.mate(slot, this.close(s, me), x, 9, team, (i + this.random()) / n), { v: 0, rest: 1, turn, way, wait: i * 0.35, friendly: true, power: 0, cadence: 0 }); }));
     });
   }

@@ -16,7 +16,7 @@ import { cueShape } from './ride/cue';
 import { FIRST, holdable } from './ride/erg';
 import { DEFAULT_RIDER, riderOf } from './ride/physics';
 import { LOST, type Training } from './ride/packs';
-import { TEAM_NAMES, type Cyclist } from './ride/road-users';
+import { isWho, TEAM_NAMES, type Cyclist, type Who } from './ride/road-users';
 import { Route, type RouteData } from './ride/route';
 import { PREVIEW_FROM, RIDE_FROM } from './ride/bus15';
 import { Rep, type RepChange } from './ride/rep';
@@ -56,20 +56,21 @@ import { around } from './loading/inside';
 import { TOUCH, gesture } from './ui/gestures';
 import { makeAll } from './world/thrift';
 import { buildYards } from './world/yards';
-import { Rider } from './world/rider';
+import { costume, Rider } from './world/rider';
 import { Land } from './world/understorey';
 import { Verges } from './world/verge';
 import { World } from './world/world';
 
 const STORE = 'valakampiai-settings', REP = 'valakampiai-rep';
 const HILLS = 'valakampiai-hills', ERG = 'valakampiai-erg';
-const DEFAULTS: Settings = { riderKg: DEFAULT_RIDER.riderKg, bikeKg: DEFAULT_RIDER.bikeKg, ftp: 220, difficulty: 1, ghostLap: 0, quality: 'high', sound: 0.5 };
+const DEFAULTS: Settings = { riderKg: DEFAULT_RIDER.riderKg, bikeKg: DEFAULT_RIDER.bikeKg, ftp: 220, difficulty: 1, ghostLap: 0, quality: 'high', sound: 0.5, rideAs: 'own' };
 
 function loadSettings(): Settings {
   let kept: Partial<Settings> = {};
   try { kept = JSON.parse(localStorage.getItem(STORE) ?? '{}') as Partial<Settings>; } catch { /* start afresh */ }
   // Half of every hill used to be the usual setting. Now it is the whole hill; whoever chooses half after this keeps it.
   try { if (!localStorage.getItem(HILLS)) { if (kept.difficulty === 0.5) localStorage.setItem(STORE, JSON.stringify(Object.assign(kept, { difficulty: 1 }))); localStorage.setItem(HILLS, 'whole'); } } catch { /* nothing is kept */ }
+  if (!isWho(kept.rideAs)) delete kept.rideAs;
   // Until somebody chooses a quality, the graphics chip does.
   return { ...DEFAULTS, ...(kept.quality ? {} : { quality: firstQuality(look()) }), ...kept };
 }
@@ -98,6 +99,8 @@ async function main() {
   let workout: Workout | null = null;
   let world: World | null = null, cameras: CameraMan | null = null, overview: Overview | null = null;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Whom the rider looks like, and whether that is what they have chosen by now. */
+  let wears: Who | null = null, dressed: Promise<void> = Promise.resolve();
   let rider: Rider | null = null, ghost: Rider | null = null, stream: Stream | null = null;
   let cars: CarsPart | null = null, buses: BusesPart | null = null, others: CyclistsPart | null = null, ways: Ways | null = null;
   /** The rider's own greeting: seconds the arm still stays up, how far up it is, whom they look at (slot), and how far the head has turned. */
@@ -178,6 +181,7 @@ async function main() {
     async connectHeartRate() { ui.setHeartRateName(await connectHeartRate((bpm) => session?.heart(bpm))); },
     async useKeyboard() { await attach(new SimulatedTrainer()); },
     async start(from, beside = false) {
+      await dressed;
       if (mode === 'flight') return;
       // Friends ride on while the camera flies down, so it goes to where they will be by then.
       const among = (later: number) => (beside ? friends?.beside(later)?.s : undefined) ?? from;
@@ -253,6 +257,7 @@ async function main() {
       localStorage.setItem(STORE, JSON.stringify(settings));
       world?.setQuality(settings.quality);
       sound.setVolume(settings.sound);
+      if (stream) dressed = dressed.then(dress);
     },
     async explore(on, at) {
       if (mode === 'flight') return;
@@ -361,9 +366,9 @@ async function main() {
   /** Where the rider is just now, for the friends. */
   function here(): Place {
     const s = session, on = mode === 'ride' && s && ways, back = !!on && ways!.back, turn = on ? ways!.turn.angle : 0;
-    if (!on || !s) return { riding: false, s: 0, x: 0, v: 0, dir: 1, turn: 0, power: 0, cadence: 0, rests: true, waves: false, blows: false };
+    if (!on || !s) return { riding: false, s: 0, x: 0, v: 0, dir: 1, turn: 0, power: 0, cadence: 0, rests: true, waves: false, blows: false, who: settings.rideAs };
     const v = s.paused ? 0 : s.speed;
-    return { riding: true, s: onMap(s.at), x: back ? -line : line, v: v * Math.cos(turn), dir: back ? -1 : 1, turn, power: s.paused ? 0 : s.power, cadence: s.paused ? 0 : s.legs, rests: s.paused || halt.foot > 0.5 || !!halt.away, waves: palm.left > 0 && !s.paused, blows: nose.busy };
+    return { riding: true, s: onMap(s.at), x: back ? -line : line, v: v * Math.cos(turn), dir: back ? -1 : 1, turn, power: s.paused ? 0 : s.power, cadence: s.paused ? 0 : s.legs, rests: s.paused || halt.foot > 0.5 || !!halt.away, waves: palm.left > 0 && !s.paused, blows: nose.busy, who: settings.rideAs };
   }
   const withFriends = (f: Friends) => ({ ride: f.ride, trouble: f.trouble, beside: f.beside(0)?.name ?? null, friends: f.rows(mode === 'ride' && session ? { s: onMap(session.at), back: !!ways?.back } : null) });
   addEventListener('pagehide', () => friends?.leave(true));
@@ -505,6 +510,20 @@ async function main() {
 
   // ---- between the map and the road
   let flight: { step(dt: number): boolean; done(): void; skip: boolean } | null = null;
+  /** Makes the rider look like the one they ride as. Another figure than before takes a moment, and a ride waits for it. */
+  const dress = async () => {
+    const who = settings.rideAs;
+    if (!world || !stream || who === wears) return;
+    try {
+      const as = await costume(who), made = new Rider(world.ctx, { as });
+      rider?.dispose();
+      rider = made;
+      rider.object.add(stream.object);
+      rider.object.visible = false;
+      world.place(rider.object);
+      wears = who;
+    } catch (e) { console.error(e); }
+  };
   /** The rider, and the ghost if there is one, waiting at `s`, with the camera behind them. */
   const standAt = (s: number) => {
     if (!cameras || !world) return;
@@ -629,6 +648,7 @@ async function main() {
   const draw = (dt: number): boolean => {
     if (!world || !cameras) return false;
     friends?.step(dt);
+    if (friends) void others?.prepare(friends.figures);
     if (mode === 'menu' && overview) return overview.frame(dt);
     if (mode === 'flight' && flight) {
       const f = flight;
@@ -741,11 +761,10 @@ async function main() {
     ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight });
     land = await Land.of(world.data);
     verges = new Verges(ctx, (e, n, reach) => world!.forest.around(e, n, reach));
-    rider = new Rider(world.ctx);
     ghost = new Rider(world.ctx, { ghost: true });
+    world.place(ghost.object);
     stream = new Stream(world.ctx);
-    rider.object.add(stream.object);
-    for (const r of [rider, ghost]) world.place(r.object);
+    await (dressed = dressed.then(dress));
     await World.filesReady();
     const files = await above;
     if (files) {

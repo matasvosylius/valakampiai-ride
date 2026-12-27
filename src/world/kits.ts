@@ -423,7 +423,7 @@ function white(s: Sheet) {
 }
 
 /** The kits of real teams and people; one of the friends has the same jersey as the rider. */
-export type Outfit = Exclude<Team, 'friends'> | 'vest' | 'white' | 'own';
+export type Outfit = Team | 'vest' | 'white' | 'own';
 const OUTFITS: Record<Outfit, (s: Sheet) => void> = { energus, siandien, colibri, topteam, kalve, vest, white, own: (s) => ownKit(s.canvas) };
 
 // ───────────────────────────────────────────────────────────── everybody else
@@ -467,9 +467,8 @@ function plain(s: Sheet, chosen: Kit) {
 }
 
 /** The kit of a team or of a friend, or an invented one, ready to wear. */
-export function kitTexture(kit: Outfit | Kit, size = 1024): THREE.Texture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+/** Draws a kit onto a square canvas. */
+export function drawKit(canvas: HTMLCanvasElement, kit: Outfit | Kit) {
   const s = new Sheet(canvas);
   if (typeof kit !== 'string') plain(s, kit);
   else {
@@ -477,6 +476,11 @@ export function kitTexture(kit: Outfit | Kit, size = 1024): THREE.Texture {
     // The same daylight for the teams, though their colours keep more of their strength.
     s.points(Object.keys(CLOTH) as Cloth[], (_p, [r, g, b]) => { const grey = r * 0.3 + g * 0.6 + b * 0.1; return [lerp(grey, r, 0.9) * 0.88, lerp(grey, g, 0.9) * 0.88, lerp(grey, b, 0.9) * 0.88]; });
   }
+}
+export function kitTexture(kit: Outfit | Kit, size = 1024): THREE.Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  drawKit(canvas, kit);
   const t = new THREE.CanvasTexture(canvas);
   t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
   return t;
