@@ -21,7 +21,7 @@ export interface StreetData {
   /** Signs at a place of their own: [east, north, compass heading they face, height, plates from the top]. */
   signs: [number, number, number, number, string[]][];
   /** Other things there: [east, north, compass heading they face, what]. */
-  things: [number, number, number, string][];
+  things: [number, number, number, string, number?][];
   /** Painted lines away from the loop's own centre line: [e0, n0, e1, n1, width, 1 for yellow or 2 for a tyre mark]. */
   lines: [number, number, number, number, number, number?][];
   /** Give-way triangles: [east, north, way the tip points]. */
@@ -43,8 +43,13 @@ export interface StreetData {
   posts: [number, number][];
   /** Tall lamps with an arm to each side. */
   twins: [number, number][];
-  poles: { p: [number, number]; strut?: [number, number] }[];
+  poles: { p: [number, number]; strut?: [number, number]; kind?: 'wood' }[];
   wires: [number, number][];
+  /** Only on the long loop: name posts at corners as [east, north, [way the blade points, name][]], lamps as [east, north, compass heading they face, kind], guard rails, and high-voltage lines as [thousands of volts, cables, pylons]. */
+  corners?: [number, number, [number, number, string][]][];
+  lamps?: [number, number, number, 'steel' | 'concrete' | 'wood'][];
+  rails?: [number, number][][];
+  pylons?: [number, number, [number, number][]][];
   /** The road bridge at 2.67 km: start, direction, length, height of the asphalt, metres its middle lies right of that line. */
   /** Verges that are cut short: [from, to, side, metres from the asphalt]. */
   mown?: [number, number, number, number][];

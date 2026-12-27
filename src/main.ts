@@ -751,7 +751,7 @@ async function main() {
     const { traffic, turn } = ways, legs = mode === 'ride' && session ? session : null, woods = land;
     const own = legs && { v: legs.speed, cadence: halt.away ? 0 : legs.legs, power: legs.power, draft: legs.draft, brake: turn.busy ? 1 : halt.brake, foot: halt.foot, away: halt.away, blow: nose.at };
     const { cars: driving, cyclists: riding } = traffic.shown;
-    sound.play(() => hear(world!.camera, ways!.route, driving, riding, own, (e, n) => woods.forest(e, n), wild(legs ? onMap(legs.at) : glide)));
+    sound.play(() => hear(world!.camera, ways!.route, driving, riding, own, (e, n) => woods.forest(e, n), wild(legs ? onMap(legs.at) : glide, meta.wild)));
   };
   /** Draws one picture. False if the last one still stands. */
   const draw = (dt: number): boolean => {
@@ -864,11 +864,11 @@ async function main() {
     };
     const { ctx } = world;
     ui.setLoading(0, false, 'Building the houses…');
-    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, BUSES), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => (MAP.club ? buildProps(ctx) : Promise.resolve({ object: new THREE.Group() })), () => (MAP.club ? buildYards(ctx) : Promise.resolve({ object: new THREE.Group() }))] as const,
+    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, BUSES), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => (MAP.club ? buildYards(ctx) : Promise.resolve({ object: new THREE.Group() }))] as const,
       (part) => world!.add(part));
     [cars, buses, others] = made;
     const { humps, centre } = ctx.paving.info;
-    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight });
+    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, club: MAP.club });
     land = await Land.of(world.data);
     verges = new Verges(ctx, (e, n, reach) => world!.forest.around(e, n, reach));
     ghost = new Rider(world.ctx, { ghost: true });

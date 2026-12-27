@@ -4,6 +4,8 @@
  * Houses that are not listed were hidden by trees, blurred at someone's request, or built after the last visit;
  * buildings.ts invents those from the same local mix.
  */
+import { MAP } from '../maps';
+
 export type RoofKind = 'gable' | 'halfhip' | 'hip' | 'mansard' | 'flat' | 'slab';
 export type Look = 'villa' | 'eighties' | 'modern' | 'cottage' | 'shed' | 'institution' | 'block';
 /**
@@ -83,6 +85,7 @@ const byPlace = new Map(HOUSE_FACTS.map((f) => [`${f.at[0]},${f.at[1]}`, f]));
 
 /** Facts for a footprint, found by the rounded average of its corners. */
 export function factFor(p: readonly (readonly [number, number])[]): HouseFact | undefined {
+  if (MAP.id !== 'valakampiai') return undefined; // other places, other houses
   const e = p.reduce((s, q) => s + q[0], 0) / p.length, n = p.reduce((s, q) => s + q[1], 0) / p.length;
   for (const de of [0, -1, 1]) for (const dn of [0, -1, 1]) {
     const f = byPlace.get(`${Math.round(e) + de},${Math.round(n) + dn}`);

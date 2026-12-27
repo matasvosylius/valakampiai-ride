@@ -1,0 +1,186 @@
+"""What stands beside the Kazlų Rūda loop: signs, lamps, stops, guard rails, guide posts, power lines.
+
+Taken from the open map as far as it says so; what it leaves out comes from tools/ruda/seen.json (notes taken by eye), or from the usual rules for
+signs. Runs in seconds, after world.py and streets.py, and fills in what those two leave open in public/data/ruda/world.json and streets.json.
+"""
+import json, math
+from common import *
+from scipy.spatial import cKDTree
+from shapely.geometry import LineString, Point
+
+world, streets, NOTES = (json.load(open(p)) for p in (OUT + 'world.json', OUT + 'streets.json', 'tools/ruda/seen.json'))
+route = json.load(open(OUT + 'route.json')); R = np.c_[route['x'], route['n']]; L = route['length']; ds = L / len(R); rtree = cKDTree(R); line = LineString(np.vstack([R, R[:1]])); K = line.length / L
+D = np.roll(R, -1, 0) - np.roll(R, 1, 0); D /= np.hypot(*D.T)[:, None]; LEFT = np.c_[-D[:, 1], D[:, 0]]
+HALF = {1: world['roadLeft'], -1: world['roadRight']}
+at = lambda s: int(round(s / ds)) % len(R); wrap = lambda d: (d + L / 2) % L - L / 2
+def beside(s, side, off): i = at(s); return R[i] + LEFT[i] * side * (HALF[side][i] + off)
+def along(p): return line.project(Point(p)) / K
+things, segments, homes = load('infrastructure'), [s for s in load('segment') if s['subtype'] == 'road'], np.array([np.mean(b['p'], 0) for b in world['buildings'] if b['d'] < 300]); htree = cKDTree(homes)
+CAR = ('primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'); OWN = lambda g: g.intersection(line.buffer(3)).length > .7 * g.length
+
+# ---------- the pieces of road the loop is made of, in the order of the ride
+own = []
+for o in segments:
+    g = o['g']
+    if o['class'] not in ('secondary', 'tertiary', 'residential') or g.distance(line) > 2 or not OWN(g): continue
+    f = lambda t, g=g: along(shapely.line_interpolate_point(g, t, normalized=True)); go = wrap(f(.5 + min(.02, 5 / g.length)) - f(.5)) > 0
+    own.append((o, f, go))
+limits = {1: [], -1: []}  # by direction: with the ride, against it
+for o, f, go in own:
+    for q in o.get('speed_limits') or []:
+        a, b = q.get('between') or (0, 1); s0, s1 = f(a + 1e-4), f(b - 1e-4); v = q['max_speed']['value']; h = (q.get('when') or {}).get('heading'); s0, s1 = (s0, s1) if go else (s1, s0)
+        for d in ((1, -1) if not h else (1,) if (h == 'forward') == go else (-1,)): limits[d].append([s0 if s0 < L - 3 else 0, v])
+for d in limits:
+    out = []
+    for s, v in sorted(limits[d]):
+        if not out or out[-1][1] != v: out.append([round(s), v])
+    out[0][0] = 0; limits[d] = out
+speed = lambda s, d=1: [v for a, v in limits[d] if a <= s % L][-1]
+names = []
+for o, f, go in sorted(own, key=lambda q: min(q[1](.02), q[1](.98)) if abs(q[1](.02) - q[1](.98)) < L / 2 else max(q[1](.02), q[1](.98))):
+    s = min(f(.002), f(.998)) if abs(f(.002) - f(.998)) < L / 2 else max(f(.002), f(.998)); ref = [q['ref'] for q in o.get('routes') or [] if q.get('ref')]; name = o['name'] or (f'Road {ref[0]}' if ref else '')
+    if name and (not names or names[-1][1] != name): names.append([round(s), name])
+names[0][0] = 0
+
+signs, corners, posts = [], [], []
+taken = []
+def clear(p, r=1.5): return all(math.hypot(p[0] - q[0], p[1] - q[1]) > r for q in taken)
+def sign(s, side, keys, off=None, height=2.9, face=None):
+    """A post at `s`; `face` 1 looks at the ride, -1 at those who come the other way, else at the traffic on its own side."""
+    face = face or -side
+    if off is None: off = 1.9 if speed(s) > 50 else .9
+    for d in (0, 2, -2, 4, -4, 7, -7, 11):
+        p = beside(s + d, side, off)
+        if clear(p): break
+    i = at(s + d); taken.append(p); out = -D[i] * face
+    signs.append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.degrees(math.atan2(out[0], out[1])) % 360, 1), height, keys])
+
+# ---------- where a place begins and ends, and the limits
+towns = NOTES['towns']  # [where, the place behind, the place ahead]
+for s, behind, ahead in towns:
+    for side, leaves, enters in ((-1, behind, ahead), (1, ahead, behind)):  # a sign on the right for each direction, a few metres apart
+        if enters: sign(s, side, [f'town:{enters}'], height=2.35, off=2.3)
+        if leaves: sign(s + side * -9 if enters else s, side, [f'end:{leaves}'], height=2.35, off=2.3)
+near_town = lambda s: any(abs(wrap(s - q[0])) < 60 for q in towns)
+for d in (1, -1):
+    list_ = limits[d]
+    for k, (s, v) in enumerate(list_):
+        before = list_[k - 1][1] if d == 1 else v; v = v if d == 1 else before
+        if d == -1: before, v = list_[k][1], list_[k - 1][1]
+        if before == v or (near_town(s) and v in (50, 90)): continue
+        sign(s, -1 if d == 1 else 1, [f'end {before}' if v == 90 else str(v)])
+
+# ---------- side roads: who gives way, street names, and a warning on the fast roads before them
+ways = {}  # give-way and stop signs the map knows
+for t in things:
+    if t['class'] not in ('give_way', 'stop') or t['g'].distance(line) > 40: continue
+    p = t['g']; o = min((q for q in segments if q['class'] in CAR + ('service',)), key=lambda q: q['g'].distance(p)); g = o['g']; m = g.project(p); a, b = (np.array(shapely.line_interpolate_point(g, x).coords[0]) for x in (max(0, m - 3), min(g.length, m + 3)))
+    dir_ = (b - a) / (np.hypot(*(b - a)) or 1) * (1 if t['tags'].get('direction') != 'backward' else -1); right = np.array([dir_[1], -dir_[0]]); q = np.array(p.coords[0]) + right * 4.2 - dir_ * 2.5
+    if not clear(q, 6): continue
+    signs.append([round(float(q[0]), 2), round(float(q[1]), 2), round(math.degrees(math.atan2(-dir_[0], -dir_[1])) % 360, 1), 2.85, ['stop' if t['class'] == 'stop' else 'yield']]); taken.append(q); ways[round(along(p))] = 1
+joins = []
+for o in segments:
+    g = o['g']
+    if o['class'] not in CAR or g.distance(line) > 1.5 or OWN(g): continue
+    q = shapely.shortest_line(line, g).coords[0]; s = along(q); a = np.array(q); far = np.array(shapely.line_interpolate_point(g, min(14, g.length / 2) if Point(g.coords[0]).distance(Point(q)) < Point(g.coords[-1]).distance(Point(q)) else max(g.length - 14, g.length / 2)).coords[0]); v = far - a
+    if np.hypot(*v) < 4: continue
+    v /= np.hypot(*v); side = 1 if v @ LEFT[at(s)] > 0 else -1; joins.append((s, side, v, o))
+for s, side, v, o in joins:
+    out = LEFT[at(s)] * side; u = v / max(.4, v @ out); base = R[at(s)] + u * (HALF[side][at(s)] + 3.6); q = base + np.array([-v[1], v[0]]) * 4  # on the right of whoever comes out of the side road
+    if not any(abs(wrap(s - w)) < 25 for w in ways) and clear(q, 5): signs.append([round(float(q[0]), 2), round(float(q[1]), 2), round(math.degrees(math.atan2(v[0], v[1])) % 360, 1), 2.85, ['yield']]); taken.append(q)
+    if o['name'] and speed(s) <= 50:
+        main = [n for a, n in names if a <= s + 1][-1]; q = R[at(s)] + u * (HALF[side][at(s)] + 1.8) + np.array([v[1], -v[0]]) * 4.6
+        if clear(q, 3): corners.append([round(float(q[0]), 2), round(float(q[1]), 2), [[round(float(v[0]), 3), round(float(v[1]), 3), o['name']]] + ([] if main.startswith('Road') else [[round(float(D[at(s)][0]), 3), round(float(D[at(s)][1]), 3), main]])]); taken.append(q)
+turns = [s for s in NOTES['turns']]  # where the loop itself turns off at a junction
+for s, side, v, o in sorted(joins, key=lambda q: q[0]):
+    if speed(s) < 70 or any(abs(wrap(s - t)) < 60 for t in turns): continue
+    both = any(q[1] != side and abs(q[0] - s) < 12 for q in joins)
+    for d in (1, -1):
+        w = s - d * 210
+        if speed(w) < 70 or not (o['class'] != 'residential' or o['g'].length > 200): continue
+        sign(w, -d, ['side both' if both else 'side left' if side * d > 0 else 'side right'])
+for s in turns:
+    for d in (1, -1):
+        if speed(s - d * 230) >= 70: sign(s - d * 230, -d, ['crossroads'])
+# Bends that need slowing down for.
+A, B = np.roll(D, 10, 0), np.roll(D, -10, 0); turn = np.arcsin(np.clip(A[:, 0] * B[:, 1] - A[:, 1] * B[:, 0], -1, 1)); sharp = np.abs(turn) > 40 / 130; run, bends = None, []
+for i in range(len(R)):
+    if sharp[i] and run is None: run = i
+    if not sharp[i] and run is not None:
+        bends.append((run * ds, i * ds, np.sign(turn[(run + i) // 2]))); run = None
+for a, b, way in bends:
+    if speed(a) < 70 or any(a - 80 < t < b + 80 for t in turns): continue
+    sign(a - 170, -1, ['bend left' if way > 0 else 'bend right']); sign(b + 170, 1, ['bend right' if way > 0 else 'bend left'])
+for s, side, off, face, height, keys in NOTES['signs']: sign(s, side, keys, off, height, face)
+
+# ---------- pedestrian crossings are drawn from the list; stops
+stops, shelter, bench, bins = [], [], [], []
+towns_ = [(o['name'], along(o['g'].centroid), o['g'].distance(line)) for o in load('division') if o['class'] in ('village', 'town') and o['g'].distance(line) < 700]
+for t in things:
+    if t['class'] != 'bus_stop' or t['g'].distance(line) > 25: continue
+    s = along(t['g']); side = 1 if (np.array(t['g'].coords[0]) - R[at(s)]) @ LEFT[at(s)] > 0 else -1; stops.append([round(s), side, t['name'] or min(towns_, key=lambda q: abs(wrap(q[1] - s)) + q[2])[0]])
+    for key, list_ in (('shelter', shelter), ('bench', bench), ('bin', bins)):
+        if t['tags'].get(key) == 'yes': list_.append(round(s))
+stops = NOTES.get('stops') or sorted(stops)
+
+# ---------- guide posts in bends and at culverts on the fast roads, small things, guard rails
+spots = []
+for a, b, step in NOTES['posts']:
+    for s in np.arange(a, b, step):
+        for side in (1, -1): spots.append([s + (side < 0) * .5, side, .95, 'marker'])
+for a, b, way in bends:
+    if speed(a) < 70: continue
+    for s in np.arange(a - 20, b + 20, 14): spots.append([s, -1 if way > 0 else 1, .95, 'marker'])
+spots += NOTES['things']
+out = []
+for s, side, off, what in spots:
+    p = beside(s, side, off); i = at(s); to = -LEFT[i] * side  # looks at the road
+    if what == 'marker' and not clear(p, 1): continue
+    taken.append(p); out.append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.degrees(math.atan2(to[0], to[1])) % 360, 1), what] + ([side] if what == 'marker' else []))
+for t in things:
+    if t['subtype'] == 'pedestrian' and t['class'] in ('artwork', 'information') and t['g'].distance(line) < 30 or t['class'] in ('water_tower', 'communication_tower') and t['g'].geom_type == 'Point' and t['g'].distance(line) < 200:
+        p = np.array(t['g'].coords[0]); q = R[at(along(t['g']))] - p; out.append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.degrees(math.atan2(q[0], q[1])) % 360, 1), {'artwork': 'carving', 'information': 'board', 'water_tower': 'water tower', 'communication_tower': 'mast'}[t['class']]])
+rails = [np.round(np.array(t['g'].coords), 2).tolist() for t in things if t['class'] == 'guard_rail' and t['g'].distance(line) < 30]
+rails += [[np.round(beside(s, side, off), 2).tolist() for s in np.arange(a, b + .1, 2)] for a, b, side, off in NOTES['rails']]
+
+# ---------- high-voltage lines with the pylons of the map, and the low lines that were noted
+pylons, feet = [], [t for t in things if t['class'] in ('power_tower', 'power_pole')]
+for t in things:
+    if t['class'] not in ('power_line', 'minor_line') or t['g'].distance(line) > 400 or 'line' in t['tags']: continue
+    on = sorted(((t['g'].project(q['g']), q['g'].coords[0]) for q in feet if q['g'].distance(t['g']) < 3), key=lambda q: q[0]); d = [line.distance(Point(q[1])) for q in on]
+    kv = int(t['tags'].get('voltage', '10000').split(';')[0]); kv = kv if kv > 100 else kv * 1000; run = []
+    for i, q in enumerate(on):
+        # One more on either end, so that the wires lead somewhere.
+        if min(d[max(0, i - 1):i + 2]) < 330: run.append(np.round(q[1], 1).tolist())
+        elif len(run) > 1: pylons.append([kv // 1000, int(t['tags'].get('cables', 3)), run]); run = []
+        else: run = []
+    if len(run) > 1: pylons.append([kv // 1000, int(t['tags'].get('cables', 3)), run])
+poles, wires = [], []
+for a, b, side, off, step, kind in NOTES['poles']:
+    n = max(1, round((b - a) / step))
+    for k in range(n + 1): poles.append({'p': np.round(beside(a + (b - a) * k / n, side, off), 2).tolist(), 'kind': kind}); taken.append(np.array(poles[-1]['p']))
+    wires += [[len(poles) - n - 1 + k, len(poles) - n + k] for k in range(n)]
+lamps = []
+for a, b, step, side, off, kind in NOTES['lit']:
+    for s in np.arange(a, b, step):
+        for d in (0, 1.5, -1.5, 3, -3, 5):
+            p = beside(s + d, side, off)
+            if clear(p, .9): break
+        taken.append(p); i = at(s + d); to = -LEFT[i] * side; lamps.append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.degrees(math.atan2(to[0], to[1])) % 360, 1), kind])
+
+# ---------- deep wood on both sides, away from houses: there one hears the birds
+canopy = Canopy(); ss = np.arange(0, L, 20); tall = np.ones(len(ss), bool)
+for side in (1, -1):
+    p = np.array([[beside(s, side, o) for o in (8, 14, 20, 28, 36)] for s in ss]); tall &= canopy(p[..., 0], p[..., 1]).mean(1) > 6
+tall &= htree.query([R[at(s)] for s in ss])[0] > 90; wild, run = [], None
+for s, on in zip(np.r_[ss, L], np.r_[tall, False]):
+    if on and run is None: run = s
+    if not on and run is not None:
+        if s - run > 260: wild.append([round(run), round(s)])
+        run = None
+
+world.update({'streets': names, 'limits': limits[1], 'stops': stops, 'lamps': [], 'wild': wild, 'shelters': shelter, 'benches': bench, 'bins': bins})
+streets.update({'signs': signs, 'corners': corners, 'things': out, 'rails': rails, 'pylons': pylons, 'poles': poles, 'wires': wires, 'lamps': lamps})
+for name, o in (('world', world), ('streets', streets)): json.dump(o, open(f'{OUT}{name}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+print('signs', len(signs), 'corners', len(corners), 'things', len(out), 'rails', len(rails), 'pylons', [(k, len(p)) for k, _, p in pylons], 'lamps', len(lamps), 'stops', stops, 'bends', [(round(a), round(b)) for a, b, _ in bends], 'wild', sum(b - a for a, b in wild))
+print('streets', names); print('limits', limits[1])

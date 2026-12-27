@@ -47,5 +47,8 @@ export function changeMap(id: MapId) {
   if (url.href === location.href) location.reload(); else location.assign(url);
 }
 
+/** Notes taken along the loop in Valakampiai mean nothing on another one. */
+export const inValakampiai = <T>(notes: T, otherwise: T): T => (MAP.id === 'valakampiai' ? notes : otherwise);
+
 /** The address of one of this map's files. */
 export const mapFile = (name: string) => MAP.folder + name;

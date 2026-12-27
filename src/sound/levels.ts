@@ -17,8 +17,8 @@ export function heard(ear: Ear, x: number, z: number, near: number) {
  */
 export const WILD: readonly (readonly [number, number])[] = [[680, 1060], [3190, 3760], [4660, 4930]];
 /** 0 outside of them, 1 inside, with an edge of 60 metres to ride into. */
-export function wild(s: number): number {
-  return Math.max(...WILD.map(([from, to]) => clamp(Math.min(s - from, to - s) / 60 + 0.5, 0, 1)));
+export function wild(s: number, stretches = WILD): number {
+  return Math.max(0, ...stretches.map(([from, to]) => clamp(Math.min(s - from, to - s) / 60 + 0.5, 0, 1)));
 }
 
 /** The change of pitch when something comes closer (above 1) or goes away, from its distance before and now. */

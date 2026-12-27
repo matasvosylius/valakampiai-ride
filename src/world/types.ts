@@ -30,6 +30,14 @@ export interface WorldMeta {
   crossings: number[];
   /** [distance along the lap, side (+1 left of travel, -1 right), name] */
   stops: [number, number, string][];
+  /** Those of the stops that have a shelter, a bench or a bin, where the map says so. */
+  shelters?: number[];
+  benches?: number[];
+  bins?: number[];
+  /** [distance along the lap, km/h from there on], where they are not those of Valakampiai (ride/traffic.ts). */
+  limits?: [number, number][];
+  /** Stretches of deep wood away from houses, where birds can be heard: [from, to]. */
+  wild?: [number, number][];
   fences: { k: 'fence' | 'hedge' | 'wall'; p: [number, number][] }[];
 }
 
