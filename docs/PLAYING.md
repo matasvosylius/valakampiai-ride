@@ -12,9 +12,9 @@ Cars and buses keep to the side of you, wait behind you when there is no room, a
 
 ## Riding with a team
 
-Five Vilnius teams ride here: **Energus Cycling, Šiandien lengvai, Colibri Cycling, Top Team Cycling** and **Atletų kalvė**. A group is always one team, and never more than four people with you in it. There are three ways to join one:
+Five Vilnius teams ride here: **Energus Cycling, Šiandien lengvai, Colibri Cycling, Top Team Cycling** and **Atletų kalvė**. A group is always one team, and never more than four people with you in it. The sixth group is called **Draugai**, friends: three people who always ride together. There are three ways to join one:
 
-- **At the bus stop by Lizdeikos g. 14**, just after the usual start. Up to three teams wait there, each with its own training. Press **→** to pull in and choose in peace, or press **1**, **2** or **3** as you ride up and that team comes along. **←** takes you back onto the road alone. The stop across the road works the same when you ride the other way.
+- **At the bus stop by Lizdeikos g. 14**, just after the usual start. Up to three teams wait there, each with its own training. Draugai are always the first of them, out for something easy. Press **→** to pull in and choose in peace, or press **1**, **2** or **3** as you ride up and that team comes along. **←** takes you back onto the road alone. The stop across the road works the same when you ride the other way.
 - **Catch a group ahead of you** and press **J**.
 - **A group that storms past** is doing intervals. Catch it when it eases off, and press **J**.
 

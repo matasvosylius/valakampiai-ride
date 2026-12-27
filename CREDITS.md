@@ -21,6 +21,6 @@ The game itself shows the credits for the map, the tree heights and the terrain.
 
 ## Teams and brands
 
-Energus Cycling, Šiandien lengvai, Colibri Cycling, Top Team Cycling, Atletų kalvė, Trek, MAAP, Solaris, Wahoo, Strava, TrainingPeaks and all other names belong to their owners. They are here because these teams really ride this loop. This is a hobby project: none of them made, paid for or approved it, and the licences above give nobody the right to use their names, logos or kits.
+Energus Cycling, Šiandien lengvai, Colibri Cycling, Top Team Cycling, Atletų kalvė, Trek, Specialized, MAAP, Solaris, Wahoo, Strava, TrainingPeaks and all other names belong to their owners. They are here because these teams really ride this loop. This is a hobby project: none of them made, paid for or approved it, and the licences above give nobody the right to use their names, logos or kits.
 
 If one of them is yours and you want something changed or taken out, open an issue.
