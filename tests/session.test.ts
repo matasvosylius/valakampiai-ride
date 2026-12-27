@@ -31,6 +31,22 @@ describe('session', () => {
     expect(Math.abs(a.distance - b.distance) / a.distance).toBeLessThan(0.002);
   });
 
+  it('counts the time on the move by itself, without breaks and pauses', () => {
+    const s = ride(300, 180), on = s.riding, go = (seconds: number, watts: number) => { for (let i = 0; i < seconds * 10; i++) { s.reading({ power: watts, cadence: watts ? 85 : 0 }); s.advance(0.1, 300 + i / 10); } };
+    expect(on).toBeCloseTo(300, 0);
+    // Standing at the bus stop: the lap goes on, the riding time doesn't.
+    s.hold = true; go(60, 0);
+    expect([s.riding, s.elapsed]).toEqual([on, expect.closeTo(360, 1)]);
+    s.hold = false; s.paused = true; go(60, 180);
+    expect(s.riding).toBe(on);
+    s.paused = false; go(60, 180);
+    expect(s.riding - on).toBeGreaterThan(58);
+    // Rolling without pedalling is riding as well.
+    const before = s.riding; go(5, 0);
+    expect(s.riding - before).toBeCloseTo(5, 1);
+    expect(s.summary().seconds).toBe(s.riding);
+  });
+
   it('records one sample a second with rising times, also across a pause', () => {
     const s = ride(30, 150);
     s.paused = true;

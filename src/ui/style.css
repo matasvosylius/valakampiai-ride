@@ -412,6 +412,8 @@ kbd { display: grid; place-items: center; min-width: 1.75em; height: 1.75em; pad
   .hud .place { grid-row: 4; grid-template-columns: 1fr; }
   .place .map { display: none; }
   .laps-now { grid-auto-flow: column; justify-content: space-between; align-items: baseline; }
+  /* No room for everything while the last lap shows itself. */
+  .hud .last.fresh ~ .far .total { display: none; }
   .road { display: none; }
   .hud .how { grid-row: 3; align-self: end; margin-bottom: .5rem; }
   .hud > .how { position: static; }
