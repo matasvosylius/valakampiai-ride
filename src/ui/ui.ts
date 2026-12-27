@@ -92,6 +92,7 @@ export class Ui implements UiApi {
   });
   private board: Tool | null = null;
   private friends: FriendsCard | null = null;
+  private readonly figures: HTMLElement[] = [];
   private company: Tool | null = null;
   private shared = false;
   /** Whom the rider could start beside just now. */
@@ -138,7 +139,7 @@ export class Ui implements UiApi {
       this.besideWhom = now?.beside ?? null;
       this.renderFriends(now);
       if (before !== this.besideWhom) this.renderStart();
-    }, privacy());
+    }, this.buildWho(true), privacy());
     this.company!.panel.querySelector('.body')!.append(...card.body);
     this.hud.place.append(card.beside);
     this.renderFriends(null);
@@ -334,9 +335,14 @@ export class Ui implements UiApi {
     ], this.settings.ghostLap, (ghostLap) => { this.change({ ghostLap }); this.renderStart(); });
   }
 
-  private buildWho() {
-    const all = this.radios<Who>('who', 'Ride as', 'who', FIGURES.map(([value, name]) => ({ value, body: [h('i', { className: value }), h('small', {}, name)] })), this.settings.rideAs, (rideAs) => this.change({ rideAs }));
-    all.append(h('p', { className: 'note' }, 'Friends in the same ride see you like this.'));
+  /** Whom to ride as: in Settings, and once more where friends join, in one row. A choice in one place shows in the other. */
+  private buildWho(row = false) {
+    const all = this.radios<Who>(row ? 'who-joins' : 'who', 'Ride as', row ? 'who row' : 'who', FIGURES.map(([value, name]) => ({ value, body: [h('i', { className: value }), h('small', {}, name)] })), this.settings.rideAs, (rideAs) => {
+      this.change({ rideAs });
+      for (const f of this.figures) f.querySelectorAll('input').forEach((input, i) => { input.checked = FIGURES[i]![0] === rideAs; });
+    });
+    all.append(h('p', { className: 'note' }, row ? 'Your friends see you like this.' : 'Friends in the same ride see you like this.'));
+    this.figures.push(all);
     return all;
   }
 
