@@ -5,7 +5,8 @@
  * Only the rider opens the microphone: by choosing how to talk, or by pressing the key or the button for it. A choice from last time is remembered, but
  * never opens it by itself.
  */
-import type { Mic, Talk } from '../ui/types';
+import { speaks, type Mic, type Talk } from '../ui/types';
+import { keepTalk, keptTalk } from './invite';
 import type { Line } from './link';
 
 /** What the class below needs of the browser, so that tests can bring their own. */
@@ -52,10 +53,6 @@ export const browserStudio: Studio = {
   now: () => performance.now(),
 };
 
-const KEPT = 'valakampiai-talk';
-const keptTalk = (): Talk => { try { const t = localStorage.getItem(KEPT); return t === 'push' || t === 'open' ? t : 'off'; } catch { return 'off'; } };
-const keepTalk = (t: Talk) => { try { localStorage.setItem(KEPT, t); } catch { /* they choose it again */ } };
-
 /** Milliseconds between two looks at who talks, and how long somebody still counts as talking between two words. */
 const LOOK = 120, HOLD = 450;
 /** Louder than this is a voice, of 1. A quiet room stays below it. */
@@ -98,7 +95,7 @@ export class Voice {
   /** For Always on. A choice from last time begins like this. */
   private muted = true;
   private hidden = false;
-  private volume = 1;
+  private sound = 1;
   private talking = false;
   private over = false;
   private readonly timer: ReturnType<typeof setInterval>;
@@ -109,9 +106,11 @@ export class Voice {
     this.unwatch = studio.watch(() => this.release(), (hidden) => { this.hidden = hidden; this.held = false; this.settle(); });
   }
 
-  get mic(): Mic { return this.how === 'off' ? 'off' : this.opening ? 'asks' : this.live ? 'live' : this.how === 'push' ? 'ready' : 'muted'; }
-  /** The sound is off, so the rider hears nobody. */
-  get deaf() { return this.volume === 0; }
+  get mic(): Mic { return !speaks(this.how) ? 'off' : this.opening ? 'asks' : this.live ? 'live' : this.how === 'push' ? 'ready' : 'muted'; }
+  /** How loud the others are, 0 to 1. */
+  private get volume() { return this.how === 'none' ? 0 : this.sound; }
+  /** They would like to hear the others, but the sound is off. */
+  get deaf() { return this.how !== 'none' && this.sound === 0; }
   talks(id: string) { return this.mates.get(id)?.talks ?? false; }
 
   // ---- the rider's own voice
@@ -119,17 +118,18 @@ export class Voice {
   async choose(how: Talk) {
     Object.assign(this, { how, problem: null, held: false, muted: false });
     keepTalk(how);
-    if (how === 'off') { this.shut(); this.settle(); return; }
+    this.tune();
+    if (!speaks(how)) { this.shut(); this.settle(); return; }
     const opened = this.open();
     this.settle();
     const problem = await opened;
-    if (problem && this.how === how) { this.how = 'off'; keepTalk('off'); this.problem = problem; }
+    if (problem && this.how === how) { this.how = 'listen'; keepTalk('listen'); this.problem = problem; }
     this.settle();
   }
 
   /** The key or the button goes down: talk as long as it is held, or with Always on, mute and back. False if the rider hasn't chosen to talk. */
   press(): boolean {
-    if (this.how === 'off') return false;
+    if (!speaks(this.how)) return false;
     if (this.how === 'push') this.held = true; else this.muted = !this.muted;
     if (this.how === 'open' && this.muted) this.shut();
     else void this.open().then((problem) => {
@@ -192,9 +192,13 @@ export class Voice {
 
   /** `sound`: the Sound setting, or 0 while all sound is off. */
   loud(sound: number) {
-    this.volume = voiceLoudness(sound);
-    for (const m of this.mates.values()) m.speaker.volume(this.volume);
+    this.sound = voiceLoudness(sound);
+    this.tune();
     this.onChange();
+  }
+  private tune() {
+    for (const m of this.mates.values()) m.speaker.volume(this.volume);
+    this.look();
   }
   /** Call this from a click or a key press. */
   wake() { for (const m of this.mates.values()) m.speaker.play(); }
@@ -210,7 +214,8 @@ export class Voice {
       const talks = now < m.until;
       if (talks !== m.talks) { m.talks = talks; changed = true; }
     }
-    const talking = [...this.mates.values()].some((m) => m.talks);
+    // Nobody has to hush the ride for a voice that can't be heard.
+    const talking = this.volume > 0 && [...this.mates.values()].some((m) => m.talks);
     if (talking !== this.talking) this.onTalk((this.talking = talking));
     if (changed) this.onChange();
   }

@@ -26,9 +26,9 @@ describe('the microphone', () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-  it('is off until somebody chooses, whatever they press', async () => {
+  it('is closed until somebody chooses, whatever they press', async () => {
     const { studio, v, friend } = start();
-    expect([v.how, v.mic]).toEqual(['off', 'off']);
+    expect([v.how, v.mic]).toEqual(['listen', 'off']);
     expect(v.press()).toBe(false);
     v.release();
     await wait(1000);
@@ -82,8 +82,14 @@ describe('the microphone', () => {
     v.press(); v.release();
     await wait(200);
     expect([v.mic, friend.hears(), studio.open]).toEqual(['live', true, 1]);
-    void v.choose('off');
+    void v.choose('listen');
     expect([v.mic, friend.hears(), studio.open]).toEqual(['off', false, 0]);
+  });
+
+  it('remembers what they chose, and takes “off” from the first days for only listening', () => {
+    for (const how of ['none', 'listen', 'push', 'open'] as const) { void start().v.choose(how); expect(start().v.how).toBe(how); }
+    kept.set('valakampiai-talk', 'off');
+    expect(start().v.how).toBe('listen');
   });
 
   it('is not opened by a choice from last time, only by the rider', async () => {
@@ -113,7 +119,7 @@ describe('the microphone', () => {
     for (const [name, text] of [['NotAllowedError', /doesn’t let the game/], ['NotFoundError', /No microphone found/], ['NotReadableError', /another program/], ['TypeError', /can’t use a microphone/]] as const) {
       studio.fails = name;
       void v.choose('open'); await wait(200);
-      expect([v.how, v.mic, kept.get('valakampiai-talk')]).toEqual(['off', 'off', 'off']);
+      expect([v.how, v.mic, kept.get('valakampiai-talk')]).toEqual(['listen', 'off', 'listen']);
       expect(v.problem).toMatch(text);
     }
     expect(micProblem(null)).toMatch(/can’t use/);
@@ -139,8 +145,8 @@ describe('the microphone', () => {
 
   it('is closed again if nobody wants it any more when it opens', async () => {
     const { studio, v } = start();
-    void v.choose('open'); void v.choose('off'); await wait(200);
-    expect([v.how, v.mic, studio.open, studio.asked]).toEqual(['off', 'off', 0, 1]);
+    void v.choose('open'); void v.choose('none'); await wait(200);
+    expect([v.how, v.mic, studio.open, studio.asked]).toEqual(['none', 'off', 0, 1]);
     void v.choose('open'); v.leave(); await wait(200);
     expect([studio.open, studio.asked]).toEqual([0, 2]);
     // From one way to the other the browser asks once.
@@ -181,6 +187,22 @@ describe('the voices of friends', () => {
     expect(studio.speakers.map((s) => s.volumeNow)).toEqual([0, 0]);
     expect(v.deaf).toBe(true);
     expect([voiceLoudness(1), voiceLoudness(2), voiceLoudness(-1)]).toEqual([1, 1, 0]);
+  });
+
+  it('are not heard by those who want no voice chat, and come back when they do', async () => {
+    const { studio, v, friend } = start(), hush: boolean[] = [];
+    v.onTalk = (on) => hush.push(on);
+    v.loud(1); friend.m.loud = 0.2; await wait(200);
+    void v.choose('none');
+    // The ride is as loud as before, although the friend still talks.
+    expect([studio.speakers[0]!.volumeNow, v.deaf, v.talks('a')]).toEqual([0, false, true]);
+    expect(hush).toEqual([true, false]);
+    // Whoever comes later is quiet too, also when the sound changes.
+    v.line('b', mate().line); v.loud(0.5);
+    expect(studio.speakers[1]!.volumeNow).toBe(0);
+    void v.choose('listen');
+    expect(studio.speakers.map((s) => s.volumeNow.toFixed(2))).toEqual(['0.71', '0.71']);
+    expect(studio.asked).toBe(0);
   });
 
   it('are tried again with a click, and end with the connection', () => {

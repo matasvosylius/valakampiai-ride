@@ -139,9 +139,10 @@ export class Ui implements UiApi {
       this.besideWhom = now?.beside ?? null;
       this.renderFriends(now);
       if (before !== this.besideWhom) this.renderStart();
-    }, this.buildWho(true), this.buildTalk(), privacy());
+    }, this.buildWho(true), [this.buildTalk('talk'), this.buildTalk('talk-paused')], privacy());
     this.company!.panel.querySelector('.body')!.append(...card.body);
     this.hud.place.append(card.beside);
+    this.band.el.append(card.paused);
     this.renderFriends(null);
     root.append(h('div', { className: 'ui' }, this.start.el, this.look.el, card.signs, this.hud.el, this.summary.el, this.band.el, this.skip, this.toasts));
     // Messages stand below whatever is in the middle just now.
@@ -346,9 +347,9 @@ export class Ui implements UiApi {
     return all;
   }
 
-  /** How to talk to friends. The ride with them says which one is chosen. */
-  private buildTalk() {
-    return this.radios<Talk>('talk', 'Microphone', 'talk', [{ value: 'off', body: ['Off'] }, { value: 'push', body: ['Push to talk'] }, { value: 'open', body: ['Always on'] }], 'off', (how) => this.actions.chooseTalk(how));
+  /** Whether to hear friends and to talk to them. The ride with them says which one is chosen. */
+  private buildTalk(name: string) {
+    return this.radios<Talk>(name, 'Voice chat', 'talk', [{ value: 'none', body: ['Off'] }, { value: 'listen', body: ['Listen only'] }, { value: 'push', body: ['Push to talk'] }, { value: 'open', body: ['Always on'] }], 'listen', (how) => this.actions.chooseTalk(how));
   }
 
   private buildQuality() {
@@ -1067,6 +1068,7 @@ export class Ui implements UiApi {
     el.classList.toggle('day', mode === 'leave');
     this.hud.el.inert = this.summary.el.inert = mode !== null;
     el.hidden = mode === null;
+    el.classList.toggle('stands', mode === 'paused');
     this.placeMic();
     if (!mode) return;
     const button = (className: string, label: string, run: () => void) => h('button', { type: 'button', className, onclick: run }, label);
@@ -1134,8 +1136,9 @@ export class Ui implements UiApi {
 
   /** Tab stays inside the open question. */
   private keepFocus(e: KeyboardEvent) {
-    const all = [...this.band.buttons.querySelectorAll('button')];
-    const i = all.indexOf(document.activeElement as HTMLButtonElement);
+    // Of a choice, Tab reaches what is chosen, and the arrows the rest.
+    const all = [...this.band.el.querySelectorAll<HTMLElement>('.buttons button, input:checked, .mic')].filter((x) => x.offsetParent);
+    const i = all.indexOf(document.activeElement as HTMLElement);
     e.preventDefault();
     all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length]?.focus();
   }

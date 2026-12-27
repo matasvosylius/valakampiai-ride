@@ -1,11 +1,11 @@
 /** Riding with friends: the card on the start page, the list beside the map while riding, their dots, and their names over their heads. */
-import { codeIn, invite, keepInvite, keptName, lastRide, linkTo } from '../friends/invite';
+import { codeIn, invite, keepInvite, keptName, keptTalk, lastRide, linkTo } from '../friends/invite';
 import { me } from '../board/client';
 import { h, icon, message, svg, type Child } from './dom';
 import { TOUCH } from './gestures';
 import { Marker } from './loop';
 import { meet, type Box } from './pins';
-import type { FriendRow, Mic, Sign, Together, UiActions, VoiceNow } from './types';
+import { speaks, type FriendRow, type Mic, type Sign, type Together, type UiActions, type VoiceNow } from './types';
 
 /** So many names fit beside the map; whoever talks or is nearest comes first. */
 const LINES = 5, NEAR = 6;
@@ -25,16 +25,18 @@ const doing = (f: FriendRow) => (f.state === 'waits' ? 'on the start page' : f.s
 /** What to say in the narrow list while riding. */
 const short = (f: FriendRow) => (f.state === 'waits' ? 'not riding' : f.state === 'silent' ? 'no signal' : f.gap === null ? '' : gapText(f.gap));
 /** What the note below the choice says. */
-function aboutTalk({ how, mic, deaf }: VoiceNow, friends: FriendRow[]): string {
+function aboutTalk({ how, mic, deaf }: VoiceNow, friends: FriendRow[], joined: boolean): string {
   const names = (why: FriendRow['voice']) => friends.filter((f) => f.voice === why).map((f) => f.name).join(', '), far = names('far'), old = names('old');
   return [
     mic === 'asks' ? 'Your browser asks whether the game may use the microphone.'
-      : how === 'off' ? 'Nobody hears you. You still hear the others.'
+      : how === 'none' ? 'You hear nobody, and nobody hears you.'
+      : how === 'listen' ? 'You hear the others. Nobody hears you.'
+      : !joined ? `${how === 'open' ? 'Everybody in the ride hears you.' : TOUCH ? 'You talk while you hold the microphone button.' : 'You talk while you hold V.'} Your browser asks for the microphone when you join.`
       : how === 'push' ? `${TOUCH ? 'Hold the microphone button' : 'Hold V'} while you talk.`
       : mic === 'muted' ? `You are muted. ${TOUCH ? 'Tap the microphone button' : 'Press V'} to talk.` : `Everybody in the ride hears you. ${TOUCH ? 'The microphone button' : 'V'} mutes you.`,
     deaf ? 'Your sound is off, so you don’t hear the others.' : '',
-    far && `No voice with ${far}: the networks between you don’t allow it.`,
-    old && `No voice with ${old} until they reload the game.`,
+    how !== 'none' && far && `No voice with ${far}: the networks between you don’t allow it.`,
+    how !== 'none' && old && `No voice with ${old} until they reload the game.`,
   ].filter(Boolean).join(' ');
 }
 /** What the microphone button says beside its picture. */
@@ -76,13 +78,17 @@ export class FriendsCard {
 
   /** Shows on every screen what the microphone does, and is what to hold or press on a phone. Not there as long as the microphone is off. */
   readonly mic = this.buildMic();
-  private readonly about = h('p', { className: 'note', attrs: { role: 'status' } });
-  private readonly failed = h('p', { className: 'problem', attrs: { role: 'alert' } });
+  /** The choice of the voice chat again, for the pause. */
+  readonly paused: HTMLElement;
+  private readonly voice: HTMLElement;
 
-  /** `boxes`: the map and the profile that show where they are. `move` puts two dots there. `changed` hears whenever the number of friends or whom to start beside may be another. `who`: the choice whom to ride as. `voice`: the choice how to talk. */
-  constructor(private readonly actions: Pick<UiActions, 'joinFriends' | 'leaveFriends' | 'talk'>, private readonly boxes: [HTMLElement, HTMLElement], private readonly move: (s: number, dots: [Marker, Marker]) => void, private readonly changed: (now: Together | null, invited: boolean) => void, private readonly who: HTMLElement, private readonly voice: HTMLElement, privacy: Child) {
-    this.voice.append(this.about, this.failed);
-    this.leave.before(this.voice);
+  /** `boxes`: the map and the profile that show where they are. `move` puts two dots there. `changed` hears whenever the number of friends or whom to start beside may be another. `who`: the choice whom to ride as. `voices`: the choice of the voice chat, here and in the pause. */
+  constructor(private readonly actions: Pick<UiActions, 'joinFriends' | 'leaveFriends' | 'chooseTalk' | 'talk'>, private readonly boxes: [HTMLElement, HTMLElement], private readonly move: (s: number, dots: [Marker, Marker]) => void, private readonly changed: (now: Together | null, invited: boolean) => void, private readonly who: HTMLElement, voices: [HTMLElement, HTMLElement], privacy: Child) {
+    for (const v of voices) {
+      v.append(h('p', { className: 'note', attrs: { role: 'status' } }), h('p', { className: 'problem', attrs: { role: 'alert' } }));
+      v.addEventListener('change', () => { if (!this.now) this.talk(); });
+    }
+    [this.voice, this.paused] = voices;
     this.body = [this.before, this.other, this.inside, this.problem, h('p', { className: 'note' }, 'Friends in the ride see your name, whom you ride as, where you are, your speed and your watts. Your browsers talk to each other directly, so their computers learn your internet address. ', privacy)];
     this.name.value = keptName() || me()?.name || '';
     this.draw();
@@ -103,8 +109,9 @@ export class FriendsCard {
     this.other.hidden = !!now || !!invited;
     this.inside.hidden = !now;
     // Right before the next step: joining, or once they are in, below the others.
-    const next = now ? this.voice : this.main;
-    if (this.who.nextElementSibling !== next) next.before(this.who);
+    const next = now ? this.leave : this.main;
+    if (this.voice.nextElementSibling !== next) next.before(this.who, this.voice);
+    this.paused.hidden = !now;
     this.fresh.hidden = !invited;
     this.again.hidden = !!invited || !lastRide();
     this.again.disabled = this.busy;
@@ -136,14 +143,15 @@ export class FriendsCard {
     return b;
   }
 
-  /** The choice how to talk, and the microphone button. */
+  /** The choice of the voice chat, and the microphone button. */
   private talk() {
-    const { now, mic } = this, v = now?.voice, on = !!v && v.how !== 'off';
+    const { now, mic } = this, v: VoiceNow = now?.voice ?? { how: keptTalk(), mic: 'off', problem: null, deaf: false }, on = !!now && speaks(v.how);
     if (mic.hidden === on) mic.hidden = !on;
-    if (!now || !v) return;
-    for (const input of this.voice.querySelectorAll('input')) if (input.value === v.how && !input.checked) input.checked = true;
-    put(this.about, aboutTalk(v, now.friends));
-    put(this.failed, v.problem ?? '');
+    for (const el of [this.voice, this.paused]) {
+      for (const input of el.querySelectorAll('input')) if (input.value === v.how && !input.checked) input.checked = true;
+      put(el.querySelector('.note')!, aboutTalk(v, now?.friends ?? [], !!now));
+      put(el.querySelector('.problem')!, v.problem ?? '');
+    }
     if (mic.dataset.mic === v.mic) return;
     mic.dataset.mic = v.mic;
     put(mic.querySelector('span')!, MIC[v.mic]);
@@ -202,7 +210,13 @@ export class FriendsCard {
     this.problem.textContent = '';
     this.busy = true;
     this.draw();
-    try { await this.actions.joinFriends(ride, name); this.code.value = ''; } catch (e) { this.problem.textContent = message(e, 'That did not work. Try again.'); if (ride === this.invited && !invite()) this.invited = null; }
+    try {
+      await this.actions.joinFriends(ride, name);
+      this.code.value = '';
+      // They have just seen what they chose, so now the microphone may open.
+      const how = keptTalk();
+      if (speaks(how)) this.actions.chooseTalk(how);
+    } catch (e) { this.problem.textContent = message(e, 'That did not work. Try again.'); if (ride === this.invited && !invite()) this.invited = null; }
     this.busy = false;
     this.draw();
   }
