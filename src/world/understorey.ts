@@ -86,7 +86,7 @@ const LEAF: { bounce: number; sun: [number, number, number] } = { bounce: 1.25, 
 
 export function leafMaterial(env: Environment, uFade: THREE.IUniform, tall: number, lift: string, key: string): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({
-    map: texture('/assets/tex/branches.png', 'color'), alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.75, vertexColors: true,
+    map: texture('/assets/tex/branches.png', 'color'), alphaTest: 0.42, alphaToCoverage: !onPhone(), side: THREE.DoubleSide, roughness: 0.75, vertexColors: true,
   });
   return env.patch(m, { key, lift, translucent: 0.2, extend: (s) => { fade(s, uFade, tall); soft(s); leafLight(s, { cards: true, wrap: 0.12, bounce: LEAF.bounce, sun: LEAF.sun }); } });
 }
@@ -139,7 +139,7 @@ export interface Distant { object: THREE.Group; drawn: { count: number; wanted: 
 /** Upright cards that turn to face you, listed by the squares of seen.ts so only those in view are drawn. `unit` is the height of a plant of size 1, if small ones turn into pictures sooner. */
 export function distant(env: Environment, picture: THREE.Texture, cells: number, stands: Stand[], uFade: THREE.IUniform, lift: string, key: string, unit = 0): Distant {
   const quad = new THREE.PlaneGeometry(1, 1, 2, 1).translate(0, 0.5, 0), group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ map: picture, alphaTest: 0.4, alphaToCoverage: true, roughness: 0.85, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ map: picture, alphaTest: 0.4, alphaToCoverage: !onPhone(), roughness: 0.85, side: THREE.DoubleSide });
   env.patch(mat, {
     key, translucent: 0.17, lift,
     extend: (s) => {
