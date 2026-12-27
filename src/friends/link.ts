@@ -3,6 +3,8 @@
  * server: that costs the site nothing, and takes the shortest way. For that the two have to exchange one letter each in the letterbox of the site
  * (server/friends.mjs). As long as two can't reach each other directly, and in some networks they never can, they leave their places in the
  * letterbox every two seconds instead. So everybody sees everybody at once, and most soon see each other smoothly.
+ *
+ * Every direct connection has room for a voice each way from the start, so nobody has to exchange letters again when somebody begins to talk.
  */
 import { read, write, type News } from './wire';
 
@@ -17,12 +19,16 @@ export interface World {
   now(): number;
   hidden(): boolean;
 }
+/** The way for voices between two browsers. Nothing goes over it until the sender gets a track. */
+export interface Line { sender: RTCRtpSender; receiver: RTCRtpReceiver }
 export interface Hears {
   /** `age` in seconds. */
   news(id: string, news: News, age: number): void;
   gone(id: string): void;
   /** What is wrong with the connection to the site, or null when all is well again. */
   trouble(text: string | null): void;
+  /** They can talk to each other from now on, or no longer (null). */
+  line(id: string, line: Line | null): void;
 }
 
 /** Tells a browser its own address as seen from the internet, and nothing else: https://developers.cloudflare.com/realtime/turn/ */
@@ -41,7 +47,7 @@ export const open = async () => (await post<{ ride: string }>({ open: true })).r
 
 export const browser: World = {
   post,
-  peer: () => { try { return new RTCPeerConnection({ iceServers: [{ urls: STUN }] }); } catch { return null; } },
+  peer: () => { try { return new RTCPeerConnection({ iceServers: [{ urls: STUN }], bundlePolicy: 'max-bundle' }); } catch { return null; } },
   now: () => performance.now(),
   hidden: () => document.hidden,
 };
@@ -62,6 +68,7 @@ interface Link {
   pc: RTCPeerConnection | null;
   channel: RTCDataChannel | null;
   open: boolean;
+  line: Line | null;
   /** Marks one attempt, so that a late answer to an earlier one is not taken for this one's. */
   mark: string;
   /** This browser has made the offer, and until when what comes next has to happen. */
@@ -84,6 +91,15 @@ const gathered = (pc: RTCPeerConnection) => new Promise<void>((done) => {
   pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') end(); });
 });
 
+const voiceOf = (pc: RTCPeerConnection) => pc.getTransceivers().find((t) => t.receiver.track.kind === 'audio');
+/** Every browser knows Opus. Without the others the letter stays about a third shorter. */
+function opusOnly(t: RTCRtpTransceiver) {
+  try {
+    const opus = RTCRtpReceiver.getCapabilities('audio')!.codecs.filter((c) => /opus/i.test(c.mimeType));
+    if (opus.length) t.setCodecPreferences(opus);
+  } catch { /* then it is longer */ }
+}
+
 export class Meeting {
   /** What the others know this browser as. */
   me = '';
@@ -101,6 +117,11 @@ export class Meeting {
   get riders() { return [...this.links.keys()]; }
   /** Do they talk directly, or through the letterbox? */
   direct(id: string) { return !!this.links.get(id)?.open; }
+  /** Can they talk to each other? Not if the page there is from before there were voices (`old`), or if there is no direct way (`far`). Null while they still look for one. */
+  voice(id: string): 'yes' | 'old' | 'far' | null {
+    const l = this.links.get(id);
+    return !l ? null : l.open ? (l.line ? 'yes' : 'old') : l.tries ? 'far' : null;
+  }
 
   /** Resolves with those who are there already. Rejects with a readable Error if there is no such ride, or no room in it. */
   async join(): Promise<string[]> {
@@ -150,13 +171,14 @@ export class Meeting {
 
   private link(id: string): Link {
     let l = this.links.get(id);
-    if (!l) this.links.set(id, (l = { id, pc: null, channel: null, open: false, mark: '', mine: false, until: 0, tries: 0, again: 0, clock: 0, heard: 0, trip: null, count: 0, second: 0 }));
+    if (!l) this.links.set(id, (l = { id, pc: null, channel: null, open: false, line: null, mark: '', mine: false, until: 0, tries: 0, again: 0, clock: 0, heard: 0, trip: null, count: 0, second: 0 }));
     return l;
   }
 
   private hangUp(l: Link) {
-    const { pc, channel } = l;
-    Object.assign(l, { pc: null, channel: null, open: false, mark: '', mine: false, until: 0, clock: 0, trip: null });
+    const { pc, channel, line } = l;
+    Object.assign(l, { pc: null, channel: null, open: false, line: null, mark: '', mine: false, until: 0, clock: 0, trip: null });
+    if (line) this.hears.line(l.id, null);
     channel?.close(); pc?.close();
   }
 
@@ -176,7 +198,14 @@ export class Meeting {
     // A place that got lost on the way is old news anyway, so nothing is sent twice.
     const channel = pc.createDataChannel('ride', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 }), mine = () => l.pc === pc && !this.over;
     Object.assign(l, { pc, channel });
-    channel.onopen = () => { if (!mine()) return; Object.assign(l, { open: true, tries: 0, until: 0, heard: this.world.now() }); this.tell(this.say(), l); };
+    channel.onopen = () => {
+      if (!mine()) return;
+      Object.assign(l, { open: true, tries: 0, until: 0, heard: this.world.now() });
+      this.tell(this.say(), l);
+      // A page from before there were voices only wants to receive, and never plays what it gets.
+      const v = voiceOf(pc);
+      if (v?.currentDirection === 'sendrecv') this.hears.line(l.id, (l.line = { sender: v.sender, receiver: v.receiver }));
+    };
     channel.onclose = () => { if (mine()) this.lost(l); };
     channel.onmessage = (e: MessageEvent) => { if (mine()) this.message(l, e.data); };
     pc.onconnectionstatechange = () => { if (mine() && pc.connectionState === 'failed') this.lost(l); };
@@ -190,6 +219,7 @@ export class Meeting {
     const mark = Math.random().toString(36).slice(2, 10);
     Object.assign(l, { mark, mine: true, until: this.world.now() + ANSWERS });
     try {
+      opusOnly(pc.addTransceiver('audio'));
       await pc.setLocalDescription(await pc.createOffer());
       await gathered(pc);
       if (l.pc === pc) this.write(l.id, { kind: 'offer', mark, sdp: pc.localDescription!.sdp });
@@ -204,6 +234,8 @@ export class Meeting {
     Object.assign(l, { mark, mine: false, until: this.world.now() + ANSWERS });
     try {
       await pc.setRemoteDescription({ type: 'offer', sdp });
+      const v = voiceOf(pc);
+      if (v) { v.direction = 'sendrecv'; opusOnly(v); }
       await pc.setLocalDescription(await pc.createAnswer());
       await gathered(pc);
       if (l.pc === pc) this.write(l.id, { kind: 'answer', mark, sdp: pc.localDescription!.sdp });
@@ -220,6 +252,8 @@ export class Meeting {
     if (!m || typeof m.sdp !== 'string' || typeof m.mark !== 'string' || from === this.me) return;
     const l = this.link(from);
     if (m.kind === 'offer') void this.answer(l, m.mark, m.sdp);
+    // They can't connect directly to anybody.
+    else if (m.kind === 'hello' && !l.open) l.tries = TRIES;
     else if (m.kind === 'answer' && l.pc && l.mine && l.mark === m.mark && !l.open) {
       const { pc } = l;
       l.until = this.world.now() + CONNECTS;

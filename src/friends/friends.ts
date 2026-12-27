@@ -4,9 +4,10 @@
  */
 import type { Companion } from '../ride/company';
 import type { Who } from '../ride/road-users';
-import type { FriendRow } from '../ui/types';
+import type { FriendRow, VoiceNow } from '../ui/types';
 import { apart, Friend, worthTelling } from './friend';
 import { browser, Meeting, type World } from './link';
+import { browserStudio, Voice, type Studio } from './voice';
 import type { News, Place } from './wire';
 
 export { open } from './link';
@@ -35,9 +36,13 @@ export class Friends {
   /** Somebody has just come or gone. Whoever was there before the rider is not news. */
   onNews = (_what: 'came' | 'went', _name: string) => {};
   trouble: string | null = null;
+  /** Talking to each other. */
+  readonly voice: Voice;
 
   /** `self`: where the rider here is just now. `length`: metres round the loop. */
-  constructor(readonly ride: string, key: string, private readonly name: string, private readonly length: number, private readonly self: () => Place, private readonly world: World = browser) {
+  constructor(readonly ride: string, key: string, private readonly name: string, private readonly length: number, private readonly self: () => Place, private readonly world: World = browser, studio: Studio = browserStudio) {
+    this.voice = new Voice(studio);
+    this.voice.onChange = () => this.onChange();
     this.meeting = new Meeting(ride, key, () => this.news(), {
       news: (id, news, age) => this.hear(id, news, age),
       gone: (id) => {
@@ -49,12 +54,13 @@ export class Friends {
         this.onChange();
       },
       trouble: (text) => { this.trouble = text; this.onChange(); },
+      line: (id, line) => this.voice.line(id, line),
     }, world);
     this.timer = setInterval(() => this.tell(), LOOK);
   }
 
   async join() { this.before = new Set(await this.meeting.join()); }
-  leave(now = false) { if (this.over) return; this.over = true; clearInterval(this.timer); this.meeting.leave(now); this.all.clear(); }
+  leave(now = false) { if (this.over) return; this.over = true; clearInterval(this.timer); this.voice.leave(); this.meeting.leave(now); this.all.clear(); }
   wake() { this.meeting.wake(); }
 
   private get now() { return this.world.now() / 1000; }
@@ -111,10 +117,13 @@ export class Friends {
       return {
         id: f.id, name: f.name, power: n.power, gap: me && rides ? apart(me.s, f.s, this.length) * way : null,
         state: !n.riding ? 'waits' : !rides ? 'silent' : n.rests ? 'rests' : 'rides', towards: rides && n.dir !== way, s: rides ? f.s : null,
+        talks: this.voice.talks(f.id), voice: this.meeting.voice(f.id),
       };
     });
     return rows.sort((a, b) => (b.gap ?? -1e6) - (a.gap ?? -1e6) || (a.name < b.name ? -1 : 1));
   }
+  /** How the rider talks to them. */
+  get talk(): VoiceNow { const { how, mic, problem, deaf } = this.voice; return { how, mic, problem, deaf }; }
   /** Whom the others ride as, or will once they start. */
   get figures(): Who[] { const mine = this.self().who; return [...this.all.values()].flatMap((f) => (f.news && f.news.who !== mine ? f.news.who : [])); }
   get count() { return this.all.size; }
@@ -122,6 +131,7 @@ export class Friends {
   get direct() { return [...this.all.keys()].filter((id) => this.meeting.direct(id)).length; }
   /** The name of whoever has this place among the companions. */
   nameOf(slot: number) { return this.all.get(this.slots[slot] ?? '')?.name ?? ''; }
+  talksAt(slot: number) { return this.voice.talks(this.slots[slot] ?? ''); }
 
   /**
    * Where to start, `later` seconds from now, to ride along with whoever is on the road already: a little ahead of somebody who comes riding, so that

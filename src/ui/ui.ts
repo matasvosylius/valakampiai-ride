@@ -14,7 +14,7 @@ import { FriendsCard } from './friends';
 import { LoopDrawing, Marker, workoutChart } from './loop';
 import { Panels, type Tool } from './panels';
 import { Pins, type Place } from './pins';
-import type { MapPlace, MapView, RideState, Settings, Sign, StravaStatus, Summary, Together, UiActions, UiApi } from './types';
+import type { MapPlace, MapView, RideState, Settings, Sign, StravaStatus, Summary, Talk, Together, UiActions, UiApi } from './types';
 
 type Screen = 'start' | 'explore' | 'ride' | 'summary' | 'flight';
 
@@ -139,7 +139,7 @@ export class Ui implements UiApi {
       this.besideWhom = now?.beside ?? null;
       this.renderFriends(now);
       if (before !== this.besideWhom) this.renderStart();
-    }, this.buildWho(true), privacy());
+    }, this.buildWho(true), this.buildTalk(), privacy());
     this.company!.panel.querySelector('.body')!.append(...card.body);
     this.hud.place.append(card.beside);
     this.renderFriends(null);
@@ -148,7 +148,7 @@ export class Ui implements UiApi {
     const middle = this.hud.el.querySelector<HTMLElement>('.middle')!;
     new ResizeObserver(() => this.toasts.style.setProperty('--under', `${middle.offsetHeight ? middle.offsetTop + middle.offsetHeight : 0}px`)).observe(middle);
     addEventListener('keydown', (e) => this.onKey(e));
-    addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 's') this.actions.sprint(false); });
+    addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (k === 's') this.actions.sprint(false); if (k === 'v') this.actions.talk(false); });
     addEventListener('blur', () => this.actions.sprint(false));
     // A file dropped beside the target would otherwise replace the page and lose the ride.
     const hasFile = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
@@ -324,7 +324,7 @@ export class Ui implements UiApi {
   private radios<T>(name: string, legend: string, className: string, options: { value: T; body: Child[] }[], current: T, pick: (v: T) => void) {
     return h('fieldset', { className: `group ${className}` }, h('legend', {}, legend),
       h('div', { className: 'radios' }, ...options.map((o) => h('label', {},
-        h('input', { type: 'radio', name, className: 'unseen', checked: o.value === current, onchange: () => pick(o.value) }),
+        h('input', { type: 'radio', name, value: String(o.value), className: 'unseen', checked: o.value === current, onchange: () => pick(o.value) }),
         h('span', {}, ...o.body)))));
   }
 
@@ -344,6 +344,11 @@ export class Ui implements UiApi {
     all.append(h('p', { className: 'note' }, row ? 'Your friends see you like this.' : 'Friends in the same ride see you like this.'));
     this.figures.push(all);
     return all;
+  }
+
+  /** How to talk to friends. The ride with them says which one is chosen. */
+  private buildTalk() {
+    return this.radios<Talk>('talk', 'Microphone', 'talk', [{ value: 'off', body: ['Off'] }, { value: 'push', body: ['Push to talk'] }, { value: 'open', body: ['Always on'] }], 'off', (how) => this.actions.chooseTalk(how));
   }
 
   private buildQuality() {
@@ -1062,6 +1067,7 @@ export class Ui implements UiApi {
     el.classList.toggle('day', mode === 'leave');
     this.hud.el.inert = this.summary.el.inert = mode !== null;
     el.hidden = mode === null;
+    this.placeMic();
     if (!mode) return;
     const button = (className: string, label: string, run: () => void) => h('button', { type: 'button', className, onclick: run }, label);
     const s = this.lastState;
@@ -1088,7 +1094,11 @@ export class Ui implements UiApi {
   }
 
   private onKey(e: KeyboardEvent) {
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    // A Mac doesn't say that a key goes up while Cmd is held.
+    if (e.metaKey || e.ctrlKey || e.altKey) { this.actions.talk(false); return; }
+    if (e.repeat) return;
+    // On every screen, also in a pause, but not while they type.
+    if (e.key.toLowerCase() === 'v' && !(e.target instanceof HTMLInputElement && /^(text|number)$/.test(e.target.type))) { this.actions.talk(true); return; }
     if (this.bandMode) {
       if (e.key === 'Escape') { if (this.bandMode === 'leave') this.renderBand(null); else this.setPaused(false); }
       if (e.key === 'Tab') this.keepFocus(e);
@@ -1254,8 +1264,17 @@ export class Ui implements UiApi {
     if (screen !== 'ride' && screen !== 'explore') this.showSigns([]);
     this.summary.el.hidden = screen !== 'summary';
     this.skip.hidden = screen !== 'flight';
+    this.placeMic();
   }
   private leaving = 0;
+
+  /** The microphone button goes along to every screen: below the buttons of the start page, beside the map while riding, into the pause, or in a corner. */
+  private placeMic() {
+    const mic = this.friends?.mic, { screen } = this;
+    if (!mic) return;
+    const [home, next] = screen === 'ride' ? [this.bandMode ? this.band.el : this.hud.place, null] : screen === 'start' ? [this.panels.bar.parentElement!, this.panels.stack] : [this.toasts.parentElement!, this.toasts];
+    if (mic.parentElement !== home) home.insertBefore(mic, next);
+  }
 
   showStart() {
     this.drop();

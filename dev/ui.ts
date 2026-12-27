@@ -8,7 +8,7 @@
 import { planAt, PLANS } from '../src/ride/plans';
 import { Route, ghostDistance, type RouteData } from '../src/ride/route';
 import { Ui } from '../src/ui/ui';
-import type { FriendRow, RideState, Settings, Together } from '../src/ui/types';
+import type { FriendRow, RideState, Settings, Together, VoiceNow } from '../src/ui/types';
 import { parseWorkout, workoutAt, type Workout } from '../src/workouts/parse';
 
 const q = new URLSearchParams(location.search);
@@ -35,6 +35,10 @@ let workout: Workout | null = null;
 let riding = false;
 /** The code of the ride with friends: ?friends for four of them from the start, or made in the panel. */
 let together = q.has('friends') ? 'K7MWQ4' : null;
+/** How the rider talks to them: &talk=push|open from the start, &nomic (without a microphone), &talks (Rūta talks), &far (no direct way to Aistė). */
+const talk: VoiceNow = { how: 'off', mic: 'off', problem: null, deaf: q.has('deaf') };
+if (q.get('talk') === 'push') Object.assign(talk, { how: 'push', mic: 'ready' });
+if (q.get('talk') === 'open') Object.assign(talk, { how: 'open', mic: 'live' });
 const s = { t: 0, distance: 0, lap: 1, lapStart: 0, lastLap: null as number | null, paused: false, wt: 0, from: 0 };
 const look = { on: false, s: 0, v: 0 };
 const started = performance.now();
@@ -59,6 +63,11 @@ const ui: Ui = new Ui(document.getElementById('ui')!, route, streets, {
     together = ride ?? 'K7MWQ4';
   },
   leaveFriends() { together = null; ui.showFriends(null); },
+  chooseTalk(how) {
+    if (q.has('nomic') && how !== 'off') Object.assign(talk, { how: 'off', mic: 'off', problem: 'No microphone found. Connect one, then try again.' });
+    else Object.assign(talk, { how, mic: how === 'open' ? 'live' : how === 'push' ? 'ready' : 'off', problem: null });
+  },
+  talk(down) { if (talk.how === 'push') talk.mic = down ? 'live' : 'ready'; else if (down && talk.how === 'open') talk.mic = talk.mic === 'live' ? 'muted' : 'live'; },
   start(from) { s.from = from; begin(); },
   explore(on) { Object.assign(look, { on, v: 0 }); },
   exploreTo(at) { look.s = at; },
@@ -71,6 +80,7 @@ const ui: Ui = new Ui(document.getElementById('ui')!, route, streets, {
   settingsChanged(n) { Object.assign(settings, n); console.info('settings', JSON.stringify(n)); },
   nextCamera() { ui.toast('Camera changed'); },
   greet() { ui.showRep(5); },
+  sprint() {},
   turnRound() { ui.toast('Turning round as soon as the road is clear'); },
   takeBreak() { ui.toast('Stopping for a pee'); },
   mute() { ui.toast('Sound off'); },
@@ -89,8 +99,8 @@ const ui: Ui = new Ui(document.getElementById('ui')!, route, streets, {
 /** Four friends: one far ahead, one on the wheel, one the other way round, and one who hasn't started. */
 function friends(): Together {
   const row = (id: string, name: string, state: FriendRow['state'], gap: number | null, towards = false): FriendRow =>
-    ({ id, name, state, gap: riding ? gap : null, towards, power: state === 'rides' ? 190 + gap! % 40 : 0, s: gap === null ? null : route.wrap(s.from + s.distance + gap) });
-  return { ride: together!, friends: [row('a', 'Marius Kazlauskas', 'rides', 1480), row('b', 'Rūta', 'rides', -3), row('c', 'Tomas', 'rides', -240, true), row('d', 'Aistė', 'waits', null)], beside: 'Rūta', trouble: q.has('fail') ? 'No connection to the site. Trying again.' : null };
+    ({ id, name, state, talks: q.has('talks') && id === 'b', voice: id === 'd' && q.has('far') ? 'far' : 'yes', gap: riding ? gap : null, towards, power: state === 'rides' ? 190 + gap! % 40 : 0, s: gap === null ? null : route.wrap(s.from + s.distance + gap) });
+  return { ride: together!, friends: [row('a', 'Marius Kazlauskas', 'rides', 1480), row('b', 'Rūta', 'rides', -3), row('c', 'Tomas', 'rides', -240, true), row('d', 'Aistė', 'waits', null)], beside: 'Rūta', voice: talk, trouble: q.has('fail') ? 'No connection to the site. Trying again.' : null };
 }
 
 function begin() {
@@ -138,7 +148,7 @@ function step(now: number, dt: number) {
       speed, power, cadence: 88 + Math.sin(now / 900) * 2, heartRate: q.get('hr') === '0' ? null : 142 + Math.sin(now / 5000) * 6, grade,
       elevation: route.elevation(lapS), distance: s.distance, lapS, lap: s.lap, lapTime: s.t - s.lapStart, elapsed: s.t, lastLap: s.lastLap,
       ghostGap: ghostAt === null ? null : (s.distance - ghostAt) / 8.6, ghostLapS: ghostAt === null ? null : route.wrap(ghostAt),
-      street: streets.filter(([from]) => from <= route.wrap(s.distance)).at(-1)?.[1] ?? '', mode: plan?.target != null ? 'target' : 'hills',
+      street: streets.filter(([from]) => from <= route.wrap(s.distance)).at(-1)?.[1] ?? '', mode: plan?.target != null ? 'target' : 'hills', erg: null,
       workout: plan && workout ? { workout, t: s.wt, index: plan.index, target: plan.target, left: plan.left, done: plan.done } : null, paused: s.paused,
       rep: 85, draft: q.has('group') ? (q.get('group') === 'lead' ? 0.02 : 0.34) : 0, saved: 47,
       training: q.has('group') ? { name: PLANS.tempo.name, team: 'topteam', now: planAt(PLANS.tempo, 930 + s.t), watts: 185, leads: q.get('group') === 'lead', gap: 0 } : null,

@@ -235,6 +235,25 @@
 .signs { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
 .signs span { position: absolute; left: 0; top: 0; padding: .1em .5em; border-radius: .5em; background: var(--plate); font: 600 max(12px, calc(1.05 * var(--u)))/1.35 var(--text); white-space: nowrap; will-change: transform; }
 
+/* Whoever talks has a small microphone at the name. */
+.talks span::before, .signs .talks::before {
+  content: ''; display: inline-block; width: 1.05em; height: 1.05em; margin-right: .3em; vertical-align: -.17em; background: var(--sun);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath fill='%23000' d='M12 14.5a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5.5a3 3 0 0 0 3 3z'/%3E%3Cpath d='M5.8 11.5a6.2 6.2 0 0 0 12.4 0M12 17.7V21M9 21h6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* The rider's own microphone, on every screen unless it is off. Orange: the others hear it. */
+.ui .mic {
+  pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  display: flex; align-items: center; gap: .45em; padding: .45em .8em; border-radius: 99px; font-weight: 600; line-height: 1.25; white-space: nowrap;
+}
+.mic svg { flex: none; width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mic:not([data-mic=muted]) .crossed { display: none; }
+.ui > .mic { position: absolute; right: calc(1.2rem + env(safe-area-inset-right, 0px)); bottom: calc(1.2rem + env(safe-area-inset-bottom, 0px)); }
+.look:not([hidden]) ~ .mic { inset: calc(1.2rem + env(safe-area-inset-top, 0px)) auto auto calc(1.2rem + env(safe-area-inset-left, 0px)); }
+.hud .mic { grid-column: 1 / -1; width: 0; min-width: 100%; padding: .3em .6em; color: var(--bark); background: rgb(255 255 255 / .07); border-radius: calc(.6 * var(--u)); }
+.mic span { overflow: hidden; text-overflow: ellipsis; }
+.band .mic { font-size: 1.1rem; padding: .6rem 1.1rem; box-shadow: inset 0 0 0 1px var(--edge); }
+.ui .mic[data-mic=live] { background: var(--sun); color: var(--on-sun); }
+
 /* The road ahead */
 .road { right: var(--rim); bottom: var(--rim); width: calc(16 * var(--u)); }
 .hud .road { gap: calc(.4 * var(--u)); padding-block: calc(.7 * var(--u)); }
@@ -419,12 +438,23 @@ kbd { display: grid; place-items: center; min-width: 1.75em; height: 1.75em; pad
   .stop.slim .state { display: none; }
   .stop.slim .head { padding: 0; gap: .9rem; }
   .hud .company button.leave { padding: .3em .8em; background: rgb(255 255 255 / .1); }
+  /* The microphone is for the thumb: round, and just outside the clock's plate. */
+  .hud .mic { position: absolute; top: calc(100% + .6rem); right: 0; width: 3rem; min-width: 0; height: 3rem; padding: 0; justify-content: center; background: var(--plate); color: var(--light); border-radius: 50%; }
+  .hud .mic svg { width: 1.5rem; height: 1.5rem; }
+  .hud .mic span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .leave span { position: static; width: auto; height: auto; clip-path: none; }
+}
+@media (pointer: coarse) and (max-width: 760px) {
+  .hud .place { position: relative; }
+  .hud .mic { top: auto; bottom: calc(100% + .6rem); }
+  .hud:has(.mic:not([hidden])) .how { padding-inline: 3.6rem; }
+  .band .mic { margin-right: auto; }
 }
 /* A phone lying on its side */
 @media (max-height: 480px) and (min-width: 561px) {
   :root { --u: min(.95vw, 1.95vh); }
   .place .map, .road { display: none; }
+  .place:has(.mates:not([hidden])) { min-width: 15em; }
 }
 
 /* A small one: how hard on the left, the teams on the right, and the road between them and the clock */

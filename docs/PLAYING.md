@@ -37,8 +37,23 @@ You see each other where you really are, wherever on the loop that is and whiche
 - **The link stays yours.** It works for a week after anybody last used it, so the same friends can meet on the same road again. **Back to the same friends as last time** takes you there without it.
 - **Everybody rides on their own watts.** Nobody is pulled along. Whoever is stronger sits in the wind, or eases off, as on the road.
 - **Cars, buses and the other cyclists are your own.** A friend may steer round a bus that you don't have. Each of you gets room from the cars on your own screen.
+- **You can talk to each other.** How is just below.
 - If you press **Pause**, your friends see you standing with a foot on the ground.
 - Your friends see your name, whom you ride as, where you are, your speed, watts and cadence, and nothing of your heart rate or weight. [What else happens to them](https://valakampiuziedas.lt/privacy.html#friends).
+
+### Talking
+
+You hear your friends as soon as one of them talks, also without a microphone. To talk yourself, choose how under **Friends** once you are in the ride:
+
+- **Off:** nobody hears you. It is like this until you choose something else.
+- **Push to talk:** they hear you only while you hold **V**, or the microphone button on a phone. It ends when you let go, and when you change to another window or page.
+- **Always on:** they hear you all the time. **V** or a tap on the microphone button mutes you, and lets you talk again. While the game is in the background nobody hears you.
+
+The browser asks for the microphone when you choose one of the last two. The microphone button is orange whenever the others hear you. A small orange microphone at a friend's name shows who talks, and the ride gets quieter meanwhile. Voices follow the **Sound** setting, and **M** silences them too.
+
+The game remembers your choice, but it never opens the microphone by itself: next time it stays closed until you press **V** or the button. With loudspeakers, headphones or **Push to talk** keep the noise of your trainer away from the others.
+
+If two of you can't connect directly, which happens in some networks, there is no voice between those two. The **Friends** window says so.
 
 ## Holding your watts (ERG)
 
@@ -95,6 +110,7 @@ The line of keys at the bottom folds away after a few seconds. **H** brings it b
 | **B** | Pee break | Stops for a pee where there are trees beside the road |
 | **C** | View | Changes the camera |
 | **M** | Sound | Sound off and on. The volume is in the settings |
+| **V** | | Talks to your friends while you hold it, or mutes you and back with **Always on** |
 | **Space** | Pause | Pauses the ride |
 | **H** | Keys | Shows or hides the line of keys |
 

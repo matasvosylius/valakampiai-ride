@@ -2,12 +2,17 @@
 import { loudness } from './levels';
 import { Soundscape, type Scene } from './soundscape';
 
+/** How much of the ride is left while a friend talks. */
+const UNDER = 0.3;
+
 export class Sound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private scape: Soundscape | null = null;
   private last = 0;
   private on = false;
+  /** Somebody talks, so the ride keeps its voice down. */
+  under = false;
   muted = false;
   constructor(private volume: number) {
     // Nobody listens to a page in the background, and it couldn't follow the ride there.
@@ -23,7 +28,8 @@ export class Sound {
         this.master = this.ctx.createGain(); this.master.gain.value = 0; this.master.connect(this.ctx.destination);
         this.scape = new Soundscape(this.ctx, this.master);
       }
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      // Also after an iPhone has stopped it for something else, such as opening the microphone.
+      if (this.ctx.state !== 'running') void this.ctx.resume();
     } catch (e) { console.warn('No sound', e); this.ctx = null; }
   }
   setVolume(v: number) { this.volume = v; if (v > 0) this.wake(); }
@@ -40,7 +46,7 @@ export class Sound {
     // Twenty times a second is plenty; the values glide in between.
     if (dt < 0.045) return;
     this.last = now; this.on = true;
-    master.gain.setTargetAtTime(loudness(this.volume) * 3, now, 0.3);
+    master.gain.setTargetAtTime(loudness(this.volume) * 3 * (this.under ? UNDER : 1), now, this.under ? 0.1 : 0.3);
     scape.update(now, Math.min(dt, 0.25), scene());
   }
 }

@@ -1,13 +1,13 @@
 /** Riding with friends: the card on the start page, the list beside the map while riding, their dots, and their names over their heads. */
 import { codeIn, invite, keepInvite, keptName, lastRide, linkTo } from '../friends/invite';
 import { me } from '../board/client';
-import { h, message, type Child } from './dom';
+import { h, icon, message, svg, type Child } from './dom';
 import { TOUCH } from './gestures';
 import { Marker } from './loop';
 import { meet, type Box } from './pins';
-import type { FriendRow, Sign, Together, UiActions } from './types';
+import type { FriendRow, Mic, Sign, Together, UiActions, VoiceNow } from './types';
 
-/** So many names fit beside the map; whoever is nearest comes first. */
+/** So many names fit beside the map; whoever talks or is nearest comes first. */
 const LINES = 5, NEAR = 6;
 
 /**
@@ -24,6 +24,21 @@ export const gapText = (gap: number) => (Math.abs(gap) < NEAR ? 'with you' : `${
 const doing = (f: FriendRow) => (f.state === 'waits' ? 'on the start page' : f.state === 'silent' ? 'connection lost' : f.state === 'rests' ? 'standing' : `riding at ${f.power} W${f.towards ? ', the other way round' : ''}`);
 /** What to say in the narrow list while riding. */
 const short = (f: FriendRow) => (f.state === 'waits' ? 'not riding' : f.state === 'silent' ? 'no signal' : f.gap === null ? '' : gapText(f.gap));
+/** What the note below the choice says. */
+function aboutTalk({ how, mic, deaf }: VoiceNow, friends: FriendRow[]): string {
+  const names = (why: FriendRow['voice']) => friends.filter((f) => f.voice === why).map((f) => f.name).join(', '), far = names('far'), old = names('old');
+  return [
+    mic === 'asks' ? 'Your browser asks whether the game may use the microphone.'
+      : how === 'off' ? 'Nobody hears you. You still hear the others.'
+      : how === 'push' ? `${TOUCH ? 'Hold the microphone button' : 'Hold V'} while you talk.`
+      : mic === 'muted' ? `You are muted. ${TOUCH ? 'Tap the microphone button' : 'Press V'} to talk.` : `Everybody in the ride hears you. ${TOUCH ? 'The microphone button' : 'V'} mutes you.`,
+    deaf ? 'Your sound is off, so you don’t hear the others.' : '',
+    far && `No voice with ${far}: the networks between you don’t allow it.`,
+    old && `No voice with ${old} until they reload the game.`,
+  ].filter(Boolean).join(' ');
+}
+/** What the microphone button says beside its picture. */
+const MIC: Record<Mic, string> = { off: '', asks: 'Allow the microphone', ready: TOUCH ? 'Hold to talk' : 'Hold V to talk', live: 'They hear you', muted: TOUCH ? 'Muted, tap to talk' : 'Muted, V to talk' };
 /** Writes only what has changed. */
 const put = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
 
@@ -56,11 +71,18 @@ export class FriendsCard {
   // ---- while riding
   readonly beside = h('ul', { className: 'mates', hidden: true, attrs: { 'aria-label': 'Friends' } });
   readonly signs = h('div', { className: 'signs', attrs: { 'aria-hidden': 'true' } });
-  private readonly names = new Map<number, { el: HTMLElement; seen: boolean; wide: number; tall: number }>();
+  private readonly names = new Map<number, { el: HTMLElement; seen: boolean; wide: number; tall: number; talks: boolean }>();
   private readonly dots = new Map<string, [Marker, Marker]>();
 
-  /** `boxes`: the map and the profile that show where they are. `move` puts two dots there. `changed` hears whenever the number of friends or whom to start beside may be another. `who`: the choice whom to ride as. */
-  constructor(private readonly actions: Pick<UiActions, 'joinFriends' | 'leaveFriends'>, private readonly boxes: [HTMLElement, HTMLElement], private readonly move: (s: number, dots: [Marker, Marker]) => void, private readonly changed: (now: Together | null, invited: boolean) => void, private readonly who: HTMLElement, privacy: Child) {
+  /** Shows on every screen what the microphone does, and is what to hold or press on a phone. Not there as long as the microphone is off. */
+  readonly mic = this.buildMic();
+  private readonly about = h('p', { className: 'note', attrs: { role: 'status' } });
+  private readonly failed = h('p', { className: 'problem', attrs: { role: 'alert' } });
+
+  /** `boxes`: the map and the profile that show where they are. `move` puts two dots there. `changed` hears whenever the number of friends or whom to start beside may be another. `who`: the choice whom to ride as. `voice`: the choice how to talk. */
+  constructor(private readonly actions: Pick<UiActions, 'joinFriends' | 'leaveFriends' | 'talk'>, private readonly boxes: [HTMLElement, HTMLElement], private readonly move: (s: number, dots: [Marker, Marker]) => void, private readonly changed: (now: Together | null, invited: boolean) => void, private readonly who: HTMLElement, private readonly voice: HTMLElement, privacy: Child) {
+    this.voice.append(this.about, this.failed);
+    this.leave.before(this.voice);
     this.body = [this.before, this.other, this.inside, this.problem, h('p', { className: 'note' }, 'Friends in the ride see your name, whom you ride as, where you are, your speed and your watts. Your browsers talk to each other directly, so their computers learn your internet address. ', privacy)];
     this.name.value = keptName() || me()?.name || '';
     this.draw();
@@ -81,7 +103,7 @@ export class FriendsCard {
     this.other.hidden = !!now || !!invited;
     this.inside.hidden = !now;
     // Right before the next step: joining, or once they are in, below the others.
-    const next = now ? this.leave : this.main;
+    const next = now ? this.voice : this.main;
     if (this.who.nextElementSibling !== next) next.before(this.who);
     this.fresh.hidden = !invited;
     this.again.hidden = !!invited || !lastRide();
@@ -96,19 +118,47 @@ export class FriendsCard {
       this.rows(this.list, all, doing);
       put(this.say, now.trouble ?? (!all.length ? 'Nobody else is here yet. The link stays yours: it works for a week after anybody last used it.' : now.beside ? `${now.beside} is on the road. Start, and you ride beside them.` : 'Start whenever you like. Whoever starts later can come out beside you.'));
     }
+    this.talk();
     this.ride();
     this.changed(now, !!invited);
+  }
+
+  private buildMic() {
+    const b = h('button', { type: 'button', className: 'mic', hidden: true }, icon('mic'), h('span')), down = () => this.actions.talk(true), up = () => this.actions.talk(false), key = (e: KeyboardEvent) => e.key === ' ' || e.key === 'Enter';
+    b.firstElementChild!.append(svg('path', { class: 'crossed', d: 'M4.5 4l15 16' }));
+    // The finger may slide off; only lifting it counts.
+    b.addEventListener('pointerdown', (e) => { if (e.button) return; b.setPointerCapture(e.pointerId); down(); });
+    b.addEventListener('lostpointercapture', () => { up(); b.blur(); });
+    b.addEventListener('keydown', (e) => { if (!key(e)) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) down(); });
+    b.addEventListener('keyup', (e) => { if (key(e)) up(); });
+    b.addEventListener('blur', up);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    return b;
+  }
+
+  /** The choice how to talk, and the microphone button. */
+  private talk() {
+    const { now, mic } = this, v = now?.voice, on = !!v && v.how !== 'off';
+    if (mic.hidden === on) mic.hidden = !on;
+    if (!now || !v) return;
+    for (const input of this.voice.querySelectorAll('input')) if (input.value === v.how && !input.checked) input.checked = true;
+    put(this.about, aboutTalk(v, now.friends));
+    put(this.failed, v.problem ?? '');
+    if (mic.dataset.mic === v.mic) return;
+    mic.dataset.mic = v.mic;
+    put(mic.querySelector('span')!, MIC[v.mic]);
+    mic.title = v.how === 'push' ? 'Hold to talk to your friends' : v.mic === 'live' ? 'Mute your microphone' : 'Let your friends hear you';
   }
 
   private rows(list: HTMLElement, friends: FriendRow[], what: (f: FriendRow) => string) {
     while (list.children.length > friends.length) list.lastElementChild!.remove();
     while (list.children.length < friends.length) list.append(h('li', {}, h('b'), h('span')));
-    friends.forEach((f, i) => { const li = list.children[i]!; put(li.children[0] as HTMLElement, f.name); put(li.children[1] as HTMLElement, what(f)); li.className = f.state; });
+    friends.forEach((f, i) => { const li = list.children[i]!; put(li.children[0] as HTMLElement, f.name); put(li.children[1] as HTMLElement, what(f)); li.className = f.talks ? `${f.state} talks` : f.state; });
   }
 
   /** The list beside the map, and the dots on it. */
   private ride() {
-    const all = this.now?.friends ?? [], far = (f: FriendRow) => (f.gap === null ? 1e6 : Math.abs(f.gap)), chosen = new Set([...all].sort((a, b) => far(a) - far(b)).slice(0, LINES));
+    const all = this.now?.friends ?? [], far = (f: FriendRow) => (f.talks ? -1 : f.gap === null ? 1e6 : Math.abs(f.gap)), chosen = new Set([...all].sort((a, b) => far(a) - far(b)).slice(0, LINES));
     this.beside.hidden = !all.length;
     this.rows(this.beside, all.filter((f) => chosen.has(f)), short);
     for (const [id, pair] of this.dots) if (!all.some((f) => f.id === id)) { for (const m of pair) m.el.remove(); this.dots.delete(id); }
@@ -124,12 +174,12 @@ export class FriendsCard {
   over(signs: Sign[]) {
     for (const n of this.names.values()) n.seen = false;
     const taken: Box[] = [];
-    for (const { id, name, x, y, clear } of signs.sort((a, b) => a.far - b.far)) {
+    for (const { id, name, x, y, clear, talks } of signs.sort((a, b) => a.far - b.far)) {
       let n = this.names.get(id);
-      if (!n) { n = { el: h('span'), seen: true, wide: 0, tall: 0 }; this.names.set(id, n); this.signs.append(n.el); }
+      if (!n) { n = { el: h('span'), seen: true, wide: 0, tall: 0, talks: false }; this.names.set(id, n); this.signs.append(n.el); }
       n.seen = true;
       if (n.el.hidden) n.el.hidden = false;
-      if (n.el.textContent !== name) { n.el.textContent = name; n.wide = n.el.offsetWidth; n.tall = n.el.offsetHeight; }
+      if (n.el.textContent !== name || n.talks !== talks) { n.el.textContent = name; n.el.classList.toggle('talks', (n.talks = talks)); n.wide = n.el.offsetWidth; n.tall = n.el.offsetHeight; }
       const box: Box = [x - n.wide / 2 - 2, y - n.tall - 1, x + n.wide / 2 + 2, y + 1];
       for (let hit; (hit = taken.find((t) => meet(t, box)));) { box[1] = hit[1] - n.tall - 3; box[3] = hit[1] - 1; }
       taken.push(box);

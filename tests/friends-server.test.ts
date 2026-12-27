@@ -75,6 +75,16 @@ describe('the letterbox', () => {
     expect((await say({ ride, key: key(2) })).letters).toEqual([]);
     expect(c.me).not.toBe(a.me);
   });
+  it('takes the letters to a full ride at once, with room for a voice in each', async () => {
+    const ride = await open(), others = [];
+    for (let i = 2; i <= MOST; i++) others.push((await join(ride, i)).me);
+    await join(ride, 1);
+    // About 2,000 characters in Chrome. Somebody with many networks has a few hundred more.
+    const text = JSON.stringify({ kind: 'offer', mark: 'abcdefgh', sdp: 'a=candidate:1 1 udp 2113937151 192.168.1.20 50000 typ host\r\n'.repeat(45) });
+    expect(text.length).toBeGreaterThan(2700);
+    expect((await say({ ride, key: key(1), letters: others.map((to) => ({ to, text })) })).status).toBe(200);
+    expect((await say({ ride, key: key(2) })).letters.map((l) => l.text)).toEqual([text]);
+  });
   it('throws away what nobody fetches', async () => {
     const ride = await open(), b = await join(ride, 2);
     await say({ ride, key: key(1), letters: [{ to: b.me, text: 'hello' }] });
