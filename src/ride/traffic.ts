@@ -586,6 +586,11 @@ export class Traffic {
       if (!c.passing && !c.halt) for (const b of bikes) if (right(b) < right(c) - 0.6 && at(b) < nose + 1 && at(b) > nose - len - 2 - Math.max(0, b.v - c.v) * 2.5) want = Math.max(want, Math.min(right(c), right(b) + (bus ? 1.16 : 0.97) + wide / 2));
       // The same for somebody who still comes towards them, out round a bus.
       if (!c.passing && !c.halt) for (const b of meeting) if (right(b) < right(c) - 0.6 && at(b) > nose - len - 1 && at(b) < nose + 25) want = Math.max(want, Math.min(right(c), right(b) + (bus ? 1.16 : 0.97) + wide / 2));
+      // A bus that is kept from its lane like this, where the road gets narrower, lets them go ahead first.
+      if (bus && !c.halt && this.facts.right && right(c) > this.lane(c.s) + 0.05 && want > right(c) - 0.05) {
+        const edge = d > 0 ? this.facts.right : this.facts.left!, reach = 3 + c.v * c.v / 2.4;
+        for (let k = 0; k < reach; k += 2) if (edge[this.index(c.s + d * (half + k))]! < right(c) + wide / 2 + 0.14) { v = Math.min(v, Math.max(1.2, Math.sqrt(2.8 * k))); break; }
+      }
       c.stuck = c.v < 0.3 && !c.halt ? c.stuck + dt : 0;
       const group = this.group(c, nose, c.passing ? bikes : bikes.filter((b) => !stands(b)));
       if (group.length) {
@@ -647,7 +652,10 @@ export class Traffic {
     const edge = c.dir > 0 ? this.facts.right : this.facts.left, half = sizeOf(c).len / 2;
     if (!edge) return this.lane(c.s);
     let room = Infinity;
-    for (let k = -half; k < half + 16; k += 2) room = Math.min(room, edge[this.index(c.s + c.dir * k)]!);
+    // Being passed takes a while: where the road is narrower by then, the rider needs the room on the other side from the start.
+    for (let k = -half; k < half + 16 + (c.kind === 'bus' ? c.v * 4 : 0); k += 2) room = Math.min(room, edge[this.index(c.s + c.dir * k)]!);
+    // Nor into those who are just rolling onto the road there.
+    for (const b of this.cyclists) { const gap = (b.s - c.s) * c.dir; if (b.dir === c.dir && (b.x - c.x) * c.dir > 0.9 && gap > -half - 2 && gap < half + 25) room = Math.min(room, b.x * c.dir - 0.8); }
     return Math.min(this.lane(c.s) + 0.6, room - sizeOf(c).wide / 2 - 0.13);
   }
   /** Coming the other way while the rider is out there beside somebody. */
