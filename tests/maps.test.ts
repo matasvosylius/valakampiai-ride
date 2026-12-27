@@ -7,6 +7,7 @@ import { asked, chosen, inAddress, MAPS } from '../src/maps';
 import { Route, type RouteData } from '../src/ride/route';
 import { PACKED } from '../src/world/pack';
 import type { StreetData } from '../src/world/paving';
+import { inRows } from '../src/ui/loop';
 import { coarser, places, type Tiles } from '../src/world/tiles';
 import type { WorldMeta } from '../src/world/types';
 import { byUse } from '../src/world/house-facts';
@@ -116,5 +117,12 @@ describe('what is ridden there', () => {
     m.start(); m.move(12_000, 1500, true); m.keep();
     expect(ridden()).toMatchObject({ rides: 1, metres: 12_000 });
     expect([owed(), untold()]).toEqual([0, 0]);
+  });
+});
+
+describe('street names under the profile', () => {
+  it('take a second row, and the least important ones go where that is not enough', () => {
+    expect(inRows([{ from: 0, to: 50 }, { from: 40, to: 90 }, { from: 60, to: 100 }])).toEqual([0, 1, 0]);
+    expect(inRows([{ from: 20, to: 70 }, { from: 0, to: 50 }, { from: 40, to: 90 }])).toEqual([1, 0, null]);
   });
 });
