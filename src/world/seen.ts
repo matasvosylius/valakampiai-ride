@@ -28,14 +28,18 @@ export interface Seen {
   from(x: number, z: number): ((kind: Kind, square: number) => boolean) | null;
 }
 
-async function pixels(url: string, w: number, h: number): Promise<Uint8ClampedArray | null> {
+/** The red and the green of a picture. */
+async function pixels(url: string, w: number, h: number): Promise<Uint8Array | null> {
   const img = await new THREE.ImageLoader().loadAsync(url).catch(() => null);
   if (!img || img.width !== w || img.height !== h) { console.warn(`${url} is missing or does not fit: all distant trees are drawn.`); return null; }
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   const cx = cv.getContext('2d', { willReadFrequently: true })!;
   cx.drawImage(img, 0, 0);
-  return cx.getImageData(0, 0, w, h).data;
+  const { data } = cx.getImageData(0, 0, w, h), out = new Uint8Array(w * h * 2);
+  for (let i = 0; i < w * h; i++) { out[i * 2] = data[i * 4]!; out[i * 2 + 1] = data[i * 4 + 1]!; }
+  cv.width = cv.height = 1;
+  return out;
 }
 
 /** `half`: metres from the middle of the map to its edge. */
@@ -48,7 +52,7 @@ export async function loadSeen(half: number, route: Route): Promise<Seen> {
     far(kind, x, z) {
       const i = Math.floor((x + half) / SEEN_CELL), j = Math.floor((z + half) / SEEN_CELL);
       if (!far || i < 0 || j < 0 || i >= n || j >= n) return Infinity;
-      const v = far[(j * n + i) * 4 + (kind === 'tree' ? 0 : 1)]!;
+      const v = far[(j * n + i) * 2 + (kind === 'tree' ? 0 : 1)]!;
       return v === 255 ? Infinity : v * SEEN_STEP;
     },
     from(x, z) {
@@ -60,7 +64,7 @@ export async function loadSeen(half: number, route: Route): Promise<Seen> {
       return (kind, square) => {
         const i = square % SQUARES, j = Math.floor(square / SQUARES);
         if (i < 0 || j < 0 || j >= SQUARES) return true;
-        return near.some((k) => views[((Math.floor(k / ACROSS) * SQUARES + j) * wide + (k % ACROSS) * SQUARES + i) * 4 + (kind === 'tree' ? 0 : 1)]! > 127);
+        return near.some((k) => views[((Math.floor(k / ACROSS) * SQUARES + j) * wide + (k % ACROSS) * SQUARES + i) * 2 + (kind === 'tree' ? 0 : 1)]! > 127);
       };
     },
   };

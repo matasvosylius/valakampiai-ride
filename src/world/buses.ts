@@ -758,6 +758,7 @@ export interface BusesPart extends WorldPart {
 export async function buildBuses(ctx: WorldContext, count: number): Promise<BusesPart> {
   const group = new THREE.Group();
   group.name = 'buses';
+  if (!count) return { object: group, drive() {} };
   /** Lets the page breathe; unlike a timer this is not slowed down in a hidden tab. */
   const pause = () => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   const signs = new Signs(count), pictures: Pictures = { ...livery(), sign: signs.texture };

@@ -52,6 +52,8 @@ export interface RoadFacts {
   limits?: [number, number][];
   /** False on a loop without teams at a bus stop and without bus 15. */
   club?: boolean;
+  /** Whether bus 15 comes along. Not on a phone. */
+  buses?: boolean;
 }
 
 /** One bus at a time is enough: with more of them, groups and buses only get in each other's way. */
@@ -111,7 +113,7 @@ export class Traffic {
   /** That place, as this way round counts it, if the loop has one. */
   private readonly bridge: [number, number] | null;
 
-  constructor(private route: Route, private facts: RoadFacts, private random: () => number = Math.random, private lines: readonly Line[] = facts.club === false ? [] : LINES) {
+  constructor(private route: Route, private facts: RoadFacts, private random: () => number = Math.random, private lines: readonly Line[] = facts.club === false || facts.buses === false ? [] : LINES) {
     const here = ([a, b]: [number, number]): [number, number] => (facts.mirrored ? [route.length - b, route.length - a] : [a, b]);
     const fast = here(FAST), own = facts.limits;
     this.bridge = own ? null : here(BRIDGE);

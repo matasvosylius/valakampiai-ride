@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { inValakampiai } from '../maps';
 import type { WorldData } from './data';
+import { onPhone } from './device';
 import { SHADOW_BOTTOM, SHADOW_RADIUS, SHADOW_TOP, type Environment } from './environment';
 import { NOISE } from './noise.glsl';
 import { squareOf, type Seen } from './seen';
@@ -172,7 +173,7 @@ export function distant(env: Environment, picture: THREE.Texture, cells: number,
     },
   });
   // All of them in one list, square after square, and in each square those seen from farthest away first, so that one can simply stop early.
-  const n = stands.length, all = plants(quad, mat, n), some = plants(quad, mat, n ? Math.min(n, MOST) : MOST);
+  const n = stands.length, all = plants(quad, mat, n), some = plants(quad, mat, Math.min(n || Infinity, onPhone() ? MOST_POCKET : MOST));
   interface Square { square: number; lists: [Float32Array, Float32Array, Float32Array]; far: Float32Array; x: number; z: number; r: number }
   const squares = new Map<number, Square>();
   let o = 0;
@@ -201,7 +202,7 @@ export function distant(env: Environment, picture: THREE.Texture, cells: number,
   add(stands, all.lists);
   all.mesh.count = n;
   all.mesh.visible = false;
-  group.add(all.mesh, some.mesh);
+  if (onPhone()) group.add(some.mesh); else group.add(all.mesh, some.mesh);
   const drawn = { count: 0, wanted: 0 };
   return {
     object: group, drawn,
@@ -236,7 +237,7 @@ export function distant(env: Environment, picture: THREE.Texture, cells: number,
 }
 
 /** Far plants drawn at once. From the road 16,000 are the most; away from it, where nobody knows what is hidden, those farthest off are left out. */
-const MOST = 60_000;
+const MOST = 60_000, MOST_POCKET = 16_000;
 /** One mesh of cards and the lists that say where each stands, which picture it shows, and its colour. */
 function plants(quad: THREE.BufferGeometry, mat: THREE.Material, most: number) {
   const mesh = new THREE.InstancedMesh(quad.clone(), mat, most), cell = new THREE.InstancedBufferAttribute(new Float32Array(most), 1), tint = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3);
@@ -255,6 +256,13 @@ function plants(quad: THREE.BufferGeometry, mat: THREE.Material, most: number) {
 }
 
 /* ------------------------------------------------------------------ the land */
+
+/** A sheet of numbers. A phone keeps them in half the room, rounded to `step`. */
+class Field {
+  private constructor(private list: ArrayLike<number>, private step: number) {}
+  static of(f: Float32Array, step: number) { return onPhone() ? new Field(Uint16Array.from(f, (v) => Math.min(65535, Math.round(v / step))), step) : new Field(f, 1); }
+  at(o: number) { return this.list[o]! * this.step; }
+}
 
 /** Smooth random hills, 0..1. */
 export function noise(x: number, y: number): number {
@@ -382,15 +390,15 @@ export class Land {
       const p = data.route.at(s), a = Math.floor((p.x + inner) / 8), b = Math.floor((inner - p.n) / 8);
       for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const o = (b + y) * G + a + x; if (!seen[o]) { seen[o] = 1; airs[o] = Math.min(1, airs[o]! * 2.5); } }
     }
-    const at = (f: ArrayLike<number>, outside: number) => (e: number, n: number) => {
+    const at = (f: Field | Uint8Array, outside: number) => (e: number, n: number) => {
       const i = Math.floor((e + inner) / 2), j = Math.floor((inner - n) / 2);
-      return i < 0 || j < 0 || i >= N || j >= N ? outside : f[j * N + i]!;
+      return i < 0 || j < 0 || i >= N || j >= N ? outside : f instanceof Field ? f.at(j * N + i) : f[j * N + i]!;
     };
     const coarse = (f: Float32Array) => (e: number, n: number) => {
       const i = Math.floor((e + inner) / 8), j = Math.floor((inner - n) / 8);
       return i < 0 || j < 0 || i > 255 || j > 255 ? 0 : f[j * 256 + i]!;
     };
-    return { cover: at(woods, 230), sand: at(sandy, 0), wide: at(wide, 0.9), depth: at(open, 50), road: at(loop, 2000), house: at(house, 1000), airy: coarse(airs), broad: coarse(broads) };
+    return { cover: at(woods, 230), sand: at(sandy, 0), wide: at(Field.of(wide, 1 / 4096), 0.9), depth: at(Field.of(open, 0.2), 50), road: at(Field.of(loop, 0.2), 2000), house: at(Field.of(house, 0.2), 1000), airy: coarse(airs), broad: coarse(broads) };
   }
 
   /** 1 among tall pines with little beneath them, 0 where young trees and bushes fill the edge. */
@@ -675,7 +683,8 @@ export class Understorey {
       const l = lerp(0.80, 1.20, tone), hue = ((tone * 5.3) % 1 - 0.5) * 0.22, c = new THREE.Color(l * (1 + hue), l, l * (1 - hue * 1.2));
       if (data.long && kind !== SPRUCE && kind !== PINE) { c.r *= 0.93; c.b *= 0.62; }
       items.push({ x: e, y, z: -n, kind, front: depth < 5.5, m, c });
-      stands.push({ x: e, y: y - 0.05, z: -n, w: radius[kind]! * 2 * s, h: b.H * 1.08 * sh, cell: kind, tint: c, flip: tone > 0.5, far: this.seen?.far('bush', e, -n) ?? Infinity });
+      const far = this.seen?.far('bush', e, -n) ?? Infinity;
+      if (far || !onPhone()) stands.push({ x: e, y: y - 0.05, z: -n, w: radius[kind]! * 2 * s, h: b.H * 1.08 * sh, cell: kind, tint: c, flip: tone > 0.5, far });
     }
     this.drawn.all += items.length;
     return { stands, items };

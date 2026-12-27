@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { skyAt, type SkyLight } from './sky';
 import { factFor, type HouseFact, type Look, type RoofKind } from './house-facts';
 import { Pieces } from './pieces';
-import { counts, decimals, pause } from './thrift';
+import { onPhone } from './device';
+import { counts, decimals, pause, slim } from './thrift';
 import type { WorldContext, WorldPart } from './types';
 
 export type RGB = [number, number, number];
@@ -109,6 +110,7 @@ export function box(b: Buf, f: Frame, u0: number, u1: number, v0: number, v1: nu
 
 /** Smooth tube along a path of points; one radius, or one per point. */
 export function tube(b: Buf, path: V3[], radius: number | number[], sides: number, c: RGB, caps = false): void {
+  if (onPhone()) sides = Math.max(3, Math.round(sides * 0.6));
   const dirs = path.map((_, i): V3 => {
     const a = path[Math.max(0, i - 1)]!, d = path[Math.min(path.length - 1, i + 1)]!;
     return unit([d[0] - a[0], d[1] - a[1], d[2] - a[2]]);
@@ -760,6 +762,10 @@ interface Opening { u0: number; u1: number; y0: number; y1: number; kind: 'windo
 
 // ---------------------------------------------------------------- the builder
 
+/** Houses beside the road that come and go together, and the middle of them. */
+interface Row { slots: number[]; meshes: THREE.Mesh[] | null; x: number; z: number }
+const AHEAD = 450, BEHIND = 600;
+
 export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
   const { heightAt } = ctx, plans = planHouses(ctx);
   const tex = (n: string, k: string, m: number) => {
@@ -785,7 +791,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     timber: new THREE.MeshStandardMaterial({ ...procedural('timber'), roughness: 0.78, vertexColors: true }),
     plain: new THREE.MeshStandardMaterial({ roughness: 0.55, vertexColors: true }),
     glass: new THREE.MeshPhysicalMaterial({
-      ...atlas, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.05, ior: 2, vertexColors: true, envMap: forestReflection(ctx.sunDir, ctx.sky.light), envMapIntensity: 1.5,
+      ...atlas, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.05, ior: 2, vertexColors: true, envMap: onPhone() ? null : forestReflection(ctx.sunDir, ctx.sky.light), envMapIntensity: 1.5,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
     }),
   };
@@ -815,8 +821,10 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
   const boxes = plans.map((h) => [Math.min(...h.p.map((q) => q[0])), Math.min(...h.p.map((q) => q[1])), Math.max(...h.p.map((q) => q[0])), Math.max(...h.p.map((q) => q[1]))] as const);
 
   const church = plans.some((h) => h.fact?.extras?.includes('church')) ? await import('./church') : null; // only one map has it
-  const raise = (h: (typeof plans)[number], slot: number) => {
-    const { p, R, near, floor, top, sh, storeys, look, fact, pitch, wallCol, trim, frame: frameCol } = h, rnd = seeded(h.index + 7001), A = h.area;
+  /** Drawn with frames, gutters and all that. A phone does so only for houses beside the road. */
+  const fine = (h: HousePlan) => h.near && (!onPhone() || h.d < 50);
+  const raise = (h: HousePlan, slot: number) => {
+    const { p, R, floor, top, sh, storeys, look, fact, pitch, wallCol, trim, frame: frameCol } = h, near = fine(h), rnd = seeded(h.index + 7001), A = h.area;
     const buf = bufAt(near), shed = look === 'shed', big = grand(look), modern = look === 'modern', extra = (k: NonNullable<HouseFact['extras']>[number]) => fact?.extras?.includes(k) ?? false;
     const plinthCol = pick(rnd(), [CONCRETE, hex('#77736c'), hex('#5e5a55'), hex('#8d8172')]), gutterCol = modern ? GRAPHITE : pick(rnd(), [ZINC, trim, hex('#4a2f22'), hex('#2f3134')]);
     const uvOff = Math.floor(rnd() * 3), surround = look === 'cottage' ? PALE : look === 'villa' && !fact && rnd() < 0.3 ? hex('#e4dfd2') : undefined;
@@ -1356,11 +1364,23 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       }
     }
   };
-  for (const [slot, h] of plans.entries()) { raise(h, slot); if (slot % 6 === 5) await pause(); }
+  // On the long loop a phone has no room for all of those at once: they come ahead of the rider and go behind them.
+  const come = new Map<string, Row>(), passing = onPhone() && !!ctx.meta.tiles;
+  for (const [slot, h] of plans.entries()) {
+    if (passing && fine(h)) {
+      const { cx, cy } = h.R, key = `${Math.floor(cx / 96)},${Math.floor(cy / 96)}`, row = come.get(key) ?? { slots: [], meshes: null, x: 0, z: 0 };
+      row.x += (cx - row.x) / (row.slots.length + 1); row.z += (-cy - row.z) / (row.slots.length + 1);
+      row.slots.push(slot);
+      come.set(key, row);
+      continue;
+    }
+    raise(h, slot);
+    if (slot % 6 === 5) await pause();
+  }
 
   const pieces = new Pieces('buildings', ctx.route), { object } = pieces;
   let triangles = 0;
-  for (const [key, b] of chunks) {
+  const make = ([key, b]: [string, Buf]) => {
     const name = key.split('|')[0] as Mat, mesh = new THREE.Mesh(b.geometry(), materials[name]);
     mesh.name = `building-${key}`;
     mesh.castShadow = name !== 'glass' && key.includes('near');
@@ -1368,10 +1388,40 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     mesh.matrixAutoUpdate = false;
     if (key.includes('near') && name !== 'glass') mesh.renderOrder = -1; // walls first: they hide a lot of costly ground and leaves
     triangles += b.triangles;
-    pieces.add(mesh);
-  }
+    return mesh;
+  };
+  for (const c of chunks) pieces.add(make(c));
   object.userData.stats = { triangles, draws: chunks.size };
-  return pieces;
+  if (!come.size) return pieces;
+
+  chunks.clear();
+  let half: { row: Row; done: number } | null = null;
+  const away = (r: Row, c: THREE.Vector3) => Math.hypot(r.x - c.x, r.z - c.z);
+  return {
+    object,
+    update(camera) {
+      pieces.update(camera);
+      let next: Row | null = null, least = AHEAD;
+      for (const r of come.values()) {
+        const d = away(r, camera.position);
+        if (r.meshes) { if (d > BEHIND) { for (const m of r.meshes) { object.remove(m); m.geometry.dispose(); } r.meshes = null; } } else if (d < least) { least = d; next = r; }
+      }
+      // A row that is half built is finished first, unless the view has jumped to another place.
+      if (half && away(half.row, camera.position) > BEHIND) { half = null; chunks.clear(); }
+      if (!half && next) half = { row: next, done: 0 };
+      const till = performance.now() + (least < 200 ? 1e4 : 3);
+      while (half) {
+        const { row, done } = half;
+        if (done < row.slots.length) { const slot = row.slots[done]!; raise(plans[slot]!, slot); half.done++; } else {
+          row.meshes = [...chunks].map(make);
+          for (const m of row.meshes) { slim(m); object.add(m); }
+          chunks.clear();
+          half = null;
+        }
+        if (performance.now() > till) break;
+      }
+    },
+  };
 }
 
 /** A flat face given in any order around its rim; turned to look along `hint`. */

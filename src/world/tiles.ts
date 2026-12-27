@@ -94,13 +94,14 @@ export class Sheet {
     const i = this.where[b * cols + a]!;
     if (i < 0) return -1;
     const row = Math.floor(i / across);
-    return (row * this.full + rim + Math.floor((v - b) * px)) * this.w + (i - row * across) * this.full + rim + Math.floor((u - a) * px);
+    return (row * this.full + Math.floor(rim + (v - b) * px)) * this.w + (i - row * across) * this.full + Math.floor(rim + (u - a) * px);
   }
   /** The number at the nearest point, 0 to 255, or `none` where the picture has nothing. */
   at(e: number, n: number, ch: number, none: number): number { const o = this.near(e, n); return o < 0 ? none : this.layers[ch]![o]!; }
   /** The largest of it and its four neighbours. */
   most(e: number, n: number, ch: number, none: number): number {
-    const o = this.near(e, n), p = this.layers[ch]!, w = this.w;
+    const { size, px, rim } = this.tiles, o = this.near(e, n), p = this.layers[ch]!, w = this.w, m = size / px;
+    if (rim < 1) return Math.max(this.at(e, n, ch, none), this.at(e + m, n, ch, none), this.at(e - m, n, ch, none), this.at(e, n + m, ch, none), this.at(e, n - m, ch, none)); // its neighbours may lie in the next square
     return o < 0 ? none : Math.max(p[o]!, p[o + 1]!, p[o - 1]!, p[o + w]!, p[o - w]!);
   }
   /** Evenly between the four points around the place. */

@@ -13,15 +13,28 @@ export interface Device {
   cores?: number;
 }
 
+/** A phone or a tablet, whatever its browser calls it. */
+export function handheld(nav: Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'> & { userAgentData?: { mobile: boolean } } = navigator): boolean {
+  // An iPad says it is a Mac, but no Mac has a touch screen.
+  return nav.userAgentData?.mobile || /Android|iPhone|iPad|Mobile/.test(nav.userAgent) || (/Mac/.test(nav.platform) && nav.maxTouchPoints > 1);
+}
+
+let phone = false;
+/**
+ * The game for phones and tablets. Their browsers close a page that takes much memory, so it leaves out what a ride doesn't need: the view from
+ * above, bus 15, the finest shapes, and a good part of the points in every picture.
+ */
+export const usePhone = () => { phone = true; };
+export const onPhone = () => phone;
+
 /** Looks at the graphics chip through a drawing surface of its own. Null if this browser has no WebGL 2, without which there is no picture. */
 export function look(): Device | null {
   const gl = document.createElement('canvas').getContext('webgl2');
   if (!gl) return null;
-  const named = gl.getExtension('WEBGL_debug_renderer_info'), nav = navigator as Navigator & { deviceMemory?: number; userAgentData?: { mobile: boolean } };
+  const named = gl.getExtension('WEBGL_debug_renderer_info'), nav = navigator as Navigator & { deviceMemory?: number };
   const out: Device = {
     chip: String(gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), largest: gl.getParameter(gl.MAX_TEXTURE_SIZE) as number,
-    // An iPad says it is a Mac, but no Mac has a touch screen.
-    handheld: nav.userAgentData?.mobile || /Android|iPhone|iPad|Mobile/.test(nav.userAgent) || (/Mac/.test(nav.platform) && nav.maxTouchPoints > 1),
+    handheld: handheld(),
     memory: nav.deviceMemory, cores: nav.hardwareConcurrency,
   };
   gl.getExtension('WEBGL_lose_context')?.loseContext(); // browsers keep only a few of these at a time

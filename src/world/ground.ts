@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mapFile } from '../maps';
 import type { WorldData } from './data';
+import { onPhone } from './device';
 import type { Environment } from './environment';
 import { NOISE } from './noise.glsl';
 import { Pieces } from './pieces';
@@ -226,8 +227,8 @@ const OFFS = [-0.12, 0.1, 0.45, 1.0, 2.0, 3.4];
 
 /** Heights of the ground as it is actually drawn, so kerbs, paint and pavements lie on it. */
 export class Surface {
-  /** The terrain grid, sunk under the road and verge, which have their own finer mesh. */
-  readonly drawn: Float32Array;
+  /** Points of the terrain grid that are sunk under the road and verge, which have their own finer mesh. */
+  private sunk = new Set<number>();
   private rows = new Map<number, { d: number[]; y: number[] }>();
 
   /** The surveyed ground, before the road's edges were shaped. */
@@ -236,18 +237,18 @@ export class Surface {
   constructor(private data: WorldData, private roads: RoadIndex) {
     this.survey = data.heightAt;
     const { half, step, grid } = data.meta;
-    this.drawn = new Float32Array(data.heights);
-    const { x, n } = data.route.data, done = new Set<number>(), reach = Math.ceil(7.2 / step);
+    const { x, n } = data.route.data, reach = Math.ceil(7.2 / step);
     for (let k = 0; k < x.length; k++) {
       const i0 = Math.round((x[k]! + half) / step), j0 = Math.round((half - n[k]!) / step);
       for (let j = Math.max(0, j0 - reach); j <= Math.min(grid - 1, j0 + reach); j++) for (let i = Math.max(0, i0 - reach); i <= Math.min(grid - 1, i0 + reach); i++) {
         const o = j * grid + i;
-        if (done.has(o) || !((x[k]! - i * step + half) ** 2 + (n[k]! - half + j * step) ** 2 < 7.2 ** 2)) continue;
-        done.add(o);
-        this.drawn[o]! -= 0.55;
+        if ((x[k]! - i * step + half) ** 2 + (n[k]! - half + j * step) ** 2 < 7.2 ** 2) this.sunk.add(o);
       }
     }
   }
+
+  /** How high point `o` of the terrain grid is drawn. */
+  drawn(o: number): number { const h = this.data.heights[o]!; return this.sunk.has(o) ? Math.fround(h - 0.55) : h; }
 
   /** Verge heights from the asphalt outward at route point `i`; side +1 is left of travel. */
   row(i: number, side: number): { d: number[]; y: number[] } {
@@ -262,15 +263,16 @@ export class Surface {
       y.push((p.z - 0.055) * (1 - t) + (ground + 0.03) * t + bump - (c === 0 ? 0.05 : 0));
     }
     const row = { d, y };
+    if (onPhone() && this.rows.size > 6000) this.rows.clear(); // quickly worked out again
     this.rows.set(k, row);
     return row;
   }
 
   private terrain(e: number, n: number): number {
-    const { half, step, grid } = this.data.meta, H = this.drawn;
+    const { half, step, grid } = this.data.meta;
     const u = Math.min(grid - 1.001, Math.max(0, (e + half) / step)), v = Math.min(grid - 1.001, Math.max(0, (half - n) / step));
     const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, o = j * grid + i;
-    const a = H[o]!, b = H[o + 1]!, c = H[o + grid]!, d = H[o + grid + 1]!;
+    const a = this.drawn(o), b = this.drawn(o + 1), c = this.drawn(o + grid), d = this.drawn(o + grid + 1);
     return fu + fv <= 1 ? a + (b - a) * fu + (c - a) * fv : d + (c - d) * (1 - fu) + (b - d) * (1 - fv);
   }
 
@@ -301,18 +303,18 @@ export class Surface {
 }
 
 /** Metres from which on a block of ground is drawn with a point every 8, 16 and 32 m instead of every 4. */
-const COARSER = [130, 380, 850];
+const FAR = [130, 380, 850], FAR_POCKET = [70, 200, 450];
 /** Points along the side of a block, less one. Blocks with fewer points are larger, so that few are needed for the land far away. */
 const CHUNK = 64;
 interface Block { mesh: THREE.Mesh | null; box: THREE.Box3; level: number; parts: Block[]; make(): THREE.Mesh }
 
 export function buildGround(env: Environment, data: WorldData, surface: Surface): WorldPart {
+  const COARSER = onPhone() ? FAR_POCKET : FAR;
   const g = new THREE.Group();
   const { half, step, grid } = data.meta;
   const mat = groundMaterial(env, data, false);
   const H = data.heights;
-  const drawn = surface.drawn;
-  const at = (i: number, j: number) => drawn[Math.min(grid - 1, Math.max(0, j)) * grid + Math.min(grid - 1, Math.max(0, i))]!;
+  const at = (i: number, j: number) => surface.drawn(Math.min(grid - 1, Math.max(0, j)) * grid + Math.min(grid - 1, Math.max(0, i)));
   const smooth = (i: number, j: number) => H[Math.min(grid - 1, Math.max(0, j)) * grid + Math.min(grid - 1, Math.max(0, i))]!;
   const v = new THREE.Vector3(), all = Math.floor((grid - 1) / CHUNK) * CHUNK;
   // Of the long loop only the ground around the rider is made, and given up again when it lies far behind.

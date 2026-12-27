@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import type { Vehicle } from '../ride/road-users';
 import { seeded, type RGB } from './buildings';
+import { onPhone } from './device';
 import { small } from './textures';
 import type { WorldContext, WorldPart } from './types';
 
@@ -1110,11 +1111,14 @@ const TW = 2048, TH = 1024;
 
 /** One layer per body type with its shut lines, and a sixth for plates and wheel pictures. Red = dark mark, green = grime. */
 function detailTexture(cars: { s: Spec; surf: Surface; ch: Chart }[]): THREE.DataArrayTexture {
-  const fewer = small() ? 2 : 1, W = TW / fewer, H = TH / fewer, data = new Uint8Array(W * H * 2 * (cars.length + 1)), cv = document.createElement('canvas'), sheet = document.createElement('canvas');
-  cv.width = TW; cv.height = TH;
+  const fewer = onPhone() ? 4 : small() ? 2 : 1, W = TW / fewer, H = TH / fewer, data = new Uint8Array(W * H * 2 * (cars.length + 1)), cv = document.createElement('canvas'), sheet = document.createElement('canvas');
+  // A phone draws them at their final size: to draw them large first took it seconds.
+  const plan = onPhone() ? fewer : 1;
+  cv.width = TW / plan; cv.height = TH / plan;
   const g = cv.getContext('2d', { willReadFrequently: true })!, rnd = seeded(77);
+  g.scale(1 / plan, 1 / plan);
   sheet.width = W; sheet.height = H;
-  const half = fewer > 1 ? sheet.getContext('2d', { willReadFrequently: true })! : g;
+  const half = fewer > plan ? sheet.getContext('2d', { willReadFrequently: true })! : g;
   const store = (layer: number) => {
     if (half !== g) half.drawImage(cv, 0, 0, W, H);
     const px = half.getImageData(0, 0, W, H).data, base = layer * W * H * 2;
@@ -1177,7 +1181,7 @@ function detailTexture(cars: { s: Spec; surf: Surface; ch: Chart }[]): THREE.Dat
   grime();
   // Four number plates: shapes with the rhythm of three letters and three figures, but no real ones.
   g.fillStyle = 'rgb(225,0,0)';
-  g.filter = 'blur(2.2px)';
+  g.filter = `blur(${2.2 / plan}px)`;
   for (let p = 0; p < 4; p++) {
     let x = p * 512 + 66;
     for (let i = 0; i < 6; i++) {
@@ -1393,10 +1397,12 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0)
   /** Lets the page breathe between models; unlike a timer this is not slowed down in a hidden tab. */
   const pause = () => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   const cars = SPECS.map((s) => { const surf = surface(s); return { s, surf, ch: chart(surf) }; });
+  /** On a phone even the nearest car has the second shape. `shape`: where the shapes of a level begin among all of them; the drivers come last. */
+  const finest = onPhone() ? 1 : 0, shape = (level: number) => (level - finest) * SPECS.length;
   const levels: THREE.BufferGeometry[][] = [[], [], [], []], panes: THREE.BufferGeometry[][] = [[], []], casts: THREE.BufferGeometry[] = [], stats: Record<string, number[]> = {};
   for (let i = 0; i < cars.length; i++) {
     const { s, surf, ch } = cars[i]!;
-    for (const d of DETAIL) {
+    for (const d of DETAIL.slice(finest)) {
       const c = buildCar(s, surf, ch, i, d);
       levels[d.level]!.push(c.whole.geometry());
       (stats[s.name] ??= []).push(c.whole.triangles + c.glass.triangles);
@@ -1456,7 +1462,7 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0)
     m.makeBasis(X, Y, Z).setPosition(P);
     const paint = PAINTS[colour]!, tone = srgb(paint[0]), vary = 0.88 + r() * 0.24;
     const tint = new THREE.Vector4(tone[0] * vary, tone[1] * vary, tone[2] * vary, paint[1]);
-    for (const [q, id] of [[body, body.ids[3 * SPECS.length + kind]!], [glass, glass.ids[kind]!], [cast, cast.ids[kind]!]] as const) {
+    for (const [q, id] of [[body, body.ids[shape(3) + kind]!], [glass, glass.ids[kind]!], [cast, cast.ids[kind]!]] as const) {
       const j = q.mesh.addInstance(id);
       q.mesh.setMatrixAt(j, m);
       q.mesh.setColorAt(j, tint as unknown as THREE.Color);
@@ -1467,7 +1473,7 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0)
   group.add(contact, body.mesh, glass.mesh, cast.mesh);
   group.userData.stats = { triangles: stats };
 
-  const levelAt = (d: number) => { const found = RANGE.findIndex((x) => d < x); return found < 0 ? 3 : found; };
+  const levelAt = (d: number) => { const found = RANGE.findIndex((x) => d < x); return found < 0 ? 3 : Math.max(finest, found); };
   const seen = new THREE.Vector3(1e9, 0, 0);
   let near = false;
   const pick = (camera: THREE.Vector3, force = false) => {
@@ -1478,9 +1484,9 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0)
       const d = c.p.distanceTo(camera), level = levelAt(d);
       if (force || level !== c.level) {
         c.level = level;
-        body.mesh.setGeometryIdAt(i, body.ids[level * SPECS.length + c.kind]!);
+        body.mesh.setGeometryIdAt(i, body.ids[shape(level) + c.kind]!);
         glass.mesh.setVisibleAt(i, level < 2);
-        if (level < 2) glass.mesh.setGeometryIdAt(i, glass.ids[level * SPECS.length + c.kind]!);
+        if (level < 2) glass.mesh.setGeometryIdAt(i, glass.ids[shape(level) + c.kind]!);
       }
       if (level < 2) close++;
       const on = d < CAST;
@@ -1497,7 +1503,7 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0)
     contact.setMatrixAt(n + k, zero);
     return { on: false, look: -1, kind: 0, p: new THREE.Vector3(), brake: 0 };
   });
-  for (let k = 0; k < moving; k++) { const j = body.mesh.addInstance(body.ids[4 * SPECS.length]!); body.mesh.setMatrixAt(j, zero); body.mesh.setVisibleAt(j, false); }
+  for (let k = 0; k < moving; k++) { const j = body.mesh.addInstance(body.ids[shape(4)]!); body.mesh.setMatrixAt(j, zero); body.mesh.setVisibleAt(j, false); }
   // Where no car is parked, nothing has a colour yet, and without one the shader for painted things can't be made.
   if (!n) for (const q of [body, glass, cast]) q.mesh.setColorAt(0, new THREE.Vector4(1, 1, 1, 0) as unknown as THREE.Color);
   const SHIRTS = ['#5b6470', '#d8d5cc', '#23262b', '#6d2b2b', '#2f4a63', '#7b7f5c'];
@@ -1510,7 +1516,7 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0)
     const tint = new THREE.Vector4(...tone, paint[1]) as unknown as THREE.Color;
     for (const q of [body, glass, cast]) q.mesh.setColorAt(n + k, tint);
     body.mesh.setColorAt(all + k, new THREE.Vector4(...shirt, 0) as unknown as THREE.Color);
-    body.mesh.setGeometryIdAt(all + k, body.ids[4 * SPECS.length + f.kind]!);
+    body.mesh.setGeometryIdAt(all + k, body.ids[shape(4) + f.kind]!);
     cast.mesh.setGeometryIdAt(n + k, cast.ids[f.kind]!);
   };
   /** A point on the road, `x` metres right of the centre line; the road falls away a little to both sides. */
@@ -1554,10 +1560,10 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0)
       if (!f.on) return;
       const d = f.p.distanceTo(camera), level = levelAt(d);
       body.mesh.setVisibleAt(n + k, true);
-      body.mesh.setGeometryIdAt(n + k, body.ids[level * SPECS.length + f.kind]!);
+      body.mesh.setGeometryIdAt(n + k, body.ids[shape(level) + f.kind]!);
       body.mesh.setVisibleAt(all + k, level < 2);
       glass.mesh.setVisibleAt(n + k, level < 2);
-      if (level < 2) { close = true; glass.mesh.setGeometryIdAt(n + k, glass.ids[level * SPECS.length + f.kind]!); }
+      if (level < 2) { close = true; glass.mesh.setGeometryIdAt(n + k, glass.ids[shape(level) + f.kind]!); }
       cast.mesh.setVisibleAt(n + k, d < CAST);
     });
     glass.mesh.visible = close;

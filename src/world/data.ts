@@ -41,9 +41,11 @@ export async function numbers(url: string): Promise<ArrayBuffer> {
   return unpack(new Uint8Array(await new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), PACKED[url]!);
 }
 
-let mapped: Promise<Float32Array> | undefined;
+let mapped: Promise<Float32Array> | null = null;
 /** Mapped trees: east, north, height of the ground, how tall, kind (see forest.ts), and one number nobody uses. Loaded once for all who ask. On the long loop only those beside the road. */
 export const mappedTrees = () => (mapped ??= MAP.id === 'valakampiai' ? numbers('/data/trees.bin').then((b) => new Float32Array(b)) : Promise.reject(new Error('The long loop is not loaded yet')));
+/** Everything that wanted to know where they stand has been made. */
+export const forgetTrees = (data: WorldData) => { mapped = null; data.trees = new Float32Array(0); };
 
 async function loadLong(route: Route, meta: WorldMeta): Promise<Long> {
   const tiles = meta.tiles!, sheet = (name: string, channels: number[], t = tiles) => Sheet.load(mapFile(name), t, channels);

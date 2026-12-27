@@ -1,5 +1,6 @@
 /** Which files the pictures come from, and one copy of each on the graphics card however many things use it. */
 import * as THREE from 'three';
+import { onPhone } from './device';
 import type { Quality } from './pace';
 
 /** Written by vite.config.ts: where the smaller copies of the files are, and in the finished site a mark on each that changes when it does. */
@@ -9,11 +10,8 @@ let set: Quality = 'high';
 export const usePictures = (quality: Quality) => { set = quality; };
 /** On phones and weak computers everything baked by the game itself is made smaller too. */
 export const small = () => set === 'low';
-let light = false;
-/** The lightest version, for a phone that has already closed the page once (see crash.ts). */
-export const useLight = () => { light = true; };
-export const spare = () => light;
-export const address = (url: string, kind: string = set) => __FILES__[`${kind}:${url}`] ?? __FILES__[url] ?? url;
+/** Phones have smaller copies of the largest pictures, and otherwise those of the low set. */
+export const address = (url: string, kind: string = set) => (onPhone() && kind === set ? __FILES__[`phone:${url}`] : undefined) ?? __FILES__[`${kind}:${url}`] ?? __FILES__[url] ?? url;
 THREE.DefaultLoadingManager.setURLModifier((url) => address(url));
 
 let anisotropy = 8;

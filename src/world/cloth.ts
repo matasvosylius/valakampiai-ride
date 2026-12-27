@@ -1,6 +1,7 @@
 /** The rider's own cloth, and the small pictures for chain, spinning spokes and the dimness under the wheels. */
 import * as THREE from 'three';
 import { PI, clamp, lerp, smooth } from './skeleton';
+import { onPhone } from './device';
 import { small } from './textures';
 
 export const ATLAS = 2048;
@@ -28,7 +29,7 @@ export const clothUV = (c: Cloth, u: number, v: number): [number, number] => {
 export function clothTextures(paint: (canvas: HTMLCanvasElement) => void) {
   const rand = (() => { let s = 7; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
   const canvas = document.createElement('canvas');
-  const every = small() ? 2 : 1, SIZE = ATLAS / every; // one point of the finished sheet for so many of the plan
+  const every = onPhone() ? 4 : small() ? 2 : 1, SIZE = ATLAS / every; // one point of the finished sheet for so many of the plan
   canvas.width = canvas.height = SIZE;
   paint(canvas);
   const g = canvas.getContext('2d')!;

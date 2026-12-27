@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
 import { CROPS, type RoadIndex } from './ground';
+import { onPhone } from './device';
 import { texture } from './textures';
 import { rng } from './treegen';
 import type { WorldPart } from './types';
@@ -92,7 +93,7 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
   env.patch(grassMat, { key: 'grass', translucent: 0.3, extend: (s) => { grow(s, 0.10, !!data.long); leafLight(s, { wrap: 0.25, atlas: 1024, bounce: 1.2 }); } });
   const batches: Batch[] = [], radius: number[] = []; // radius: how far a plant of size 1 reaches sideways, blowing in the wind
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, cap: number) => {
-    const m = Batch.mesh(geo, mat, cap, true);
+    const m = Batch.mesh(geo, mat, onPhone() ? Math.ceil(cap * 0.3) : cap, true);
     m.renderOrder = -2;
     object.add(m);
     const v = geo.getAttribute('position');

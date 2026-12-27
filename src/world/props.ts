@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { Buf, Frame, box, canvas, canvasTexture, hex, procedural, rect, seeded, tube, type RGB } from './buildings';
-import { barrier, carving, countrySigns, guardRail, mast, powerLine, sizeOfPlate, waterTower } from './country';
+import { countrySigns, sizeOfPlate } from './country-signs';
 import { inValakampiai } from '../maps';
 import { LAMPS_BLACK, LAMPS_LEFT, LAMPS_SEEN, PYLONS, RAILINGS, SEEN, SIGNS_SEEN, type Thing } from './roadside';
 import { mappedTrees } from './data';
@@ -332,7 +332,7 @@ class Site {
 
 export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   const { meta, route, heightAt } = ctx, site = await Site.create(ctx), rnd = seeded(77), { info } = ctx.paving;
-  const farm = meta.tiles ? await import('./farmyard') : null; // what stands along a country road, only one map has it
+  const [farm, country] = meta.tiles ? await Promise.all([import('./farmyard'), import('./country')]) : []; // what stands along a country road, only one map has it
   const streets = [...new Set(info.corners ? info.corners.flatMap((c) => c[2].map((b) => b[2])) : [...meta.streets.map((s) => s[1]), ...SIDE_STREETS.map((s) => s[3])])];
   const atlas = signAtlas(streets, [...new Set(meta.stops.map((s) => s[2]))].filter(Boolean), info.corners ? info.signs.flatMap((s) => s[4]) : []);
   const metal = new Buf(), paint = new Buf(), faces = new Buf(), wood = new Buf(), glass = new Buf(), pavers = new Buf(), mesh = new Buf(), hedge = new Buf(), walls = new Buf(), cable = new Buf(), tall = new Buf();
@@ -581,9 +581,9 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     if (what === 'marker') marker(q, side);
     else if (own && farm?.farmThing({ paint, wood, metal, glass, walls, tall }, f, what, colour)) { /* drawn */ }
     else if (what === 'bench') seat(f, 1.8);
-    else if (what === 'carving' || what === 'cross') carving(wood, f, what === 'cross', Math.round(q.e), colour);
-    else if (what === 'water tower') waterTower(tall, f);
-    else if (what === 'mast') mast(tall, tall, f);
+    else if (what === 'carving' || what === 'cross') country?.carving(wood, f, what === 'cross', Math.round(q.e), colour);
+    else if (what === 'water tower') country?.waterTower(tall, f);
+    else if (what === 'mast') country?.mast(tall, tall, f);
     else if (what === 'bin') bin(q.e, q.n);
     else if (what === 'big bin') {
       const b = f.at(0, 0, 0), dark = hex('#1c2320');
@@ -721,9 +721,9 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   }
 
   // ================================================================ guard rails, and the high-voltage lines
-  for (const line of info.rails ?? []) guardRail(ctx, metal, line);
-  for (const line of info.barriers ?? []) barrier(ctx, metal, line);
-  for (const line of info.pylons ?? []) powerLine(ctx, tall, tall, cable, line);
+  for (const line of info.rails ?? []) country?.guardRail(ctx, metal, line);
+  for (const line of info.barriers ?? []) country?.barrier(ctx, metal, line);
+  for (const line of info.pylons ?? []) country?.powerLine(ctx, tall, tall, cable, line);
   if (PYLONS.length) {
     const at = PYLONS.map(([s, side, off]) => { const q = site.beside(s, side, off); return [q.e, q.n] as P2; }), [a, b] = at as [P2, P2];
     const d: P2 = [b[0] - a[0], b[1] - a[1]], span = Math.hypot(d[0], d[1]), t: P2 = [d[0] / span, d[1] / span];

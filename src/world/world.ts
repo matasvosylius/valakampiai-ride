@@ -1,7 +1,7 @@
 /** Puts the landscape together and renders it. */
 import * as THREE from 'three';
-import { loadWorldData, type WorldData } from './data';
-import { NoPicture } from './device';
+import { forgetTrees, loadWorldData, type WorldData } from './data';
+import { NoPicture, onPhone } from './device';
 import { Environment } from './environment';
 import { Forest } from './forest';
 import { RoadIndex, Surface, buildGround } from './ground';
@@ -9,8 +9,8 @@ import { buildPlants } from './plants';
 import { buildRoad } from './road';
 import { buildStreets } from './streets';
 import { STEPS, budget, down, firstStep, type Level, type Quality } from './pace';
-import { finished, setAnisotropy, small, spare, texture, usePictures } from './textures';
-import { handOver } from './thrift';
+import { finished, setAnisotropy, small, texture, usePictures } from './textures';
+import { forgetPictures, handOver } from './thrift';
 import { pixels } from './tiles';
 import type { WorldContext, WorldPart } from './types';
 import { lawnMask, yardMask } from './yards';
@@ -49,7 +49,7 @@ export class World {
     const q = LEVELS[quality];
     usePictures(quality);
     let renderer: THREE.WebGLRenderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: !spare(), powerPreference: 'high-performance' }); } catch (e) {
+    try { renderer = new THREE.WebGLRenderer({ antialias: !onPhone(), powerPreference: 'high-performance' }); } catch (e) {
       console.error(e);
       throw new NoPicture('This browser can’t show 3D pictures (WebGL 2). Update it, or turn on hardware acceleration in its settings, then reload the page.');
     }
@@ -120,6 +120,13 @@ export class World {
 
   /** Gets everything ready that is out of view just now, so that nothing has to be prepared while riding. */
   warm() { this.renderer.compile(this.scene, this.camera); }
+
+  /** On a phone, once everything stands and has been drawn: lets go of what was only needed to make it. */
+  tidy() {
+    if (!onPhone()) return;
+    forgetPictures(this.renderer, this.scene);
+    forgetTrees(this.data);
+  }
 
   add(part: WorldPart) {
     this.parts.push(part);

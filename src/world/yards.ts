@@ -9,7 +9,8 @@ import { BROWN, CONC, GALV, GRAPHITE, GREEN, cone, fruitTree, gate, hedge, hull,
 import type { Item } from './front';
 import type { FenceKind } from './house-facts';
 import { mappedTrees } from './data';
-import { counts, decimals, pause } from './thrift';
+import { onPhone } from './device';
+import { counts, decimals, pause, slim } from './thrift';
 import type { WorldContext, WorldPart } from './types';
 
 /** A paved strip from the wall outward. `gate`: where it meets the fence. */
@@ -302,10 +303,10 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
       const L = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]), du = (e.b[0] - e.a[0]) / L, dn = (e.b[1] - e.a[1]) / L;
       for (let u = back + 0.2, k = 0; u < L - back; u += step, k++) { const x = e.a[0] + du * u - dn * back, y = e.a[1] + dn * u + du * back; if (room(x, y, r)) { put(x, y, k); claim(x, y, r * 0.8); } }
     };
-    const dark = 0.62 + rnd() * 0.25, lush = h.d < 38 ? 1 : h.d < 56 ? 0.6 : 0.3; // fewer sprigs where nobody comes near
+    const dark = 0.62 + rnd() * 0.25, lush = (h.d < 38 ? 1 : h.d < 56 ? 0.6 : 0.3) * (onPhone() ? 0.5 : 1); // fewer sprigs where nobody comes near
     const thuja = (e: number, n: number, high: number, wide: number) => cone(buf, ground(e, n), high, wide, dark, lush, h.d < 50, rnd);
     /** Rounded bush or crown. kind: 1 pine, 2 broad leaves, 3 pale or flowering. */
-    const bush = (e: number, n: number, y: number, rx: number, ry: number, kind: 1 | 2 | 3, c: RGB, cards: number, foot = true) => shrub(buf, ground(e, n), y, rx, ry, kind, c, cards * (foot ? lush : Math.max(0.7, lush)), rnd, foot);
+    const bush = (e: number, n: number, y: number, rx: number, ry: number, kind: 1 | 2 | 3, c: RGB, cards: number, foot = true) => shrub(buf, ground(e, n), y, rx, ry, kind, c, cards * (foot ? lush : Math.max(onPhone() ? 0.4 : 0.7, lush)), rnd, foot);
     const roadside = edges.filter((e) => e.tag === 'road' && Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]) > 2.5);
     const small = h.fact?.at[0] === -719; // a new row of low, clipped ones
     if (plot.front === 'thuja') for (const e of roadside) along(e, 0.85, small ? 1.15 : 0.95 + rnd() * 0.1, 0.42, (x, y) => thuja(x, y, small ? 1.5 + rnd() * 0.25 : 2.1 + rnd() * 0.9, small ? 0.38 : 0.52));
@@ -425,6 +426,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     if (kind === 'lawn') mesh.renderOrder = -1; // hides the costlier ground under it
+    if (long) slim(mesh);
     triangles += geometry.index!.count / 3;
     meshes.push({ mesh, far: FAR[kind] });
     object.add(mesh);
@@ -462,18 +464,19 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
     busy!.g.meshes = meshes.splice(from);
     busy = null;
   };
+  const [ahead, behind] = onPhone() ? [280, 400] : [AHEAD, BEHIND];
   return {
     object,
     update(camera) {
-      let next: Group | null = null, least = AHEAD;
+      let next: Group | null = null, least = ahead;
       for (const g of groups.values()) {
         const d = g.box.distanceToPoint(camera.position);
         if (g.meshes) {
-          if (d > BEHIND) { for (const { mesh } of g.meshes) { object.remove(mesh); mesh.geometry.dispose(); } g.meshes = null; } else show(g.meshes, camera);
+          if (d > behind) { for (const { mesh } of g.meshes) { object.remove(mesh); mesh.geometry.dispose(); } g.meshes = null; } else show(g.meshes, camera);
         } else if (d < least) { least = d; next = g; }
       }
       // One that is half made is finished first, unless the view has jumped to another place.
-      if (busy && (busy.g.box.distanceToPoint(camera.position) > BEHIND)) { busy = null; lawns.clear(); chunks.clear(); }
+      if (busy && (busy.g.box.distanceToPoint(camera.position) > behind)) { busy = null; lawns.clear(); chunks.clear(); }
       if (!busy && next) busy = { g: next, work: all(next) };
       if (!busy) return;
       const till = performance.now() + (least < 30 ? 1e4 : least < 130 ? 12 : 1.5);

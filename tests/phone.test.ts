@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { dice, facts, route } from './traffic-ride';
+import { Traffic } from '../src/ride/traffic';
 import { gesture } from '../src/ui/gestures';
-import { startLight } from '../src/world/crash';
-import { counts, decimals } from '../src/world/thrift';
+import { closedBefore, closedNow } from '../src/world/crash';
+import { handheld } from '../src/world/device';
+import { bytes, counts, decimals } from '../src/world/thrift';
 
 describe('riding with a finger', () => {
   it('tells a tap from the swipes', () => {
@@ -22,24 +26,24 @@ describe('riding with a finger', () => {
 describe('a phone that closed the page', () => {
   const kept = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
   const DAY = 86_400_000;
-  it('gets everything the first time, and again after leaving in the usual way', () => {
+  it('is not blamed the first time, nor after leaving in the usual way', () => {
     const s = kept();
-    expect(startLight(s, 1000 * DAY)).toBe(false);
-    s.removeItem('valakampiai-open'); // what keepNote does when the page is left
-    expect(startLight(s, 1000 * DAY + 5000)).toBe(false);
+    expect(closedNow(s, 1000 * DAY)).toBe(false);
+    s.setItem('valakampiai-running', '1'); s.removeItem('valakampiai-running'); // what keepNote does when the page opens and is left
+    expect(closedNow(s, 1000 * DAY + 5000)).toBe(false);
+    expect(closedBefore(s, 1000 * DAY + 5000)).toBe(false);
   });
-  it('gets the light version after it was closed from outside, for a week', () => {
+  it('is asked once, and may then try again', () => {
     const s = kept();
-    startLight(s, 1000 * DAY);
-    expect(startLight(s, 1000 * DAY + 20_000)).toBe(true);
-    s.removeItem('valakampiai-open');
-    expect(startLight(s, 1006 * DAY)).toBe(true);
-    s.removeItem('valakampiai-open');
-    expect(startLight(s, 1008 * DAY)).toBe(false);
+    s.setItem('valakampiai-running', '1');
+    expect(closedNow(s, 1000 * DAY)).toBe(true);
+    expect(closedNow(s, 1000 * DAY + 5000)).toBe(false);
+    expect(closedBefore(s, 1006 * DAY)).toBe(true);
+    expect(closedBefore(s, 1008 * DAY)).toBe(false);
   });
   it('rides on where nothing can be kept', () => {
     const no = () => { throw new Error('denied'); };
-    expect(startLight({ getItem: no, setItem: no, removeItem: no }, 0)).toBe(false);
+    expect(closedNow({ getItem: no, setItem: no, removeItem: no }, 0)).toBe(false);
   });
 });
 
@@ -51,5 +55,41 @@ describe('the lists the shapes are made of', () => {
     expect(a.all).toEqual(new Float32Array(b));
     expect(c.all.length).toBe(30000);
     expect([...c.all.slice(-6)]).toEqual([4999, 5000, 5001, 4999, 5001, 5002]);
+  });
+});
+
+describe('the game for phones', () => {
+  const nav = (userAgent: string, platform = '', maxTouchPoints = 5) => ({ userAgent, platform, maxTouchPoints });
+  it('is for phones and tablets only', () => {
+    expect(handheld(nav('Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1', 'iPhone'))).toBe(true);
+    expect(handheld(nav('Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36', 'Linux armv81'))).toBe(true);
+    const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15';
+    expect(handheld(nav(mac, 'MacIntel', 5))).toBe(true); // an iPad
+    expect(handheld(nav(mac, 'MacIntel', 0))).toBe(false);
+    expect(handheld(nav('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36', 'Win32', 10))).toBe(false); // a laptop with a touch screen
+  });
+  it('has its own copies of the largest pictures', () => {
+    const list = JSON.parse(readFileSync('public/assets/variants.json', 'utf8')) as Record<string, Record<string, string>>, phone = Object.values(list).flatMap((v) => v.phone ?? []);
+    expect(phone.length).toBeGreaterThan(3);
+    for (const f of phone) expect(existsSync(`public${f}`), f).toBe(true);
+  });
+  it('has no bus, but everybody else', () => {
+    const seen = (buses: boolean) => {
+      const t = new Traffic(route, { ...facts, buses }, dice(5)), kinds = new Set<string>();
+      t.clear(8 * 3600);
+      for (let k = 0, s = 0; k < 30 * 240; k++) { s += 0.3; t.update(1 / 30, route.wrap(s), 9, [{ s: route.wrap(s), v: 9, x: t.rider.x }]); for (const c of t.cars) kinds.add(c.kind); }
+      return kinds;
+    };
+    expect(seen(true)).toContain('bus');
+    const without = seen(false);
+    expect(without).not.toContain('bus');
+    expect(without.size).toBeGreaterThan(0);
+  });
+  it('keeps directions and colours to within what an eye can see, and leaves bright ones alone', () => {
+    const a = bytes([0, 1, 0, 0.6, -0.8, 0, -1, 0, 0], true)!, c = bytes([0.2, 0.5, 1], false)!;
+    expect([a.getX(1), a.getY(1), a.getZ(1)].map((v) => Math.round(v * 100) / 100)).toEqual([0.6, -0.8, 0]);
+    expect(a.getX(2)).toBeCloseTo(-1, 2);
+    expect(c.getY(0)).toBeCloseTo(0.5, 2);
+    expect(bytes([0.2, 1.3, 0.4], false)).toBeNull();
   });
 });
