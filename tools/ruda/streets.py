@@ -46,23 +46,29 @@ def fillet(g, sizes):
     for r, most in sizes:
         g = unary_union([g] + [q.buffer(.02) for q in parts(g.buffer(r, quad_segs=8).buffer(-r, quad_segs=8).difference(g)) if .01 < q.area < most]).buffer(0)
     return g
+def bay(s, side, deep=3.1, long=20, taper=15):
+    """Where a bus pulls off the road: the stop itself is at `s`."""
+    a, b = s - long / 2, s + long / 2; ss = np.r_[a - taper, np.arange(a, b + .1, 2.), b + taper]
+    return Polygon([beside(q, side * (edge_(q, side) - .3)) for q in ss] + [beside(q, side * (edge_(q, side) + (deep if a <= q <= b else 0))) for q in ss[::-1]]).buffer(0)
+bays = [bay(s, side) for s, side in NOTES['bays']]
+def beam(s0, s1, side, inner, outer):
+    ss = np.arange(s0, s1 + .1, 2.); return Polygon([beside(s, side * (edge_(s, side) + inner)) for s in ss] + [beside(s, side * (edge_(s, side) + outer)) for s in ss[::-1]]).buffer(0)
+paths = [beam(a, min(a + 200, s1), side, i, o).buffer(.02) for s0, s1, side, i, o in NOTES['paths'] for a in np.arange(s0, s1, 200)]  # a path for bikes, right beside the road
 homes = unary_union([Polygon(b['p']).buffer(.3) for b in world['buildings'] if b['d'] < 140])
-main = fillet(unary_union([loop] + streets), [(9, 60), (5, 20), (2, 4)]); asphalt = fillet(unary_union([main] + drives + mouths + lots), [(3.2, 9), (1, 2)])
+main = fillet(unary_union([loop] + streets), [(9, 60), (5, 20), (2, 4)]); asphalt = fillet(unary_union([main] + bays + paths + drives + mouths + lots), [(3.2, 9), (1, 2)])
 # The road is as wide as it was noted, also where a bend is filled in from inside.
 asphalt = asphalt.difference(homes)
 walk = unary_union(walks).difference(asphalt).difference(homes); dirt = unary_union(tracks + trails).difference(asphalt)
-def beam(s0, s1, side, inner, outer):
-    ss = np.arange(s0, s1 + .1, 2.); return Polygon([beside(s, side * (edge_(s, side) + inner)) for s in ss] + [beside(s, side * (edge_(s, side) + outer)) for s in ss[::-1]]).buffer(0)
 raised = []  # pavements behind a kerb, open where a street or a drive comes in
-for s0, s1, side, w in NOTES['pavements']:
+for s0, s1, side, w, *tar in NOTES['pavements']:
     run = None
     for s in np.arange(s0, s1 + .1, 2.):
         shut = asphalt.contains(Point(beside(s, side * (edge_(s, side) + 1.6)))) or s >= s1 - .1
         if not shut and run is None: run = s
         if shut and run is not None:
-            if s - run > 6: raised.append([round(run + 1, 1), round(s - 1, 1), side, w])
+            if s - run > 6: raised.append([round(run + 1, 1), round(s - 1, 1), side, w] + ([w, 1] if tar else []))
             run = None
-walk = unary_union([walk] + [beam(a, b, c, .1, w) for a, b, c, w in raised]).difference(asphalt).difference(homes)
+walk = unary_union([walk] + [beam(a, b, c, .1, w) for a, b, c, w, *_ in raised]).difference(asphalt).difference(homes)
 log('asphalt', round(asphalt.area), 'of it loop', round(loop.area), 'footways', round(walk.area), 'gravel', round(dirt.area), 'pavements', len(raised))
 
 SHAPES = [asphalt, walk, dirt]; trees_ = [shapely.STRtree(parts(g)) for g in SHAPES]; polys = [parts(g) for g in SHAPES]
@@ -83,8 +89,17 @@ down = math.ceil(len(got) / ACROSS); im = np.zeros((down * FULL, ACROSS * FULL, 
 for i, (_, px) in enumerate(got): r_, c_ = divmod(i, ACROSS); im[r_ * FULL:(r_ + 1) * FULL, c_ * FULL:(c_ + 1) * FULL] = px
 Image.fromarray(im).save(OUT + 'streets.png', optimize=True); log('squares', len(got), 'of', len(near_), 'picture', im.shape)
 
-kerbs = [[np.round(beside(s, side * edge_(s, side)), 2).tolist() for s in np.arange(a, b + .1, 2.)] for a, b, side, _ in raised]
+kerbs = [[np.round(beside(s, side * edge_(s, side)), 2).tolist() for s in np.arange(a, b + .1, 2.)] for a, b, side, *_ in raised]
+# ---------- the centre line: long gaps where one sees far, a solid line in bends and at crossings with short gaps ahead of it, and what was noted
+n_ = len(R); turn = np.unwrap(np.arctan2(D[:, 1], D[:, 0])); swing = np.abs((np.roll(turn, -20) - np.roll(turn, 20) + math.pi) % (2 * math.pi) - math.pi); closed = np.zeros(n_, bool)
+closed[swing > 80 / 420] = True
+for a, b in [(s - 12, s + 12) for s in NOTES['crossings']] + NOTES['solid']: closed[np.arange(at(a), at(a) + int((b - a) / ds)) % n_] = True
+def widen(m, by): k = int(by / ds); c = np.cumsum(np.r_[0, np.tile(m, 3).astype(int)]); i = np.arange(n_, 2 * n_); return c[i + k + 1] - c[i - k] > 0
+closed = ~widen(~widen(closed, 60), 60 - 25); mode = np.where(closed, 2, np.where(widen(closed, 75), 1, 0))
+for a, b, k in NOTES['centre']: mode[at(a):at(b)] = k
+centre = [[round(i * ds), int(mode[i])] for i in range(n_) if i == 0 or mode[i] != mode[i - 1]]
+edges_ = NOTES['edges'] + [[s - 26, s + 26, side, 2] for s, side in NOTES['bays']]
 json.dump({'x0': -HALF, 'n1': HALF, 'step': STEP, 'w': im.shape[1], 'h': im.shape[0], 'range': RANGE, 'tiles': {'size': SIZE, 'px': PX, 'rim': RIM, 'across': ACROSS, 'down': down, 'cols': grid_n, 'x0': -HALF, 'n1': HALF, 'at': [r_ * grid_n + c_ for (r_, c_), _ in got]},
-           'kerbs': kerbs, 'pavements': raised, 'bands': [], 'lawns': [], 'aprons': [], 'signs': [], 'things': [], 'flex': [], 'bays': [], 'lines': [], 'teeth': [], 'centre': NOTES['centre'], 'lanes': [], 'arrows': [], 'wedges': [], 'humps': NOTES['humps'],
+           'kerbs': kerbs, 'pavements': raised, 'bands': [], 'lawns': [], 'aprons': [], 'signs': [], 'things': [], 'flex': [], 'bays': [], 'lines': [], 'teeth': [], 'centre': centre, 'edges': edges_, 'lanes': [], 'arrows': [], 'wedges': [], 'humps': NOTES['humps'],
            'bollards': [], 'posts': [], 'twins': [], 'poles': [], 'wires': [], 'mown': NOTES['mown']}, open(OUT + 'streets.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 log('done')
