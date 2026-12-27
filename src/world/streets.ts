@@ -220,7 +220,7 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
     tube(wires, Array.from({ length: 13 }, (_, i): V3 => { const t = i / 12; return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - l * 0.1 * t * (1 - t), A[2] + (B[2] - A[2]) * t]; }), 0.011, 3, black);
   });
 
-  const deck = raiseBridge(info.bridge, { walk, posts, strip }, (e, n) => surface.at(e, n));
+  const deck = info.bridge ? raiseBridge(info.bridge, { walk, posts, strip }, (e, n) => surface.at(e, n)) : new Buf();
 
   // ---------------------------------------------------------------- materials
   const add = (b: Buf, m: THREE.Material, name: string, cast: boolean, reach = 900) => {

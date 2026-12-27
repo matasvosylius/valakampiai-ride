@@ -1,7 +1,9 @@
 /** Sky, sun, haze and baked forest light, shared by everything in the scene. */
 import * as THREE from 'three';
+import { mapFile } from '../maps';
 import { loadSky, skyDome, skyReflection, type Sky } from './sky';
 import { share } from './textures';
+import { placeGlsl, placesTexture } from './tiles';
 import type { WorldData } from './data';
 
 /** Dynamic shadows cover this far from the camera; beyond it the baked sunlight map takes over. */
@@ -15,7 +17,22 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 	color = mix( vec3( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ), color, 1.26 );
 	// Apply AgX look`);
 
-const COMMON = /* glsl */ `
+/** GLSL: how much sun and sky reaches the ground at x, z. One picture of everything, or squares along the road and a coarse picture of the rest. */
+const LIGHT = /* glsl */ `
+vec2 bakedLight(vec2 p) {
+  vec2 suv = p / (2.0 * uInner) + 0.5, edge = abs(suv - 0.5);
+  return mix(texture2D(uSunMap, suv).rg, vec2(0.45, 0.55), smoothstep(0.48, 0.5, max(edge.x, edge.y)));
+}`;
+const squares = (data: WorldData) => /* glsl */ `
+uniform sampler2D uSquares, uWide;
+${placeGlsl('inSquare', data.meta.tiles!)}
+vec2 bakedLight(vec2 p) {
+  vec2 at = inSquare(uSquares, p);
+  if (at.x >= 0.0) return texture2D(uSunMap, at).rg;
+  return mix(vec2(0.95, 0.97), vec2(0.40, 0.52), texture2D(uWide, p / ${(2 * data.meta.half).toFixed(1)} + 0.5).g);
+}`;
+
+const COMMON = (data: WorldData) => /* glsl */ `
 #define FOREST_LIGHT
 uniform sampler2D uSunMap;
 uniform vec3 uSunDir;
@@ -27,6 +44,7 @@ uniform float uDensity;
 uniform float uBaseY;
 varying vec3 vWorld;
 varying float vLift;
+${data.meta.tiles ? squares(data) : LIGHT}
 vec3 airLight(vec3 color, vec3 world) {
   vec3 ray = world - cameraPosition;
   float d = length(ray);
@@ -59,7 +77,7 @@ export class Environment {
   readonly right = new THREE.Vector3();
   readonly up = new THREE.Vector3();
 
-  private constructor(private data: WorldData, readonly air: Sky, sunMap: THREE.Texture, private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, shadowSize: number) {
+  private constructor(private data: WorldData, readonly air: Sky, sunMap: THREE.Texture, wide: THREE.Texture | null, private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, shadowSize: number) {
     this.uniforms = {
       uSunMap: { value: sunMap },
       uSunDir: { value: data.sunDir },
@@ -69,6 +87,7 @@ export class Environment {
       uInner: { value: data.meta.inner },
       uDensity: { value: 0.00030 },
       uBaseY: { value: data.meta.river.level + 6 },
+      ...(wide && { uSquares: { value: placesTexture(data.meta.tiles!) }, uWide: { value: wide } }),
     };
     this.sky = skyDome(air);
     this.reflect();
@@ -87,11 +106,17 @@ export class Environment {
   }
 
   static async create(data: WorldData, scene: THREE.Scene, renderer: THREE.WebGLRenderer, shadowSize: number): Promise<Environment> {
-    const [sky, sun] = await Promise.all([loadSky(renderer, data.meta.sun), new THREE.TextureLoader().loadAsync('/data/sun.png')]);
-    sun.colorSpace = THREE.NoColorSpace;
-    sun.flipY = false;
-    sun.wrapS = sun.wrapT = THREE.ClampToEdgeWrapping;
-    return new Environment(data, sky, sun, scene, renderer, shadowSize);
+    const load = async (name: string) => {
+      const t = await new THREE.TextureLoader().loadAsync(mapFile(name));
+      t.colorSpace = THREE.NoColorSpace;
+      t.flipY = false;
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      // Squares that lie beside each other in the file are no neighbours, so no smaller copies are made of them.
+      if (data.meta.tiles) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
+      return t;
+    };
+    const [sky, sun, wide] = await Promise.all([loadSky(renderer, data.meta.sun), load('sun.png'), data.meta.tiles ? load('wide.png') : null]);
+    return new Environment(data, sky, sun, wide, scene, renderer, shadowSize);
   }
 
   /** What everything mirrors and is lit by, drawn from the sky. It lives only on the graphics card, so it is made anew when that was lost. */
@@ -138,13 +163,10 @@ export class Environment {
           vWorld = (modelMatrix * wPos).xyz;
           vLift = ${o.lift ?? '0.0'};`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + COMMON)
+        .replace('#include <common>', '#include <common>\n' + COMMON(this.data))
         .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
           {
-            vec2 suv = vec2(vWorld.x, vWorld.z) / (2.0 * uInner) + 0.5;
-            vec2 baked = texture2D(uSunMap, suv).rg;
-            vec2 edge = abs(suv - 0.5);
-            baked = mix(baked, vec2(0.45, 0.55), smoothstep(0.48, 0.5, max(edge.x, edge.y)));
+            vec2 baked = bakedLight(vWorld.xz);
             baked = mix(baked, vec2(1.0), clamp(vLift, 0.0, 1.0));
             float far = smoothstep(${(SHADOW_RADIUS * 0.72).toFixed(1)}, ${(SHADOW_RADIUS * 0.95).toFixed(1)}, distance(vWorld.xz, uFocus.xz));
             float sunlit = mix(1.0, baked.r, far);

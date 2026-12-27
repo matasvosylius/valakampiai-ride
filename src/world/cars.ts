@@ -1233,7 +1233,7 @@ vec3 withTrees(vec3 light, vec3 dir, float rough) {
   vec3 road = vec3(0.11, 0.105, 0.098);
   #ifdef FOREST_LIGHT
     // In the shade of the forest its floor and trunks are dark in the mirror too.
-    vec2 here = texture2D(uSunMap, vec2(vWorld.x, vWorld.z) / (2.0 * uInner) + 0.5).rg;
+    vec2 here = bakedLight(vWorld.xz);
     road *= mix(0.3, 1.0, here.r) * mix(0.6, 1.0, here.g);
     wood *= mix(0.45, 1.0, here.g);
   #endif
@@ -1321,7 +1321,7 @@ function paintMaterial(ctx: WorldContext, ink: THREE.Texture, moving: Moving) {
         reflectedLight.indirectSpecular *= 1.0 - 0.95 * ink.r;
         ${'uSunMap' in s.uniforms ? /* glsl */ `{
           // The shared forest light does not know about the varnish.
-          vec2 suv = vec2(vWorld.x, vWorld.z) / (2.0 * uInner) + 0.5, baked = texture2D(uSunMap, suv).rg;
+          vec2 baked = bakedLight(vWorld.xz);
           clearcoatSpecularIndirect *= mix(baked.g, 1.0, 0.35);
           clearcoatSpecularDirect *= mix(1.0, baked.r, smoothstep(36.0, 47.5, distance(vWorld.xz, uFocus.xz)));
         }` : ''}`);
@@ -1498,6 +1498,8 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0)
     return { on: false, look: -1, kind: 0, p: new THREE.Vector3(), brake: 0 };
   });
   for (let k = 0; k < moving; k++) { const j = body.mesh.addInstance(body.ids[4 * SPECS.length]!); body.mesh.setMatrixAt(j, zero); body.mesh.setVisibleAt(j, false); }
+  // Where no car is parked, nothing has a colour yet, and without one the shader for painted things can't be made.
+  if (!n) for (const q of [body, glass, cast]) q.mesh.setColorAt(0, new THREE.Vector4(1, 1, 1, 0) as unknown as THREE.Color);
   const SHIRTS = ['#5b6470', '#d8d5cc', '#23262b', '#6d2b2b', '#2f4a63', '#7b7f5c'];
   /** Paint, body type and shirt of a car that has just joined. */
   const dress = (f: (typeof fleet)[number], k: number, look: number) => {

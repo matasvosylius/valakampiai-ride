@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { Route } from '../ride/route';
 import type { Paving } from './paving';
 import type { Sky } from './sky';
+import type { Tiles } from './tiles';
 
 /** public/data/world.json, baked by tools/world.py. Horizontal positions are [east, north] metres from the route origin. */
 export interface WorldMeta {
@@ -13,8 +14,12 @@ export interface WorldMeta {
   hscale: number;
   sun: { azimuth: number; elevation: number };
   river: { level: number; rings: [number, number][][] };
-  /** p: footprint corners, h: wall height, z: lowest ground height (y), roof type, d: distance from the road. */
-  buildings: { p: [number, number][]; h: number; z: number; roof: 'gable' | 'flat'; d: number }[];
+  /** Lakes and ponds, each with a level of its own. */
+  ponds?: { level: number; ring: [number, number][] }[];
+  /** Set where the ground, its light and its woods are kept in squares along the road (tools/ruda/world.py). */
+  tiles?: Tiles;
+  /** p: footprint corners, h: wall height, z: lowest ground height (y), roof type, d: distance from the road, use: what the map says it is. */
+  buildings: { p: [number, number][]; h: number; z: number; roof: 'gable' | 'flat'; d: number; use?: string }[];
   /** Metres from the centre line to the farther edge of the asphalt at each route point, then to the left and right edge. */
   roadHalf: number[];
   roadLeft: number[];

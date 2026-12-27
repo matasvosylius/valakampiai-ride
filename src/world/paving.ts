@@ -3,6 +3,8 @@
  * asphalt, footway and dirt track, so edges stay sharp and anything can ask how close it is to a street.
  */
 import * as THREE from 'three';
+import { mapFile } from '../maps';
+import { Sheet, coarser, pixels, type Tiles } from './tiles';
 
 /** Red-and-white posts, power poles, bays and so on: see tools/streets.py. Positions are [east, north]. */
 export interface StreetData {
@@ -46,33 +48,29 @@ export interface StreetData {
   /** The road bridge at 2.67 km: start, direction, length, height of the asphalt, metres its middle lies right of that line. */
   /** Verges that are cut short: [from, to, side, metres from the asphalt]. */
   mown?: [number, number, number, number][];
-  bridge: { a: [number, number]; dir: [number, number]; len: number; top: number; shift: number };
+  bridge?: { a: [number, number]; dir: [number, number]; len: number; top: number; shift: number };
+  /** Set where the picture is kept in squares. */
+  tiles?: Tiles;
 }
 
 export class Paving {
-  private constructor(readonly info: StreetData, readonly image: HTMLImageElement, private px: Uint8ClampedArray) {}
+  private sheet: Sheet | null = null;
+  private px: Uint8ClampedArray = new Uint8ClampedArray(0);
+  private constructor(readonly info: StreetData, readonly image: HTMLImageElement) { if (info.tiles) this.sheet = new Sheet(info.tiles, image, [0, 1, 2]); else this.px = pixels(image); }
 
   static async load(): Promise<Paving> {
     const [info, image] = await Promise.all([
-      fetch('/data/streets.json').then((r) => { if (!r.ok) throw new Error(`Could not load the street map (${r.status})`); return r.json() as Promise<StreetData>; }),
-      new THREE.ImageLoader().loadAsync('/data/streets.png'),
+      fetch(mapFile('streets.json')).then((r) => { if (!r.ok) throw new Error(`Could not load the street map (${r.status})`); return r.json() as Promise<StreetData>; }),
+      new THREE.ImageLoader().loadAsync(mapFile('streets.png')),
     ]);
-    // Older iPhones refuse a canvas of more than 4096 x 4096 pixels, so the picture is read in strips.
     const { width, height } = image, fewer = info.w / width; // phones get a smaller copy
-    Object.assign(info, { step: info.step * fewer, w: width, h: height });
-    const px = new Uint8ClampedArray(width * height * 4), cv = document.createElement('canvas'), strip = 512;
-    cv.width = width; cv.height = strip;
-    const cx = cv.getContext('2d', { willReadFrequently: true })!;
-    for (let y = 0; y < height; y += strip) {
-      const rows = Math.min(strip, height - y);
-      cx.drawImage(image, 0, y, width, rows, 0, 0, width, rows);
-      px.set(cx.getImageData(0, 0, width, rows).data, y * width * 4);
-    }
-    return new Paving(info, image, px);
+    Object.assign(info, { step: info.step * fewer, w: width, h: height, ...(info.tiles && { tiles: coarser(info.tiles, fewer) }) });
+    return new Paving(info, image);
   }
 
   private read(e: number, n: number, ch: number): number {
     const { x0, n1, step, w, h, range } = this.info;
+    if (this.sheet) return (this.sheet.smooth(e, n, ch, 0) / 255 - 0.5) * 2 * range;
     const u = (e - x0) / step - 0.5, v = (n1 - n) / step - 0.5, i = Math.floor(u), j = Math.floor(v);
     if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) return -range;
     const o = (j * w + i) * 4 + ch, fu = u - i, fv = v - j, p = this.px;

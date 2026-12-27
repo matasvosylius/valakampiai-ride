@@ -1,0 +1,90 @@
+"""Sharp edges of asphalt, pavements and gravel beside the Kazlų Rūda loop, and the small things on them.
+
+Outputs: public/data/ruda/streets.png   distance to the edge of asphalt (R), footways (G) and gravel or dirt (B), in squares of 32 m that hold any
+         public/data/ruda/streets.json  how to read it, and kerbs, pavements, painted lines and signs
+"""
+import json, math, time
+from concurrent.futures import ProcessPoolExecutor
+from common import *
+from PIL import Image
+from scipy.spatial import cKDTree
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
+
+T0 = time.time()
+def log(*a): print(f'[{time.time() - T0:5.1f}s]', *a, flush=True)
+STEP, RANGE, SIZE, RIM = .5, 4.0, 32, 2; PX = int(SIZE / STEP); FULL = PX + 2 * RIM; ACROSS = 4096 // FULL; HALF = 5376
+route = json.load(open(OUT + 'route.json')); world = json.load(open(OUT + 'world.json')); NOTES = json.load(open('tools/ruda/seen.json'))
+R = np.c_[route['x'], route['n']]; L = route['length']; ds = L / len(R); rtree = cKDTree(R); line = LineString(np.vstack([R, R[:1]]))
+D = np.roll(R, -1, 0) - np.roll(R, 1, 0); D /= np.hypot(*D.T)[:, None]; LEFT = np.c_[-D[:, 1], D[:, 0]]; SIDES = {1: np.array(world['roadLeft']), -1: np.array(world['roadRight'])}
+at = lambda s: int(round(s / ds)) % len(R); beside = lambda s, off: R[at(s)] + LEFT[at(s)] * off; edge_ = lambda s, side: SIDES[1 if side > 0 else -1][at(s)]
+parts = lambda g: [q for q in getattr(g, 'geoms', [g]) if not q.is_empty and q.geom_type == 'Polygon']
+LOOSE = ('unpaved', 'gravel', 'dirt', 'ground', 'sand', 'grass', 'compacted')
+WIDTH = {'primary': 9, 'secondary': 7, 'tertiary': 6.5, 'unclassified': 5.5, 'residential': 5.2, 'service': 3.6, 'living_street': 5, 'unknown': 3}
+
+ring = lambda w: [R + LEFT * (SIDES[s] * s)[:, None] for s in (1, -1)]
+def strip_(a, b, i0, i1):
+    k = np.arange(i0, i1 + 1) % len(R); return Polygon(np.r_[a[k], b[k][::-1]]).buffer(0)
+a_, b_ = ring(0); loop = unary_union([strip_(a_, b_, i, min(i + 25, len(R))).buffer(.004) for i in range(0, len(R), 25)])
+near = [s for s in load('segment') if s['subtype'] == 'road' and s['g'].distance(line) < 95]; along = line.buffer(2.5)
+streets, drives, tracks, walks, trails, mouths = [], [], [], [], [], []
+for s in near:
+    g, c, sf = s['g'], s['class'], ((s['road_surface'] or [{}])[0] or {}).get('value'); off = g.difference(along) if g.intersection(along).length > 9 else g
+    if off.is_empty: continue
+    loose = sf in LOOSE or (sf is None and c in ('unclassified', 'service', 'unknown') and g.length > 160); touches = g.distance(line) < .6
+    if c in WIDTH and not loose: (drives if c == 'service' else streets).append(off.buffer(WIDTH[c] / 2, cap_style='flat'))
+    elif c in WIDTH or c == 'track':
+        tracks.append(off.buffer((1.5 if c == 'track' else 2.4), quad_segs=4))
+        # Where a gravel road meets the asphalt, its first metres are paved too, so that no gravel is carried onto the road.
+        if touches and c != 'track': mouths.append(off.intersection(line.buffer(15)).buffer(2.6, cap_style='flat'))
+        elif touches: mouths.append(off.intersection(line.buffer(6.5)).buffer(2, cap_style='flat'))
+    elif c in ('footway', 'cycleway', 'pedestrian') or (c == 'path' and sf in ('paved', 'paving_stones')): walks.append(off.buffer(1.3 if c == 'cycleway' else 1, quad_segs=4))
+    elif c == 'path': trails.append(g.buffer(.6, quad_segs=4))
+lots = [o['g'].buffer(0) for o in load('infrastructure') if o['class'] == 'parking' and o['g'].geom_type in ('Polygon', 'MultiPolygon') and o['g'].distance(line) < 95]
+def fillet(g, sizes):
+    """Round the inward corners of junctions, but leave the islands between lanes alone."""
+    for r, most in sizes:
+        g = unary_union([g] + [q.buffer(.02) for q in parts(g.buffer(r, quad_segs=8).buffer(-r, quad_segs=8).difference(g)) if .01 < q.area < most]).buffer(0)
+    return g
+homes = unary_union([Polygon(b['p']).buffer(.3) for b in world['buildings'] if b['d'] < 140])
+main = fillet(unary_union([loop] + streets), [(9, 60), (5, 20), (2, 4)]); asphalt = fillet(unary_union([main] + drives + mouths + lots), [(3.2, 9), (1, 2)])
+# The road is as wide as it was noted, also where a bend is filled in from inside.
+asphalt = asphalt.difference(homes)
+walk = unary_union(walks).difference(asphalt).difference(homes); dirt = unary_union(tracks + trails).difference(asphalt)
+def beam(s0, s1, side, inner, outer):
+    ss = np.arange(s0, s1 + .1, 2.); return Polygon([beside(s, side * (edge_(s, side) + inner)) for s in ss] + [beside(s, side * (edge_(s, side) + outer)) for s in ss[::-1]]).buffer(0)
+raised = []  # pavements behind a kerb, open where a street or a drive comes in
+for s0, s1, side, w in NOTES['pavements']:
+    run = None
+    for s in np.arange(s0, s1 + .1, 2.):
+        shut = asphalt.contains(Point(beside(s, side * (edge_(s, side) + 1.6)))) or s >= s1 - .1
+        if not shut and run is None: run = s
+        if shut and run is not None:
+            if s - run > 6: raised.append([round(run + 1, 1), round(s - 1, 1), side, w])
+            run = None
+walk = unary_union([walk] + [beam(a, b, c, .1, w) for a, b, c, w in raised]).difference(asphalt).difference(homes)
+log('asphalt', round(asphalt.area), 'of it loop', round(loop.area), 'footways', round(walk.area), 'gravel', round(dirt.area), 'pavements', len(raised))
+
+SHAPES = [asphalt, walk, dirt]; trees_ = [shapely.STRtree(parts(g)) for g in SHAPES]; polys = [parts(g) for g in SHAPES]
+grid_n = 2 * HALF // SIZE
+def square(rc):
+    r_, c_ = rc; x0, n1 = c_ * SIZE - HALF - RIM * STEP, HALF - r_ * SIZE + RIM * STEP; xs = x0 + (np.arange(FULL) + .5) * STEP; ns = n1 - (np.arange(FULL) + .5) * STEP; X, N = np.meshgrid(xs, ns); P = np.c_[X.ravel(), N.ravel()]
+    b = box(x0 - 5, n1 - FULL * STEP - 5, x0 + FULL * STEP + 5, n1 + 5); out = np.zeros((FULL, FULL, 3), 'u1'); any_ = False
+    for k in range(3):
+        g = unary_union([polys[k][i].intersection(b.buffer(1)) for i in trees_[k].query(b)]) if len(polys[k]) else None
+        if g is None or g.is_empty: continue
+        edge = shapely.intersection(g.boundary, b); c = shapely.get_coordinates(shapely.segmentize(edge, .05)); shapely.prepare(g); inside = shapely.contains_xy(g, P[:, 0], P[:, 1])
+        d = np.minimum(cKDTree(c).query(P, distance_upper_bound=RANGE)[0], RANGE) if len(c) else np.full(len(P), RANGE); d = np.where(inside, d, -d); any_ |= d.max() > -RANGE + .1
+        out[..., k] = np.round((d.reshape(FULL, FULL) / RANGE / 2 + .5) * 255).clip(0, 255)
+    return (rc, out) if any_ else None
+near_ = [(r_, c_) for r_ in range(grid_n) for c_ in range(grid_n) if rtree.query([(c_ + .5) * SIZE - HALF, HALF - (r_ + .5) * SIZE])[0] < 78]
+with ProcessPoolExecutor(4) as ex: got = [q for q in ex.map(square, near_, chunksize=32) if q]
+down = math.ceil(len(got) / ACROSS); im = np.zeros((down * FULL, ACROSS * FULL, 3), 'u1')
+for i, (_, px) in enumerate(got): r_, c_ = divmod(i, ACROSS); im[r_ * FULL:(r_ + 1) * FULL, c_ * FULL:(c_ + 1) * FULL] = px
+Image.fromarray(im).save(OUT + 'streets.png', optimize=True); log('squares', len(got), 'of', len(near_), 'picture', im.shape)
+
+kerbs = [[np.round(beside(s, side * edge_(s, side)), 2).tolist() for s in np.arange(a, b + .1, 2.)] for a, b, side, _ in raised]
+json.dump({'x0': -HALF, 'n1': HALF, 'step': STEP, 'w': im.shape[1], 'h': im.shape[0], 'range': RANGE, 'tiles': {'size': SIZE, 'px': PX, 'rim': RIM, 'across': ACROSS, 'down': down, 'cols': grid_n, 'x0': -HALF, 'n1': HALF, 'at': [r_ * grid_n + c_ for (r_, c_), _ in got]},
+           'kerbs': kerbs, 'pavements': raised, 'bands': [], 'lawns': [], 'aprons': [], 'signs': [], 'things': [], 'flex': [], 'bays': [], 'lines': [], 'teeth': [], 'centre': NOTES['centre'], 'lanes': [], 'arrows': [], 'wedges': [], 'humps': NOTES['humps'],
+           'bollards': [], 'posts': [], 'twins': [], 'poles': [], 'wires': [], 'mown': NOTES['mown']}, open(OUT + 'streets.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+log('done')

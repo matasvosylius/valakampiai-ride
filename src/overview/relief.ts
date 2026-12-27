@@ -217,7 +217,7 @@ function houses(air: Air, ctx: WorldContext, meta: OverviewMeta): THREE.Mesh {
     for (const [w0, w1, c] of [[-half, -half + 3, [0.40, 0.39, 0.36]], [-half + 3, half - 3, [0.17, 0.17, 0.17]], [half - 3, half, [0.40, 0.39, 0.36]]] as [number, number, RGB][]) face([at(a, w0, za), at(b, w0, zb), at(b, w1, zb), at(a, w1, za)], [0, 1, 0], c, y0);
     for (const w of [-half, half]) face([at(a, w, za), at(b, w, zb), at(b, w, zb - thick), at(a, w, za - thick)], [sx * w, 0, -sn * w], [0.36, 0.35, 0.33], y0);
   };
-  const b = ctx.paving.info.bridge, a: [number, number] = [b.a[0] + b.dir[1] * b.shift, b.a[1] - b.dir[0] * b.shift];
+  const b = ctx.paving.info.bridge!, a: [number, number] = [b.a[0] + b.dir[1] * b.shift, b.a[1] - b.dir[0] * b.shift];
   deck([a[0] - b.dir[0] * 4, a[1] - b.dir[1] * 4], [a[0] + b.dir[0] * (b.len + 4), a[1] + b.dir[1] * (b.len + 4)], 10.3, b.top + 0.1, b.top + 0.1, 1.4);
   const spans = meta.bridges.map((q) => [q[0]!, q.at(-1)!] as const).sort((p, q) => p[0][0] - q[0][0]);
   if (spans.length) {

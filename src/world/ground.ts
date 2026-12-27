@@ -1,35 +1,82 @@
 /** Terrain, road verge and river. */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mapFile } from '../maps';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
 import { NOISE } from './noise.glsl';
 import { Pieces } from './pieces';
 import { texture } from './textures';
+import { placeGlsl, placesTexture } from './tiles';
 import type { WorldPart } from './types';
 
 const SPREAD = 9.5; // verge half width, metres from the road's centre line
 
 /** What covers the ground where. One for all who draw it. */
 let cover: THREE.Texture | undefined;
-function coverMap() {
+function coverMap(squares: boolean) {
   if (cover) return cover;
-  cover = new THREE.TextureLoader().load('/data/ground.png');
+  cover = new THREE.TextureLoader().load(mapFile('ground.png'));
+  if (squares) { cover.generateMipmaps = false; cover.minFilter = THREE.LinearFilter; }
   cover.flipY = false;
   cover.colorSpace = THREE.NoColorSpace;
   return cover;
 }
 
+let streetPlaces: THREE.DataTexture | undefined;
+/** The picture of the streets as shaders see it: GLSL for `vec4 street(vec2 p)`, three distances from 0 to 1 and whether the picture knows this place, and what it needs. */
+export function streetMap(data: WorldData, anisotropy = 1): { glsl: string; uniforms: Record<string, THREE.IUniform> } {
+  const { info, image } = data.paving, t = new THREE.Texture(image);
+  t.flipY = false;
+  t.colorSpace = THREE.NoColorSpace;
+  t.needsUpdate = true;
+  if (!info.tiles) {
+    t.anisotropy = anisotropy;
+    return {
+      uniforms: { uStreets: { value: t }, uBox: { value: new THREE.Vector4(info.x0, info.n1, 1 / (info.w * info.step), 1 / (info.h * info.step)) } },
+      glsl: /* glsl */ `uniform sampler2D uStreets; uniform vec4 uBox;
+        vec4 street(vec2 p) { vec2 st = vec2(p.x - uBox.x, uBox.y + p.y) * uBox.zw; return vec4(texture2D(uStreets, st).rgb, step(0.001, min(min(st.x, st.y), min(1.0 - st.x, 1.0 - st.y)))); }`,
+    };
+  }
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearFilter;
+  return {
+    uniforms: { uStreets: { value: t }, uStreetPlaces: { value: (streetPlaces ??= placesTexture(info.tiles)) } },
+    glsl: /* glsl */ `uniform sampler2D uStreets, uStreetPlaces; ${placeGlsl('inStreets', info.tiles)}
+      vec4 street(vec2 p) { vec2 at = inStreets(uStreetPlaces, p); return at.x < 0.0 ? vec4(0.0) : vec4(texture2D(uStreets, at).rgb, 1.0); }`,
+  };
+}
+
+/** What grows in the fields of the long loop, by the number tools/ruda/world.py gives them: the colour seen from above and how tall it stands at the end of June. 6 is the grassy seam between two fields, 7 a meadow. */
+export const CROPS: { name: string; colour: [number, number, number]; tall: number }[] = [
+  { name: 'grass', colour: [0, 0, 0], tall: 0 },
+  { name: 'wheat', colour: [0.235, 0.250, 0.088], tall: 0.85 }, { name: 'barley', colour: [0.372, 0.312, 0.128], tall: 0.75 }, { name: 'rape', colour: [0.150, 0.190, 0.072], tall: 1.3 },
+  { name: 'maize', colour: [0.085, 0.142, 0.038], tall: 0.7 }, { name: 'clover', colour: [0.098, 0.168, 0.042], tall: 0.4 },
+  { name: 'seam', colour: [0.165, 0.190, 0.075], tall: 0.8 }, { name: 'meadow', colour: [0.165, 0.200, 0.078], tall: 0.6 },
+];
+/** GLSL: `int cropAt(vec2 p)` and the colour of the fields. */
+const fieldGlsl = (half: number) => /* glsl */ `
+  uniform vec3 uCrops[${CROPS.length}];
+  int cropAt(vec2 p) {
+    vec2 at = inSquare(uSquares, p);
+    float v = at.x >= 0.0 ? texelFetch(uSunMap, ivec2(at * vec2(textureSize(uSunMap, 0))), 0).b : texelFetch(uWide, ivec2((p / ${(2 * half).toFixed(1)} + 0.5) * vec2(textureSize(uWide, 0))), 0).r;
+    return int(v * 255.0 / 32.0 + 0.5);
+  }
+  /** Colour of a field, with the tracks of the tractor, rows in the maize and uneven growth. */
+  vec3 field(vec2 p, int k, float n1, float n2, float n3) {
+    vec3 c = uCrops[k] * (0.80 + 0.40 * n2) * (0.88 + 0.24 * n1) * (0.90 + 0.20 * n3);
+    vec2 g = floor(p / 640.0); float turn = 0.6 + 2.0 * hash12(g + float(k)); vec2 along = vec2(cos(turn), sin(turn)); float x = dot(p, vec2(-along.y, along.x)), w = fwidth(x);
+    if (k >= 1 && k <= 3) { float t = abs(abs(mod(x, 24.0) - 12.0) - 0.95); c *= 1.0 - 0.45 * (1.0 - smoothstep(0.2, 0.2 + w + 0.1, t)) * min(1.0, 0.5 / (w + 0.1)); }
+    if (k == 4) c = mix(vec3(0.150, 0.115, 0.075), c, mix(smoothstep(0.10, 0.34, abs(fract(x / 0.75) - 0.5)), 0.72, clamp(w * 3.0, 0.0, 1.0)));
+    return c;
+  }`;
+
 export function groundMaterial(env: Environment, data: WorldData, verge: boolean): THREE.MeshStandardMaterial {
-  const info = data.paving.info;
-  const streets = new THREE.Texture(data.paving.image);
-  streets.flipY = false;
-  streets.colorSpace = THREE.NoColorSpace;
-  streets.anisotropy = 8;
-  streets.needsUpdate = true;
+  const { info } = data.paving, { tiles, half } = data.meta, streets = streetMap(data, 8);
   const u = {
-    uCover: { value: coverMap() },
-    uStreets: { value: streets },
-    uBox: { value: new THREE.Vector4(info.x0, info.n1, 1 / (info.w * info.step), 1 / (info.h * info.step)) },
+    ...streets.uniforms,
+    ...(tiles && { uCrops: { value: CROPS.map((c) => new THREE.Vector3(...c.colour)) } }),
+    uCover: { value: coverMap(!!tiles) },
     tForest: { value: texture('/assets/tex/forrest_ground_01_diffuse.jpg', 'color') },
     tForestN: { value: texture('/assets/tex/forrest_ground_01_nor_gl.jpg', 'data') },
     tGrass: { value: texture('/assets/tex/leafy_grass_diffuse.jpg', 'color') },
@@ -47,16 +94,19 @@ export function groundMaterial(env: Environment, data: WorldData, verge: boolean
       }
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\n${NOISE}
-          uniform sampler2D uCover, tForest, tForestN, tGrass, tGrassN, tRoad, uStreets; uniform vec4 uBox;
+          uniform sampler2D uCover, tForest, tForestN, tGrass, tGrassN, tRoad; ${streets.glsl}
           ${verge ? 'varying float vEdge;' : ''}
           vec2 gBump; float gRough, gHard;
           float line(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }`)
+        // Fields are read from the pictures of the shared light, so this comes after them.
+        .replace('vec3 airLight(', `${tiles ? fieldGlsl(half) : ''}\nvec3 airLight(`)
         .replace('#include <map_fragment>', /* glsl */ `
           vec2 p = vWorld.xz;
-          vec2 cuv = p / (2.0 * uInner) + 0.5;
+          ${tiles ? /* glsl */ `vec2 cuv = inSquare(uSquares, p);
+          vec3 cov = cuv.x < 0.0 ? vec3(0.0, texture2D(uWide, p / ${(2 * half).toFixed(1)} + 0.5).g, 0.0) : texture2D(uCover, cuv).rgb;` : /* glsl */ `vec2 cuv = p / (2.0 * uInner) + 0.5;
           vec3 cov = texture2D(uCover, cuv).rgb;
           vec2 outside = abs(cuv - 0.5);
-          cov = mix(cov, vec3(0.0, 0.9, 0.0), smoothstep(0.485, 0.499, max(outside.x, outside.y)));
+          cov = mix(cov, vec3(0.0, 0.9, 0.0), smoothstep(0.485, 0.499, max(outside.x, outside.y)));`}
           float n1 = fbm(p * 0.21), n2 = fbm(p * 0.037 + 11.0), n3 = vnoise(p * 1.7);
           mat2 turn = mat2(0.80, 0.60, -0.60, 0.80);
           vec2 q1 = p / 2.7, q2 = turn * p / 6.1 + 0.37;
@@ -70,15 +120,15 @@ export function groundMaterial(env: Environment, data: WorldData, verge: boolean
           grass = mix(gl * vec3(0.72, 0.98, 0.34), gl * vec3(0.94, 1.03, 0.43), smoothstep(0.45, 0.75, n2)) * 0.95;
           vec3 sand = mix(vec3(0.42, 0.33, 0.22), vec3(0.54, 0.45, 0.32), n3) * (0.75 + 0.5 * n1);
           float wood = smoothstep(0.25, 0.75, cov.g + (n1 - 0.5) * 0.5);
+          ${tiles ? 'int crop = cropAt(p + vec2(n1 - 0.5, n3 - 0.5) * 1.6); if (crop > 0) grass = mix(grass, field(p, crop, n1, n2, n3), 0.86);' : ''}
           vec3 c = mix(grass, forest, wood);
           // From far away a forest shows its crowns, not its floor.
           float away = smoothstep(160.0, 420.0, distance(cameraPosition, vWorld));
           c = mix(c, vec3(0.040, 0.064, 0.022) * (0.55 + 0.9 * vnoise(p * 0.11) * (0.6 + 0.8 * vnoise(p * 0.027))), away * wood * 0.9);
           float sandy = smoothstep(0.35, 0.65, cov.b + (n1 - 0.5) * 0.4);
           // Metres inside (+) or outside (-) asphalt, footway and dirt track.
-          vec2 st = vec2(p.x - uBox.x, uBox.y + p.y) * uBox.zw;
-          float inBox = step(0.001, min(min(st.x, st.y), min(1.0 - st.x, 1.0 - st.y)));
-          vec3 sd = mix(vec3(-4.0), (texture2D(uStreets, st).rgb - 0.5) * ${(2 * info.range).toFixed(1)}, inBox);
+          vec4 street_ = street(p); float inBox = street_.a;
+          vec3 sd = mix(vec3(-4.0), (street_.rgb - 0.5) * ${(2 * info.range).toFixed(1)}, inBox);
           float aa = fwidth(p.x) + fwidth(p.y) + 0.012;
           float raw = (n3 - 0.5) * 0.07 + (n1 - 0.5) * 0.10;
           float hard = mix(smoothstep(0.42, 0.58, cov.r), smoothstep(-aa, aa, sd.r + raw), inBox);
@@ -184,9 +234,15 @@ export class Surface {
     this.survey = data.heightAt;
     const { half, step, grid } = data.meta;
     this.drawn = new Float32Array(data.heights);
-    for (let j = 0; j < grid; j++) for (let i = 0; i < grid; i++) {
-      const r = roads.nearest(i * step - half, half - j * step);
-      if (r && r.d < 7.2) this.drawn[j * grid + i]! -= 0.55;
+    const { x, n } = data.route.data, done = new Set<number>(), reach = Math.ceil(7.2 / step);
+    for (let k = 0; k < x.length; k++) {
+      const i0 = Math.round((x[k]! + half) / step), j0 = Math.round((half - n[k]!) / step);
+      for (let j = Math.max(0, j0 - reach); j <= Math.min(grid - 1, j0 + reach); j++) for (let i = Math.max(0, i0 - reach); i <= Math.min(grid - 1, i0 + reach); i++) {
+        const o = j * grid + i;
+        if (done.has(o) || !((x[k]! - i * step + half) ** 2 + (n[k]! - half + j * step) ** 2 < 7.2 ** 2)) continue;
+        done.add(o);
+        this.drawn[o]! -= 0.55;
+      }
     }
   }
 
@@ -245,7 +301,7 @@ export class Surface {
 const COARSER = [130, 380, 850];
 /** Points along the side of a block, less one. Blocks with fewer points are larger, so that few are needed for the land far away. */
 const CHUNK = 64;
-interface Block { mesh: THREE.Mesh; box: THREE.Box3; level: number; parts: Block[] }
+interface Block { mesh: THREE.Mesh | null; box: THREE.Box3; level: number; parts: Block[]; make(): THREE.Mesh }
 
 export function buildGround(env: Environment, data: WorldData, surface: Surface): WorldPart {
   const g = new THREE.Group();
@@ -256,6 +312,8 @@ export function buildGround(env: Environment, data: WorldData, surface: Surface)
   const at = (i: number, j: number) => drawn[Math.min(grid - 1, Math.max(0, j)) * grid + Math.min(grid - 1, Math.max(0, i))]!;
   const smooth = (i: number, j: number) => H[Math.min(grid - 1, Math.max(0, j)) * grid + Math.min(grid - 1, Math.max(0, i))]!;
   const v = new THREE.Vector3(), all = Math.floor((grid - 1) / CHUNK) * CHUNK;
+  // Of the long loop only the ground around the rider is made, and given up again when it lies far behind.
+  const long = !!data.meta.tiles, low = data.meta.hmin, high = long ? H.reduce((a, b) => Math.max(a, b), low) : 0;
   /** Metres from the loop to the nearest corner of a square of ground. */
   const road = (ci: number, cj: number, w: number, h: number) => {
     const x0 = ci * step - half, x1 = x0 + w * step, n1 = half - cj * step, n0 = n1 - h * step, { x, n } = data.route.data;
@@ -266,6 +324,7 @@ export function buildGround(env: Environment, data: WorldData, surface: Surface)
   const block = (ci: number, cj: number, level: number): Block | null => {
     const q = 2 ** level, w = Math.min(CHUNK * q, all - ci), h = Math.min(CHUNK * q, all - cj);
     if (w <= 0 || h <= 0) return null;
+    const make = () => {
     const nx = w / q + 1, nz = h / q + 1;
     const ring = 2 * (nx + nz) - 4; // a hanging edge hides cracks between blocks of different detail
     const pos = new Float32Array((nx * nz + ring) * 3), nor = new Float32Array((nx * nz + ring) * 3);
@@ -294,25 +353,33 @@ export function buildGround(env: Environment, data: WorldData, surface: Surface)
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setIndex(idx);
-    geo.computeBoundingBox();
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = mesh.visible = false;
     g.add(mesh);
+    return mesh;
+    };
     const parts: Block[] = [], small = (CHUNK * q) / 2;
     // Finer ground only where somebody on the loop ever comes close enough to it.
     if (level && road(ci, cj, w, h) < COARSER[level - 1]!) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const part = block(ci + a * small, cj + b * small, level - 1); if (part) parts.push(part); }
-    return { mesh, box: geo.boundingBox!, level, parts };
+    if (long) return { mesh: null, box: new THREE.Box3(new THREE.Vector3(ci * step - half, low, cj * step - half), new THREE.Vector3((ci + w) * step - half, high, (cj + h) * step - half)), level, parts, make };
+    const mesh = make();
+    mesh.geometry.computeBoundingBox();
+    return { mesh, box: mesh.geometry.boundingBox!, level, parts, make };
   };
   const top = COARSER.length, roots: Block[] = [], wide = CHUNK * 2 ** top;
   for (let cj = 0; cj < all; cj += wide) for (let ci = 0; ci < all; ci += wide) roots.push(block(ci, cj, top)!);
-  const last = new THREE.Vector3(1e9, 0, 0), hide = (b: Block) => { b.mesh.visible = false; b.parts.forEach(hide); };
+  const last = new THREE.Vector3(1e9, 0, 0), hide = (b: Block) => {
+    if (b.mesh) { b.mesh.visible = false; if (long && b.box.distanceToPoint(last) > 1400) { b.mesh.removeFromParent(); b.mesh.geometry.dispose(); b.mesh = null; } }
+    b.parts.forEach(hide);
+  };
   const show = (b: Block) => {
-    if (b.parts.length && b.box.distanceToPoint(last) < COARSER[b.level - 1]!) { b.mesh.visible = false; b.parts.forEach(show); }
-    else { b.parts.forEach(hide); b.mesh.visible = true; }
+    if (b.parts.length && b.box.distanceToPoint(last) < COARSER[b.level - 1]!) { if (b.mesh) b.mesh.visible = false; b.parts.forEach(show); }
+    else { b.parts.forEach(hide); (b.mesh ??= b.make()).visible = true; }
   };
   const verge = buildVerge(env, data, surface);
   g.add(verge.object, buildRiver(env, data));
+  if (data.meta.ponds?.length) g.add(buildPonds(env, data));
   const update = (camera: THREE.PerspectiveCamera) => {
     verge.update(camera);
     if (last.distanceToSquared(camera.position) < 16) return;
@@ -368,6 +435,21 @@ function buildRiver(env: Environment, data: WorldData): THREE.Object3D {
   const shapes = data.meta.river.rings.map((r) => new THREE.Shape(r.map(([x, n]) => new THREE.Vector2(x, n))));
   const geo = new THREE.ShapeGeometry(shapes);
   geo.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geo, water(env));
+  mesh.position.y = data.meta.river.level;
+  mesh.onBeforeRender = () => { waterTime.value = performance.now() / 1000; };
+  return mesh;
+}
+
+/** Each pond lies as high as the land around it. */
+function buildPonds(env: Environment, data: WorldData): THREE.Object3D {
+  const geo = mergeGeometries(data.meta.ponds!.map(({ level, ring }) => new THREE.ShapeGeometry(new THREE.Shape(ring.map(([x, n]) => new THREE.Vector2(x, n)))).rotateX(-Math.PI / 2).translate(0, level, 0)));
+  const mesh = new THREE.Mesh(geo, water(env));
+  mesh.onBeforeRender = () => { waterTime.value = performance.now() / 1000; };
+  return mesh;
+}
+
+function water(env: Environment): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0x1a2114, roughness: 0.07, metalness: 0 });
   env.patch(m, {
     key: 'river', lift: '0.85',
@@ -390,8 +472,5 @@ function buildRiver(env: Environment, data: WorldData): THREE.Object3D {
           #include <opaque_fragment>`);
     },
   });
-  const mesh = new THREE.Mesh(geo, m);
-  mesh.position.y = data.meta.river.level;
-  mesh.onBeforeRender = () => { waterTime.value = performance.now() / 1000; };
-  return mesh;
+  return m;
 }

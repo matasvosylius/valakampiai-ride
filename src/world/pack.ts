@@ -13,6 +13,9 @@ export const PACKED: Record<string, Column[]> = {
   '/data/height.bin': [col(2, 'grid')],
   // East, north, height, how tall, kind; the sixth number is a leftover nobody reads and comes back as 0.
   '/data/trees.bin': [col(4), col(4), col(4), col(4), col(4), col(4, 'drop')],
+  '/data/ruda/height.bin': [col(2, 'grid')],
+  // As in stock.ts; the last byte is spare.
+  '/data/ruda/trees.bin': [col(2, 'step'), col(2, 'step'), col(2), col(1), col(1), col(1), col(1, 'drop')],
   '/assets/overview/trees.bin': [col(2, 'step'), col(2), col(1), col(1), col(1), col(1)],
 };
 

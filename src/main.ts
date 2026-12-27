@@ -43,6 +43,7 @@ import type { MapPlace, RideState, Settings, Sign, Summary, UiActions } from './
 import { nameClear } from './ui/friends';
 import { Ui } from './ui/ui';
 import { parseWorkout, type Workout } from './workouts/parse';
+import { MAP, mapFile } from './maps';
 import { buildBuildings } from './world/buildings';
 import { buildBuses, type BusesPart } from './world/buses';
 import type { WorldMeta } from './world/types';
@@ -92,10 +93,10 @@ async function main() {
   if (TOUCH) keepNote(localStorage);
   if (light) { settings.quality = 'low'; useLight(); }
   usePictures(settings.quality); // before anything is loaded
-  const [routeData, meta] = await Promise.all([json<RouteData>('/data/route.json'), json<WorldMeta>('/data/world.json')]);
+  const [routeData, meta] = await Promise.all([json<RouteData>(mapFile('route.json')), json<WorldMeta>(mapFile('world.json'))]);
   const route = new Route(routeData);
   // The game rides without its map, so a missing picture is only noted.
-  const above = light ? Promise.resolve(null) : fetchOverview().catch((e: unknown) => { console.error(e); return null; });
+  const above = light || !MAP.overview ? Promise.resolve(null) : fetchOverview().catch((e: unknown) => { console.error(e); return null; });
 
   let mode: 'menu' | 'flight' | 'explore' | 'ride' | 'summary' = 'menu';
   let session: Session | null = null;
@@ -131,7 +132,7 @@ async function main() {
   const sound = new Sound(settings.sound);
   // Browsers let a page make a sound only after somebody has clicked it.
   for (const kind of ['pointerup', 'keyup'] as const) addEventListener(kind, () => { sound.wake(); friends?.voice.wake(); });
-  let glide = 420;
+  let glide = MAP.glide;
   /** Looking around the loop before a ride: how fast, which way, and whether the view just jumped. */
   const tour = { speed: 0, yaw: 0, pitch: 0, jumped: false };
   let lean = 0;
@@ -863,7 +864,7 @@ async function main() {
     };
     const { ctx } = world;
     ui.setLoading(0, false, 'Building the houses…');
-    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, BUSES), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
+    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, BUSES), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => (MAP.club ? buildProps(ctx) : Promise.resolve({ object: new THREE.Group() })), () => (MAP.club ? buildYards(ctx) : Promise.resolve({ object: new THREE.Group() }))] as const,
       (part) => world!.add(part));
     [cars, buses, others] = made;
     const { humps, centre } = ctx.paving.info;
@@ -911,13 +912,13 @@ async function main() {
     ui.setLoading(0.97, false);
     ui.attachMap(overview);
     overview.open(false);
-    plan(2680, false, () => standAt(2680))(1e3);
+    plan(MAP.home, false, () => standAt(MAP.home))(1e3);
     overview.open(true);
   }
   world.warm();
   // How fast is this computer? Better to know now than to stutter through the first minute.
-  standAt(2680);
-  world.expose(2680, 99);
+  standAt(MAP.home);
+  world.expose(MAP.home, 99);
   focus.copy(world.camera.position).addScaledVector(world.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), 30);
   world.settle(focus);
   draw(overview ? 0 : 99);

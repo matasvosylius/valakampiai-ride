@@ -20,6 +20,8 @@ export const squareOf = (x: number, z: number) => (Math.floor(z / SQUARE) + SQUA
 export const stretches = (length: number) => Math.ceil(length / STRETCH);
 
 export interface Seen {
+  /** Which square a place lies in, as `from` counts them. */
+  square(x: number, z: number): number;
   /** Metres from which on nobody sees a plant of that kind there; 0 where it is never seen, Infinity where that is not known. */
   far(kind: Kind, x: number, z: number): number;
   /** For a camera at x, z: can it see plants of that kind in a square (squareOf)? Null if that is not known, then they all count. */
@@ -42,6 +44,7 @@ export async function loadSeen(half: number, route: Route): Promise<Seen> {
   const [far, views] = await Promise.all([pixels('/data/seen.png', n, n), pixels('/data/views.png', wide, Math.ceil(count / ACROSS) * SQUARES)]);
   const { x: rx, n: rn } = route.data;
   return {
+    square: squareOf,
     far(kind, x, z) {
       const i = Math.floor((x + half) / SEEN_CELL), j = Math.floor((z + half) / SEEN_CELL);
       if (!far || i < 0 || j < 0 || i >= n || j >= n) return Infinity;

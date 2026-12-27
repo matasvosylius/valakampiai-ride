@@ -1,15 +1,22 @@
 import * as THREE from 'three';
+import { MAP, mapFile } from '../maps';
 import { Route, type RouteData } from '../ride/route';
 import { PACKED, unpack } from './pack';
 import { Paving } from './paving';
 import { address } from './textures';
+import { loadSeen, type Seen } from './seen';
+import { Stock } from './stock';
+import { Sheet } from './tiles';
 import type { WorldMeta } from './types';
 
 export interface WorldData {
   route: Route;
   meta: WorldMeta;
   heights: Float32Array;
+  /** Every tree of the short loop, see mappedTrees. The long one keeps them in its stock and has none here. */
   trees: Float32Array;
+  long: Long | null;
+  seen: Promise<Seen>;
   heightAt(east: number, north: number): number;
   roadHalfAt(s: number, side?: number): number;
   /** Metres from the asphalt of the loop for a point whose nearest route point is known; negative on it. */
@@ -17,6 +24,9 @@ export interface WorldData {
   sunDir: THREE.Vector3;
   paving: Paving;
 }
+
+/** What only a map in squares has. ground: 1 woods, 2 dirt. sun: 0 sunlight, 2 what grows in the field, see CROPS in ground.ts. land: 0 metres into the woods x 4, 1 share of woods around, 2 metres to a house x 2. wood: 0 airy, 1 broadleaf, 2 how far it is seen. */
+export interface Long { stock: Stock; ground: Sheet; sun: Sheet; land: Sheet; wood: Sheet }
 
 async function get(url: string): Promise<Response> {
   const r = await fetch(url);
@@ -32,20 +42,32 @@ export async function numbers(url: string): Promise<ArrayBuffer> {
 }
 
 let mapped: Promise<Float32Array> | undefined;
-/** Every mapped tree: east, north, height of the ground, how tall, kind (see forest.ts), and one number nobody uses. Loaded once for all who ask. */
-export const mappedTrees = () => (mapped ??= numbers('/data/trees.bin').then((b) => new Float32Array(b)));
+/** Mapped trees: east, north, height of the ground, how tall, kind (see forest.ts), and one number nobody uses. Loaded once for all who ask. On the long loop only those beside the road. */
+export const mappedTrees = () => (mapped ??= MAP.id === 'valakampiai' ? numbers('/data/trees.bin').then((b) => new Float32Array(b)) : Promise.reject(new Error('The long loop is not loaded yet')));
+
+async function loadLong(route: Route, meta: WorldMeta): Promise<Long> {
+  const tiles = meta.tiles!, sheet = (name: string, channels: number[], t = tiles) => Sheet.load(mapFile(name), t, channels);
+  const [trees, views, ground, sun, land, wood] = await Promise.all([
+    numbers(mapFile('trees.bin')), get(address(mapFile('views.bin'))).then((r) => r.arrayBuffer()),
+    sheet('ground.png', [1, 2]), sheet('sun.png', [0, 2]), sheet('land.png', [0, 1, 2]), sheet('wood.png', [0, 1, 2], { ...tiles, px: tiles.px / 4, rim: 0 }),
+  ]);
+  const stock = new Stock(trees, views, meta.half, meta.hmin);
+  mapped = Promise.resolve(stock.beside(route));
+  return { stock, ground, sun, land, wood };
+}
 
 export async function loadWorldData(): Promise<WorldData> {
-  const [routeData, meta, hbuf, trees, paving] = await Promise.all([
-    get('/data/route.json').then((r) => r.json() as Promise<RouteData>),
-    get('/data/world.json').then((r) => r.json() as Promise<WorldMeta>),
-    numbers('/data/height.bin'),
-    mappedTrees(),
+  if (MAP.id === 'valakampiai') void mappedTrees().catch(() => {});
+  const [routeData, meta, hbuf, paving] = await Promise.all([
+    get(mapFile('route.json')).then((r) => r.json() as Promise<RouteData>),
+    get(mapFile('world.json')).then((r) => r.json() as Promise<WorldMeta>),
+    numbers(mapFile('height.bin')),
     Paving.load(),
   ]);
+  const route = new Route(routeData), long = meta.tiles ? await loadLong(route, meta) : null, trees = long ? new Float32Array(0) : await mappedTrees();
+  const seen = long ? Promise.resolve(long.stock.seen(route, long.wood)) : loadSeen(meta.half, route);
   const raw = new Uint16Array(hbuf);
   const heights = Float32Array.from(raw, (v) => meta.hmin + v * meta.hscale);
-  const route = new Route(routeData);
   const { half, step, grid } = meta;
   // Same triangle split as the terrain mesh, so objects sit exactly on the drawn ground.
   const heightAt = (e: number, n: number) => {
@@ -66,5 +88,5 @@ export async function loadWorldData(): Promise<WorldData> {
   };
   const az = THREE.MathUtils.degToRad(meta.sun.azimuth), el = THREE.MathUtils.degToRad(meta.sun.elevation);
   const sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
-  return { route, meta, heights, trees, heightAt, roadHalfAt, roadGap, sunDir, paving };
+  return { route, meta, heights, trees, long, seen, heightAt, roadHalfAt, roadGap, sunDir, paving };
 }

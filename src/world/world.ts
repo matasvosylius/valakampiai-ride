@@ -9,9 +9,9 @@ import { buildPlants } from './plants';
 import { buildRoad } from './road';
 import { buildStreets } from './streets';
 import { STEPS, budget, down, firstStep, type Level, type Quality } from './pace';
-import { loadSeen } from './seen';
 import { finished, setAnisotropy, small, spare, texture, usePictures } from './textures';
 import { handOver } from './thrift';
+import { pixels } from './tiles';
 import type { WorldContext, WorldPart } from './types';
 import { lawnMask, yardMask } from './yards';
 
@@ -73,7 +73,7 @@ export class World {
       scene, renderer, route: data.route, way: data.route, meta: data.meta, heightAt: data.heightAt, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky: env.air, paving: data.paving,
       patch: (m) => env.patch(m), texture, detail: { value: q.riders },
     };
-    const garden = yardMask(ctx), seen = await loadSeen(data.meta.half, data.route); // nothing wild grows in a garden
+    const garden = yardMask(ctx), seen = await data.seen; // nothing wild grows in a garden
     const forest = new Forest(env, data, roads, renderer, { near: q.near, mid: q.mid, garden, seen });
     const plants = await buildPlants(env, data, roads, q.grass, garden, lawnMask(ctx));
     const world = new World(renderer, scene, data, env, ctx, forest, plants.setDensity, brightness(data, env), quality);
@@ -202,20 +202,17 @@ export class World {
 
 /** How sunny each stretch of road is, 0..1, averaged over the view ahead. */
 function brightness(data: WorldData, env: Environment): Float32Array {
-  const img = (env.uniforms.uSunMap!.value as THREE.Texture).image as HTMLImageElement;
-  const cv = document.createElement('canvas');
-  cv.width = img.width; cv.height = img.height;
-  const cx = cv.getContext('2d', { willReadFrequently: true })!;
-  cx.drawImage(img, 0, 0);
-  const px = cx.getImageData(0, 0, cv.width, cv.height).data, n = data.route.count, raw = new Float32Array(n), out = new Float32Array(n);
-  const inner = data.meta.inner;
+  const n = data.route.count, raw = new Float32Array(n), out = new Float32Array(n), sun = data.long ? null : (env.uniforms.uSunMap!.value as THREE.Texture).image as HTMLImageElement;
+  const px = sun && pixels(sun), inner = data.meta.inner;
+  /** Sunlight at a place, 0 to 255. */
+  const light = (e: number, u: number) => {
+    if (!sun || !px) return data.long!.sun.at(e, u, 0, 255);
+    return px[(Math.floor((0.5 - u / (2 * inner)) * sun.height) * sun.width + Math.floor((e / (2 * inner) + 0.5) * sun.width)) * 4]!;
+  };
   for (let i = 0; i < n; i++) {
     const p = data.route.at(i * data.route.ds);
     let sum = 0;
-    for (const d of [-9, -4, 0, 4, 9]) {
-      const u = Math.floor(((p.x + p.dn * d) / (2 * inner) + 0.5) * img.width), v = Math.floor((0.5 - (p.n - p.dx * d) / (2 * inner)) * img.height);
-      sum += px[(v * img.width + u) * 4]! / 255 / 5;
-    }
+    for (const d of [-9, -4, 0, 4, 9]) sum += light(p.x + p.dn * d, p.n - p.dx * d) / 255 / 5;
     raw[i] = sum;
   }
   const w = Math.round(28 / data.route.ds);

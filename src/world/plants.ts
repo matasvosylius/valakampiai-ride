@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
-import type { RoadIndex } from './ground';
+import { CROPS, type RoadIndex } from './ground';
 import { texture } from './textures';
 import { rng } from './treegen';
 import type { WorldPart } from './types';
@@ -19,24 +19,27 @@ export const groundMatch = { value: new THREE.Vector3(0.68, 0.57, 0.93) };
  * Plants rise slowly out of the ground over the outer half of their own reach, and take on the colour of the ground there
  * (the same sums as in ground.ts), so neither the start of a tuft nor the end of the meadow shows. Grass moves a little.
  */
-function grow(shader: THREE.WebGLProgramParametersWithUniforms, sway: number) {
-  Object.assign(shader.uniforms, { uTime: time, uMatch: groundMatch });
-  shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime; uniform vec3 uMatch; varying vec4 vGround;\n${NOISE}`)
+function grow(shader: THREE.WebGLProgramParametersWithUniforms, sway: number, fields: boolean) {
+  Object.assign(shader.uniforms, { uTime: time, uMatch: groundMatch, ...(fields && { uCrops: { value: CROPS.map((c) => new THREE.Vector3(...c.colour)) } }) });
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime; uniform vec3 uMatch; varying vec4 vGround;${fields ? ` uniform vec3 uCrops[${CROPS.length}]; varying float vCrop;` : ''}\n${NOISE}`)
     .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
       vec3 root = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
       float reach = instanceColor.b * 100.0, away = distance(root.xz, cameraPosition.xz), up_ = 1.0 - smoothstep(reach * 0.45, reach, away);
       transformed *= vec3(0.75 + 0.25 * up_, up_, 0.75 + 0.25 * up_);
       transformed.y -= 0.04 * (1.0 - up_);
       transformed.x += (sin(uTime * 1.6 + root.x * 0.7 + root.z * 0.5) + 0.5 * sin(uTime * 3.7 + root.x * 2.1)) * ${sway.toFixed(3)} * position.y * up_;
-      float patch_ = fbm(root.xz * 0.037 + 11.0), wood = floor(instanceColor.g) * 0.1;
+      float patch_ = fbm(root.xz * 0.037 + 11.0), wood = ${fields ? 'mod(floor(instanceColor.g), 20.0)' : 'floor(instanceColor.g)'} * 0.1;
       vec3 meadow = mix(vec3(0.151, 0.206, 0.071), vec3(0.197, 0.216, 0.090), smoothstep(0.45, 0.75, patch_));
-      vGround = vec4(mix(meadow, vec3(0.152, 0.136, 0.063), wood) * (0.82 + 0.36 * patch_) * uMatch, max(smoothstep(10.0, 55.0, away) * 0.85, 1.0 - up_));`)
+      vGround = vec4(mix(meadow, vec3(0.152, 0.136, 0.063), wood) * (0.82 + 0.36 * patch_) * uMatch, max(smoothstep(10.0, 55.0, away) * 0.85, 1.0 - up_));
+      ${fields ? /* glsl */ `int crop = int(instanceColor.g / 20.0); vCrop = crop > 0 ? 1.0 : 0.0;
+      if (crop > 0) { float n2 = fbm(root.xz * 0.037 + 11.0); vGround.rgb = uCrops[crop] * (0.80 + 0.40 * n2) * (0.82 + 0.36 * n2) * uMatch; }` : ''}`)
     // Colour needs only brightness and warmth; the rest of the two numbers carries the woods overhead, and the third the reach.
     .replace('#include <color_vertex>', /* glsl */ `#include <color_vertex>
       float warm = fract(instanceColor.g) - 0.5;
       vColor = color * instanceColor.r * vec3(1.0 + warm, 1.0, 1.0 - warm);`);
-  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vGround;')
-    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vGround.rgb, vGround.a);');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vGround;${fields ? ' varying float vCrop;' : ''}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>${fields ? '\n// Corn has the colour of its field; the picture of the grass gives it light and dark.\nif (vCrop > 0.5) diffuseColor.rgb = vGround.rgb * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 6.0, 0.35, 1.9);' : ''}
+      diffuseColor.rgb = mix(diffuseColor.rgb, vGround.rgb, vGround.a);`);
 }
 
 /** A tuft of meadow about a metre across: upright cards for the view from the side, leaning ones for the view from above. */
@@ -64,22 +67,29 @@ function meadow(row: number, seed: number, cards: number, wide: number): THREE.B
   return geo;
 }
 
-export async function buildPlants(env: Environment, data: WorldData, roads: RoadIndex, density: number, garden?: Garden, lawnAt?: Garden): Promise<WorldPart & { setDensity(d: number): void }> {
-  const object = new THREE.Group(), land = await Land.of(data, garden);
-  // How much late sun reaches the ground: grass is long and dense in it, short and thin out of it.
+/** Late sun on the ground at x, z, 0 to 1, from the one picture of the short loop. */
+function shine(data: WorldData, env: Environment) {
   const sunImg = (env.uniforms.uSunMap!.value as THREE.Texture).image as HTMLImageElement, cv = document.createElement('canvas');
   cv.width = cv.height = 256;
   const cx = cv.getContext('2d', { willReadFrequently: true })!;
   cx.drawImage(sunImg, 0, 0, 256, 256);
   const sunPx = cx.getImageData(0, 0, 256, 256).data;
-  const sunny = (x: number, z: number) => {
+  return (x: number, z: number) => {
     const k = 256 / (2 * data.meta.inner), i = Math.floor(x * k + 128), j = Math.floor(z * k + 128);
     return i < 0 || j < 0 || i > 255 || j > 255 ? 0.5 : sunPx[(j * 256 + i) * 4]! / 255;
   };
+}
+
+export async function buildPlants(env: Environment, data: WorldData, roads: RoadIndex, density: number, garden?: Garden, lawnAt?: Garden): Promise<WorldPart & { setDensity(d: number): void }> {
+  const object = new THREE.Group(), land = await Land.of(data, garden);
+  // How much late sun reaches the ground: grass is long and dense in it, short and thin out of it.
+  const sunny = data.long ? (x: number, z: number) => data.long!.sun.at(x, -z, 0, 128) / 255 : shine(data, env);
+  /** What grows in the field here, see CROPS. */
+  const cropAt = (e: number, n: number) => (data.long ? Math.round(data.long.sun.at(e, n, 2, 0) / 32) : 0);
 
   const grassMat = new THREE.MeshStandardMaterial({ map: texture('/assets/tex/grass_tufts.png', 'color'), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8, vertexColors: true });
   grassMat.map!.wrapT = THREE.ClampToEdgeWrapping;
-  env.patch(grassMat, { key: 'grass', translucent: 0.3, extend: (s) => { grow(s, 0.10); leafLight(s, { wrap: 0.25, atlas: 1024, bounce: 1.2 }); } });
+  env.patch(grassMat, { key: 'grass', translucent: 0.3, extend: (s) => { grow(s, 0.10, !!data.long); leafLight(s, { wrap: 0.25, atlas: 1024, bounce: 1.2 }); } });
   const batches: Batch[] = [], radius: number[] = []; // radius: how far a plant of size 1 reaches sideways, blowing in the wind
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, cap: number) => {
     const m = Batch.mesh(geo, mat, cap, true);
@@ -106,7 +116,7 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
       if (!mat) {
         mat = (src.material as THREE.MeshStandardMaterial).clone();
         Object.assign(mat, { normalMap: null, alphaMap: alpha, alphaTest: 0.4, alphaToCoverage: true, transparent: false, side: THREE.DoubleSide, metalness: 0, vertexColors: true });
-        env.patch(mat, { key: 'fern', translucent: 0.4, extend: (s) => { grow(s, 0.02); leafLight(s, { wrap: 0.25 }); } });
+        env.patch(mat, { key: 'fern', translucent: 0.4, extend: (s) => { grow(s, 0.02, !!data.long); leafLight(s, { wrap: 0.25 }); } });
       }
       const geo = src.geometry.clone();
       geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(geo.getAttribute('position').count * 3).fill(1), 3));
@@ -154,8 +164,12 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
       const depth = land.depth(e, n), forest = land.forest(e, n), shade = smoothstep(land.cover(e, n), 0.25, 0.75), sun = sunny(x, z), hills = noise(e / 7, n / 7), drift = noise(e / 19 + 30, n / 19);
       const inside = forest * smoothstep(depth, 3, 9);
       let kind: number, s = lerp(0.8, 1.2, size), p: number;
-      const verge = smoothstep(gap, 0.3, 1.8);
-      if (inside > 0.5 && pick < 0.86) {
+      const verge = smoothstep(gap, 0.3, 1.8), crop = forest < 0.5 ? cropAt(e, n) : 0;
+      if (crop > 0 && crop < 7) {
+        // Sown by a machine: thick and even, and all of one height.
+        kind = crop <= 2 || (crop === 6 && pick < 0.5) ? seeds : crop === 6 ? herbs : crop === 5 && pick < 0.3 ? herbs : lawn[i & 1]!;
+        p = 1; s = (CROPS[crop]!.tall / 0.46) * lerp(0.9, 1.08, size) * lerp(0.92, 1.06, hills);
+      } else if (inside > 0.5 && pick < 0.86) {
         // Forest floor: drifts of bilberry and fern between bare needle litter.
         if (pick < 0.045 && ferns.length) { kind = ferns[Math.floor(pick * 1000) % ferns.length]!; p = drift > 0.45 ? 0.8 : 0.15; s = lerp(0.6, 1.2, size); }
         else { kind = berries; p = smoothstep(hills * 0.6 + drift * 0.4, 0.36, 0.62) * lerp(0.8, 0.2, land.broad(e, n)); s *= 0.95; } // litter under broadleaf trees
@@ -171,7 +185,7 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
       // Only as broad as the room it has: no blade may lie on paving, whatever way the plant is turned.
       const fits = Math.min(gap - 0.05, edge - 0.05, dirt + 0.15) / radius[kind]!;
       if (fits < 0.3) continue;
-      let wide = kind === berries || ferns.includes(kind) ? s : Math.max(lerp(0.48, 0.74, verge), s);
+      let wide = crop > 0 && crop < 7 ? lerp(0.85, 1.1, size) : kind === berries || ferns.includes(kind) ? s : Math.max(lerp(0.48, 0.74, verge), s);
       if (wide > fits) { s *= Math.max(0.65, fits / wide); wide = fits; }
       if (land.garden(e, n, wide * radius[kind]! * 1.05)) {
         if (!lawnAt?.(e, n)) continue;
@@ -187,7 +201,7 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
       const m = new THREE.Matrix4().compose(pos.set(x, data.heightAt(e, n) - 0.01, z), q.setFromAxisAngle(up, turn), sc.set(wide, s, wide));
       // A tenth of the plants reach the far edge; the rest give way one by one as they shrink from view.
       const reach = ferns.includes(kind) ? lerp(48, 34, rank) : lerp(FAR, NEAR, Math.pow(rank, 0.55));
-      items.push({ x, y: 0, z, kind, m, c: new THREE.Color(lerp(0.80, 1.18, tone) * lerp(0.92, 1.06, drift), Math.round(shade * 10) + 0.5 + ((tone * 6.1) % 1 - 0.5) * 0.16 + (drift - 0.5) * 0.22, reach / 100) });
+      items.push({ x, y: 0, z, kind, m, c: new THREE.Color(lerp(0.80, 1.18, tone) * lerp(0.92, 1.06, drift), (crop > 0 && crop < 7 ? crop * 20 : 0) + Math.round(shade * 10) + 0.5 + ((tone * 6.1) % 1 - 0.5) * 0.16 + (drift - 0.5) * 0.22, reach / 100) });
     }
     patches.add(items.sort((p, q) => q.c.b - p.c.b)); // far-reaching ones first, see update()
   };

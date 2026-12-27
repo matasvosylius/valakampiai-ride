@@ -682,7 +682,7 @@ function bodyMaterial(ctx: WorldContext, t: Pictures, near: boolean) {
         if (vFin.w > 2.5) { reflectedLight.indirectDiffuse *= 0.42; reflectedLight.indirectSpecular *= 0.25; reflectedLight.directDiffuse *= 0.8; }
         ${'uSunMap' in s.uniforms ? /* glsl */ `{
           // The shared forest light does not know about the varnish.
-          vec2 suv = vec2(vWorld.x, vWorld.z) / (2.0 * uInner) + 0.5, baked = texture2D(uSunMap, suv).rg;
+          vec2 baked = bakedLight(vWorld.xz);
           clearcoatSpecularIndirect *= mix(baked.g, 1.0, 0.35);
           clearcoatSpecularDirect *= mix(1.0, baked.r, smoothstep(36.0, 47.5, distance(vWorld.xz, uFocus.xz)));
         }` : ''}`);

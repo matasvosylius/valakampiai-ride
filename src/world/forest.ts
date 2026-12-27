@@ -4,6 +4,7 @@ import type { WorldData } from './data';
 import { SHADOW_RADIUS, type Environment } from './environment';
 import { NOISE } from './noise.glsl';
 import type { Seen } from './seen';
+import { PLOT } from './stock';
 import { small, texture } from './textures';
 import { TREE_H, growTree, rng, type Detail, type Species } from './treegen';
 import type { RoadIndex } from './ground';
@@ -42,14 +43,15 @@ export class Forest implements WorldPart {
   private look = new THREE.Vector3(0, 0, -1);
   private castAt = new THREE.Vector3(1e9, 0, 0);
   private under: Understorey;
+  private land: Land | null = null;
 
   far: Distant | null = null;
-  constructor(private env: Environment, private data: WorldData, roads: RoadIndex, renderer: THREE.WebGLRenderer, private o: ForestOptions) {
+  constructor(private env: Environment, private data: WorldData, private roads: RoadIndex, renderer: THREE.WebGLRenderer, private o: ForestOptions) {
     void Land.of(data, o.garden);
     this.under = new Understorey(env, data, renderer, ...Forest.bushRange(o), o.seen);
     this.object.add(this.under.object);
     this.setRange(o.near, o.mid);
-    this.ready = this.build(data, roads, renderer);
+    this.ready = this.build(data, renderer);
   }
 
   /** Bushes are small, so their detail can fade sooner than that of trees. */
@@ -68,8 +70,9 @@ export class Forest implements WorldPart {
     this.last.set(1e9, 0, 0);
   }
 
-  private async build(data: WorldData, roads: RoadIndex, renderer: THREE.WebGLRenderer) {
-    const land = await Land.of(data), { items, stands } = this.read(data, roads, land);
+  private async build(data: WorldData, renderer: THREE.WebGLRenderer) {
+    this.land = await Land.of(data);
+    const { items, stands } = this.read(data.trees, rng(99));
     this.patches.add(items);
     const mats = (f: THREE.Vector4) => {
       const u = { value: f };
@@ -98,7 +101,7 @@ export class Forest implements WorldPart {
         ],
       };
     }), wide, high);
-    this.far = distant(this.env, photo.texture, KINDS.length, stands, { value: this.fades[2] }, 'smoothstep(0.45, 1.0, position.y)', 'far', 20.8);
+    this.far = distant(this.env, photo.texture, KINDS.length, stands, { value: this.fades[2] }, 'smoothstep(0.45, 1.0, position.y)', 'far', 20.8, this.o.seen?.square);
     this.object.add(this.far.object);
     await Promise.all([arrived(map), arrived(bark), this.under.ready]);
     photo.draw();
@@ -128,46 +131,83 @@ export class Forest implements WorldPart {
     return [...trees, ...this.under.around(e, n, reach)];
   }
 
-  /** Decide what each mapped tree is: the map knows where they stand and how tall they are, but for most only guesses the species. */
-  private read(data: WorldData, roads: RoadIndex, land: Land) {
-    const t = data.trees, r = rng(99), items: Parameters<Patches['add']>[0] = [], stands: Stand[] = [], river = data.meta.river.level;
-    const q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3(), bays = data.paving.info.bays ?? [];
-    // Radius below a height in metres, by kind and size.
-    const lows = new Map<number, number>();
-    const under = (kind: number, sy: number, top = 2.6) => {
-      const step = Math.min(60, Math.ceil((top * 10) / sy / 4)), k = kind * 100 + step;
-      let v = lows.get(k);
-      if (v === undefined) lows.set(k, (v = Math.max(...([0, 1, 2] as const).map((d) => widest(this.shape(kind, d).leaves, step * 0.4)))));
-      return v;
-    };
-    // Points of the bare wood below 3.3 m that stick out from the trunk, by kind and size: x and z at size 1.
-    const sticks = new Map<number, [number, number][]>();
-    const twigs = (kind: number, sy: number) => {
-      const step = Math.min(60, Math.ceil(33 / sy / 4)), k = kind * 100 + step;
-      let v = sticks.get(k);
-      if (!v) {
-        sticks.set(k, (v = []));
-        for (const d of [0, 1, 2] as const) {
-          const p = this.shape(kind, d).wood.getAttribute('position').array;
-          for (let i = 0; i < p.length; i += 3) if (p[i + 1]! < step * 0.4 && Math.hypot(p[i]!, p[i + 2]!) > 0.5) v.push([p[i]!, p[i + 2]!]);
-        }
+  private lows = new Map<number, number>();
+  /** Radius below a height in metres, by kind and size. */
+  private lowReach(kind: number, sy: number, top: number): number {
+    const step = Math.min(60, Math.ceil((top * 10) / sy / 4)), k = kind * 100 + step;
+    let v = this.lows.get(k);
+    if (v === undefined) this.lows.set(k, (v = Math.max(...([0, 1, 2] as const).map((d) => widest(this.shape(kind, d).leaves, step * 0.4)))));
+    return v;
+  }
+  private sticks = new Map<number, [number, number][]>();
+  /** Points of the bare wood below 3.3 m that stick out from the trunk, by kind and size: x and z at size 1. */
+  private twigs(kind: number, sy: number): [number, number][] {
+    const step = Math.min(60, Math.ceil(33 / sy / 4)), k = kind * 100 + step;
+    let v = this.sticks.get(k);
+    if (!v) {
+      this.sticks.set(k, (v = []));
+      for (const d of [0, 1, 2] as const) {
+        const p = this.shape(kind, d).wood.getAttribute('position').array;
+        for (let i = 0; i < p.length; i += 3) if (p[i + 1]! < step * 0.4 && Math.hypot(p[i]!, p[i + 2]!) > 0.5) v.push([p[i]!, p[i + 2]!]);
       }
-      return v;
-    };
-    const houses = data.meta.buildings.map((b) => {
+    }
+    return v;
+  }
+  private houses: (WorldData['meta']['buildings'][number] & { e0: number; e1: number; n0: number; n1: number })[] | null = null;
+  /** Metres to the nearest wall within 12 m and how high that house reaches; negative inside one. */
+  private wall(e: number, n: number) {
+    this.houses ??= this.data.meta.buildings.map((b) => {
       const e = b.p.map((c) => c[0]), n = b.p.map((c) => c[1]);
       return { ...b, e0: Math.min(...e), e1: Math.max(...e), n0: Math.min(...n), n1: Math.max(...n) };
     });
-    /** Metres to the nearest wall within 12 m and how high that house reaches; negative inside one. */
-    const wall = (e: number, n: number) => {
-      let d = 12, top = 0;
-      for (const b of houses) if (e > b.e0 - 12 && e < b.e1 + 12 && n > b.n0 - 12 && n < b.n1 + 12) {
-        const w = toOutline(b.p, e, n);
-        if (w < 12) top = Math.max(top, b.h + (b.roof === 'gable' ? 4 : 1));
-        d = Math.min(d, w);
+    let d = 12, top = 0;
+    for (const b of this.houses) if (e > b.e0 - 12 && e < b.e1 + 12 && n > b.n0 - 12 && n < b.n1 + 12) {
+      const w = toOutline(b.p, e, n);
+      if (w < 12) top = Math.max(top, b.h + (b.roof === 'gable' ? 4 : 1));
+      d = Math.min(d, w);
+    }
+    return { d, top };
+  }
+
+  /** On the long loop: squares of ground that stand planted, and those still to come, the next one last. */
+  private planted = new Set<number>();
+  private queue: number[] = [];
+  private leg = '';
+  /** Plants what comes into sight a few squares at a time, so that no picture has to wait for it. After a jump everything is planted at once. True if something new stands here. */
+  private plantAhead(c: THREE.Vector3): boolean {
+    const { stock } = this.data.long!, { route } = this.data, here = String(stock.square(c.x, c.z));
+    if (here !== this.leg) {
+      this.leg = here;
+      const { ready, keep } = stock.wanted(c.x, c.z, route.nearest(c.x, -c.z));
+      for (const q of this.planted) if (!keep.has(q)) {
+        const { x, z } = stock.corner(q);
+        this.planted.delete(q);
+        this.patches.clear(x, z, PLOT);
+        this.far!.drop(q);
+        this.under.clear(q, x, z, PLOT);
       }
-      return { d, top };
-    };
+      this.queue = ready.filter((q) => !this.planted.has(q)).reverse();
+    }
+    if (!this.queue.length) return false;
+    const next = stock.corner(this.queue[this.queue.length - 1]!), jumped = Math.hypot(next.x + PLOT / 2 - c.x, next.z + PLOT / 2 - c.z) < PLOT * 2, until = performance.now() + 1.2;
+    let close = false;
+    for (let i = 0; this.queue.length && (jumped || i < 1 || performance.now() < until); i++) {
+      const q = this.queue.pop()!, { x, z } = stock.corner(q), { items, stands } = this.read(stock.trees(q), rng(q + 99));
+      this.planted.add(q);
+      this.patches.add(items);
+      this.far!.add(stands);
+      this.under.grow(q, x, z, PLOT);
+      close ||= Math.hypot(x + PLOT / 2 - c.x, z + PLOT / 2 - c.z) < 200;
+    }
+    return close;
+  }
+
+  /** Decide what each mapped tree is: the map knows where they stand and how tall they are, but for most only guesses the species. */
+  private read(t: Float32Array, r: () => number) {
+    const { data, roads } = this, land = this.land!, items: Parameters<Patches['add']>[0] = [], stands: Stand[] = [], river = data.meta.river.level;
+    const q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3(), bays = data.paving.info.bays ?? [];
+    const under = (kind: number, sy: number, top = 2.6) => this.lowReach(kind, sy, top), twigs = (kind: number, sy: number) => this.twigs(kind, sy);
+    const wall = (e: number, n: number) => this.wall(e, n);
     for (let i = 0; i < t.length; i += 6) {
       const e = t[i]!, n = t[i + 1]!, y = t[i + 2]!, type = t[i + 4]!, h = Math.max(type >= 2 ? 1.5 : 4, t[i + 3]!), roll = r(), pick = r(), spin = r(), tone = r(), fat = r();
       let turn = spin * 6.28;
@@ -261,7 +301,7 @@ export class Forest implements WorldPart {
       }
       const l = lerp(0.80, 1.18, tone), hue = ((tone * 7.7) % 1 - 0.5) * (leafy ? 0.2 : 0.12), c = new THREE.Color(l * (1 + hue), l, l * (1 - hue));
       if (road < NEAR_LOOP) items.push({ x: e, y, z: -n, kind, m: new THREE.Matrix4().compose(pos.set(e, y - 0.08, -n), q.setFromAxisAngle(Y, turn), sc.set(sx, sy, sx)), c });
-      stands.push({ x: e, y: y - 0.08, z: -n, w: 2 * this.half(kind) * sx, h: 20.8 * sy, cell: kind, tint: c, flip: turn > 3.14, far: this.o.seen?.far('tree', e, -n) ?? Infinity });
+      stands.push({ x: e, y: y - 0.08, z: -n, w: 2 * this.half(kind) * sx, h: 20.8 * sy, cell: kind, tint: c, flip: turn > 3.14, far: data.long ? t[i + 5]! : this.o.seen?.far('tree', e, -n) ?? Infinity });
     }
     return { items, stands };
   }
@@ -305,6 +345,7 @@ export class Forest implements WorldPart {
 
   update(camera: THREE.PerspectiveCamera, _dt: number, elapsed: number) {
     time.value = elapsed;
+    if (this.data.long && this.far && this.under.far && this.plantAhead(camera.position)) { this.last.set(1e9, 0, 0); this.castAt.set(1e9, 0, 0); }
     this.updateCasters();
     const look = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
     offstage.update(this.env.uniforms.uFocus!.value as THREE.Vector3, look, this.env.uniforms.uSunDir!.value as THREE.Vector3);

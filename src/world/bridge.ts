@@ -14,7 +14,7 @@ interface Into {
 }
 
 /** Adds pavements, railings, barriers, lamps and paint to the given meshes and returns the asphalt. */
-export function raiseBridge(b: StreetData['bridge'], { walk, posts, strip }: Into, ground: (e: number, n: number) => number): Buf {
+export function raiseBridge(b: NonNullable<StreetData['bridge']>, { walk, posts, strip }: Into, ground: (e: number, n: number) => number): Buf {
   const [de, dn] = b.dir, L = b.len, deck = new Buf();
   const a: P2 = [b.a[0] + dn * b.shift, b.a[1] - de * b.shift];
   // u runs along the bridge, v up, w to the right.

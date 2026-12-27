@@ -1,14 +1,19 @@
 /** The asphalt: surface, wear, repairs and markings, all in one shader. */
 import * as THREE from 'three';
+import { MAP } from '../maps';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
 import { NOISE } from './noise.glsl';
+import { streetMap } from './ground';
 import { Pieces } from './pieces';
 import { texture } from './textures';
 import type { WorldPart } from './types';
 
 /** Raised crossing on Svajonių g., read off the aerial photo. */
-export const RAISED = [1128];
+export const RAISED = MAP.id === 'valakampiai' ? [1128] : [];
+
+/** Metres of road in one row of the picture that holds the centre line: no graphics card takes a picture as wide as the long loop. */
+const WIDE = 8192;
 
 export function buildRoad(env: Environment, data: WorldData): WorldPart {
   const { route, meta } = data;
@@ -21,18 +26,13 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
   };
   const count = u.uCross.value.length;
   // Centre line pattern for every metre of the lap.
-  const { info } = data.paving, metres = Math.ceil(route.length), modes = new Uint8Array(metres);
+  const { info } = data.paving, metres = Math.ceil(route.length), rows = Math.ceil(metres / WIDE), wide = rows > 1 ? WIDE : metres, modes = new Uint8Array(wide * rows);
   info.centre.forEach(([from, mode], i) => modes.fill(mode, from, info.centre[i + 1]?.[0] ?? metres));
-  const centre = new THREE.DataTexture(modes, metres, 1, THREE.RedFormat, THREE.UnsignedByteType);
+  const centre = new THREE.DataTexture(modes, wide, rows, THREE.RedFormat, THREE.UnsignedByteType);
+  centre.unpackAlignment = 1;
   centre.needsUpdate = true;
-  const streets = new THREE.Texture(data.paving.image);
-  streets.flipY = false;
-  streets.needsUpdate = true;
-  Object.assign(u, {
-    uCentre: { value: centre }, uStreets: { value: streets },
-    uBox: { value: new THREE.Vector4(info.x0, info.n1, 1 / (info.w * info.step), 1 / (info.h * info.step)) },
-    uHump: { value: info.humps.map(([s, h]) => new THREE.Vector2(s, h)) },
-  });
+  const streets = streetMap(data), humps = info.humps.length ? info.humps : [[-1e6, 0]] as const; // a list in a shader can't be empty
+  Object.assign(u, streets.uniforms, { uCentre: { value: centre }, uHump: { value: humps.map(([s, h]) => new THREE.Vector2(s, h)) } });
   const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
   env.patch(m, {
     key: 'road',
@@ -41,7 +41,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}
-        uniform sampler2D tA, tN, tLitter; uniform vec2 uCross[${count}]; uniform sampler2D uCentre, uStreets; uniform vec4 uBox; uniform vec2 uHump[${info.humps.length}]; varying vec3 vRoad; vec2 rBump; float rRough;
+        uniform sampler2D tA, tN, tLitter; uniform vec2 uCross[${count}]; uniform sampler2D uCentre; ${streets.glsl} uniform vec2 uHump[${humps.length}]; varying vec3 vRoad; vec2 rBump; float rRough;
         float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }`)
         .replace('#include <map_fragment>', /* glsl */ `
           float x = vRoad.x, s = vRoad.y, hw = vRoad.z; // metres right of centre, metres along, metres from the centre to the edge on this side
@@ -75,7 +75,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
           c *= 1.0 - 0.25 * band(abs(pin), 0.02, paa) * step(h1, 0.36);
           // Centre line: 2 m dash and 6 m gap in the open, 3 and 1 before junctions, solid before a crossing.
           float aax = fwidth(x) + 0.003, aas = fwidth(s) + 0.004;
-          float mode = floor(texture2D(uCentre, vec2(s / ${metres}.0, 0.5)).r * 255.0 + 0.5);
+          float mode = floor(${rows > 1 ? `texelFetch(uCentre, ivec2(int(mod(s, ${wide}.0)), int(s / ${wide}.0)), 0).r` : `texture2D(uCentre, vec2(s / ${metres}.0, 0.5)).r`} * 255.0 + 0.5);
           float dash = mode < 0.5 ? band(abs(mod(s, 8.0) - 4.0), 1.0, aas) : mode < 1.5 ? band(abs(mod(s, 4.0) - 1.5), 1.5, aas) : mode < 2.5 ? 1.0 : 0.0;
           float cross_ = 0.0, clear_ = 1.0;
           for (int i = 0; i < ${count}; i++) {
@@ -89,7 +89,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
             }
           }
           // Checkered paint on the ramps of a speed hump.
-          for (int i = 0; i < ${info.humps.length}; i++) {
+          for (int i = 0; i < ${humps.length}; i++) {
             float hd = abs(s - uHump[i].x) - uHump[i].y, row = floor(hd / 0.5);
             float on = step(0.0, hd) * step(hd, 1.5) * step(0.5, fract((floor((x + 20.0) / 0.5) + row) * 0.5 + 0.25));
             cross_ = max(cross_, on * band(abs(x), hw - 0.15, aax));
@@ -103,8 +103,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
           // Needles and dust gather at the edges.
           float ed = hw - abs(x);
           // Open mouths of side streets are swept clean by turning cars.
-          vec2 st = vec2(p.x - uBox.x, uBox.y + p.y) * uBox.zw;
-          float mouth = smoothstep(0.25, 0.8, (texture2D(uStreets, st).r - 0.5) * ${(2 * info.range).toFixed(1)} - ed);
+          float mouth = smoothstep(0.25, 0.8, (street(p).r - 0.5) * ${(2 * info.range).toFixed(1)} - ed);
           float litter = (1.0 - mouth) * smoothstep(0.34, 0.0, ed + (n1 - 0.5) * 0.5 + (n3 - 0.5) * 0.2);
           vec3 lc = texture2D(tLitter, p / 1.7).rgb; lc = dot(lc, vec3(0.33)) * vec3(0.62, 0.53, 0.40);
           c = mix(c, lc, litter * 0.7);
