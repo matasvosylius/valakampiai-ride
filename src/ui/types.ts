@@ -95,6 +95,22 @@ export interface FriendRow {
   towards: boolean;
   /** Where they are on the loop, as the map counts it, or null. */
   s: number | null;
+  /** The rider hears them just now. */
+  talks: boolean;
+  /** Can the two talk? Not if their page is from before there were voices (`old`), or if there is no direct way to them (`far`). Null: not known yet. */
+  voice: 'yes' | 'old' | 'far' | null;
+}
+/** How the rider talks to friends: not at all, while holding a key, or all the time. They hear the others in any case. */
+export type Talk = 'off' | 'push' | 'open';
+/** What the microphone does: the browser asks whether it may open, it waits for the key, the others hear it, or Always on is muted. */
+export type Mic = 'off' | 'asks' | 'ready' | 'live' | 'muted';
+export interface VoiceNow {
+  how: Talk;
+  mic: Mic;
+  /** Why the last choice didn't work, or null. */
+  problem: string | null;
+  /** The rider has switched the sound off, voices too. */
+  deaf: boolean;
 }
 /** The ride with friends as the screens show it. */
 export interface Together {
@@ -105,9 +121,10 @@ export interface Together {
   beside: string | null;
   /** What is wrong with the connection, or null. */
   trouble: string | null;
+  voice: VoiceNow;
 }
 /** A name over somebody on the road, CSS pixels. `clear` is from 0, not there yet, to 1. */
-export interface Sign { id: number; name: string; x: number; y: number; far: number; clear: number }
+export interface Sign { id: number; name: string; x: number; y: number; far: number; clear: number; talks: boolean }
 
 export interface UiActions {
   /** Opens the browser's Bluetooth chooser. Rejects with a readable Error. */
@@ -120,6 +137,10 @@ export interface UiActions {
   /** Ride with friends: a new ride, or the one with this code. Rejects with a readable Error. */
   joinFriends(ride: string | null, name: string): Promise<void>;
   leaveFriends(): void;
+  /** How to talk to them. Opens the microphone, or closes it. */
+  chooseTalk(how: Talk): void;
+  /** The key or the button for talking goes down, or up again. */
+  talk(down: boolean): void;
   /** Fly down to `at` to look around without riding, or back up to the map. Resolves when the camera is there. */
   explore(on: boolean, at: number): void | Promise<void>;
   /** Move the view there at once. */

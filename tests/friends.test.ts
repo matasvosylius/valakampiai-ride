@@ -8,6 +8,7 @@ import { Friends } from '../src/friends/friends';
 import { codeIn } from '../src/friends/invite';
 import type { Answer, World } from '../src/friends/link';
 import { cleanName, read, write, type News, type Place } from '../src/friends/wire';
+import { FakeStudio } from './studio';
 import { gapText, nameClear } from '../src/ui/friends';
 
 const L = 5268.7;
@@ -79,26 +80,46 @@ describe('a friend on the road', () => {
   });
 });
 
-/** Two browsers' ends of a direct connection, as far as the game uses it. `works` says whether the network in between lets it through. */
-function network(works: (a: string, b: string) => boolean) {
+/** The place for a voice in a connection. What one end sends can be heard at the other, and the last loudness stays there for a while, as in a browser. */
+class FakeLine {
+  currentDirection: string | null = null;
+  other: FakeLine | null = null;
+  private last: { timestamp: number; audioLevel: number }[] = [];
+  readonly sender = { track: null as MediaStreamTrack | null, replaceTrack: async (track: MediaStreamTrack | null) => { this.sender.track = track; } };
+  readonly receiver = {
+    track: { kind: 'audio' },
+    getSynchronizationSources: () => { const from = this.other?.sender.track; if (from) this.last = [{ timestamp: Date.now(), audioLevel: from.enabled && from.readyState === 'live' ? 0.2 : 0 }]; return this.last; },
+  };
+  constructor(public direction: string) {}
+}
+
+/** Two browsers' ends of a direct connection, as far as the game uses it. `works` says whether the network in between lets it through, `old` who has a page from before there were voices. */
+function network(works: (a: string, b: string) => boolean, old: (who: string) => boolean) {
   const peers = new Map<string, Fake>();
   let count = 0;
   class Fake {
     sdp = `peer-${++count}`; iceGatheringState = 'complete'; connectionState = 'new'; localDescription: { sdp: string } | null = null;
     onconnectionstatechange = () => {};
-    other: Fake | null = null; closed = false;
+    other: Fake | null = null; closed = false; line: FakeLine | null = null;
     channel = { bufferedAmount: 0, onopen: () => {}, onclose: () => {}, onmessage: (_: { data: string }) => {}, close: () => {}, send: (data: string) => { const o = this.other; if (o && !o.closed && !this.closed) setTimeout(() => { if (!o.closed) o.channel.onmessage({ data }); }, 40); } };
     constructor(readonly who: string) { peers.set(this.sdp, this); }
     addEventListener() {}
     createDataChannel() { return this.channel; }
+    addTransceiver() { const line = new FakeLine('sendrecv'); if (!old(this.who)) this.line = line; return line; }
+    getTransceivers() { return this.line && !old(this.who) ? [this.line] : []; }
     async createOffer() { return {}; }
     async createAnswer() { return {}; }
     async setLocalDescription() { this.localDescription = { sdp: this.sdp }; }
     async setRemoteDescription({ type, sdp }: { type: string; sdp: string }) {
       const o = peers.get(sdp);
       if (!o) throw new Error('nonsense');
+      if (type === 'offer' && o.line) this.line = new FakeLine('recvonly');
       if (type !== 'answer' || !works(this.who, o.who)) return;
       Object.assign(this, { other: o }); Object.assign(o, { other: this });
+      if (this.line && o.line) {
+        const both = o.line.direction === 'sendrecv';
+        Object.assign(this.line, { other: o.line, currentDirection: both ? 'sendrecv' : 'sendonly' }); Object.assign(o.line, { other: this.line, currentDirection: both ? 'sendrecv' : 'recvonly' });
+      }
       setTimeout(() => { for (const p of [this, o as Fake]) if (!p.closed) p.channel.onopen(); }, 80);
     }
     close() { if (this.closed) return; this.closed = true; const o = this.other; if (o && !o.closed) setTimeout(() => { if (!o.closed) o.channel.onclose(); }, 40); }
@@ -111,8 +132,8 @@ describe('friends', () => {
   afterEach(() => { vi.useRealTimers(); });
 
   /** A site with its letterbox, and browsers that go there. */
-  const site = (works: (a: string, b: string) => boolean = () => true, rtc: (who: string) => boolean = () => true) => {
-    const kept = pretend(() => Date.now()) as unknown, serve = createFriends({ send: () => kept }) as (r: Request) => Promise<Response>, Peer = network(works);
+  const site = (works: (a: string, b: string) => boolean = () => true, rtc: (who: string) => boolean = () => true, old: (who: string) => boolean = () => false) => {
+    const kept = pretend(() => Date.now()) as unknown, serve = createFriends({ send: () => kept }) as (r: Request) => Promise<Response>, Peer = network(works, old);
     const calls: Record<string, number> = {};
     let down = false;
     const post = async (who: string, body: object) => {
@@ -125,10 +146,10 @@ describe('friends', () => {
     };
     let n = 0;
     const rider = (name: string, ride: string, place: Partial<Place> = {}) => {
-      const at = { ...news(), riding: false, v: 0, ...place }, skew = 1e6 * ++n, world: World = { post: (b) => post(name, b), peer: () => (rtc(name) ? new Peer(name) as unknown as RTCPeerConnection : null), now: () => Date.now() - 1.7e12 + skew, hidden: () => false };
-      const f = new Friends(ride, `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, name, L, () => at, world), heard: string[] = [];
+      const studio = new FakeStudio(), at = { ...news(), riding: false, v: 0, ...place }, skew = 1e6 * ++n, world: World = { post: (b) => post(name, b), peer: () => (rtc(name) ? new Peer(name) as unknown as RTCPeerConnection : null), now: () => Date.now() - 1.7e12 + skew, hidden: () => false };
+      const f = new Friends(ride, `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, name, L, () => at, world, studio), heard: string[] = [];
       f.onNews = (what, who) => heard.push(`${who} ${what}`);
-      return { f, at, heard };
+      return { f, at, heard, studio };
     };
     const open = async () => { const p = post('site', { open: true }) as Promise<unknown>; await vi.advanceTimersByTimeAsync(100); return (await p as { ride: string }).ride; };
     return { rider, open, calls, down: (on: boolean) => { down = on; } };
@@ -247,6 +268,83 @@ describe('friends', () => {
     expect(there).toMatchObject({ dir: -1, x: -1.25 });
     expect(there.s + a.f.road(false)[0]!.s).toBeCloseTo(L, 6);
     expect(a.f.rows({ s: 900, back: true })[0]).toMatchObject({ towards: true });
+  });
+
+  // ---- voices
+
+  type Rider = ReturnType<ReturnType<typeof site>['rider']>;
+  /** Whom somebody hears just now, and with whom they could talk. */
+  const hears = (r: Rider) => r.f.rows(null).filter((q) => q.talks).map((q) => q.name).sort().join(), voices = (r: Rider) => Object.fromEntries(r.f.rows(null).map((q) => [q.name, q.voice]));
+
+  it('hear each other while a key is held, or all the time, and nobody who has chosen neither', async () => {
+    const { rider, open } = site(), ride = await open(), a = rider('Jonas', ride), b = rider('Rūta', ride), c = rider('Tomas', ride);
+    for (const r of [a, b, c]) { void r.f.join(); await wait(1); }
+    await wait(12);
+    expect(voices(a)).toEqual({ Rūta: 'yes', Tomas: 'yes' });
+    // Joining asks nobody for a microphone.
+    expect([a, b, c].map((r) => r.studio.asked)).toEqual([0, 0, 0]);
+    void a.f.voice.choose('push'); void b.f.voice.choose('open');
+    await wait(1);
+    expect([hears(a), hears(b), hears(c)]).toEqual(['Rūta', '', 'Rūta']);
+    a.f.voice.press();
+    await wait(0.5);
+    expect([hears(a), hears(b), hears(c)]).toEqual(['Rūta', 'Jonas', 'Jonas,Rūta']);
+    a.f.voice.release();
+    await wait(1);
+    expect([hears(a), hears(b), hears(c)]).toEqual(['Rūta', '', 'Rūta']);
+  });
+
+  it('hear somebody who already talks as soon as they have come', async () => {
+    const { rider, open } = site(), ride = await open(), a = rider('Jonas', ride), b = rider('Rūta', ride);
+    void a.f.join(); await wait(1);
+    void a.f.voice.choose('open'); await wait(1);
+    void b.f.join(); await wait(12);
+    expect(hears(b)).toBe('Jonas');
+  });
+
+  it('ride together with a page from before there were voices, whoever came first', async () => {
+    const { rider, open } = site(undefined, undefined, (who) => who === 'Rūta'), ride = await open(), a = rider('Jonas', ride), b = rider('Rūta', ride, { riding: true, v: 9 }), c = rider('Tomas', ride);
+    for (const r of [a, b, c]) { void r.f.join(); await wait(6); }
+    await wait(12);
+    for (const r of [a, b, c]) expect(r.f.direct).toBe(2);
+    expect(voices(a)).toEqual({ Rūta: 'old', Tomas: 'yes' });
+    expect(voices(c)).toEqual({ Rūta: 'old', Jonas: 'yes' });
+    void a.f.voice.choose('open'); await wait(1);
+    expect([hears(b), hears(c)]).toEqual(['', 'Jonas']);
+    expect(a.f.rows(null).find((r) => r.name === 'Rūta')).toMatchObject({ state: 'rides' });
+  });
+
+  it('know when there is no direct way, and so no voice', async () => {
+    // Who calls whom hangs on what the site names them, which is different in every ride. Both ends have to know it either way.
+    for (let k = 0; k < 6; k++) {
+      const { rider, open } = site((p, q) => ![p, q].includes('Tomas'), (who) => who !== 'Ona'), ride = await open(), a = rider('Jonas', ride), b = rider('Rūta', ride), c = rider('Tomas', ride), d = rider('Ona', ride), all = [a, b, c, d];
+      for (const r of all) void r.f.join();
+      await wait(2);
+      // As long as they still try, nothing is said.
+      expect(voices(a)['Tomas'] ?? null).toBeNull();
+      await wait(60);
+      expect(voices(a)).toEqual({ Rūta: 'yes', Tomas: 'far', Ona: 'far' });
+      expect(voices(c)).toEqual({ Jonas: 'far', Rūta: 'far', Ona: 'far' });
+      void c.f.voice.choose('open'); await wait(2);
+      expect([hears(a), hears(b)]).toEqual(['', '']);
+      for (const r of all) r.f.leave();
+      await wait(1);
+    }
+  });
+
+  it('are silent once somebody leaves, and the microphone is closed', async () => {
+    const { rider, open } = site(), ride = await open(), a = rider('Jonas', ride), b = rider('Rūta', ride), talk: boolean[] = [];
+    a.f.voice.onTalk = (on) => talk.push(on);
+    void a.f.join(); await wait(1); void b.f.join(); await wait(12);
+    void b.f.voice.choose('open'); await wait(1);
+    expect(hears(a)).toBe('Rūta');
+    expect(a.studio.playing).toBe(1);
+    b.f.leave();
+    expect(b.studio.open).toBe(0);
+    await wait(1);
+    expect(a.f.count).toBe(0);
+    expect(a.studio.playing).toBe(0);
+    expect(talk).toEqual([true, false]);
   });
 });
 

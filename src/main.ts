@@ -127,13 +127,15 @@ async function main() {
   let land: Land | null = null;
   const sound = new Sound(settings.sound);
   // Browsers let a page make a sound only after somebody has clicked it.
-  for (const kind of ['pointerup', 'keyup'] as const) addEventListener(kind, () => sound.wake());
+  for (const kind of ['pointerup', 'keyup'] as const) addEventListener(kind, () => { sound.wake(); friends?.voice.wake(); });
   let glide = 420;
   /** Looking around the loop before a ride: how fast, which way, and whether the view just jumped. */
   const tour = { speed: 0, yaw: 0, pitch: 0, jumped: false };
   let lean = 0;
   /** The ride with friends. Nothing of it is loaded before somebody wants one. */
   let friends: Friends | null = null;
+  /** Voices are as loud as the sound of the ride, and off together with it. */
+  const hearFriends = () => friends?.voice.loud(sound.muted ? 0 : settings.sound);
   let wake: WakeLockSentinel | null = null;
 
   /** Adds up what is ridden, for the rider and for everybody. */
@@ -227,6 +229,9 @@ async function main() {
       friends = f;
       f.onChange = () => { if (friends === f) ui.showFriends(withFriends(f)); };
       f.onNews = (what, who) => ui.toast(what === 'came' ? `${who} is here` : `${who} has left`);
+      f.voice.onProblem = (text) => ui.toast(text, 'error');
+      f.voice.onTalk = (somebody) => { sound.under = somebody; };
+      hearFriends();
       try { await f.join(); } catch (e) {
         f.leave();
         // Without the internet for a moment the invitation still stands, but not if there is no such ride.
@@ -241,6 +246,13 @@ async function main() {
       f.onChange();
     },
     leaveFriends() { friends?.leave(); friends = null; keepInvite(null); ui.showFriends(null); ui.showSigns([]); },
+    // An open microphone can stop all other sound on a phone for a moment.
+    chooseTalk(how) { void friends?.voice.choose(how).then(() => sound.wake()); },
+    talk(down) {
+      if (!friends) return;
+      if (!down) friends.voice.release();
+      else if (!friends.voice.press()) ui.toast('Your microphone is off. Choose how to talk under Friends on the start page.');
+    },
     setPaused(p) { tick(); if (session) { session.paused = p; steer(); } },
     finish() {
       tick();
@@ -264,6 +276,7 @@ async function main() {
       localStorage.setItem(STORE, JSON.stringify(settings));
       world?.setQuality(settings.quality);
       sound.setVolume(settings.sound);
+      hearFriends();
       if (stream) dressed = dressed.then(dress);
     },
     async explore(on, at) {
@@ -347,7 +360,7 @@ async function main() {
       if (halt.asked) ui.toast('Stopping for a pee'); else halt.heed();
       legsRest(halt.asked);
     },
-    mute() { ui.toast(settings.sound <= 0 ? 'The sound is turned down to nothing in the settings' : sound.toggle() ? 'Sound off' : 'Sound on'); },
+    mute() { ui.toast(settings.sound <= 0 ? 'The sound is turned down to nothing in the settings' : sound.toggle() ? 'Sound off' : 'Sound on'); hearFriends(); },
     turnRound() {
       if (mode !== 'ride' || !ways || !session || session.paused || ways.turn.busy) return;
       if (halt.away) { ui.toast('Back on the bike first, then turn round'); return; }
@@ -377,7 +390,7 @@ async function main() {
     const v = s.paused ? 0 : s.speed;
     return { riding: true, s: onMap(s.at), x: back ? -line : line, v: v * Math.cos(turn), dir: back ? -1 : 1, turn, power: s.paused ? 0 : s.power, cadence: s.paused ? 0 : s.legs, rests: s.paused || halt.foot > 0.5 || !!halt.away, waves: palm.left > 0 && !s.paused, blows: nose.busy, who: settings.rideAs };
   }
-  const withFriends = (f: Friends) => ({ ride: f.ride, trouble: f.trouble, beside: f.beside(0)?.name ?? null, friends: f.rows(mode === 'ride' && session ? { s: onMap(session.at), back: !!ways?.back } : null) });
+  const withFriends = (f: Friends) => ({ ride: f.ride, trouble: f.trouble, voice: f.talk, beside: f.beside(0)?.name ?? null, friends: f.rows(mode === 'ride' && session ? { s: onMap(session.at), back: !!ways?.back } : null) });
   addEventListener('pagehide', () => friends?.leave(true));
   addEventListener('pageshow', (e) => { if (e.persisted) rejoin(); });
   addEventListener('online', () => friends?.wake());
@@ -586,7 +599,7 @@ async function main() {
       const p = ways.route.at(c.s), at = new THREE.Vector3(p.x + p.dn * c.x, p.z + 1.95, -(p.n - p.dx * c.x)), far = at.distanceTo(camera.position), clear = nameClear(far, c.dir < 0);
       if (!clear) continue;
       at.project(camera);
-      if (far > 1.5 && Math.abs(at.z) < 1 && Math.abs(at.x) < 1.05 && Math.abs(at.y) < 1.05) signs.push({ id: c.slot, name: friends.nameOf(c.slot - FRIEND), x: ((at.x + 1) / 2) * w, y: ((1 - at.y) / 2) * h, far, clear });
+      if (far > 1.5 && Math.abs(at.z) < 1 && Math.abs(at.x) < 1.05 && Math.abs(at.y) < 1.05) signs.push({ id: c.slot, name: friends.nameOf(c.slot - FRIEND), talks: friends.talksAt(c.slot - FRIEND), x: ((at.x + 1) / 2) * w, y: ((1 - at.y) / 2) * h, far, clear });
     }
     ui.showSigns(signs);
   };

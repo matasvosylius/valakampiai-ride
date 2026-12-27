@@ -42,6 +42,10 @@ Where everybody is goes straight from browser to browser (WebRTC), about one to 
 
 The site only brings the browsers together ([server/friends.mjs](../server/friends.mjs)). Each looks into its letterbox there, every ten seconds once all are connected. To find the way to each other the browsers ask a public server of Cloudflare for their own internet address (STUN, free, no account). In some networks, often a phone's or a company's, two browsers can't reach each other at all. Those two leave their places in the letterbox every two seconds instead: a little less exact, but it works everywhere.
 
+Voices take the same direct connection ([src/friends/voice.ts](../src/friends/voice.ts)), so they cost the site nothing either: about 40 kbit/s to each friend, only while somebody talks. Every connection has room for them from the start, which makes the letters that bring two browsers together about 2,000 characters long instead of 1,100. The number of requests and commands stays the same. Two browsers that can't connect directly have no voice between them. That would take a relay server (TURN) that all the sound passes through, and there is none.
+
+The microphone needs `microphone=(self)` in the `Permissions-Policy` of [vercel.json](../vercel.json). `npm run build` and `npx vite preview` answer with the same headers, to try it out.
+
 It uses the same Redis database as the leaderboard, so there is nothing to set up. Without a database the **Friends** button stays away. What it takes, by the free plan of Upstash with 500,000 commands a month:
 
 | An hour's ride | Requests to the site | Database commands |
@@ -51,7 +55,7 @@ It uses the same Redis database as the leaderboard, so there is nothing to set u
 
 That is several hundred hours of riding a month. If more people ride than that, the leaderboard would stand still as well until the next month, or the plan has to be paid.
 
-The part of the game that does this is about 5 kB, and is only loaded by those who ride with friends. The list of who is in a ride is gone two minutes after the last one leaves; the six signs of the link stay for a week.
+The part of the game that does this is about 7 kB, and is only loaded by those who ride with friends. The list of who is in a ride is gone two minutes after the last one leaves; the six signs of the link stay for a week.
 
 ## Links opened inside another app
 

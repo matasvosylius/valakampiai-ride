@@ -117,6 +117,10 @@
 .panel input::placeholder { color: var(--edge); }
 .trip > .quiet { display: block; margin: .5rem auto 0; font-size: .92rem; }
 
+/* The microphone button outside of a ride */
+.home .mic, .ui > .mic { background: #fff; color: #15202b; font-family: system-ui, sans-serif; font-size: .95rem; box-shadow: 0 1px 2px rgb(10 22 34 / .14), 0 6px 20px rgb(10 22 34 / .24); }
+.home .options .mic { flex: none; }
+
 /* The fastest laps, and above them what the rider has ridden */
 .own { gap: .15rem; }
 .own p { font-weight: 600; }
@@ -245,6 +249,7 @@
   .bar span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .bar .dot { position: absolute; right: .35rem; top: .4rem; }
   .home > .options { left: var(--gap); }
+  .home .options .mic { align-self: flex-start; }
   .stack { width: 100%; }
   .trip { right: var(--gap); width: auto; max-width: none; max-height: 64%; padding: .9rem 1rem 1rem; }
   .badge.big { width: 2.5rem; height: 2.5rem; }
