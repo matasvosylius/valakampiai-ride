@@ -14,6 +14,8 @@ const STALE = 3;
 const STEP = 0.1;
 /** The share of the weight that a trainer's own wheel lacks, the most slope that stands for it, and the seconds it is evened out over. */
 const WHEEL = 0.7, HEAVIEST = 0.06, EVEN = 1.2;
+/** The share of a downhill that the trainer gets. Zwift gives half as well. */
+const DOWNHILL = 0.5;
 
 export type Command = { kind: 'grade'; grade: number } | { kind: 'power'; watts: number };
 
@@ -73,6 +75,8 @@ export class Session {
   brake = 0;
   /** The weight that gets faster just now, as a slope the trainer adds, see `gathers`. */
   weight = 0;
+  /** How fast the bike would be on the road that the trainer feels. The same as `speed`, except downhill. */
+  private rolls = 0;
 
   constructor(private route: Route, readonly rider: RiderParams, readonly ghost: GhostLap | null, readonly workout: Workout | null, private startedAt: number, readonly from = 0) {
     this.top = route.elevation(from);
@@ -99,6 +103,11 @@ export class Session {
   get at() { return this.base + this.distance; }
   get lapS() { return this.route.wrap(this.at); }
   get grade() { return this.route.grade(this.at) * Math.cos(this.heading); }
+  /**
+   * The slope for the trainer. On the road they stop pedalling downhill. Here they go on, and on the whole slope there is nothing to push
+   * against below 50 km/h, so they would spin out in the last gear. The speed in the game always comes from the real slope.
+   */
+  get felt() { const { grade } = this; return grade < 0 ? grade * DOWNHILL : grade; }
   /** Where on the loop this lap began, and how far into it they are. */
   get lapBegan() { return this.route.wrap(this.base + this.lapFrom); }
   get lapMetres() { return (this.distance - this.lapFrom) % this.route.length; }
@@ -124,13 +133,16 @@ export class Session {
       this.age += h;
       this.heartAge += h;
       if (this.age > STALE) { this.power = 0; this.cadence = 0; }
-      this.gathers(h);
       if (this.heartAge > 8) this.heartRate = null;
-      this.speed = stepSpeed(this.speed, this.power, this.grade, h, { ...this.rider, cda: this.cda, pickup: this.grouped ? 1 : this.rider.pickup });
+      const p = { ...this.rider, cda: this.cda, pickup: this.grouped ? 1 : this.rider.pickup }, { felt } = this;
+      this.gathers(h, felt, p);
+      this.rolls = stepSpeed(this.rolls, this.power, felt, h, p);
+      this.speed = stepSpeed(this.speed, this.power, this.grade, h, p);
       if (this.cap !== null) this.speed = this.speed > this.cap ? Math.max(this.cap, this.speed - (this.sharp ? 6.5 : 2.4) * h) : Math.max(this.speed, Math.min(this.cap - 0.2, this.speed + (this.sharp ? 2.5 : 1.2) * h));
       if (this.most !== null && this.speed > this.most) this.speed = Math.max(this.most, this.speed - 2.2 * h);
       if (this.brake) this.speed = Math.max(0, this.speed - this.brake * h);
       if (this.hold) { this.speed = 0; this.erg.letGo(); this.sprint.end(); } else { this.erg.step(h, this.legs); this.sprints(h); }
+      if (felt >= 0 || this.rolls > this.speed) this.rolls = this.speed;
       const before = this.distance - this.lapFrom;
       this.distance += this.speed * h;
       this.base += (Math.cos(this.heading) - 1) * this.speed * h;
@@ -215,11 +227,11 @@ export class Session {
 
   /**
    * The wheel of a trainer weighs a fraction of a rider with a bike. With nothing but the slope it runs up to speed far quicker than they do, and
-   * downhill or after a sprint the legs can't follow it, not even in the last gear. So it is told of the weight as well, and its wheel stays as fast as the bike on the road.
+   * downhill or after a sprint the legs can't follow it, not even in the last gear. So it is told of the weight as well, and its wheel stays as fast as the bike would be.
    */
-  private gathers(dt: number) {
-    const held = this.hold || this.brake > 0 || this.cap !== null || this.most !== null, { speed } = this;
-    const want = held ? 0 : Math.min(HEAVIEST, WHEEL * gathering(speed, this.power, this.grade, { ...this.rider, cda: this.cda })) * Math.min(1, Math.max(0, (speed - 4) / 4));
+  private gathers(dt: number, felt: number, p: RiderParams) {
+    const held = this.hold || this.brake > 0 || this.cap !== null || this.most !== null, { rolls } = this;
+    const want = held ? 0 : Math.min(HEAVIEST, WHEEL * gathering(rolls, this.power, felt, p)) * Math.min(1, Math.max(0, (rolls - 4) / 4));
     this.weight += (want - this.weight) * (1 - Math.exp(-dt / EVEN));
   }
 
@@ -227,7 +239,7 @@ export class Session {
   command(difficulty: number): Command {
     if (this.paused) return { kind: 'grade', grade: 0 };
     const { asked } = this;
-    if (asked === null || this.sprint.on) return { kind: 'grade', grade: (this.grade + this.weight) * difficulty };
+    if (asked === null || this.sprint.on) return { kind: 'grade', grade: (this.felt + this.weight) * difficulty };
     const watts = this.pedals ? this.erg.of(asked) : Math.round(asked);
     return watts === null ? { kind: 'grade', grade: 0 } : { kind: 'power', watts };
   }
