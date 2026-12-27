@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { Buf, Frame, box, canvas, canvasTexture, hex, procedural, rect, seeded, tube, type RGB } from './buildings';
-import { carving, countrySigns, guardRail, mast, powerLine, sizeOfPlate, waterTower } from './country';
+import { barrier, carving, countrySigns, guardRail, mast, powerLine, sizeOfPlate, waterTower } from './country';
 import { inValakampiai } from '../maps';
 import { LAMPS_BLACK, LAMPS_LEFT, LAMPS_SEEN, PYLONS, RAILINGS, SEEN, SIGNS_SEEN, type Thing } from './roadside';
 import { mappedTrees } from './data';
@@ -719,6 +719,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
 
   // ================================================================ guard rails, and the high-voltage lines
   for (const line of info.rails ?? []) guardRail(ctx, metal, line);
+  for (const line of info.barriers ?? []) barrier(ctx, metal, line);
   for (const line of info.pylons ?? []) powerLine(ctx, tall, tall, cable, line);
   if (PYLONS.length) {
     const at = PYLONS.map(([s, side, off]) => { const q = site.beside(s, side, off); return [q.e, q.n] as P2; }), [a, b] = at as [P2, P2];

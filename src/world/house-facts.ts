@@ -39,7 +39,7 @@ export interface HouseFact {
   /** Pale fields around and below the windows. */
   panels?: string;
   windows?: 'tall' | 'ribbon' | 'wide';
-  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'loggias' | 'garage')[];
+  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage')[];
   /** Compass directions that a wall without windows faces; a short one keeps a single window at its left end. */
   blind?: number[];
   parapet?: number;
@@ -81,7 +81,14 @@ export const HOUSE_FACTS: HouseFact[] = [
   { at: [785, -704], seen: 'partly', look: 'modern', storeys: 2, storeyHeight: 2.9, roof: 'gable', cover: 'sheet', roofColour: '#3a3d41', pitch: 38, wall: 'plaster', colour: '#54585c', frames: '#26282a', fence: 'slats', front: 'wood' },
 ];
 
-const byPlace = new Map(inValakampiai(HOUSE_FACTS, []).map((f) => [`${f.at[0]},${f.at[1]}`, f]));
+/** The same along the loop from Kazlų Rūda, for the few buildings everybody remembers. */
+const LANDMARKS: HouseFact[] = [
+  // The wooden church of Bagotoji, ochre with white windows and two towers beside the door.
+  { at: [-4553, -2069], seen: 'clear', look: 'institution', storeys: 2, storeyHeight: 3.8, roof: 'hip', cover: 'sheet', roofColour: '#8d9493', pitch: 34, wall: 'timber', colour: '#a07429', frames: '#ece9e0', windows: 'tall', extras: ['towers'], fence: 'timber', front: 'lawn' },
+  // The furniture factory: long dark walls of sheet metal.
+  ...([[4238, -2725], [4018, -2718], [3989, -2782], [3671, -2715]] as const).map(([e, n]): HouseFact => ({ at: [e, n], seen: 'clear', look: 'shed', storeys: 1, storeyHeight: 9.5, roof: 'flat', parapet: 0.4, wall: 'timber', colour: '#2b313b', blind: [0, 60, 120, 180, 240, 300], fence: 'none', front: 'lawn' })),
+];
+const byPlace = new Map(inValakampiai(HOUSE_FACTS, LANDMARKS).map((f) => [`${f.at[0]},${f.at[1]}`, f]));
 
 /** Facts for a footprint, found by the rounded average of its corners. */
 const ROUND = [0, 60, 120, 180, 240, 300];
@@ -102,7 +109,7 @@ export function byUse(use: string, area: number, n: number): Omit<HouseFact, 'at
     case 'greenhouse': return { look: 'shed', storeys: 1, storeyHeight: 1.9, roof: 'gable', cover: 'sheet', roofColour: '#cfd8d6', pitch: 26, wall: 'plaster', colour: '#d3dcd9', blind: ROUND, ...open };
     case 'school': return { look: 'institution', storeyHeight: 3.3, roof: 'flat', wall: n % 2 ? 'plaster' : 'brick', colour: one(['#dcd3bf', '#d2cab8']), frames: '#eceae4', windows: 'tall', ...open };
     case 'commercial': return area < 200 ? undefined : { look: 'institution', storeys: 1, storeyHeight: 5.2, roof: 'flat', parapet: 0.7, wall: 'plaster', colour: '#c3c5c4', frames: '#33373a', windows: 'ribbon', ...open };
-    case 'church': return { look: 'institution', storeys: 1, storeyHeight: 7, roof: 'gable', cover: 'sheet', roofColour: '#6b6f70', pitch: 44, wall: 'plaster', colour: '#e4dfd2', frames: '#d9d5c9', windows: 'tall', extras: ['tower'], ...open };
+    case 'church': return { look: 'institution', storeys: 1, storeyHeight: 7, roof: 'gable', cover: 'sheet', roofColour: '#6b6f70', pitch: 44, wall: 'plaster', colour: '#e4dfd2', frames: '#d9d5c9', windows: 'tall', extras: ['towers'], ...open };
     default: return undefined;
   }
 }

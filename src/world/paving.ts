@@ -10,8 +10,8 @@ import { Sheet, coarser, pixels, type Tiles } from './tiles';
 export interface StreetData {
   x0: number; n1: number; step: number; w: number; h: number; range: number;
   kerbs: [number, number][][];
-  /** Raised pavements beside the loop: [from, to, side (+1 left), width, width at the far end]. */
-  pavements: [number, number, number, number, number?][];
+  /** Raised pavements beside the loop: [from, to, side (+1 left), width, width at the far end, 1 if it is asphalt]. */
+  pavements: [number, number, number, number, number?, number?][];
   /** Raised pavement elsewhere, cut into pieces: corners as [east, north, east and north of the nearest asphalt], the slabs turned by `turn` degrees. */
   aprons: { turn: number; m: [number, number, number, number][][]; rim: [number, number, number, number][][] }[];
   /** A row or two of slabs that follows the kerb round a corner: points on the edge of the asphalt with the way out from it. */
@@ -43,12 +43,16 @@ export interface StreetData {
   posts: [number, number][];
   /** Tall lamps with an arm to each side. */
   twins: [number, number][];
-  poles: { p: [number, number]; strut?: [number, number]; kind?: 'wood' }[];
+  poles: { p: [number, number]; strut?: [number, number]; kind?: 'wood' | 'concrete' }[];
   wires: [number, number][];
   /** Only on the long loop: name posts at corners as [east, north, [way the blade points, name][]], lamps as [east, north, compass heading they face, kind], guard rails, and high-voltage lines as [thousands of volts, cables, pylons]. */
   corners?: [number, number, [number, number, string][]][];
   lamps?: [number, number, number, 'steel' | 'concrete' | 'wood'][];
   rails?: [number, number][][];
+  /** Lower rails between the road and the path beside it. */
+  barriers?: [number, number][][];
+  /** White lines along the edge of the road: [from, to, side, 1 solid or 2 dashed, where a bus pulls out]. */
+  edges?: [number, number, number, number][];
   pylons?: [number, number, [number, number][]][];
   /** The road bridge at 2.67 km: start, direction, length, height of the asphalt, metres its middle lies right of that line. */
   /** Verges that are cut short: [from, to, side, metres from the asphalt]. */

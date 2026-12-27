@@ -182,7 +182,7 @@ const aim = (a: number, slope: number) => V(Math.cos(a) * Math.cos(slope), Math.
 /** A limb as it leaves the trunk, for the wood. */
 interface Limb { pts: THREE.Vector3[]; r: number }
 
-export type Species = 'pine' | 'spruce' | 'young' | 'maple' | 'oak' | 'linden' | 'birch' | 'alder' | 'poplar';
+export type Species = 'pine' | 'spruce' | 'young' | 'maple' | 'oak' | 'linden' | 'birch' | 'alder' | 'poplar' | 'avenue';
 /** Broadleaf trees. Heights are shares of the whole, lengths metres at 20 m. */
 interface Habit {
   look: Look[]; foot: [number, number]; R: [number, number]; belly: number; open: number;
@@ -200,6 +200,8 @@ const HABITS: Record<Exclude<Species, 'pine' | 'spruce'>, Habit> = {
   maple: { look: ['maple'], foot: [0.22, 0.30], R: [3.4, 4.1], belly: 0.42, open: 0.5, limbs: 32, per: 8, size: 1.8, slope: [0.3, 1.05], droop: 0.3, tint: [1, 1, 1], trunk: 0.17, stems: 1, dark: 0.34, shut: 0.22 },
   oak: { look: ['oak'], foot: [0.18, 0.24], R: [3.8, 4.5], belly: 0.48, open: 0.5, limbs: 30, per: 9, size: 1.75, slope: [0.15, 1.0], droop: 0.1, tint: [1.02, 1, 0.96], trunk: 0.21, stems: 1, dark: 0.34, shut: 1 },
   linden: { look: ['hazel'], foot: [0.10, 0.16], R: [3.1, 3.7], belly: 0.34, open: 0.6, limbs: 36, per: 7, size: 1.75, slope: [0.1, 1.1], droop: 0.45, tint: [0.94, 1, 0.94], trunk: 0.18, stems: 1, dark: 0.34, shut: 0.25 },
+  // A linden along a street, its lower branches cut off long ago.
+  avenue: { look: ['hazel'], foot: [0.30, 0.35], R: [3.9, 4.6], belly: 0.34, open: 0.55, limbs: 40, per: 7, size: 1.8, slope: [0.25, 1.1], droop: 0.1, tint: [0.94, 1, 0.94], trunk: 0.19, stems: 1, dark: 0.34, shut: 0.2 },
   birch: { look: ['birch'], foot: [0.30, 0.42], R: [2.1, 2.7], belly: 0.32, open: 0.4, limbs: 32, per: 7, size: 1.75, slope: [0.45, 1.15], droop: 1.3, tint: [1, 1, 0.98], trunk: 0.12, stems: 1, dark: 0.42, shut: 0 },
   alder: { look: ['alder'], foot: [0.12, 0.2], R: [2.6, 3.1], belly: 0.32, open: 0.5, limbs: 34, per: 7, size: 1.7, slope: [0.2, 0.9], droop: 0.15, tint: [1, 1, 1], trunk: 0.15, stems: 1, dark: 0.36, shut: 1 },
   poplar: { look: ['alder', 'birch', 'cherry'], foot: [0.16, 0.24], R: [3.0, 3.8], belly: 0.5, open: 0.45, limbs: 34, per: 7, size: 1.8, slope: [0.35, 1.15], droop: 0.4, tint: [1.08, 1.08, 1.12], trunk: 0.21, stems: 1, dark: 0.36, shut: 0.1 },

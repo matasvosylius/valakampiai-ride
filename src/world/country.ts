@@ -185,6 +185,26 @@ export function guardRail(ctx: WorldContext, metal: Buf, line: P2[]): void {
   }
 }
 
+/** The lighter rail between the road and a path: a hollow beam on posts four metres apart, one at every point of `line`. */
+export function barrier(ctx: WorldContext, metal: Buf, line: P2[]): void {
+  const at = line.map((p, k) => {
+    const a = line[Math.max(0, k - 1)]!, b = line[Math.min(line.length - 1, k + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, y = ctx.heightAt(p[0], p[1]);
+    return { p, y, u: [(b[0] - a[0]) / l, 0, -(b[1] - a[1]) / l] as V3 };
+  });
+  at.forEach(({ p, y, u }, k) => {
+    const f = new Frame([p[0], y, -p[1]], u, [0, 1, 0]), next = at[k + 1], end = !k || !next;
+    box(metal, f, -0.05, 0.05, -0.3, 0.6, -0.04, 0.04, GALV, 'td');
+    if (end) box(metal, f, -0.06, 0.06, 0.55, 0.72, -0.05, 0.05, GALV);
+    if (!next) return;
+    const rise = (w: number, v: number, o: typeof next): V3 => [o.p[0] + -o.u[2] * w, o.y + v, -o.p[1] + o.u[0] * w];
+    const ring: P2[] = [[-0.05, 0.58], [0.05, 0.58], [0.05, 0.72], [-0.05, 0.72]], me = { p, y, u };
+    ring.forEach((q, i) => {
+      const r = ring[(i + 1) % 4]!, n: V3 = i % 2 ? [-u[2] * (i === 1 ? 1 : -1), 0, u[0] * (i === 1 ? 1 : -1)] : [0, i ? 1 : -1, 0];
+      metal.poly([rise(q[0], q[1], me), rise(q[0], q[1], next), rise(r[0], r[1], next), rise(r[0], r[1], me)], n, [[0, 0], [4, 0], [4, 0.1], [0, 0.1]], GALV);
+    });
+  });
+}
+
 // ---------------------------------------------------------------- tall and single things
 
 /** The steel water tower of a village: a drum on a narrower stem, both filled with water. */

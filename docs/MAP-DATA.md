@@ -30,6 +30,22 @@
 
 **Street View** was only looked at. No pictures were saved, copied or traced into the game.
 
+## The loop from Kazlų Rūda
+
+| Part | Where it comes from |
+|---|---|
+| The way of the loop | The roads in the open map, 31.8 km. The idea came from a ride of the author's; the recording itself isn't part of the game |
+| Hills | Two open surveys of the land, with the trees taken off and evened out along the road. Checked against the heights recorded on that ride: the same hills, usually within about 2 m. Short steep bits are rounder than in reality |
+| Side roads, tracks, paths, water, bus stops, pylons, speed limits, street names, buildings | Overture Maps, which is made from OpenStreetMap. Buildings missing there come from Microsoft's outlines |
+| Woods: where the trees stand and how tall they are | The same open tree-height map as in Valakampiai. How much pine, spruce and broadleaf grows on each stretch was judged by eye from Street View |
+| How wide the road is, its lines, the bike path behind a rail from Jūrė to Judrarūdė, lamps, guard rails, guide posts, poles, rows of trees | Noted by eye from about 60 places in Street View, in `tools/ruda/seen.json`. Between those places everything is assumed to go on the same way |
+| Signs | Set by rule from the map: limits, places, side roads and bends. A few were seen |
+| Houses | Real outlines. Their looks are invented in the style of the area, from what the map says they are for. Only the church of Bagotoji and the furniture factory are drawn after what they look like |
+| Fields | Bounded by the real roads and ditches. What grows on them is made up |
+| Gardens, fences, cars and cyclists | Invented |
+
+The newest Street View pictures show the end of the bike path at Judrarūdė still being built, so there it is a guess.
+
 ## Rebuilding the scenery
 
 Run these from the game folder after changing anything in `tools/`, in this order:
@@ -39,6 +55,19 @@ PYTHONPATH=tools tools/.venv/bin/python tools/world.py
 PYTHONPATH=tools tools/.venv/bin/python tools/streets.py
 PYTHONPATH=tools tools/.venv/bin/python tools/overview.py
 ```
+
+For the loop from Kazlų Rūda, with `tools/.venv/bin/python` and `PYTHONPATH=tools/ruda`:
+
+```
+tools/ruda/fetch.py       the open data, into data/raw/ruda
+tools/ruda/route.py       the way of the loop and its hills
+tools/ruda/world.py       land, trees, houses, and what can be seen from where: about 2 minutes
+tools/ruda/streets.py     side roads, pavements, lines
+tools/ruda/roadside.py    signs, lamps, poles, rails
+tools/shrink.py data/ruda smaller pictures for phones
+```
+
+What was noted by eye is in `tools/ruda/seen.json`: change it there, then run the last four again.
 
 The clouds are drawn on their own, in about two minutes. Do it again if the sun is moved, because its light on them is part of the picture:
 

@@ -1,5 +1,6 @@
 /** The trees: full models close by, lighter ones farther out, flat pictures of the same trees beyond. */
 import * as THREE from 'three';
+import { inValakampiai } from '../maps';
 import type { WorldData } from './data';
 import { SHADOW_RADIUS, type Environment } from './environment';
 import { NOISE } from './noise.glsl';
@@ -19,11 +20,12 @@ const KINDS: { species: Species; seed: number }[] = [
   { species: 'maple', seed: 71 }, { species: 'young', seed: 83 }, { species: 'oak', seed: 64 }, { species: 'linden', seed: 45 },
   { species: 'birch', seed: 97 }, { species: 'birch', seed: 19 }, { species: 'alder', seed: 28 }, { species: 'poplar', seed: 52 }, { species: 'young', seed: 90 },
   { species: 'pine', seed: 101 }, { species: 'pine', seed: 126 },
+  ...inValakampiai([], [{ species: 'avenue' as const, seed: 45 }, { species: 'avenue' as const, seed: 77 }]),
 ];
-const [SPRUCE, HIGH_SPRUCE, MAPLE, YOUNG, OAK, LINDEN, BIRCH, BIRCH2, ALDER, POPLAR, YOUNG2, EDGE_PINE] = [4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] as const;
+const [SPRUCE, HIGH_SPRUCE, MAPLE, YOUNG, OAK, LINDEN, BIRCH, BIRCH2, ALDER, POPLAR, YOUNG2, EDGE_PINE, AVENUE] = [4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18] as const;
 /** What the type column of trees.bin means from 2 on: trees placed by hand, whose species is known. `pick` is 0..1. */
 const KNOWN: Record<number, (pick: number) => number> = {
-  2: (p) => Math.floor(p * 4), 3: (p) => SPRUCE + Math.floor(p * 3), 4: (p) => (p < 0.5 ? BIRCH : BIRCH2), 5: (p) => (p < 0.5 ? YOUNG : YOUNG2), 6: () => OAK, 7: () => LINDEN, 8: () => MAPLE, 9: (p) => EDGE_PINE + Math.floor(p * 2),
+  2: (p) => Math.floor(p * 4), 3: (p) => SPRUCE + Math.floor(p * 3), 4: (p) => (p < 0.5 ? BIRCH : BIRCH2), 5: (p) => (p < 0.5 ? YOUNG : YOUNG2), 6: () => OAK, 7: (p) => inValakampiai(LINDEN, p < 0.5 ? AVENUE : AVENUE + 1), 8: () => MAPLE, 9: (p) => EDGE_PINE + Math.floor(p * 2),
 };
 /** Metres from the loop beyond which a tree is only ever seen as a picture. */
 const NEAR_LOOP = 260;
@@ -211,11 +213,11 @@ export class Forest implements WorldPart {
     for (let i = 0; i < t.length; i += 6) {
       const e = t[i]!, n = t[i + 1]!, y = t[i + 2]!, type = t[i + 4]!, h = Math.max(type >= 2 ? 1.5 : 4, t[i + 3]!), roll = r(), pick = r(), spin = r(), tone = r(), fat = r();
       let turn = spin * 6.28;
-      const road = land.road(e, n), low = y - river < 5, known = KNOWN[Math.round(type)], sy = h / TREE_H;
+      const road = land.road(e, n), low = y - river < 5, asked = data.long && type === 3, planted = data.long && type === 7, known = asked ? undefined : KNOWN[Math.round(type)], sy = h / TREE_H;
       let clear = 99; // metres to the nearest asphalt or footway
       if (road < 400) {
         clear = data.paving.gap(e, n);
-        if (clear < 0.5) continue;
+        if (clear < (planted ? 0.1 : 0.5)) continue;
         if (clear > 3.9) clear = 99;
       }
       if (road < 26) {
@@ -234,7 +236,7 @@ export class Forest implements WorldPart {
         const want = inside ? 0.50 * smoothstep(dark, 0.32, 0.74) * (edge ? 0.6 : 1.25) * (h < 13 ? 1.5 : 1) : 0.12;
         return (roll * 7.31) % 1 < want ? (edge && inside ? SPRUCE + Math.floor(pick * 3) : HIGH_SPRUCE - 1 + Math.floor(pick * 2)) : Math.floor(pick * 4);
       };
-      if (known) { kind = known(pick); leafy = kind >= MAPLE && kind < EDGE_PINE; }
+      if (known) { kind = known(pick); leafy = kind >= MAPLE && kind < EDGE_PINE || kind >= AVENUE; }
       else if (yard) {
         // Garden trees worth keeping are old ones with a high crown.
         kind = !leafy || roll < 0.35 ? Math.floor(pick * 4) : roll < 0.75 ? (pick < 0.5 ? BIRCH : BIRCH2) : MAPLE;
@@ -245,6 +247,10 @@ export class Forest implements WorldPart {
       } else if (parked) {
         leafy ||= roll < 0.6;
         kind = leafy ? (pick < 0.4 ? YOUNG : pick < 0.75 ? OAK : LINDEN) : conifer();
+      } else if (asked) kind = SPRUCE + Math.floor(pick * 3);
+      else if (inside && data.long) {
+        // The map of the long loop already tells how much grows where: birch, alder and aspen in the damp woods there.
+        kind = !leafy ? conifer() : pick < 0.24 ? BIRCH : pick < 0.42 ? BIRCH2 : pick < 0.64 ? ALDER : pick < 0.75 ? POPLAR : pick < 0.84 ? MAPLE : pick < 0.90 ? OAK : YOUNG;
       } else if (inside) {
         // Pine and spruce; broadleaf trees only thinly along the sunny edge and here and there inside, and seldom tall.
         const airy = road < 400 ? land.airy(e, n) : 0;
@@ -255,9 +261,9 @@ export class Forest implements WorldPart {
       // Trees that grow in the light are broad for their height; young ones even more so.
       let sx = sy * lerp(0.86, 1.18, fat) * (leafy ? (edge ? 1.08 : 0.92) * (h < 10 ? 1.2 : 1) : !inside ? 1.15 : 1);
       // Nobody rides through twigs: beside the road crowns start high, and they reach out only so far.
-      if (leafy && clear < 5 * sx) {
+      if (leafy && clear < 5 * sx && !planted) {
         if (!known && (kind === YOUNG || kind === LINDEN)) kind = MAPLE;
-        const over = h > 14 ? 2.6 : h > 9 ? 1.1 : 0.3;
+        const over = kind >= AVENUE ? 3.2 : h > 14 ? 2.6 : h > 9 ? 1.1 : 0.3;
         sx = Math.min(sx, Math.max(sy * 0.55, (clear + over) / this.half(kind)));
       }
       if (!known && kind >= SPRUCE && kind <= HIGH_SPRUCE && clear < 4) kind = Math.floor(pick * 4);
@@ -273,6 +279,11 @@ export class Forest implements WorldPart {
             if (h > 9) kind = leafy ? BIRCH : 1;
             low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx;
             if (slim < sy * 0.25) continue;
+          }
+          // Along the open road the edge of the wood is seen from far away: nothing there is squeezed, a birch or a pine takes its place.
+          if (data.long && !known && slim < sx * 0.8) {
+            kind = leafy ? (pick < 0.5 ? BIRCH : BIRCH2) : Math.floor(pick * 4); low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx;
+            if (slim < sx * 0.55) continue;
           }
           // A spruce squeezed into a column looks wrong; a pine with a high crown fits there.
           if (kind >= SPRUCE && kind <= HIGH_SPRUCE && slim < sx * 0.75) { kind = known ? HIGH_SPRUCE : Math.floor(pick * 4); low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx; }

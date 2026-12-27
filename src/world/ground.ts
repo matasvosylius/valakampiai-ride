@@ -50,9 +50,9 @@ export function streetMap(data: WorldData, anisotropy = 1): { glsl: string; unif
 /** What grows in the fields of the long loop, by the number tools/ruda/world.py gives them: the colour seen from above and how tall it stands at the end of June. 6 is the grassy seam between two fields, 7 a meadow. */
 export const CROPS: { name: string; colour: [number, number, number]; tall: number }[] = [
   { name: 'grass', colour: [0, 0, 0], tall: 0 },
-  { name: 'wheat', colour: [0.235, 0.250, 0.088], tall: 0.85 }, { name: 'barley', colour: [0.372, 0.312, 0.128], tall: 0.75 }, { name: 'rape', colour: [0.150, 0.190, 0.072], tall: 1.3 },
+  { name: 'wheat', colour: [0.180, 0.246, 0.058], tall: 0.85 }, { name: 'barley', colour: [0.372, 0.312, 0.128], tall: 0.75 }, { name: 'rape', colour: [0.104, 0.188, 0.046], tall: 0.85 },
   { name: 'maize', colour: [0.085, 0.142, 0.038], tall: 0.7 }, { name: 'clover', colour: [0.098, 0.168, 0.042], tall: 0.4 },
-  { name: 'seam', colour: [0.165, 0.190, 0.075], tall: 0.8 }, { name: 'meadow', colour: [0.165, 0.200, 0.078], tall: 0.6 },
+  { name: 'seam', colour: [0.112, 0.182, 0.046], tall: 0.8 }, { name: 'meadow', colour: [0.100, 0.184, 0.040], tall: 0.6 },
 ];
 /** GLSL: `int cropAt(vec2 p)` and the colour of the fields. */
 const fieldGlsl = (half: number) => /* glsl */ `

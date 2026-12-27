@@ -1279,6 +1279,25 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         for (let k = 0; k < n; k++) { const u = ((k + 0.5) / n - 0.5) * 2 * R.la * 0.8, s = storeys >= 5 ? 2 : 0.8; if (inside(p, ...at2(f, u))) box(b, f, u - s, u + s, 0, tall, -s, s, mul(wallCol, 0.9), 'd'); }
       }
     }
+    // A church has its two towers at the end nearer to the road, or one in the middle of it if it is narrow.
+    if (extra('towers')) {
+      const o = ctx.route.at(ctx.route.nearest(R.cx, R.cy)), to = Math.sign((o.x - R.cx) * R.ax + (o.n - R.cy) * R.ay) || 1, half = Math.min(2.1, R.lb * 0.36), wide = R.lb > 5, tall = peak + 1.4;
+      for (const v of wide ? [R.lb - half + 0.3, half - R.lb - 0.3] : [0]) {
+        const u = to * (R.la - half + 0.35), T: Rect = { ...R, cx: R.cx + R.ax * u + bx * v, cy: R.cy + R.ay * u + by * v, la: half, lb: half }, base = floor - 0.4;
+        for (const [e, n] of [[R.ax, R.ay], [-R.ax, -R.ay], [bx, by], [-bx, -by]] as const) {
+          const f = Frame.facing(T.cx + e * half, T.cy + n * half, 0, e, n);
+          rect(buf(h.wall === 'timber' ? 'timber' : 'plaster'), f, -half, half, base, tall, 0, wallCol);
+          for (const [y0, y1, w] of [[floor + 1.2, floor + 3, 0.5], [top - 1.6, top + 0.4, 0.5], [tall - 2.5, tall - 0.8, 0.62]] as const) {
+            rect(plain, f, -w - 0.14, w + 0.14, y0 - 0.14, y1 + 0.14, 0.02, frameCol);
+            rect(buf('glass'), f, -w, w, y0, y1, 0.035, [1, 1, 1], [0.01, 0.52, 0.115, 0.98]);
+          }
+          for (const y of [top + 0.9, tall - 0.25]) box(plain, f, -half - 0.1, half + 0.1, y, y + 0.2, 0, 0.1, mul(wallCol, 0.8), 'b');
+        }
+        hipped(T, tall + 0.05, 1.05, 0.28, false);
+        const y = tall + half * 1.05, f = Frame.facing(T.cx, T.cy, 0, R.ax, R.ay);
+        box(plain, f, -0.04, 0.04, y - 0.1, y + 1.5, -0.04, 0.04, DARK); box(plain, f, -0.36, 0.36, y + 0.95, y + 1.03, -0.04, 0.04, DARK);
+      }
+    }
 
     // chimney
     if (!shed && !big && !(modern && h.roof === 'flat' && rnd() < 0.6) && (near || rnd() < 0.6)) {

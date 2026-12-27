@@ -28,6 +28,9 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
   // Centre line pattern for every metre of the lap.
   const { info } = data.paving, metres = Math.ceil(route.length), rows = Math.ceil(metres / WIDE), wide = rows > 1 ? WIDE : metres, modes = new Uint8Array(wide * rows);
   info.centre.forEach(([from, mode], i) => modes.fill(mode, from, info.centre[i + 1]?.[0] ?? metres));
+  // And the lines along the edges, 2 bits for each side.
+  const lined = !!info.edges?.length;
+  for (const [from, to, side, style] of info.edges ?? []) for (let s = Math.ceil(from); s < to; s++) modes[Math.floor(route.wrap(s))]! |= style << (side > 0 ? 2 : 4);
   const centre = new THREE.DataTexture(modes, wide, rows, THREE.RedFormat, THREE.UnsignedByteType);
   centre.unpackAlignment = 1;
   centre.needsUpdate = true;
@@ -75,7 +78,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
           c *= 1.0 - 0.25 * band(abs(pin), 0.02, paa) * step(h1, 0.36);
           // Centre line: 2 m dash and 6 m gap in the open, 3 and 1 before junctions, solid before a crossing.
           float aax = fwidth(x) + 0.003, aas = fwidth(s) + 0.004;
-          float mode = floor(${rows > 1 ? `texelFetch(uCentre, ivec2(int(mod(s, ${wide}.0)), int(s / ${wide}.0)), 0).r` : `texture2D(uCentre, vec2(s / ${metres}.0, 0.5)).r`} * 255.0 + 0.5);
+          float mode = floor(${rows > 1 ? `texelFetch(uCentre, ivec2(int(mod(s, ${wide}.0)), int(s / ${wide}.0)), 0).r` : `texture2D(uCentre, vec2(s / ${metres}.0, 0.5)).r`} * 255.0 + 0.5);${lined ? ' float marks = floor(mode / 4.0); mode -= marks * 4.0;' : ''}
           float dash = mode < 0.5 ? band(abs(mod(s, 8.0) - 4.0), 1.0, aas) : mode < 1.5 ? band(abs(mod(s, 4.0) - 1.5), 1.5, aas) : mode < 2.5 ? 1.0 : 0.0;
           float cross_ = 0.0, clear_ = 1.0;
           for (int i = 0; i < ${count}; i++) {
@@ -96,6 +99,9 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
             clear_ *= smoothstep(1.7, 2.2, hd);
           }
           float line = band(abs(x), 0.06, aax) * dash * clear_;
+          ${lined ? /* glsl */ `
+          float mine = x < 0.0 ? mod(marks, 4.0) : floor(marks / 4.0);
+          line = max(line, mine < 0.5 ? 0.0 : mine < 1.5 ? band(abs(hw - abs(x) - 0.3), 0.06, aax) : band(abs(hw - abs(x) - 0.14), 0.12, aax) * band(abs(mod(s, 2.0) - 1.0), 0.5, aas));` : ''}
           float worn = 0.62 + 0.38 * smoothstep(0.25, 0.6, n3 * 0.6 + n1 * 0.5);
           float mark = max(line, cross_) * worn * (1.0 - patched * step(0.3, abs(x)) * 0.6);
           c = mix(c, vec3(0.60, 0.59, 0.55) * (0.75 + 1.6 * a.r), mark);

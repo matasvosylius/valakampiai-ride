@@ -78,8 +78,9 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
   }
 
   // ---------------------------------------------------------------- raised pavements beside the loop
-  const walk = new Buf();
-  for (const [s0, s1, side, w0, w1 = w0] of info.pavements) {
+  const walk = new Buf(), tarred = new Buf();
+  for (const [s0, s1, side, w0, w1 = w0, soft] of info.pavements) {
+    const into = soft ? tarred : walk;
     const row = (s: number) => {
       const w = w0 + ((w1 - w0) * (s - s0)) / (s1 - s0), cols = slabs(w);
       const p = route.at(s), hw = data.roadHalfAt(s, side), y = p.z - hw * 0.018 + KERB_H;
@@ -92,7 +93,7 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
       if (!a.open && !b.open) for (let k = 0; k < a.cols.length; k++) {
         const quad: V3[] = [a.v[k]!, b.v[k]!, b.v[k + 1]!, a.v[k + 1]!], u0 = a.cols[k]!, u1 = a.cols[k + 1] ?? u0 + 0.4, uv: P2[] = [[u0, s], [u0, s + 1], [u1, s + 1], [u1, s]];
         if (side > 0) { /* already anticlockwise from above */ } else { quad.reverse(); uv.reverse(); }
-        walk.poly(quad, k < a.cols.length - 1 ? [0, 1, 0] : [a.out[0], 0, -a.out[1]], uv, [1, 1, 1]);
+        into.poly(quad, k < a.cols.length - 1 ? [0, 1, 0] : [a.out[0], 0, -a.out[1]], uv, [1, 1, 1]);
       }
       a = b;
     }
@@ -206,12 +207,13 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
       posts.poly([[-0.1, 1], [0.1, 1], [0.1, 0], [-0.1, 0]].map(([w, t]): V3 => f.p(k * (t ? 2.0 : 1.5), 9.066, w!)), [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], hex('#d9d6c4'));
     }
   }
-  const heads: V3[][] = info.poles.map(({ p: [e, n], strut }, i) => {
+  const heads: V3[][] = info.poles.map(({ p: [e, n], strut, kind }, i) => {
+    const post = kind === 'wood' ? hex('#75695a') : concrete;
     const y = surface.at(e, n), to = info.poles[Math.min(info.poles.length - 1, i + 1)]!.p, from = info.poles[Math.max(0, i - 1)]!.p;
     const f = Frame.facing(e, n, y, to[0] - from[0], to[1] - from[1]);
-    tube(posts, [f.p(0, -0.4, 0), f.p(0, 4.4, 0), f.p(0, 9.2, 0)], [0.17, 0.135, 0.1], 8, concrete, true);
+    tube(posts, [f.p(0, -0.4, 0), f.p(0, 4.4, 0), f.p(0, 9.2, 0)], [0.17, 0.135, 0.1], 8, post, true);
     box(posts, f, -0.75, 0.75, 8.72, 8.8, -0.14, -0.06, steel);
-    if (strut) { const q = surface.at(strut[0], strut[1]); tube(posts, [[strut[0], q - 0.3, -strut[1]], f.p(0, 7.4, 0)], [0.14, 0.1], 8, concrete); }
+    if (strut) { const q = surface.at(strut[0], strut[1]); tube(posts, [[strut[0], q - 0.3, -strut[1]], f.p(0, 7.4, 0)], [0.14, 0.1], 8, post); }
     return [-0.68, -0.25, 0.25, 0.68].map((u) => { tube(posts, [f.p(u, 8.8, -0.1), f.p(u, 8.96, -0.1)], [0.045, 0.03], 7, glaze, true); return f.p(u, 8.96, -0.1); });
   });
   const wires = new Buf();
@@ -247,6 +249,7 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
   });
   const tar = texture('/assets/tex/asphalt_clean_diffuse.jpg', 'color'), bumps = texture('/assets/tex/asphalt_clean_nor_gl.jpg', 'data');
   add(deck, env.patch(new THREE.MeshStandardMaterial({ map: tar, normalMap: bumps, color: 0xf0efec, roughness: 0.9, vertexColors: true }), { key: 'deck' }), 'bridge deck', true);
+  add(tarred, env.patch(new THREE.MeshStandardMaterial({ map: tar, normalMap: bumps, color: 0xf6f3ee, roughness: 0.9, vertexColors: true }), { key: 'deck' }), 'paths', false, 600);
   add(paint, white_, 'street paint', false, 500);
   const solid = env.patch(new THREE.MeshStandardMaterial({ roughness: 0.75, vertexColors: true }), { key: 'posts' });
   add(posts, solid, 'posts', true);
