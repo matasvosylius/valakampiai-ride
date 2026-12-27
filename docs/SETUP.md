@@ -15,11 +15,11 @@
 | Where | What you should feel |
 |---|---|
 | 0.3 to 0.4 km, the climb (up to 3.6 %) | The pedals get clearly heavier in the same gear |
-| 3.8 to 3.9 km, the descent (down to −4.8 %) | The pedals go almost loose |
+| 3.8 to 3.9 km, the descent (down to −4.8 %) | The pedals get lighter, but there is still something to push against |
 | Behind a group | A little lighter than alone at the same speed |
 | In a workout interval, or after pressing **E** (ERG mode) | The trainer holds the watts, whichever gear and cadence |
 
-**Settings → Trainer difficulty** is how much of each hill you feel. 100% is the real hill. Your speed on the screen always follows the real hill, whatever you choose. Set your own weight, bike and FTP there too, because the speed is worked out from them.
+**Settings → Trainer difficulty** is how much of each hill you feel. 100% is the real hill. Downhill it is half of that, as in Zwift: with the whole slope there would be nothing to push against, and you would spin out in your last gear. Your speed on the screen always follows the real hill, whatever you choose. Set your own weight, bike and FTP there too, because the speed is worked out from them.
 
 **One app at a time.** The trainer can be connected to several devices at once, but [only one should control it](https://support.wahoofitness.com/hc/en-us/articles/360014828799). If the game says that the trainer refused a change, another app is holding it.
 
