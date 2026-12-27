@@ -51,7 +51,7 @@ You hear your friends as soon as one of them talks, also without a microphone. T
 
 The browser asks for the microphone when you choose one of the last two. The microphone button is orange whenever the others hear you. A small orange microphone at a friend's name shows who talks, and the ride gets quieter meanwhile. Voices follow the **Sound** setting, and **M** silences them too.
 
-The game remembers your choice, but it never opens the microphone by itself: next time it stays closed until you press **V** or the button. With loudspeakers, headphones or **Push to talk** keep the noise of your trainer away from the others.
+The game remembers your choice, but it never opens the microphone by itself: next time it stays closed until you press **V** or the button. Your trainer is loud, and the others hear it too: wear headphones, or choose **Push to talk**.
 
 If two of you can't connect directly, which happens in some networks, there is no voice between those two. The **Friends** window says so.
 

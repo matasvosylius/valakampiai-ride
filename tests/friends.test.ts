@@ -315,15 +315,21 @@ describe('friends', () => {
   });
 
   it('know when there is no direct way, and so no voice', async () => {
-    const { rider, open } = site((p, q) => ![p, q].includes('Tomas'), (who) => who !== 'Ona'), ride = await open(), a = rider('Jonas', ride), b = rider('Rūta', ride), c = rider('Tomas', ride), d = rider('Ona', ride);
-    for (const r of [a, b, c, d]) void r.f.join();
-    await wait(2);
-    // As long as they still try, nothing is said.
-    expect(voices(a)['Tomas'] ?? null).toBeNull();
-    await wait(60);
-    expect(voices(a)).toEqual({ Rūta: 'yes', Tomas: 'far', Ona: 'far' });
-    void c.f.voice.choose('open'); await wait(2);
-    expect([hears(a), hears(b)]).toEqual(['', '']);
+    // Who calls whom hangs on what the site names them, which is different in every ride. Both ends have to know it either way.
+    for (let k = 0; k < 6; k++) {
+      const { rider, open } = site((p, q) => ![p, q].includes('Tomas'), (who) => who !== 'Ona'), ride = await open(), a = rider('Jonas', ride), b = rider('Rūta', ride), c = rider('Tomas', ride), d = rider('Ona', ride), all = [a, b, c, d];
+      for (const r of all) void r.f.join();
+      await wait(2);
+      // As long as they still try, nothing is said.
+      expect(voices(a)['Tomas'] ?? null).toBeNull();
+      await wait(60);
+      expect(voices(a)).toEqual({ Rūta: 'yes', Tomas: 'far', Ona: 'far' });
+      expect(voices(c)).toEqual({ Jonas: 'far', Rūta: 'far', Ona: 'far' });
+      void c.f.voice.choose('open'); await wait(2);
+      expect([hears(a), hears(b)]).toEqual(['', '']);
+      for (const r of all) r.f.leave();
+      await wait(1);
+    }
   });
 
   it('are silent once somebody leaves, and the microphone is closed', async () => {

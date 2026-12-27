@@ -229,6 +229,8 @@ export class Meeting {
   private async answer(l: Link, mark: string, sdp: string) {
     // Both have called each other at the same moment: the offer of the one whose name comes first counts.
     if (l.mine && !l.open && this.me < l.id) return;
+    // They call again, so their last call came to nothing.
+    if (l.pc && !l.mine && !l.open) l.tries++;
     const pc = this.connect(l);
     if (!pc) return;
     Object.assign(l, { mark, mine: false, until: this.world.now() + ANSWERS });

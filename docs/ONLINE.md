@@ -55,7 +55,7 @@ It uses the same Redis database as the leaderboard, so there is nothing to set u
 
 That is several hundred hours of riding a month. If more people ride than that, the leaderboard would stand still as well until the next month, or the plan has to be paid.
 
-The part of the game that does this is about 5 kB, and is only loaded by those who ride with friends. The list of who is in a ride is gone two minutes after the last one leaves; the six signs of the link stay for a week.
+The part of the game that does this is about 7 kB, and is only loaded by those who ride with friends. The list of who is in a ride is gone two minutes after the last one leaves; the six signs of the link stay for a week.
 
 ## Links opened inside another app
 
