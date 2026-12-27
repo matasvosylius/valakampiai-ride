@@ -48,6 +48,8 @@ export interface RoadFacts {
   right?: number[];
   /** The loop ridden the other way. */
   mirrored?: boolean;
+  /** Whether bus 15 comes along. Not on a phone. */
+  buses?: boolean;
 }
 
 /** One bus at a time is enough: with more of them, groups and buses only get in each other's way. */
@@ -106,7 +108,7 @@ export class Traffic {
   private readonly fast: [number, number];
   private readonly bridge: [number, number];
 
-  constructor(private route: Route, private facts: RoadFacts, private random: () => number = Math.random, private lines: readonly Line[] = LINES) {
+  constructor(private route: Route, private facts: RoadFacts, private random: () => number = Math.random, private lines: readonly Line[] = facts.buses === false ? [] : LINES) {
     const here = ([a, b]: [number, number]): [number, number] => (facts.mirrored ? [route.length - b, route.length - a] : [a, b]);
     this.fast = here(FAST); this.bridge = here(BRIDGE);
     const n = route.count, ds = route.ds, free = new Float32Array(n).fill(30);

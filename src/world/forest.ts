@@ -1,6 +1,7 @@
 /** The trees: full models close by, lighter ones farther out, flat pictures of the same trees beyond. */
 import * as THREE from 'three';
 import type { WorldData } from './data';
+import { onPhone } from './device';
 import { SHADOW_RADIUS, type Environment } from './environment';
 import { NOISE } from './noise.glsl';
 import type { Seen } from './seen';
@@ -24,10 +25,10 @@ const [SPRUCE, HIGH_SPRUCE, MAPLE, YOUNG, OAK, LINDEN, BIRCH, BIRCH2, ALDER, POP
 const KNOWN: Record<number, (pick: number) => number> = {
   2: (p) => Math.floor(p * 4), 3: (p) => SPRUCE + Math.floor(p * 3), 4: (p) => (p < 0.5 ? BIRCH : BIRCH2), 5: (p) => (p < 0.5 ? YOUNG : YOUNG2), 6: () => OAK, 7: () => LINDEN, 8: () => MAPLE, 9: (p) => EDGE_PINE + Math.floor(p * 2),
 };
-/** Metres from the loop beyond which a tree is only ever seen as a picture. */
-const NEAR_LOOP = 260;
+/** Metres from the loop beyond which a tree is only ever seen as a picture. A phone draws trees in full only close by. */
+const NEAR_LOOP = () => (onPhone() ? 80 : 260);
 const LIFT = `smoothstep(0.50, 1.0, position.y / ${TREE_H}.0)`;
-const FULL = 1500; // instances kept ready per kind and level
+const FULL = () => (onPhone() ? 500 : 1500); // instances kept ready per kind and level
 
 export class Forest implements WorldPart {
   readonly object = new THREE.Group();
@@ -82,11 +83,11 @@ export class Forest implements WorldPart {
       return batch;
     });
     for (const level of [0, 1] as const) {
-      const set = grow(mats(this.fades[level]), level, level === 0 ? FULL / 4 : FULL / 2, true);
+      const set = grow(mats(this.fades[level]), level, level === 0 ? FULL() / 4 : FULL() / 2, true);
       for (const b of set) for (const m of b.meshes) m.renderOrder = level === 0 ? -5 : -3;
       this.levels.push(set);
     }
-    this.casters = grow(mats(new THREE.Vector4(-2, -1, 1e6, 2e6)), 2, 320, false).map((b) => b.onlyShadow());
+    this.casters = grow(mats(new THREE.Vector4(-2, -1, 1e6, 2e6)), 2, onPhone() ? 160 : 320, false).map((b) => b.onlyShadow());
 
     const map = texture('/assets/tex/branches.png', 'color'), bark = texture('/assets/tex/pine_bark_diffuse.jpg', 'color');
     const [wide, high] = small() ? [128, 256] : [256, 512], photo = photograph(renderer, KINDS.map((k, i) => {
@@ -168,9 +169,12 @@ export class Forest implements WorldPart {
       }
       return { d, top };
     };
+    const nearby = NEAR_LOOP(), phone = onPhone();
     for (let i = 0; i < t.length; i += 6) {
       const e = t[i]!, n = t[i + 1]!, y = t[i + 2]!, type = t[i + 4]!, h = Math.max(type >= 2 ? 1.5 : 4, t[i + 3]!), roll = r(), pick = r(), spin = r(), tone = r(), fat = r();
       let turn = spin * 6.28;
+      // Nobody sees it from the road, and a phone has no view from above.
+      if (phone && this.o.seen?.far('tree', e, -n) === 0 && land.road(e, n) > nearby) continue;
       const road = land.road(e, n), low = y - river < 5, known = KNOWN[Math.round(type)], sy = h / TREE_H;
       let clear = 99; // metres to the nearest asphalt or footway
       if (road < 400) {
@@ -260,7 +264,7 @@ export class Forest implements WorldPart {
         }
       }
       const l = lerp(0.80, 1.18, tone), hue = ((tone * 7.7) % 1 - 0.5) * (leafy ? 0.2 : 0.12), c = new THREE.Color(l * (1 + hue), l, l * (1 - hue));
-      if (road < NEAR_LOOP) items.push({ x: e, y, z: -n, kind, m: new THREE.Matrix4().compose(pos.set(e, y - 0.08, -n), q.setFromAxisAngle(Y, turn), sc.set(sx, sy, sx)), c });
+      if (road < nearby) items.push({ x: e, y, z: -n, kind, m: new THREE.Matrix4().compose(pos.set(e, y - 0.08, -n), q.setFromAxisAngle(Y, turn), sc.set(sx, sy, sx)), c });
       stands.push({ x: e, y: y - 0.08, z: -n, w: 2 * this.half(kind) * sx, h: 20.8 * sy, cell: kind, tint: c, flip: turn > 3.14, far: this.o.seen?.far('tree', e, -n) ?? Infinity });
     }
     return { items, stands };
@@ -321,7 +325,7 @@ export class Forest implements WorldPart {
     for (const l of this.levels) for (const b of l) b.done();
     this.under.place(c, look, wide);
     // What cannot be seen from the road can be seen from the air, on the way down from the map.
-    const above = c.y > this.data.heightAt(c.x, -c.z) + 7, seen = above ? null : this.o.seen?.from(c.x, c.z);
+    const above = !onPhone() && c.y > this.data.heightAt(c.x, -c.z) + 7, seen = above ? null : this.o.seen?.from(c.x, c.z);
     this.far?.update(c, look, wide, above, seen && ((q) => seen('tree', q)));
     this.under.far?.update(c, look, wide, above, seen && ((q) => seen('bush', q)));
     const sum = (l: Batch[]) => l.reduce((x, y) => x + y.n, 0);

@@ -1,6 +1,7 @@
 /** Terrain, road verge and river. */
 import * as THREE from 'three';
 import type { WorldData } from './data';
+import { onPhone } from './device';
 import type { Environment } from './environment';
 import { NOISE } from './noise.glsl';
 import { Pieces } from './pieces';
@@ -242,12 +243,13 @@ export class Surface {
 }
 
 /** Metres from which on a block of ground is drawn with a point every 8, 16 and 32 m instead of every 4. */
-const COARSER = [130, 380, 850];
+const FAR = [130, 380, 850], FAR_POCKET = [70, 200, 450];
 /** Points along the side of a block, less one. Blocks with fewer points are larger, so that few are needed for the land far away. */
 const CHUNK = 64;
 interface Block { mesh: THREE.Mesh; box: THREE.Box3; level: number; parts: Block[] }
 
 export function buildGround(env: Environment, data: WorldData, surface: Surface): WorldPart {
+  const COARSER = onPhone() ? FAR_POCKET : FAR;
   const g = new THREE.Group();
   const { half, step, grid } = data.meta;
   const mat = groundMaterial(env, data, false);

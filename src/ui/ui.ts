@@ -5,6 +5,7 @@ import { TEAM_NAMES, type Team, type Who } from '../ride/road-users';
 import { failed, loaded, loading } from '../loading/loader';
 import type { Route } from '../ride/route';
 import type { TrainerState } from '../trainer/types';
+import { onPhone } from '../world/device';
 import type { Workout } from '../workouts/parse';
 import { LEAST, MOST } from '../ride/erg';
 import { cancelled, clamp, clock, dayTime, describe, h, icon, lasts, message, minutes, svg, type Child } from './dom';
@@ -276,7 +277,7 @@ export class Ui implements UiApi {
     this.panels.add('settings', 'settings', 'Settings', this.buildWho(), this.buildNumbers(),
       this.slider('difficulty', 'Trainer difficulty', 'How much of each hill you feel in the pedals. Your speed always follows the real hill.', (v) => `${v}%`),
       this.slider('sound', 'Sound', 'Tyres, wind, birds and traffic. M switches it off and on while you ride.', (v) => (v ? `${v}%` : 'Off'), true),
-      this.buildQuality(),
+      onPhone() ? '' : this.buildQuality(),
       h('div', { className: 'group' }, h('h3', {}, 'Strava'), stravaNote, stravaConnect, stravaLeave, stravaProblem), h('div', { className: 'group' }, h('h3', {}, 'Credits'), credits, h('p', { className: 'note' }, privacy())));
 
     // ---- the map's own buttons

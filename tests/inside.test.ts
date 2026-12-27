@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { appAround, wayOut } from '../src/loading/inside';
-import { closedBefore, startLight } from '../src/world/crash';
+import { closedBefore } from '../src/world/crash';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)', PIXEL = 'Mozilla/5.0 (Linux; Android 15; Pixel 9';
 const SAFARI = `${IPHONE} Version/18.3 Mobile/15E148 Safari/604.1`, CHROME = `${PIXEL}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36`;
@@ -33,7 +33,7 @@ describe('the browser inside another app', () => {
     const m = new Map<string, string>(), s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }, day = 86_400_000;
     expect(closedBefore(s, 1000 * day)).toBe(false);
     expect(m.size).toBe(0);
-    startLight(s, 1000 * day); // the ride begins and is closed from outside
+    s.setItem('valakampiai-running', '1'); // the ride begins and is closed from outside
     expect(closedBefore(s, 1001 * day)).toBe(true);
     expect(closedBefore(s, 1007 * day)).toBe(true);
     expect(closedBefore(s, 1009 * day)).toBe(false); // offered again

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { skyAt, type SkyLight } from './sky';
 import { factFor, type HouseFact, type Look, type RoofKind } from './house-facts';
 import { Pieces } from './pieces';
+import { onPhone } from './device';
 import { counts, decimals, pause } from './thrift';
 import type { WorldContext, WorldPart } from './types';
 
@@ -784,7 +785,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     timber: new THREE.MeshStandardMaterial({ ...procedural('timber'), roughness: 0.78, vertexColors: true }),
     plain: new THREE.MeshStandardMaterial({ roughness: 0.55, vertexColors: true }),
     glass: new THREE.MeshPhysicalMaterial({
-      ...atlas, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.05, ior: 2, vertexColors: true, envMap: forestReflection(ctx.sunDir, ctx.sky.light), envMapIntensity: 1.5,
+      ...atlas, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.05, ior: 2, vertexColors: true, envMap: onPhone() ? null : forestReflection(ctx.sunDir, ctx.sky.light), envMapIntensity: 1.5,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
     }),
   };
@@ -814,7 +815,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
   const boxes = plans.map((h) => [Math.min(...h.p.map((q) => q[0])), Math.min(...h.p.map((q) => q[1])), Math.max(...h.p.map((q) => q[0])), Math.max(...h.p.map((q) => q[1]))] as const);
 
   const raise = (h: (typeof plans)[number], slot: number) => {
-    const { p, R, near, floor, top, sh, storeys, look, fact, pitch, wallCol, trim, frame: frameCol } = h, rnd = seeded(h.index + 7001), A = h.area;
+    const { p, R, floor, top, sh, storeys, look, fact, pitch, wallCol, trim, frame: frameCol } = h, near = h.near && (!onPhone() || h.d < 50), rnd = seeded(h.index + 7001), A = h.area;
     const buf = bufAt(near), shed = look === 'shed', big = grand(look), modern = look === 'modern', extra = (k: NonNullable<HouseFact['extras']>[number]) => fact?.extras?.includes(k) ?? false;
     const plinthCol = pick(rnd(), [CONCRETE, hex('#77736c'), hex('#5e5a55'), hex('#8d8172')]), gutterCol = modern ? GRAPHITE : pick(rnd(), [ZINC, trim, hex('#4a2f22'), hex('#2f3134')]);
     const uvOff = Math.floor(rnd() * 3), surround = look === 'cottage' ? PALE : look === 'villa' && !fact && rnd() < 0.3 ? hex('#e4dfd2') : undefined;

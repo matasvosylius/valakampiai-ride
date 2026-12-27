@@ -48,15 +48,16 @@ import { buildBuses, type BusesPart } from './world/buses';
 import type { WorldMeta } from './world/types';
 import { buildCars, type CarsPart } from './world/cars';
 import { buildCyclists, type CyclistsPart } from './world/cyclists';
-import { NoPicture, firstQuality, look } from './world/device';
+import { NoPicture, firstQuality, handheld, look, usePhone } from './world/device';
 import { footing } from './world/footing';
 import { Pace } from './world/pace';
 import { buildProps } from './world/props';
 import { Stream } from './world/stream';
 import { parked as parkedCars } from './world/streets';
-import { small, useLight, usePictures } from './world/textures';
-import { keepNote, startLight } from './world/crash';
+import { small, usePictures } from './world/textures';
+import { closedNow, keepNote } from './world/crash';
 import { around } from './loading/inside';
+import { again } from './loading/loader';
 import { TOUCH, gesture } from './ui/gestures';
 import { makeAll } from './world/thrift';
 import { buildYards } from './world/yards';
@@ -87,15 +88,19 @@ const json = async <T>(url: string): Promise<T> => {
 
 async function main() {
   let settings = loadSettings();
-  // A phone that has already closed the page for want of memory gets less of everything, and so does the small browser inside another app.
-  const inside = around() !== null, light = (TOUCH && startLight(localStorage, Date.now())) || inside;
-  if (TOUCH) keepNote(localStorage);
-  if (light) { settings.quality = 'low'; useLight(); }
+  // Phones and tablets have a game of their own, whatever quality somebody has chosen before.
+  const pocket = TOUCH || handheld() || around() !== null;
+  if (pocket) {
+    settings.quality = 'low';
+    usePhone();
+    if (closedNow(localStorage, Date.now())) await again('Your phone closed the game. It probably ran out of memory. Close other tabs and apps, then try again.');
+    keepNote(localStorage);
+  }
   usePictures(settings.quality); // before anything is loaded
   const [routeData, meta] = await Promise.all([json<RouteData>('/data/route.json'), json<WorldMeta>('/data/world.json')]);
   const route = new Route(routeData);
   // The game rides without its map, so a missing picture is only noted.
-  const above = light ? Promise.resolve(null) : fetchOverview().catch((e: unknown) => { console.error(e); return null; });
+  const above = pocket ? Promise.resolve(null) : fetchOverview().catch((e: unknown) => { console.error(e); return null; });
 
   let mode: 'menu' | 'flight' | 'explore' | 'ride' | 'summary' = 'menu';
   let session: Session | null = null;
@@ -863,11 +868,11 @@ async function main() {
     };
     const { ctx } = world;
     ui.setLoading(0, false, 'Building the houses…');
-    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, BUSES), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
+    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
       (part) => world!.add(part));
     [cars, buses, others] = made;
     const { humps, centre } = ctx.paving.info;
-    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight });
+    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight, buses: !pocket });
     land = await Land.of(world.data);
     verges = new Verges(ctx, (e, n, reach) => world!.forest.around(e, n, reach));
     ghost = new Rider(world.ctx, { ghost: true });
@@ -921,8 +926,8 @@ async function main() {
   focus.copy(world.camera.position).addScaledVector(world.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), 30);
   world.settle(focus);
   draw(overview ? 0 : 99);
+  world.tidy();
   ui.setLoading(1, true);
-  if (light) ui.toast(inside ? 'This is a lighter version. The full one opens in your phone’s own browser.' : 'This is a lighter version: the full one was too much for this phone.');
   world.renderer.setAnimationLoop(loop);
   if (import.meta.env.DEV) {
     Object.assign(window, { game: { world, cameras, overview, actions, ways, get traffic() { return ways!.traffic; }, others, greet, halt, verges, sound, listen, get session() { return session; }, get trainer() { return trainer; }, get friends() { return friends; }, draw,

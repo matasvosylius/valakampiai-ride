@@ -20,7 +20,7 @@ export function mirroredFacts(f: RoadFacts, L: number): RoadFacts {
   return {
     humps: flip(f.humps), crossings: flip(f.crossings), left: side(f.right), right: side(f.left),
     centre: f.centre.map(([, kind], i): [number, number] => [L - (f.centre[i + 1]?.[0] ?? L), kind]).sort((a, b) => a[0] - b[0]),
-    mirrored: true,
+    mirrored: true, ...(f.buses === false && { buses: false }),
   };
 }
 export const mirroredLines = (L: number): Line[] => LINES.map((l) => ({ ...l, dir: l.dir > 0 ? -1 : 1, from: L - l.from, to: L - l.to, stops: l.stops.map(([s, t]): [number, number] => [L - s, t]) }));
@@ -73,7 +73,7 @@ export class Ways {
   constructor(route: Route, facts: RoadFacts, random: () => number = Math.random) {
     const other = mirrored(route), L = route.length;
     this.routes = [route, other];
-    this.roads = [new Traffic(route, facts, random), new Traffic(other, mirroredFacts(facts, L), random, mirroredLines(L))];
+    this.roads = [new Traffic(route, facts, random), new Traffic(other, mirroredFacts(facts, L), random, facts.buses === false ? [] : mirroredLines(L))];
   }
 
   get route() { return this.routes[this.back ? 1 : 0]; }

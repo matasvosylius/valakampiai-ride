@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import type { WorldData } from './data';
+import { onPhone } from './device';
 import { SHADOW_BOTTOM, SHADOW_RADIUS, SHADOW_TOP, type Environment } from './environment';
 import { NOISE } from './noise.glsl';
 import { squareOf, type Seen } from './seen';
@@ -171,7 +172,7 @@ export function distant(env: Environment, picture: THREE.Texture, cells: number,
     if (g) g.push(t); else groups.set(k, [t]);
   }
   // All of them in one list, square after square, and in each square those seen from farthest away first, so that one can simply stop early.
-  const n = stands.length, all = plants(quad, mat, n), some = plants(quad, mat, Math.min(n, MOST)), squares: { square: number; from: number; far: Float32Array; x: number; z: number; r: number }[] = [];
+  const n = stands.length, all = plants(quad, mat, n), some = plants(quad, mat, Math.min(n, onPhone() ? MOST_POCKET : MOST)), squares: { square: number; from: number; far: Float32Array; x: number; z: number; r: number }[] = [];
   let o = 0;
   for (const [square, list] of groups) {
     list.sort((a, b) => b.far - a.far);
@@ -187,7 +188,7 @@ export function distant(env: Environment, picture: THREE.Texture, cells: number,
   }
   all.mesh.count = n;
   all.mesh.visible = false;
-  group.add(all.mesh, some.mesh);
+  if (onPhone()) group.add(some.mesh); else group.add(all.mesh, some.mesh);
   const drawn = { count: 0, wanted: 0 };
   return {
     object: group, drawn,
@@ -219,7 +220,7 @@ export function distant(env: Environment, picture: THREE.Texture, cells: number,
 }
 
 /** Far plants drawn at once. From the road 16,000 are the most; away from it, where nobody knows what is hidden, those farthest off are left out. */
-const MOST = 60_000;
+const MOST = 60_000, MOST_POCKET = 16_000;
 /** One mesh of cards and the lists that say where each stands, which picture it shows, and its colour. */
 function plants(quad: THREE.BufferGeometry, mat: THREE.Material, most: number) {
   const mesh = new THREE.InstancedMesh(quad.clone(), mat, most), cell = new THREE.InstancedBufferAttribute(new Float32Array(most), 1), tint = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3);
@@ -238,6 +239,13 @@ function plants(quad: THREE.BufferGeometry, mat: THREE.Material, most: number) {
 }
 
 /* ------------------------------------------------------------------ the land */
+
+/** A sheet of numbers. A phone keeps them in half the room, rounded to `step`. */
+class Field {
+  private constructor(private list: ArrayLike<number>, private step: number) {}
+  static of(f: Float32Array, step: number) { return onPhone() ? new Field(Uint16Array.from(f, (v) => Math.min(65535, Math.round(v / step))), step) : new Field(f, 1); }
+  at(o: number) { return this.list[o]! * this.step; }
+}
 
 /** Smooth random hills, 0..1. */
 export function noise(x: number, y: number): number {
@@ -261,7 +269,7 @@ function spread(seed: Uint8Array): Float32Array {
 
 /** What grows where, read from the baked maps. Every lookup takes east and north. */
 export class Land {
-  private constructor(private data: WorldData, private woods: Uint8Array, private wide: Float32Array, private sandy: Uint8Array, private open: Float32Array, private loop: Float32Array, private house: Float32Array, private airs: Float32Array, private broads: Float32Array, private mask: Garden | undefined, private mouths: { e: number; n: number }[],
+  private constructor(private data: WorldData, private woods: Uint8Array, private wide: Field, private sandy: Uint8Array, private open: Field, private loop: Field, private house: Field, private airs: Float32Array, private broads: Float32Array, private mask: Garden | undefined, private mouths: { e: number; n: number }[],
     private stops: { x: number; n: number; dx: number; dn: number; side: number }[]) {}
 
   private static cache = new WeakMap<WorldData, Promise<Land>>();
@@ -324,7 +332,7 @@ export class Land {
       const p = data.route.at(s), a = Math.floor((p.x + inner) / 8), b = Math.floor((inner - p.n) / 8);
       for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const o = (b + y) * G + a + x; if (!seen[o]) { seen[o] = 1; airs[o] = Math.min(1, airs[o]! * 2.5); } }
     }
-    return new Land(data, woods, wide, sandy, open, loop, house, airs, broads, garden, mouths, stops);
+    return new Land(data, woods, Field.of(wide, 1 / 4096), sandy, Field.of(open, 0.2), Field.of(loop, 0.2), Field.of(house, 0.2), airs, broads, garden, mouths, stops);
   }
 
   private coarse(f: Float32Array, e: number, n: number): number {
@@ -343,9 +351,9 @@ export class Land {
     return false;
   }
 
-  private at(f: ArrayLike<number>, e: number, n: number, outside: number): number {
+  private at(f: Field | Uint8Array, e: number, n: number, outside: number): number {
     const i = Math.floor((e + this.data.meta.inner) / 2), j = Math.floor((this.data.meta.inner - n) / 2);
-    return i < 0 || j < 0 || i >= N || j >= N ? outside : f[j * N + i]!;
+    return i < 0 || j < 0 || i >= N || j >= N ? outside : f instanceof Field ? f.at(j * N + i) : f[j * N + i]!;
   }
   /** Tree cover overhead, 0..1. */
   cover(e: number, n: number) { return this.at(this.woods, e, n, 230) / 255; }
@@ -599,7 +607,8 @@ export class Understorey {
       const sh = s * lerp(0.88, 1.16, (size * 3.7) % 1), m = new THREE.Matrix4().compose(pos.set(e, y - 0.05, -n), q.setFromAxisAngle(Y, turn), sc.set(s, sh, s));
       const l = lerp(0.80, 1.20, tone), hue = ((tone * 5.3) % 1 - 0.5) * 0.22, c = new THREE.Color(l * (1 + hue), l, l * (1 - hue * 1.2));
       items.push({ x: e, y, z: -n, kind, front: depth < 5.5, m, c });
-      stands.push({ x: e, y: y - 0.05, z: -n, w: radius[kind]! * 2 * s, h: b.H * 1.08 * sh, cell: kind, tint: c, flip: tone > 0.5, far: this.seen?.far('bush', e, -n) ?? Infinity });
+      const far = this.seen?.far('bush', e, -n) ?? Infinity;
+      if (far || !onPhone()) stands.push({ x: e, y: y - 0.05, z: -n, w: radius[kind]! * 2 * s, h: b.H * 1.08 * sh, cell: kind, tint: c, flip: tone > 0.5, far });
     }
     this.drawn.all = items.length;
     return { stands, items };

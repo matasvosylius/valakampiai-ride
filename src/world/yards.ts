@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Buf, Frame, box, canvas, canvasTexture, hex, inside, planHouses, procedural, rect, seeded, tube, type HousePlan, type P2, type RGB } from './buildings';
 import type { FenceKind } from './house-facts';
 import { mappedTrees } from './data';
+import { onPhone } from './device';
 import { counts, decimals, pause } from './thrift';
 import type { WorldContext, WorldPart } from './types';
 
@@ -295,7 +296,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
       const L = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]), du = (e.b[0] - e.a[0]) / L, dn = (e.b[1] - e.a[1]) / L;
       for (let u = back + 0.2, k = 0; u < L - back; u += step, k++) { const x = e.a[0] + du * u - dn * back, y = e.a[1] + dn * u + du * back; if (room(x, y, r)) { put(x, y, k); claim(x, y, r * 0.8); } }
     };
-    const dark = 0.62 + rnd() * 0.25, lush = h.d < 38 ? 1 : h.d < 56 ? 0.6 : 0.3; // fewer sprigs where nobody comes near
+    const dark = 0.62 + rnd() * 0.25, lush = (h.d < 38 ? 1 : h.d < 56 ? 0.6 : 0.3) * (onPhone() ? 0.5 : 1); // fewer sprigs where nobody comes near
     const thuja = (e: number, n: number, high: number, wide: number) => {
       const o = ground(e, n), c: RGB = [dark * (0.9 + rnd() * 0.2), dark * (0.95 + rnd() * 0.1), dark * 0.85], base = -0.05;
       hull(buf('leaf'), [o[0], o[1] + base, o[2]], (t) => wide * 0.86 * Math.min(1, 0.62 + t * 2.6) * Math.pow(1 - t, 0.62), high * 0.96, h.d < 50 ? 8 : 6, h.d < 50 ? 6 : 4, c, rnd, 0.09, 0.45);
@@ -308,7 +309,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
     const bush = (e: number, n: number, y: number, rx: number, ry: number, kind: 1 | 2 | 3, c: RGB, cards: number, foot = true) => {
       const o = ground(e, n);
       hull(buf('leaf'), [o[0], o[1] + y + (foot ? -0.1 : ry * 0.22), o[2]], (t) => rx * (foot ? 0.82 : 0.5) * Math.sqrt(Math.max(0, 1 - (foot ? t : t * 2 - 1) ** 2)), ry * (foot ? 0.86 : 1.25), 7, 4, mul(c, kind === 1 ? 0.65 : foot ? 1.05 : 1.1), rnd, foot ? 0.14 : 0.24);
-      for (let k = 0; k < cards * (foot ? lush : Math.max(0.7, lush)); k++) {
+      for (let k = 0; k < cards * (foot ? lush : Math.max(onPhone() ? 0.4 : 0.7, lush)); k++) {
         const v = foot ? rnd() * 0.98 : rnd() * 1.9 - 0.92, a = rnd() * 6.28, q = Math.sqrt(1 - v * v), s = (kind === 1 ? 0.42 : foot ? 0.36 : 0.33) + rnd() * 0.16, d: V3 = [Math.cos(a) * q, Math.max(0.12, v), Math.sin(a) * q], m = foot ? 0.84 + rnd() * 0.2 : 0.55 + rnd() * 0.5;
         card(buf('cards'), [o[0] + Math.cos(a) * q * rx * m, o[1] + y + (foot ? v * ry : ry * 0.85 + v * ry) * m, o[2] + Math.sin(a) * q * rx * m], d, kind === 1 ? 0.7 : 0.25 + rnd() * 0.6, s, s, kind, mul(c, (0.7 + 0.4 * Math.max(0, v)) * (0.8 + rnd() * 0.4)), rnd);
       }

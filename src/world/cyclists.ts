@@ -18,6 +18,7 @@ import { kitTexture, type Kit, type Outfit } from './kits';
 import { BARE, BLACK, BROWN, carbon, FAIR, FRIENDS, lookOf, palette, TANNED, WHITE, type Person } from './people';
 import { buildFigure, forgetBodies, prepareRider, Rider, type Figure, type Model, type Part } from './rider';
 import { PAINT_LIST, paletteTextures, type OWN, type Paint } from './solid';
+import { onPhone } from './device';
 import { small } from './textures';
 import { breathe } from './thrift';
 import type { WorldContext, WorldPart } from './types';
@@ -80,6 +81,10 @@ const RIDES: Record<(typeof TEAMS)[number], Person['paint'][]> = {
   kalve: [{ frame: '#e8e9e8', mast: '#e8e9e8', helmet: WHITE, shoe: WHITE, glove: BARE, glasses: '#f0761c', lens: '#2a1730' }, { frame: '#1b1c1f', helmet: WHITE, shoe: WHITE, glove: BARE, lens: '#24303a' }, { frame: '#e8e9e8', mast: '#e8e9e8', helmet: WHITE, shoe: WHITE, glove: BLACK, hair: '#6b4320', lens: '#40162a' }, { frame: '#1d2f66', helmet: BLACK, shoe: WHITE, glove: BLACK, glasses: '#f0761c', lens: '#1d1f22' }],
 };
 for (const team of TEAMS) RIDES[team].forEach((paint, i) => PEOPLE.push({ ...BODIES[i]!, kit: team, flash: i !== 1, paint: { ...carbon, ...paint } }));
+
+/** On a phone one of each kind has to do, with as many doubles as there can be on the road at once. */
+const few = () => { const seen = new Set<string>(); return PEOPLE.filter((p) => { const k = typeof p.kit === 'string' ? p.kit : `${p.build} ${p.bike}`; return !(p.lid === 'open' || (p.bike === 'tt' && p.build !== 'man')) && !seen.has(k) && !!seen.add(k); }); };
+const DOUBLES = 3;
 
 // ───────────────────────────────────────────────────────────── one mesh for everything
 
@@ -241,10 +246,11 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
     if (!kits.has(person.kit)) { kits.set(person.kit, kitTexture(person.kit, small() ? 512 : 1024)); await breathe(); }
     if (figures.has(name)) return;
     const figure = buildFigure(lookOf(person)), full = merge(figure);
-    figures.set(name, { inverses: figure.inverses, blur: figure.parts.blur, levels: [full, thin(full, 0.016), thin(full, 0.042)] });
+    figures.set(name, { inverses: figure.inverses, blur: figure.parts.blur, levels: [onPhone() ? thin(full, 0.008) : full, thin(full, 0.016), thin(full, 0.042)] });
     await breathe();
   };
-  for (const person of PEOPLE) await make(person);
+  const people = onPhone() ? few() : PEOPLE;
+  for (const person of people) await make(person);
   forgetBodies();
   await prepareRider();
   const triangles = Object.fromEntries([...figures].map(([k, b]) => [k, b.levels.map((g) => g.index!.count / 3)]));
@@ -263,7 +269,7 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
     object.add(rider.object);
     return { person, group: person.bike === 'tt' ? 'tri' : person.who || typeof person.kit !== 'string' ? 'own' : person.kit, rider, dials, meshes, blur, slot: -1, look: -1, lean: 0, blink: 0, on: false, level: 0, down: 0, saddle: new Saddle(), blew: 0, trait: (i * 0.618) % 1 };
   };
-  const crowd = PEOPLE.map(hire);
+  const crowd = (onPhone() ? Array.from({ length: DOUBLES }, () => people).flat() : people).map(hire);
   const drops = new Drops(ctx);
   object.add(drops.object);
   type Actor = (typeof crowd)[number];

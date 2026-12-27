@@ -135,13 +135,15 @@
   "of": "6ae4312508",
   "high": "/assets/high/data/streets.webp",
   "medium": "/assets/medium/data/streets.webp",
-  "low": "/assets/low/data/streets.webp"
+  "low": "/assets/low/data/streets.webp",
+  "phone": "/assets/phone/data/streets.webp"
  },
  "/data/ground.png": {
   "of": "ba447626bc",
   "high": "/assets/high/data/ground.webp",
   "medium": "/assets/medium/data/ground.webp",
-  "low": "/assets/low/data/ground.webp"
+  "low": "/assets/low/data/ground.webp",
+  "phone": "/assets/phone/data/ground.webp"
  },
  "/data/sun.png": {
   "of": "7f3f5b7194",
@@ -151,7 +153,8 @@
  },
  "/assets/clouds.webp": {
   "of": "39940639eb",
-  "low": "/assets/low/clouds.webp"
+  "low": "/assets/low/clouds.webp",
+  "phone": "/assets/phone/clouds.webp"
  },
  "/assets/overview/ground.webp": {
   "of": "db1634b448",
@@ -160,5 +163,9 @@
  "/assets/overview/far.webp": {
   "of": "fe595e9478",
   "low": "/assets/low/overview/far.webp"
+ },
+ "/assets/models/fern_02/alpha.png": {
+  "of": "6eb47c1c3c",
+  "phone": "/assets/phone/models/fern_02/alpha.webp"
  }
 }

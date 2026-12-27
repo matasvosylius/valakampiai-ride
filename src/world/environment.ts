@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { loadSky, skyDome, skyReflection, type Sky } from './sky';
 import { share } from './textures';
+import { fit } from './thrift';
 import type { WorldData } from './data';
 
 /** Dynamic shadows cover this far from the camera; beyond it the baked sunlight map takes over. */
@@ -161,7 +162,7 @@ export class Environment {
           }`)
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = airLight(gl_FragColor.rgb, vWorld);');
       o.extend?.(shader);
-      for (const u of Object.values(shader.uniforms)) share(u.value);
+      for (const u of Object.values(shader.uniforms)) { share(u.value); fit(u.value); }
     };
     material.customProgramCacheKey = () => `env:${o.key ?? ''}:${o.translucent ?? 0}:${o.lift ?? ''}`;
     return material;

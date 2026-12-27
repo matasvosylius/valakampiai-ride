@@ -4,6 +4,7 @@ Make the pictures the game loads smaller for the way over the network: one set f
 high:   the same pixels in less space, so nothing looks different.
 medium: compressed a little harder, same size in pixels.
 low:    half as many pixels each way (or fewer), for phones and weak computers.
+phone:  smaller still, but only of the largest ones; the rest of a phone's pictures are those of the low set.
 
 public/assets/variants.json lists them with a mark of the picture each was made from. When that picture has changed since,
 vite.config.ts leaves the old copy out and the game takes the original, until this script has run again:
@@ -25,6 +26,7 @@ CUTOUT = ["assets/tex/branches.png", "assets/tex/grass_tufts.png"]
 MAPS = ["data/streets.png", "data/ground.png", "data/sun.png"]  # read as numbers: the same pixels, except HALF
 HALF = ["data/streets.png"]  # low only: the average of every four points
 WIDE = {"assets/clouds.webp": 4096, "assets/overview/ground.webp": 2048, "assets/overview/far.webp": 1024}  # low only: width there
+POCKET = {"data/streets.png": 1336, "data/ground.png": 1024, "assets/clouds.webp": 2048, "assets/models/fern_02/alpha.png": 512}  # phone: width there
 
 
 def webp(im, **o):
@@ -41,8 +43,20 @@ def smaller(im, width):
 def same(a, b): return np.array_equal(np.asarray(a), np.asarray(b.convert(a.mode)))
 
 
+def pocket(name, im):
+    if im.mode.startswith("I"): im = Image.fromarray((np.asarray(im) // 257).astype(np.uint8))  # 16 bits a point
+    small = im.convert("RGB").resize((POCKET[name], round(im.height * POCKET[name] / im.width)), Image.BOX)
+    return webp(small, lossless=True, quality=100) if name in MAPS else webp(small, quality=84)
+
+
 def make(name):
     """Every set's copy of one picture: {set: (extension, bytes)}."""
+    out = shrunk(name)
+    if name in POCKET: out["phone"] = (".webp", pocket(name, Image.open(PUBLIC / name)))
+    return out
+
+
+def shrunk(name):
     src = PUBLIC / name
     raw, im = src.read_bytes(), Image.open(src)
     im.load()
@@ -52,6 +66,7 @@ def make(name):
         if name in MAPS: return {"high": (".webp", best), "medium": (".webp", best), "low": (".webp", webp(im.resize((im.width // 2, im.height // 2), Image.BOX), lossless=True, quality=100) if name in HALF else best)}
         return {"high": (".webp", best), "medium": (".webp", webp(im, quality=90, alpha_quality=100)),
                 "low": (".webp", webp(smaller(im, im.width // 2), quality=84, alpha_quality=90))}
+    if name not in COLOR + DATA + list(WIDE): return {}
     if name in WIDE: return {"low": (".webp", webp(smaller(im, WIDE[name]), quality=84))}
     out = {}
     tight = subprocess.run(["jpegtran", "-copy", "none", "-optimize", "-progressive", str(src)], capture_output=True, check=True).stdout
@@ -64,14 +79,15 @@ def make(name):
 
 
 if __name__ == "__main__":
-    names = COLOR + DATA + CUTOUT + MAPS + list(WIDE)
-    for k in ("high", "medium", "low"): shutil.rmtree(PUBLIC / "assets" / k, ignore_errors=True)
+    names = COLOR + DATA + CUTOUT + MAPS + list(WIDE) + [n for n in POCKET if n not in MAPS and n not in WIDE]
+    for k in ("high", "medium", "low", "phone"): shutil.rmtree(PUBLIC / "assets" / k, ignore_errors=True)
     table, total = {}, {}
     with ProcessPoolExecutor(6) as ex:
         for name, made in zip(names, ex.map(make, names)):
             size = (PUBLIC / name).stat().st_size
             row = table[f"/{name}"] = {"of": hashlib.sha1((PUBLIC / name).read_bytes()).hexdigest()[:10]}
-            for k in ("high", "medium", "low"):
+            for k in ("high", "medium", "low", "phone"):
+                if k == "phone" and k not in made: continue
                 if k not in made or len(made[k][1]) >= size: total[k] = total.get(k, 0) + size; continue
                 ext, data = made[k]
                 to = PUBLIC / "assets" / k / pathlib.Path(name.removeprefix("assets/")).with_suffix(ext)

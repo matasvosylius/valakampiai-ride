@@ -66,6 +66,17 @@ export async function loaded() {
   setTimeout(() => box.remove(), 1200);
 }
 
+/** Says why nothing loads yet, and waits until the rider wants it to. */
+export function again(text: string): Promise<void> {
+  if (!box) return Promise.resolve();
+  const note = box.querySelector('.note')!, was = note.textContent, go = document.createElement('button');
+  box.classList.add('failed');
+  note.textContent = text;
+  go.textContent = 'Try again';
+  box.append(go);
+  return new Promise((r) => go.addEventListener('click', () => { go.remove(); box.classList.remove('failed'); note.textContent = was; r(); }));
+}
+
 /** Loading can't go on: says so where the rider is looking. Returns whether the loading screen was still there. */
 export function failed(text: string, ...more: Node[]): boolean {
   if (!box?.isConnected) return false;

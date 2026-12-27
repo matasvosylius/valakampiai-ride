@@ -403,7 +403,7 @@ kbd { display: grid; place-items: center; min-width: 1.75em; height: 1.75em; pad
   .sheet h1 { font-size: 3.2rem; }
   .fields { gap: .5rem; }
   /* On top of each other: how hard, the training, then the road. */
-  .hud { display: grid; grid-template-rows: auto auto 1fr auto auto; gap: .5rem; padding: .5rem; --rim: 0px; }
+  .hud { display: grid; grid-template: auto auto 1fr auto auto / minmax(0, 1fr); gap: .5rem; padding: .5rem; --rim: 0px; }
   .hud > *, .hud .plate { position: static; transform: none; width: auto; max-width: none; }
   .hud .effort { grid-row: 1; }
   .effort .v-power { font-size: calc(5.6 * var(--u)); }
@@ -429,6 +429,10 @@ kbd { display: grid; place-items: center; min-width: 1.75em; height: 1.75em; pad
   .hud:not([hidden]) ~ .toasts { top: 45% !important; padding-inline: .5rem; }
   .shots .big { max-height: 26rem; }
 }
+
+/* The line at the bottom has to hold a ride of hours, and Pause at its end. */
+@media (max-width: 400px) { .laps-now { font-size: .86em; } }
+@media (max-width: 350px) { .laps-now .total { display: none; } }
 
 /* A phone has no keys: for the first seconds of a ride it says what a finger does, and only Pause can be pressed. */
 .how { position: absolute; left: 0; right: 0; bottom: calc(var(--rim) + .5rem); font-size: 1rem; font-weight: 600; text-align: center; text-wrap: balance; text-shadow: 0 0 .5em rgb(0 0 0 / .8), 0 1px 2px rgb(0 0 0 / .7); }

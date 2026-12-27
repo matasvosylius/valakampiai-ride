@@ -31,9 +31,11 @@ export async function numbers(url: string): Promise<ArrayBuffer> {
   return unpack(new Uint8Array(await new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), PACKED[url]!);
 }
 
-let mapped: Promise<Float32Array> | undefined;
+let mapped: Promise<Float32Array> | null = null;
 /** Every mapped tree: east, north, height of the ground, how tall, kind (see forest.ts), and one number nobody uses. Loaded once for all who ask. */
 export const mappedTrees = () => (mapped ??= numbers('/data/trees.bin').then((b) => new Float32Array(b)));
+/** Everything that wanted to know where they stand has been made. */
+export const forgetTrees = (data: WorldData) => { mapped = null; data.trees = new Float32Array(0); };
 
 export async function loadWorldData(): Promise<WorldData> {
   const [routeData, meta, hbuf, trees, paving] = await Promise.all([
