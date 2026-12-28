@@ -152,40 +152,40 @@
   "low": "/assets/low/data/sun.webp"
  },
  "/data/ruda/streets.png": {
-  "of": "782302869d",
+  "of": "a224ddf28c",
   "high": "/assets/high/data/ruda/streets.webp",
   "medium": "/assets/medium/data/ruda/streets.webp",
   "low": "/assets/low/data/ruda/streets.webp"
  },
  "/data/ruda/ground.png": {
-  "of": "16f37f6b48",
+  "of": "17c64e7a0b",
   "high": "/assets/high/data/ruda/ground.webp",
   "medium": "/assets/medium/data/ruda/ground.webp",
   "low": "/assets/low/data/ruda/ground.webp",
   "phone": "/assets/phone/data/ruda/ground.webp"
  },
  "/data/ruda/land.png": {
-  "of": "b9a2a6037e",
+  "of": "7b8f2de1b8",
   "high": "/assets/high/data/ruda/land.webp",
   "medium": "/assets/medium/data/ruda/land.webp",
   "low": "/assets/low/data/ruda/land.webp",
   "phone": "/assets/phone/data/ruda/land.webp"
  },
  "/data/ruda/sun.png": {
-  "of": "1415e8c795",
+  "of": "6da741c649",
   "high": "/assets/high/data/ruda/sun.webp",
   "medium": "/assets/medium/data/ruda/sun.webp",
   "low": "/assets/low/data/ruda/sun.webp",
   "phone": "/assets/phone/data/ruda/sun.webp"
  },
  "/data/ruda/wood.png": {
-  "of": "435ac82980",
+  "of": "023ffd9064",
   "high": "/assets/high/data/ruda/wood.webp",
   "medium": "/assets/medium/data/ruda/wood.webp",
   "low": "/assets/low/data/ruda/wood.webp"
  },
  "/data/ruda/wide.png": {
-  "of": "6e29b8c1ba",
+  "of": "10d7a7fd83",
   "high": "/assets/high/data/ruda/wide.webp",
   "medium": "/assets/medium/data/ruda/wide.webp",
   "low": "/assets/low/data/ruda/wide.webp",

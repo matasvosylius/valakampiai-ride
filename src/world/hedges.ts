@@ -73,7 +73,7 @@ export const isWild = (kind: Hedge[0]): kind is keyof typeof WILD => kind in WIL
 
 /** The little trees noted one by one beside the road. */
 export function* seedlings(plants: Front['plants']): Generator<Sprout> {
-  for (const [e, n, what, high, wide] of plants) if (what === 'pine' || what === 'spruce' || what === 'young') yield { e, n, kind: what === 'young' ? 'maples' : wide < high * 1.3 ? 'conifer' : what, wide, high, pick: rng(Math.round(e * 13 + n * 7) + 700001)(), far: 160 };
+  for (const [e, n, what, high, wide] of plants) if (what === 'pine' || what === 'spruce' || what === 'young') yield { e, n, kind: what === 'young' ? 'maples' : wide >= high * 1.3 ? what : high < 4 ? 'conifer' : 'fir', wide, high, pick: rng(Math.round(e * 13 + n * 7) + 700001)(), far: Math.max(160, high * 45) };
 }
 
 /** The bushes of all hedges that nobody clips, set so close that they grow into each other: in rows, as many as fit. The front one is lower, as the light comes from there. */

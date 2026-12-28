@@ -244,7 +244,7 @@ export class Forest implements WorldPart {
       const yard = road < 400 && land.garden(e, n, 0.6), house = road < 400 && (yard || land.toHouse(e, n) < 16) ? wall(e, n) : null;
       if (house && house.d < (known && !yard ? 1.5 : 2.5) || yard && clear < 0.6) continue;
       let kind: number, leafy = type === 1;
-      const parked = !known && road < 300 && bays.some((b) => Math.abs(b[0] - e) < 32 && Math.abs(b[1] - n) < 32);
+      const parked = !known && !(data.long && inside) && road < 300 && bays.some((b) => Math.abs(b[0] - e) < 32 && Math.abs(b[1] - n) < 32);
       const conifer = () => {
         const want = inside ? 0.50 * smoothstep(dark, 0.32, 0.74) * (edge ? 0.6 : 1.25) * (h < 13 ? 1.5 : 1) : 0.12;
         return (roll * 7.31) % 1 < want ? (edge && inside ? SPRUCE + Math.floor(pick * 3) : HIGH_SPRUCE - 1 + Math.floor(pick * 2)) : Math.floor(pick * 4);

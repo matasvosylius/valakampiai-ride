@@ -299,10 +299,21 @@ for s, side, width, _, long, gate in MORE('drives'):
     by = [q for q in MORE('fences') if q[2] == side and ((s - q[0] + 7) % L) <= ((q[1] - q[0]) % L) + 14]; f = min(by, key=lambda q: abs(q[3] - long)) if by else None
     off, high, colour = (f[3], f[5] if f[4] != 'churchyard' else 2, f[6] if f[4] == gate or f[4] in ('chain', 'pickets', 'slats', 'pillar boards') and gate in ('mesh', 'boards') else KEPT[gate]) if f else (max(1, long), 1.6, KEPT[gate]); u = [beside((s + k * width / 2) % L, side, off) for k in (-1, 1)][::side]; front['gates'].append([gate, high, colour, *map(r2, u)])
 for s, side, off, kind, high, wide in MORE('trees'):
-    if kind in ('thuja', 'apple', 'ball'): p = beside(s % L, side, off); front['plants'].append([*r2(p), 'bush' if kind == 'ball' else kind, high, wide])
+    if bushy(kind, high): front['plants'].append([*r2(beside(s % L, side, off)), bushy(kind, high), high, wide])
+    elif kind in ('thuja', 'apple', 'ball'): p = beside(s % L, side, off); front['plants'].append([*r2(p), 'bush' if kind == 'ball' else kind, high, wide])
     elif high < {'pine': 4.5, 'spruce': 4.5, 'young': 2.5}.get(kind, 0): p = beside(s % L, side, off); front['plants'].append([*r2(p), kind, high, wide])  # too small for the wood
 for a, b, side, off, step, kind, high in MORE('rows'):
     if kind in ('thuja', 'apple'): front['plants'] += [[*r2(beside((a + k * step) % L, side, off)), kind, high, round(high * (.32 if kind == 'thuja' else .9), 1)] for k in range(int((b - a) % L // step) + 1)]
+    if bushy(kind, high): front['plants'] += [[*r2(beside((a + k * step) % L, side, off)), bushy(kind, high), round(high * (.9 + .05 * (k * 3 % 5)), 1), round(min(high * .75, max(step * 2.2, 2.5)), 1)] for k in range(int((b - a) % L // step) + 1)]
+# A low wood is no row of thin trees: a thicket, or young pines and spruces so close that one sees nothing between them.
+for a, b, side, off, kinds, tall, thick in MORE('woods'):
+    if tall > 8: continue
+    if sum(v for k, v in kinds.items() if k in ('pine', 'spruce')) >= .5 * sum(kinds.values()):
+        step = max(1.6, tall * .55); kind = max(kinds, key=kinds.get)
+        for row in range(3): front['plants'] += [[*r2(beside((a + (k + .5 * (row % 2)) * step) % L, side, off + .3 * tall + row * step * .9)), kind, round(tall * (.8 + .08 * ((k * 7 + row * 3) % 5)), 1), round(tall * .75, 1)] for k in range(int((b - a) % L // step))]
+    elif thick >= .6:
+        for deep in (2.5, 8.5, 15.5):
+            for p, _ in pieces(a, b, side, off + deep, 1, 16): front['hedges'].append(['thicket', round(tall * .85, 1), 6.5, [r2(q) for q in p]])
 for b in world['buildings']:
     b.pop('yard', None); c = np.mean(b['p'], 0); i = int(rtree.query(c)[1]); s = i * ds; side = 1 if (c - R[i]) @ LEFT[i] > 0 else -1
     if b['d'] > 60 or not MORE.covers(s): continue

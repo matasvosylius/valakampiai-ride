@@ -372,7 +372,7 @@ export function growTree(species: Species, seed: number, detail: Detail): TreeSh
   return { wood: wood.build(), leaves: leaves.build() };
 }
 
-export type Bush = 'hazel' | 'maples' | 'rowan' | 'cherry' | 'dark' | 'birch' | 'linden' | 'pine' | 'bramble' | 'spruce' | 'willow' | 'lilac' | 'garden' | 'apple' | 'conifer';
+export type Bush = 'hazel' | 'maples' | 'rowan' | 'cherry' | 'dark' | 'birch' | 'linden' | 'pine' | 'bramble' | 'spruce' | 'willow' | 'lilac' | 'garden' | 'apple' | 'conifer' | 'fir';
 /** `fork`: height of a single trunk below the stems. `core` as for trees; those are leafy all over. */
 interface BushHabit { fork?: number; core?: number; H: number; R: number; look: Look[]; stems: number; splay: number; sprays: number; size: number; belly: number; open: number; foot: number; droop: number; tint: RGB; wood: RGB; dark: number }
 /** Height and half width in metres of what each kind is built as. */
@@ -393,6 +393,7 @@ export const BUSHES: Record<Bush, BushHabit> = {
   garden: { H: 1.5, R: 0.9, look: ['hazel', 'cherry', 'maple'], stems: 5, splay: 0.6, sprays: 52, size: 0.62, belly: 0.42, open: 0.92, foot: 0.05, droop: 0.2, tint: [1.02, 1.04, 0.95], wood: [0.6, 0.55, 0.5], dark: 0.38, core: 0.4 },
   apple: { H: 4.4, R: 2.0, look: ['hazel', 'cherry', 'alder'], stems: 5, splay: 0.62, sprays: 104, size: 1.0, belly: 0.42, open: 0.7, foot: 1.25, droop: 0.45, tint: [1.0, 1.0, 0.9], wood: [0.62, 0.55, 0.5], dark: 0.4, fork: 1.15, core: 0.3 },
   conifer: { H: 2.4, R: 0.9, look: ['spruce'], stems: 1, splay: 0, sprays: 0, size: 0, belly: 0, open: 0, foot: 0.1, droop: -0.3, tint: [1.34, 1.3, 1.02], wood: [0.6, 0.48, 0.38], dark: 0.4, core: 0.42 },
+  fir: { H: 6.4, R: 2.1, look: ['spruce'], stems: 1, splay: 0, sprays: 0, size: 0, belly: 0, open: 0, foot: 0.12, droop: -0.3, tint: [1.08, 1.12, 1.1], wood: [0.6, 0.48, 0.38], dark: 0.36, core: 0.44 },
 };
 
 /** Bushes and saplings: one mesh, with stems taken from the bark patch in the corner of branches.png. */
@@ -404,7 +405,7 @@ export function growBush(kind: Bush, seed: number, detail: Detail): THREE.Buffer
     if (b.stems) tubes.push({ pts, r: [0.012 + 0.0055 * b.H, 0.009 + 0.003 * b.H, 0.005] });
     return { a, top, on: (y: number) => { const k = clamp(y / top, 0, 1); return k < 0.45 ? pts[0]!.clone().lerp(pts[1]!, k / 0.45).setY(y) : pts[1]!.clone().lerp(pts[2]!, (k - 0.45) / 0.55).setY(y); } };
   });
-  const wide = (y: number) => kind === 'spruce' || kind === 'conifer' ? b.R * Math.pow(clamp(1 - (y - b.foot) / (b.H - b.foot), 0, 1), 0.85) + 0.08 : b.R * profile(clamp((y - b.foot) / (b.H - b.foot), 0, 1), b.belly, b.open);
+  const needles = kind === 'conifer' || kind === 'fir', wide = (y: number) => kind === 'spruce' || needles ? b.R * Math.pow(clamp(1 - (y - b.foot) / (b.H - b.foot), 0, 1), 0.85) + 0.08 : b.R * profile(clamp((y - b.foot) / (b.H - b.foot), 0, 1), b.belly, b.open);
   if (kind === 'spruce') {
     for (let y = b.foot, ring = 0; y < b.H * 0.93; ring++) {
       const t = y / b.H;
@@ -417,11 +418,11 @@ export function growBush(kind: Bush, seed: number, detail: Detail): THREE.Buffer
     for (let i = 0; i < 2; i++) sprays.push({ at: V(0, b.H * 0.84, 0), dir: V(0.03, 1, 0), size: 0.9, tone: 1.05, look: 'spruce', roll: i * 1.57 });
   }
   // A young pine or spruce in a meadow: so many short twigs that no stem shows, all of them pointing up a little.
-  if (kind === 'conifer') for (let i = 0, n = 96; i < n; i++) {
+  if (needles) for (let i = 0, n = kind === 'fir' ? 230 : 96; i < n; i++) {
     const t = Math.pow((i + r()) / n, 1.25), y = lerp(b.foot, b.H * 0.86, t), a = i * 2.39996 + (r() - 0.5) * 0.6, out = wide(y) * 0.42 * r();
     sprays.push({ at: V(Math.cos(a) * out, y, Math.sin(a) * out), dir: aim(a, lerp(0.12, 1.15, t * t) + (r() - 0.5) * 0.3), size: Math.max(0.42, wide(y) * lerp(0.8, 1.1, r()) - out), tone: lerp(0.82, 1.18, r()), look: 'spruce', roll: (i % 3) * 1.05 + (r() - 0.5) * 0.7 });
   }
-  if (kind === 'conifer') for (let i = 0; i < 3; i++) sprays.unshift({ at: V(0, b.H * 0.8, 0), dir: V(0.02, 1, 0), size: 0.5, tone: 1.08, look: 'spruce', roll: i * 1.05 });
+  if (needles) for (let i = 0; i < 3; i++) sprays.unshift({ at: V(0, b.H * 0.8, 0), dir: V(0.02, 1, 0), size: kind === 'fir' ? 1.2 : 0.5, tone: 1.08, look: 'spruce', roll: i * 1.05 });
   for (let i = 0; i < b.sprays; i++) {
     const s = stems[i % stems.length]!, y = lerp(b.foot, b.H * 0.93, (i + r()) / b.sprays), a = i * 2.39996 + (r() - 0.5) * 1.1, look = b.look[Math.floor(r() * b.look.length)]!;
     const size = b.size * lerp(0.7, 1.2, r()), at = s.on(Math.min(y, s.top)), room = Math.max(0.05, wide(y) * lerp(0.35, 1.05, Math.sqrt(r())) - size * 0.6), slope = lerp(0.05, 1.1, (y / b.H) ** 2) + (r() - 0.4) * 0.7 - b.droop * 0.2, dir = aim(a, slope);

@@ -88,6 +88,7 @@ for s, side, d, long_, wide_ in MORE('ponds'):  # small ones that the map leaves
 for w in lakes:
     if w['g'].distance(line) > 420: continue
     for q in parts(w['g'].buffer(0).simplify(.6).intersection(box(-HALF + 20, -HALF + 20, HALF - 20, HALF - 20))):
+        for s0, s1, side, d in MORE('shores'): q = max(parts(q.difference(patch(s0, s1, side, -9, d))), key=lambda g: g.area)  # no nearer to the road than somebody saw it
         if q.area < 120 and 'small' not in w: continue
         c = np.array(q.exterior.coords); lv = float(np.percentile(map_coordinates(H, [(HALF - c[:, 1]) / STEP, (c[:, 0] + HALF) / STEP], order=1), 20)) - .5
         wet = paint([(q, 255)], -HALF - STEP / 2, HALF + STEP / 2, STEP, n_, n_) > 0; H[wet] = np.minimum(H[wet], lv - .9); ponds.append({'level': round(lv, 2), 'ring': np.round(c[:-1], 1).tolist()})
@@ -99,7 +100,7 @@ log('heights', H.shape, H.min().round(1), H.max().round(1), 'ponds', len(ponds))
 B, shapes = [], []; told = MORE('houses'); toldtree = cKDTree([h['at'] for h in told] or [[1e9, 1e9]])
 def fact_of(p, h):
     """What was noted about a house, in the words of house-facts.ts."""
-    f = {k: v for k, v in h.items() if k in ('seen', 'look', 'storeys', 'attic', 'storeyHeight', 'roof', 'pitch', 'cover', 'roofColour', 'wall', 'colour', 'level', 'frames', 'accent', 'windows', 'panels', 'parapet', 'boxes')}
+    f = {k: v for k, v in h.items() if k in ('seen', 'look', 'storeys', 'attic', 'storeyHeight', 'roof', 'pitch', 'cover', 'roofColour', 'wall', 'colour', 'level', 'frames', 'accent', 'windows', 'panels', 'parapet', 'boxes', 'faces')}
     if h.get('extras'): f['extras'] = h['extras']
     c = p.centroid; to = R[int(rtree.query([c.x, c.y])[1])] - [c.x, c.y]
     if h.get('blind'): f['blind'] = [round(math.degrees(math.atan2(to[0], to[1])) % 360)]
@@ -151,12 +152,16 @@ if MORE('fields'):
     # From far to near, so that a field seen from close by wins over one that reaches it from another stretch of the loop.
     said = paint([(patch(s0, s1, side, d0, d1), CROP[crop]) for d0, d1 in ((160, 240), (100, 162), (55, 102), (25, 57), (2, 27)) for s0, s1, side, crop in MORE('fields')], -HALF, HALF, 2, W8 * 4, W8 * 4)
     # Tall corn can look like low trees from space, so in a field of the open map the note counts wherever something was going to be sown.
-    field = np.where((said > 0) & (((field > 0) & (field != 6)) | ((lay == 2) & (np.repeat(np.repeat(trees8, 4, 0), 4, 1) < 2))), said, field)
+    felled = paint([(patch(s0, s1, side, d0, d1), 1) for s0, s1, side, d0, d1 in MORE('open')], -HALF, HALF, 2, W8 * 4, W8 * 4) > 0  # what somebody saw cleared is as they saw it, whatever the open map says
+    field = np.where((said > 0) & (felled | ((field > 0) & (field != 6)) | ((lay == 2) & (np.repeat(np.repeat(trees8, 4, 0), 4, 1) < 2))), said, field)
 f8 = field[2::4, 2::4]; g8 = np.clip((trees8 - 1.5) / 4, 0, 1); Image.fromarray(np.dstack([f8 * 32, (g8 * 255).astype('u1'), np.zeros_like(f8)])).save(OUT + 'wide.png', optimize=True)
 log('forest', (g8 > .5).mean().round(2), 'fields', [(field == i_).mean().round(3) for i_ in range(8)])
 
 # ---------- what can be seen from the road
 n4 = 2 * HALF // 4 + 1; a4 = np.arange(n4) * 4 - HALF; X4, N4 = np.meshgrid(a4, -a4); top4 = np.stack(list(ThreadPoolExecutor(4).map(lambda i_: C(X4[i_], N4[i_]), range(n4)))).astype('f4'); top4 = np.where(top4 > 2, gaussian_filter(top4, .5), top4 * 0).astype('f4')
+DEEP = lambda d, tall, shares: d >= 20 and tall >= 17 and shares.get('pine', 0) + shares.get('spruce', 0) >= .5  # a wood seen behind a clearing goes on behind its first trees, also where the map took all of it for felled
+on4 = lambda items: paint(items, -HALF - 2, HALF + 2, 4, n4, n4)
+top4[on4([(patch(s0, s1, side, d0, d1), 1) for s0, s1, side, d0, d1 in MORE('open')]) > 0] = 0; top4 = np.maximum(top4, on4([(patch(s0, s1, side, max(d, 1.2), d + (42 if DEEP(d, tall, shares) else 8)), int(tall * .85)) for s0, s1, side, d, shares, tall, _ in MORE('woods')])).astype('f4')  # so that these hide and show what they do in truth
 g4 = height_at(X4, N4).astype('f4'); every = np.arange(0, len(R), 6); eye = np.c_[R[every], Z[every] + 2.4].astype('f8'); stretch = (every * ds // STRETCH).astype('i4'); count = math.ceil(L / STRETCH); side = 2 * HALF // SQUARE
 lib = os.path.join(tempfile.mkdtemp(), 'see.so'); subprocess.run(['gcc', '-O3', '-ffast-math', '-shared', '-fPIC', '-o', lib, 'tools/ruda/see.c', '-lm'], check=True); see = ctypes.CDLL(lib).look
 p_ = lambda a: a.ctypes.data_as(ctypes.c_void_p); d_ = ctypes.c_double
@@ -249,11 +254,12 @@ nz2 = map_coordinates(NOISE, [(HALF - A[:, 1]) / 42 + 90, (A[:, 0] + HALF) / 42 
 CODE = {'pine': 0, 'spruce': 3, 'larch': 14, 'birch': 4, 'oak': 6, 'linden': 1, 'maple': 8, 'ash': 1, 'chestnut': 8, 'willow': 5, 'poplar': 11, 'aspen': 11, 'alder': 10, 'young': 5, 'apple': 5, 'dead': 0, 'thuja': 3}
 ALONE = {**CODE, 'linden': 7, 'ash': 7, 'maple': 13, 'chestnut': 13, 'willow': 12}  # those that stand in the open grow broad and round
 mine = np.where((A[:, 0] - R[near_i, 0]) * LEFT[near_i, 0] + (A[:, 1] - R[near_i, 1]) * LEFT[near_i, 1] > 0, 1, -1); luck = np.clip(rng.random(len(A)) + .16 * nz, 0, .9999)
-for s0, s1, side, _, shares, tall, _ in MORE('woods'):
+for s0, s1, side, _, shares, tall, thin in MORE('woods'):
     q = near_i * ds; here = np.flatnonzero((mine == side) & (A[:, 3] < 110) & (((q - s0) % L) <= ((s1 - s0) % L)))
     if not len(here): continue
     kinds, w = zip(*sorted(shares.items())); leafy[here] = np.array([CODE[k] for k in kinds])[np.searchsorted(np.cumsum(w) / sum(w), luck[here]).clip(0, len(w) - 1)]
     k = np.clip(tall / np.percentile(hgt[here], 75), .85, 2.); hgt[here] *= 1 + (k - 1) * np.clip((60 - A[here, 3]) / 30, 0, 1)  # as tall as they looked, the map only knows the mean
+    if thin <= .1 and tall >= 16 and shares.get('pine', 0) >= .6: low_ = here[(A[here, 3] < 60) & (hgt[here] < .7 * tall)]; hgt[low_] = tall * np.random.default_rng(int(s0)).uniform(.74, 1, len(low_))  # tall pines with nothing but grass under them
 # Trees somebody planted in a row along the road.
 T_ = []
 for s0, s1, side, off, step, kind, tall in NOTES['rows']:
@@ -263,11 +269,11 @@ for s0, s1, side, off, step, kind, tall in NOTES['rows']:
         T_.append([*p, tall * rng.uniform(.85, 1.12), kind])
 T_ = [[*t, 0] for t in T_ if not MORE.covers(int(rtree.query(t[:2])[1]) * ds)]
 for s0, s1, side, off, step, kind, tall in MORE('rows'):
-    if kind in ('thuja', 'apple'): continue  # these stand in the gardens, see roadside.py
+    if kind in ('thuja', 'apple') or bushy(kind, tall): continue  # these stand in the gardens, see roadside.py
     long = (s1 - s0) % L
     for k in range(int(long // step) + 1): p = beside((s0 + k * step + rng.uniform(-.4, .4)) % L, side, off); T_.append([*p, tall * rng.uniform(.88, 1.1), ALONE[kind], 0])
 for s, side, off, kind, tall, wide in MORE('trees'):
-    if kind not in ('thuja', 'apple', 'dead') and tall >= (4.5 if kind in ('pine', 'spruce') else 2.5): T_.append([*beside(s % L, side, off), tall, ALONE[kind], wide])
+    if kind not in ('thuja', 'apple', 'dead') and not bushy(kind, tall) and tall >= (4.5 if kind in ('pine', 'spruce') else 2.5): T_.append([*beside(s % L, side, off), tall, ALONE[kind], wide])
 for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R)): T_ += [[*j.xy((x, y)), tall, ALONE[kind], wide] for x, y, kind, tall, wide in j.q.get('trees', [])]
 T_ = np.array(T_); gone = cKDTree(T_[:, :2]).query(A[:, :2])[0] < 4.5; A, hgt, leafy = A[~gone], hgt[~gone], leafy[~gone]
 wide = np.r_[np.zeros(len(A)), T_[:, 4]]; A = np.vstack([A, np.c_[T_[:, :3], rtree.query(T_[:, :2])[0]]]); hgt = np.r_[hgt, T_[:, 2]]; leafy = np.r_[leafy, T_[:, 3].astype('u1')]
@@ -275,10 +281,11 @@ wide = np.r_[np.zeros(len(A)), T_[:, 4]]; A = np.vstack([A, np.c_[T_[:, :3], rtr
 stand = cKDTree(A[:, :2]); E_ = []; own = np.random.default_rng(31)
 for s0, s1, side, d, shares, tall, thick in MORE('woods'):
     kinds, w = zip(*sorted(shares.items())); w = np.array(w) / sum(w); long = (s1 - s0) % L
-    for back, step, small in ((0, 4.4, 0), (4.6, 5.2, 0)) + (((.2, 3.4, 1),) if thick >= .45 else ()):
+    behind = tuple((back, 4.6, 0) for back in (9.4, 14.4, 19.6, 25, 30.6, 36.4)) if DEEP(d, tall, shares) else ()
+    for back, step, small in ((0, 4.4, 0), (4.6, 5.2, 0)) + (((.2, 3.4, 1),) if thick >= .45 else ()) + behind:
         for k in np.arange(own.uniform(0, step), long, step):
             p = beside((s0 + k + own.uniform(-.7, .7)) % L, side, max(d, 1.2) + back + own.uniform(.1, 2.2)); gap = 1.7 if small else 3.3
-            if small and own.random() > thick or bare_.contains(Point(p)) or stand.query(p)[0] < gap or any((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 < gap * gap for q in E_[-90:]): continue
+            if small and own.random() > thick or (bare if back > 5 else bare_).contains(Point(p)) or stand.query(p)[0] < gap or any((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 < gap * gap for q in E_[-90:]): continue
             kind = CODE[own.choice(kinds, p=w)]; E_.append([*p, own.uniform(2.4, 5.5) if small else tall * own.uniform(.78, 1.06), 1 if small and kind not in (3, 4) else kind])
 E_ = np.array(E_); log('edge of the woods', len(E_)); wide = np.r_[wide, np.zeros(len(E_))]; A = np.vstack([A, np.c_[E_[:, :3], rtree.query(E_[:, :2])[0]]]); hgt = np.r_[hgt, E_[:, 2]]; leafy = np.r_[leafy, E_[:, 3].astype('u1')]
 far = np.ceil(map_coordinates(far4, [(HALF - A[:, 1]) / 4, (A[:, 0] + HALF) / 4], order=0) / 16).clip(0, 255); far[A[:, 3] < 45] = far[A[:, 3] < 45].clip(8)

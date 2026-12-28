@@ -149,6 +149,46 @@ describe('the loop from Kazlų Rūda', () => {
   it('has files that the build can pack', () => {
     for (const [url, columns] of Object.entries(PACKED)) if (url.includes('/ruda/')) { expect(existsSync(new URL(`../public${url}`, import.meta.url))).toBe(true); expect(readFileSync(new URL(`../public${url}`, import.meta.url)).length % columns.reduce((a, c) => a + c.size, 0)).toBe(0); }
   });
+  it('has every single wall that was noted on a house', () => {
+    let seen = 0;
+    for (const b of world.buildings) for (const f of b.fact?.faces ?? []) {
+      const long = b.p.map((q, i) => [q, b.p[(i + 1) % b.p.length]!] as const).filter(([q, r]) => Math.hypot((q[0] + r[0]) / 2 - f.at[0], (q[1] + r[1]) / 2 - f.at[1]) < 1.5).map(([q, r]) => Math.hypot(r[0] - q[0], r[1] - q[1]));
+      expect(long.length, `wall at ${f.at}`).toBeGreaterThan(0); seen++;
+      for (const [u, , w] of f.windows ?? []) { expect(u - w / 2).toBeGreaterThan(0); expect(u + w / 2).toBeLessThan(Math.max(...long)); }
+    }
+    expect(seen).toBeGreaterThan(8);
+  });
+  it('has thickets where low woods were noted, and bushy trees where lone young ones were', () => {
+    const notes = JSON.parse(readFileSync(new URL('../tools/ruda/notes.json', import.meta.url), 'utf8')) as { woods: [from: number, to: number, side: number, off: number, kinds: Record<string, number>, tall: number, thick: number][]; trees: [s: number, side: number, off: number, kind: string, high: number, wide: number][] };
+    const place = (s: number, side: number, off: number) => { const i = route.wrapIndex(Math.round(s / route.ds)), j = route.wrapIndex(i + 1), o = (side * (off + (side > 0 ? world.roadLeft[i]! : world.roadRight[i]!))) / route.ds; return [data.x[i]! - (data.n[j]! - data.n[i]!) * o, data.n[i]! + (data.x[j]! - data.x[i]!) * o] as const; };
+    const { hedges, plants } = streets.front!, near = (e: number, n: number, x: number, y: number, by: number) => Math.hypot(e - x, n - y) < by;
+    let low = 0, lone = 0;
+    for (const [s0, s1, side, off, kinds, tall, thick] of notes.woods) {
+      if (tall > 8 || (kinds.pine ?? 0) + (kinds.spruce ?? 0) >= 0.5 || thick < 0.6) continue;
+      const [e, n] = place((s0 + s1) / 2, side, off + 2.5); low++;
+      expect(hedges.some(([kind, , , p]) => kind === 'thicket' && p.some((q) => near(e, n, q[0], q[1], 9))), `thicket at ${s0}`).toBe(true);
+    }
+    for (const [s, side, off, kind, high] of notes.trees) if (kind === 'spruce' && high >= 4.5 && high <= 12) {
+      const [e, n] = place(s, side, off); lone++;
+      expect(plants.some((p) => p[2] === 'spruce' && near(e, n, p[0], p[1], 2.5)), `spruce at ${s}`).toBe(true);
+    }
+    expect(low).toBeGreaterThan(12); expect(lone).toBeGreaterThan(50);
+  });
+  it('has deep woods behind its clearings, not just their first trees', () => {
+    const trees = new DataView(new Uint8Array(readFileSync(new URL('../public/data/ruda/trees.bin', import.meta.url))).buffer), squares = new Set<string>();
+    const notes = JSON.parse(readFileSync(new URL('../tools/ruda/notes.json', import.meta.url), 'utf8')) as { woods: [from: number, to: number, side: number, off: number, kinds: Record<string, number>, tall: number, thick: number][] };
+    for (let k = 0; k < trees.byteLength; k += 10) if (trees.getUint8(k + 8)) squares.add(`${Math.floor(trees.getInt16(k, true) / 40)} ${Math.floor(trees.getInt16(k + 2, true) / 40)}`); // those that are seen from the road, in squares of 8 m
+    let seen = 0;
+    for (const [s0, s1, side, d, kinds, tall] of notes.woods) if (d >= 20 && tall >= 17 && (kinds.pine ?? 0) + (kinds.spruce ?? 0) >= 0.5) {
+      let full = 0, all = 0;
+      for (let s = s0 + 10; s < s1 - 10; s += 10) for (const back of [4, 14]) {
+        const i = route.wrapIndex(Math.round(s / route.ds)), j = route.wrapIndex(i + 1), off = (side * (d + back + (side > 0 ? world.roadLeft[i]! : world.roadRight[i]!))) / route.ds, e = data.x[i]! - (data.n[j]! - data.n[i]!) * off, n = data.n[i]! + (data.x[j]! - data.x[i]!) * off, x = Math.floor(e / 8), y = Math.floor(n / 8);
+        all++; if ([-1, 0, 1].some((a) => [-1, 0, 1].some((b) => squares.has(`${x + a} ${y + b}`)))) full++;
+      }
+      expect(full / all, `wood at ${s0}`).toBeGreaterThan(0.85); seen++;
+    }
+    expect(seen).toBeGreaterThan(5);
+  });
   it('knows what each of its buildings is for', () => {
     for (const b of world.buildings) if (b.use && b.use !== 'agricultural') expect(byUse(b.use, 500, 1), b.use).toBeDefined();
   });

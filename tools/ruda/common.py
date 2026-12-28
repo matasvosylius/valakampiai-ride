@@ -78,3 +78,8 @@ class Noted:
     def span(self, a, b, step):
         """Points from a to b along the loop, also across its start."""
         long = (b - a) % self.L; n = max(1, round(long / step)); return [(a + long * k / n) % self.L for k in range(n + 1)]
+
+def bushy(kind, tall):
+    """The kind of a spruce or a pine that has branches down to the grass: those noted so, and lone ones that are still young. They stand among the bushes, not among the trees."""
+    if kind.startswith('dense '): return kind[6:]
+    return kind if kind == 'spruce' and 4.5 <= tall <= 12 or kind == 'pine' and 4.5 <= tall <= 8 else None
