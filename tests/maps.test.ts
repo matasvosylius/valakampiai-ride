@@ -16,22 +16,18 @@ const file = (name: string) => new URL(`../public/data/ruda/${name}`, import.met
 const json = <T>(name: string) => JSON.parse(readFileSync(file(name), 'utf8')) as T;
 
 describe('which map a page shows', () => {
-  it('is the one in the address, then the one of this tab, then the one from last time', () => {
-    expect(chosen('')).toBe('valakampiai');
-    expect(chosen('', null, null)).toBe('valakampiai');
-    expect(chosen('', null, 'ruda')).toBe('ruda');
-    expect(chosen('', 'valakampiai', 'ruda')).toBe('valakampiai');
-    expect(chosen('?map=ruda', 'valakampiai', 'valakampiai')).toBe('ruda');
-    expect(chosen('?map=valakampiai', 'ruda', 'ruda')).toBe('valakampiai');
+  it('is Valakampiai, unless the address names another one', () => {
+    for (const s of ['', '?', '?strava', '?map=valakampiai']) expect(chosen(s)).toBe('valakampiai');
+    expect(chosen('?map=ruda')).toBe('ruda');
   });
   it('is never one that does not exist', () => {
     for (const s of ['?map=', '?map=paris', '?map=toString', '?map=RUDA']) expect(asked(s)).toBeNull();
-    expect(chosen('?map=paris', '__proto__', 'constructor')).toBe('valakampiai');
+    expect(chosen('?map=paris')).toBe('valakampiai');
   });
   it('goes along with an invitation', () => {
-    expect(chosen('?ride=ABC234&map=ruda', 'valakampiai')).toBe('ruda');
+    expect(chosen('?ride=ABC234&map=ruda')).toBe('ruda');
     // Links from before there were two maps.
-    expect(chosen('?ride=ABC234', 'ruda', 'ruda')).toBe('valakampiai');
+    expect(chosen('?ride=ABC234')).toBe('valakampiai');
     expect(inAddress('valakampiai')).toBe('');
     expect(chosen(`?ride=ABC234&${inAddress('ruda')}`)).toBe('ruda');
   });

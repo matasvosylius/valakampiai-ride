@@ -2,7 +2,7 @@
 
 The game opens on a tilted map of the loop. The ride starts on Lizdeikos g., 2.68 km into the loop. To start somewhere else, click the line or drag the height profile. **Start ride** flies you down to the road; click or press a key to skip the flight. **Preview** lets you travel the loop without riding, at riding pace, 4 times or 12 times faster.
 
-**Two loops.** At the top of the first screen you choose between **Valakampiai**, 5.3 km in Vilnius, and **Kazlų Rūda**, 31.8 km of country roads through Jūrė, Judrarūdė and Bagotoji. The game remembers your choice. On the long loop there are cars and other cyclists, but no teams, no bus 15, no ghosts and no leaderboard: those belong to Valakampiai. The kilometres you ride there still count in your own total. A link to a friend brings them to the loop you are on.
+**Two loops.** The game always opens on **Valakampiai**, 5.3 km in Vilnius. Under **Maps** in the corner you can also choose **Kazlų Rūda**, 31.8 km of country roads through Jūrė, Judrarūdė and Bagotoji. On the long loop there are cars and other cyclists, but no teams, no bus 15, no ghosts and no leaderboard: those belong to Valakampiai. The kilometres you ride there still count in your own total. A link to a friend brings them to the loop you are on.
 
 **Settings → Ride as** chooses who you are on the road: the rider on the white bike, which is the usual one, or one of three friends of the author, in their own clothes and on their own bikes. It changes only what you look like. Your speed follows the weights you typed in.
 

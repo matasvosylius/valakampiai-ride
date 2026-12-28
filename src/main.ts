@@ -43,7 +43,7 @@ import type { MapPlace, RideState, Settings, Sign, Summary, UiActions } from './
 import { nameClear } from './ui/friends';
 import { Ui } from './ui/ui';
 import { parseWorkout, type Workout } from './workouts/parse';
-import { MAP, mapFile } from './maps';
+import { isMap, MAP, mapFile } from './maps';
 import { buildBuildings } from './world/buildings';
 import { buildBuses, type BusesPart } from './world/buses';
 import type { WorldMeta } from './world/types';
@@ -159,12 +159,12 @@ async function main() {
     meter.keep();
     keeper.write(session, { counted: meter.counted, keys: trainer instanceof SimulatedTrainer ? trainer.watts : null, won: rep.won, greeted: rep.greeted }, performance.now() / 1000);
   };
-  /** Offers the last unfinished ride on the start page, if there is one. */
+  /** Offers the last unfinished ride on the start page, if there is one. One from another map can only be continued there. */
   const offer = async () => {
-    const found = await keeper.look();
+    const here = await keeper.look(), away = here ? null : await keeper.elsewhere(), there = away?.map ?? 'valakampiai', found = here ?? (isMap(there) ? away : null);
     if (mode !== 'menu') return;
-    unfinished = found;
-    ui.showUnfinished(found && { started: found.samples[0]!.time * 1000, metres: found.ride.distance, seconds: found.ride.riding, keys: found.keys !== null });
+    unfinished = here;
+    ui.showUnfinished(found && { ...(here || !isMap(there) ? {} : { map: there }), started: found.samples[0]!.time * 1000, metres: found.ride.distance, seconds: found.ride.riding, keys: found.keys !== null });
   };
 
   const attach = async (t: Trainer) => {

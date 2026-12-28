@@ -9,7 +9,7 @@ export interface RideMap {
   /** What the loop is called, and where it is. */
   name: string;
   place: string;
-  /** The same for the choice on the start page, and at the front of the names of saved files. */
+  /** The same in the middle of a sentence, and at the front of the names of saved files. */
   short: string;
   file: string;
   /** How long one lap is, as people say it. */
@@ -34,7 +34,6 @@ export const MAPS: Record<MapId, RideMap> = {
   ruda: { id: 'ruda', name: 'Kazlų Rūdos žiedas', place: 'Kazlų Rūda', short: 'Kazlų Rūda', file: 'kazlu-rudos-ziedas', km: '31.8', folder: '/data/ruda/', home: 40, glide: 3300, overview: false, club: false, outline: RUDA },
 };
 
-const STORE = 'valakampiai-map';
 export const isMap = (id: unknown): id is MapId => typeof id === 'string' && Object.hasOwn(MAPS, id);
 
 /** The map the address asks for. An invitation that names none is to the first one. */
@@ -42,13 +41,9 @@ export function asked(search: string): MapId | null {
   const all = new URLSearchParams(search), map = all.get('map');
   return isMap(map) ? map : all.has('ride') ? 'valakampiai' : null;
 }
-/** The address counts first, then what this tab showed before it was loaded anew, then the one chosen last time. */
-export const chosen = (search: string, ...kept: (string | null)[]): MapId => asked(search) ?? kept.find(isMap) ?? 'valakampiai';
-
-const stored = (from: () => Storage) => { try { return from().getItem(STORE); } catch { return null; } };
-function keep(id: MapId) { for (const to of [() => sessionStorage, () => localStorage]) try { to().setItem(STORE, id); } catch { /* the address is enough */ } }
-export const MAP: RideMap = MAPS[typeof location === 'undefined' ? 'valakampiai' : chosen(location.search, stored(() => sessionStorage), stored(() => localStorage))];
-if (typeof location !== 'undefined') keep(MAP.id);
+/** The game always opens on the first map; the others are chosen under Maps. Only the address says so, nothing is remembered. */
+export const chosen = (search: string): MapId => asked(search) ?? 'valakampiai';
+export const MAP: RideMap = MAPS[typeof location === 'undefined' ? 'valakampiai' : chosen(location.search)];
 
 /** What the address has to say about a map: nothing for the first one. */
 export const inAddress = (id: MapId) => (id === 'valakampiai' ? '' : `map=${id}`);
@@ -56,9 +51,7 @@ export const inAddress = (id: MapId) => (id === 'valakampiai' ? '' : `map=${id}`
 /** Go to another map. The address says it too, so that the page can be kept or passed on. */
 export function changeMap(id: MapId) {
   if (id === MAP.id) return;
-  keep(id);
-  const url = `${location.pathname}?${inAddress(id)}`.replace(/\?$/, '');
-  if (url === location.pathname + location.search) location.reload(); else location.assign(url);
+  location.assign(`${location.pathname}?${inAddress(id)}`.replace(/\?$/, ''));
 }
 
 /** Notes taken along the loop in Valakampiai mean nothing on another one. */

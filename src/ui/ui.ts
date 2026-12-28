@@ -42,7 +42,7 @@ class Readout {
 }
 
 /** Our sign: the loop's own outline, and a dot where rides start. The same as in public/icon.svg. */
-const mark = () => (MAP.outline ? svg('svg', { viewBox: '10 -7 380 380', class: 'mark far', 'aria-hidden': 'true' }, svg('path', { d: MAP.outline })) : svg('svg', { viewBox: '0 0 64 64', class: 'mark', 'aria-hidden': 'true' },
+const mark = (map = MAP) => (map.outline ? svg('svg', { viewBox: '10 -7 380 380', class: 'mark far', 'aria-hidden': 'true' }, svg('path', { d: map.outline })) : svg('svg', { viewBox: '0 0 64 64', class: 'mark', 'aria-hidden': 'true' },
   svg('path', { 'stroke-dasharray': '132.79 16.40', 'stroke-dashoffset': '-81.48', d: 'M16.1 10.0C18.6 8.6 22.4 7.8 25.4 8.0C28.4 8.2 31.3 10.0 34.3 11.2C37.2 12.4 40.4 13.6 43.1 15.1C45.7 16.6 48.7 17.8 50.1 20.3C51.5 22.7 51.0 26.6 51.6 29.7C52.1 32.9 52.9 36.0 53.4 39.2C53.8 42.3 54.9 45.8 54.3 48.6C53.6 51.4 51.5 55.2 49.4 55.8C47.3 56.5 44.2 53.7 41.6 52.2C38.9 50.8 36.4 48.6 33.6 47.2C30.8 45.7 27.7 44.3 24.7 43.6C21.7 42.9 17.7 44.4 15.6 43.0C13.4 41.6 12.7 38.0 11.8 35.1C10.8 32.2 10.0 28.9 9.8 25.7C9.6 22.6 9.4 18.9 10.4 16.3C11.5 13.6 13.6 11.3 16.1 10.0Z' }), svg('circle', { cx: '51.1', cy: '54.7', r: '5.6' })));
 
 /** Phones and tablets: there is no keyboard to name. */
@@ -196,10 +196,10 @@ export class Ui implements UiApi {
     });
   }
 
-  /** Which road to ride. The other one is a page of its own. */
+  /** Which road to ride. Each is a page of its own. */
   private buildMaps() {
     return h('nav', { className: 'maps', attrs: { 'aria-label': 'Choose a map' } }, ...Object.values(MAPS).map((m) => {
-      const a = h('a', { href: `/?${inAddress(m.id) || 'map=valakampiai'}`, onclick: (e: MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); changeMap(m.id); } }, h('b', {}, m.short), h('small', {}, `${m.km} km`));
+      const a = h('a', { href: `/?${inAddress(m.id) || 'map=valakampiai'}`, onclick: (e: MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); changeMap(m.id); } }, h('i', { className: 'badge' }, mark(m)), h('span', {}, h('b', {}, m.name), h('small', {}, `${m.place} · ${m.km} km`)), m.id === MAP.id ? icon('check') : '');
       if (m.id === MAP.id) a.setAttribute('aria-current', 'page');
       return a;
     }));
@@ -238,7 +238,7 @@ export class Ui implements UiApi {
     go.setAttribute('aria-describedby', 'go-note');
     const gear = h('div', { className: 'gear' }, choose, chosen, changeError);
     const card = h('section', { className: 'card trip', attrs: { 'aria-label': 'Your ride' } },
-      h('header', {}, h('i', { className: 'badge big' }, mark()), h('div', {}, h('h1', {}, data.name), where)), left, this.buildMaps(),
+      h('header', {}, h('i', { className: 'badge big' }, mark()), h('div', {}, h('h1', {}, data.name), where)), left,
       h('p', { className: 'from' }, h('i'), street, place),
       h('dl', { className: 'figures' }, figure('One lap', h('dd', {}, `${this.km(length)} km`)), figure('Climbing', h('dd', {}, `${Math.round(this.loop.climb())} m`)), figure('Start height', height)),
       profile.box, h('p', { className: 'axis' }, h('span', {}, 'Drag to choose the start'), h('span', {}, `${Math.round(low)} to ${Math.round(high)} m`)),
@@ -246,6 +246,7 @@ export class Ui implements UiApi {
       h('div', { className: 'launch' }, go, tour), alone, goNote, swap);
 
     // ---- everything that is optional, one button each
+    this.panels.add('maps', 'maps', 'Maps', this.buildMaps());
     const strapName = h('strong', {}, 'Heart-rate strap'), strapState = h('span', {}, 'Optional');
     const strapButton = h('button', { className: 'dark', type: 'button', onclick: () => void this.connectStrap() }, 'Connect');
     const strapError = h('p', { className: 'problem', attrs: { role: 'alert' } });
@@ -303,7 +304,7 @@ export class Ui implements UiApi {
     return {
       el: h('main', { className: 'home day no-map', hidden: true }, this.pins.el, h('div', { className: 'options' }, this.panels.bar, this.panels.stack), card, tools, foot),
       card, where, tools, foot, choose, chooseText, connect, keyboard, connectError, gear, chosen, deviceName, deviceState, deviceTile, change, changeError,
-      heart, work, ghost, strap, strapName, strapState, strapButton, strapError, go, goText, alone, goNote, began, far, long, resume, swap,
+      heart, work, ghost, strap, strapName, strapState, strapButton, strapError, go, goText, alone, goNote, began, far, long, resume, finish, swap,
       drop, file, simple, watts, workoutBox, workoutError, profile, flag, flagDot, place, street, height, tour, needle, stravaNote, stravaConnect, stravaLeave, stravaProblem,
     };
   }
@@ -339,6 +340,7 @@ export class Ui implements UiApi {
 
   /** Goes on with the ride from before, on a trainer once that is connected again. The browser lets a page do that only after a click, so this click does both. */
   private async resume() {
+    if (this.unfinished?.map) { changeMap(this.unfinished.map); return; }
     if (this.trainer.state === 'reconnecting') { this.start.changeError.textContent = 'Wait until the trainer is connected again.'; return; }
     if (this.trainer.state !== 'connected') await (this.canConnect && !this.unfinished?.keys ? this.connectTrainer() : this.chooseKeyboard());
     if (this.trainer.state === 'connected') await this.actions.takeUp(false);
@@ -585,7 +587,8 @@ export class Ui implements UiApi {
     s.swap.hidden = !u;
     s.swap.textContent = waits ? 'Start a new ride instead' : 'Back to your unfinished ride';
     s.resume.disabled = busy;
-    s.resume.textContent = busy ? 'Connecting…' : 'Continue your ride';
+    s.finish.hidden = !!u?.map;
+    s.resume.textContent = busy ? 'Connecting…' : u?.map ? `Continue in ${MAPS[u.map].short}` : 'Continue your ride';
     if (u) { s.began.textContent = dayTime(u.started); s.far.textContent = `${this.km(u.metres)} km`; s.long.textContent = clock(u.seconds); }
 
     s.goText.textContent = this.besideWhom ? `Start beside ${this.besideWhom}` : 'Start ride';
