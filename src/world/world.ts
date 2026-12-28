@@ -9,7 +9,7 @@ import { buildPlants } from './plants';
 import { buildRoad } from './road';
 import { buildStreets } from './streets';
 import { STEPS, budget, down, firstStep, type Level, type Quality } from './pace';
-import { finished, setAnisotropy, small, texture, usePictures } from './textures';
+import { finished, lean, setAnisotropy, texture, usePictures } from './textures';
 import { forgetPictures, handOver } from './thrift';
 import { pixels } from './tiles';
 import type { WorldContext, WorldPart } from './types';
@@ -84,7 +84,7 @@ export class World {
     await forest.ready;
     if (renderer.getContext().isContextLost()) throw new NoPicture('The graphics memory of this device is not enough for the ride. Close other tabs and apps, then reload the page.');
     world.develop(false);
-    renderer.domElement.addEventListener('webglcontextlost', () => { world.lost = true; world.gone = small(); world.onLost(true); });
+    renderer.domElement.addEventListener('webglcontextlost', () => { world.lost = true; world.gone = lean(); world.onLost(true); });
     // three.js sends pictures and shapes to the card again by itself.
     renderer.domElement.addEventListener('webglcontextrestored', () => { if (world.gone) return; world.lost = false; world.env.reflect(); world.develop(true); world.onLost(false); });
     world.resize();
