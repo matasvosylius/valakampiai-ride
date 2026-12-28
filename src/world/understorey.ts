@@ -84,6 +84,7 @@ function soft(s: THREE.WebGLProgramParametersWithUniforms) {
 }
 
 /** Leaves and needles in a wood swallow most of the light that falls on them. */
+const LONG = inValakampiai(false, true);
 const LEAF: { bounce: number; sun: [number, number, number] } = inValakampiai({ bounce: 1.25, sun: [0.60, 0.62, 0.44] }, { bounce: 1.7, sun: [0.92, 0.96, 0.56] });
 
 /** How leaves of branches.png look, wherever they grow. */
@@ -569,7 +570,7 @@ export function shades(env: Environment, f: THREE.Vector3, x: number, y: number,
 const KINDS: { kind: Bush; seed: number }[] = [
   { kind: 'hazel', seed: 3 }, { kind: 'maples', seed: 14 }, { kind: 'rowan', seed: 25 }, { kind: 'cherry', seed: 36 }, { kind: 'dark', seed: 47 },
   { kind: 'birch', seed: 58 }, { kind: 'linden', seed: 69 }, { kind: 'pine', seed: 70 }, { kind: 'bramble', seed: 81 }, { kind: 'spruce', seed: 92 },
-  ...inValakampiai([], [{ kind: 'willow' as const, seed: 104 }, { kind: 'lilac' as const, seed: 115 }, { kind: 'garden' as const, seed: 126 }, { kind: 'conifer' as const, seed: 137 }]),
+  ...inValakampiai([], [{ kind: 'willow' as const, seed: 104 }, { kind: 'lilac' as const, seed: 115 }, { kind: 'garden' as const, seed: 126 }, { kind: 'conifer' as const, seed: 137 }, { kind: 'fir' as const, seed: 148 }]),
 ];
 const [HAZEL, MAPLES, ROWAN, CHERRY, DARK, BIRCH, LINDEN, PINE, BRAMBLE, SPRUCE] = KINDS.map((_, i) => i) as [number, number, number, number, number, number, number, number, number, number];
 const REACH = 150; // metres from the loop; nothing farther is ever seen up close
@@ -651,8 +652,13 @@ export class Understorey {
   /** The hedges in a square. Beside paving there is room only for smaller bushes. */
   private sow(square: number, stands: Stand[], items: Parameters<Patches['add']>[0]) {
     const { data, radius } = this;
-    for (const { e, n, kind: what, wide, high, pick, far } of this.sown.get(square) ?? []) {
-      const kind = KINDS.findIndex((k) => k.kind === what), b = BUSHES[what], half = Math.min(wide / 2, data.paving.gap(e, n) - 0.1), y = data.heightAt(e, n) - 0.05;
+    for (const { e: east, n: north, kind: what, wide, high, pick, far } of this.sown.get(square) ?? []) {
+      let e = east, n = north, room = data.paving.gap(e, n) - 0.1;
+      if (LONG && room < wide / 2) { // it steps back from the footpath rather than growing as thin as a pole
+        const back = Math.min(wide / 2 - room, 1.2);
+        for (let a = 0; a < 6.2; a += 0.785) { const x = east + Math.cos(a) * back, y = north + Math.sin(a) * back, free = data.paving.gap(x, y) - 0.1; if (free > room + 0.05) { e = x; n = y; room = free; } }
+      }
+      const kind = KINDS.findIndex((k) => k.kind === what), b = BUSHES[what], half = Math.min(wide / 2, room), y = data.heightAt(e, n) - 0.05;
       if (half < 0.25) continue;
       const s = half / radius[kind]!, sh = high / b.H, turn = pick * 40, l = lerp(0.88, 1.2, (pick * 7.3) % 1), hue = (((pick * 31) % 1) - 0.5) * 0.2, c = new THREE.Color(l * (1 + hue) * 0.93, l, l * (1 - hue) * 0.62);
       items.push({ x: e, y, z: -n, kind, front: true, m: new THREE.Matrix4().compose(new THREE.Vector3(e, y, -n), new THREE.Quaternion().setFromAxisAngle(UP, turn), new THREE.Vector3(s, sh, s)), c });

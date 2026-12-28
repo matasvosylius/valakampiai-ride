@@ -45,6 +45,20 @@ describe('the trees of a town', () => {
   });
 });
 
+describe('young pines and firs', () => {
+  it('are bushy down to the grass, near and a little farther off', () => {
+    for (const [kind, seed] of [['fir', 148]] as const) for (const detail of [0, 1] as const) {
+      const g = trees.growBush(kind, seed, detail), { wide, low, high } = spread(g);
+      expect(low, `${kind} ${detail} foot`).toBeLessThan(0.5); expect(wide / high, `${kind} ${detail} width`).toBeGreaterThan(0.55);
+      expect(shut(g, 0.5, 4, 1.1), `${kind} ${detail} closed`).toBeGreaterThan(detail ? 0.7 : 0.85);
+    }
+  });
+  it('are taken for plants of some height, small ones stay as they were', () => {
+    const kinds = [...hedges.seedlings([[0, 0, 'pine', 6.5, 4.6], [0, 0, 'spruce', 6, 5], [0, 0, 'pine', 2, 1.6], [0, 0, 'young', 3, 2]])].map((s) => [s.kind, s.far]);
+    expect(kinds).toEqual([['fir', 6.5 * 45], ['fir', 270], ['conifer', 160], ['maples', 160]]);
+  });
+});
+
 describe('hedges', () => {
   const bend: [number, number][] = [[0, 0], [1, 0], [2, 0.1], [2.9, 0.5], [3.5, 1.3]], on: [number, number][] = [[3.5, 1.3], [3.7, 2.3], [3.7, 3.3]];
   it('go on from piece to piece without a gap', () => {
