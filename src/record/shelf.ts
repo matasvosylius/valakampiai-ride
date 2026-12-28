@@ -29,9 +29,10 @@ export class BrowserShelf implements Shelf {
     try {
       return await new Promise((done, failed) => {
         const t = db.transaction([RIDES, PIECES], mode), asked = work(t.objectStore(RIDES), t.objectStore(PIECES));
-        t.oncomplete = () => done(asked?.result);
+        t.oncomplete = () => { try { done(asked?.result); } catch (e) { failed(e); } };
         t.onabort = () => failed(t.error);
-        t.commit?.();
+        // Not while reading: Chrome then says it is done before a long ride has arrived.
+        if (mode === 'readwrite') t.commit?.();
       });
     } catch (e) {
       // An iPhone sometimes loses the connection while the page is in the background. The next time opens it anew.
