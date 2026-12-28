@@ -5,6 +5,10 @@
 import * as THREE from 'three';
 import { mapFile } from '../maps';
 import type { Front } from './front';
+import type { Mound, Stack } from './heaps';
+import type { Made } from './made';
+import type { NameSign } from './names';
+import type { Sculpture } from './sculptures';
 import { Sheet, coarser, pixels, type Tiles } from './tiles';
 
 /** Red-and-white posts, power poles, bays and so on: see tools/streets.py. Positions are [east, north]. */
@@ -32,6 +36,8 @@ export interface StreetData {
   signs: [number, number, number, number, string[]][];
   /** Other things there: [east, north, compass heading they face, what, side of the road, colour]. */
   things: [number, number, number, string, number?, string?][];
+  /** Only on the long loop: one-off things, put together from simple parts. */
+  made?: Made[];
   /** Painted lines away from the loop's own centre line: [e0, n0, e1, n1, width, 1 for yellow, 2 for a tyre mark or 3 for fresher yellow]. */
   lines: [number, number, number, number, number, number?][];
   /** Give-way triangles: [east, north, way the tip points]. */
@@ -53,7 +59,7 @@ export interface StreetData {
   posts: [number, number][];
   /** Tall lamps with an arm to each side. */
   twins: [number, number][];
-  poles: { p: [number, number]; strut?: [number, number]; kind?: 'wood' | 'concrete'; /** Height and number of wires, if not 9.2 m and 4. */ high?: number; wires?: number; /** Compass heading its lamp faces. */ lamp?: number }[];
+  poles: { p: [number, number]; strut?: [number, number]; /** An A of two legs. */ legs?: 2; /** stub: of wood, bolted to a short foot of concrete. */ kind?: 'wood' | 'concrete' | 'stub'; /** Height and number of wires, if not 9.2 m and 4. */ high?: number; wires?: number; /** Compass heading its lamp faces. */ lamp?: number }[];
   wires: [number, number][];
   /** Only on the long loop: name posts at corners as [east, north, [way the blade points, name][]], lamps as [east, north, compass heading they face, kind], guard rails, and high-voltage lines as [thousands of volts, cables, pylons]. */
   corners?: [number, number, [number, number, string][]][];
@@ -70,6 +76,11 @@ export interface StreetData {
   bridge?: { a: [number, number]; dir: [number, number]; len: number; top: number; shift: number };
   /** Only on the long loop: fences, hedges, drives and garden trees along the front of the yards. */
   front?: Front;
+  /** Also only there: writing on shops and boards, carved figures, heaps, and stacks of wood. */
+  names?: NameSign[];
+  sculptures?: Sculpture[];
+  mounds?: Mound[];
+  stacks?: Stack[];
   /** State of the asphalt from this distance on: [distance, 0 fresh and dark to 1 old and pale, 0 perfect to 3 cracked and patched, metres of bare earth at its edges]. */
   asphalt?: [number, number, number, number][];
   /** Set where the picture is kept in squares. */

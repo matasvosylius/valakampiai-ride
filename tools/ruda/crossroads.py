@@ -199,8 +199,8 @@ def yard_fronts(js, front):
                 same = lambda p: any(f[0] == kind and line.distance(Point(p)) < 4.5 for kind, line in own)
                 if any(same(p) for p in f[points]):
                     front[what].remove(f); left = [p for p in f[points] if not same(p)]
-                    if len(left) > 1: front[what].append([*f[:points], left])
+                    if len(left) > 1: front[what].append([*f[:points], left, *f[points + 1:]])
             for f in q.get(what, []):
                 line = LineString([j.xy(p) for p in f[3]]); n = max(1, round(line.length / (2.5 if what == 'fences' else 1))); p = [np.round(line.interpolate(k / n, normalized=True).coords[0], 2).tolist() for k in range(n + 1)]; most = 10 if what == 'fences' else 16
-                for k in range(0, n, most): front[what].append([*f[:3], *([3] if what == 'fences' else []), p[k:k + most + 1]])
+                for k in range(0, n, most): front[what].append([*f[:3], *([3] if what == 'fences' else []), p[k:k + most + 1], *(f[4:5] if what == 'fences' else [])])
         front['plants'] += [[*np.round(j.xy((x, y)), 2).tolist(), kind, high, wide] for x, y, kind, high, wide in q.get('plants', [])]

@@ -1,5 +1,5 @@
 """What all tools of the Kazlų Rūda loop share: the local frame, the open map, the terrain, the tree heights and the notes taken by eye."""
-import json, math, os
+import json, math, multiprocessing, os
 import numpy as np
 import pyarrow.parquet as pq
 import rasterio
@@ -9,6 +9,7 @@ from shapely import wkb
 from shapely.ops import transform
 
 RAW, OUT = 'data/raw/ruda/', 'public/data/ruda/'
+HELPERS = {'max_workers': 4, 'mp_context': multiprocessing.get_context('fork')}  # they share what is loaded already; a Mac would otherwise load it all again for each
 LAT0, LON0 = 54.7730, 23.4190  # the middle of the loop
 KX, KY = 111320 * math.cos(math.radians(LAT0)), 111132.0
 MR = 6378137
@@ -18,7 +19,8 @@ def to_ll(x, y): return LAT0 + y / KY, LON0 + x / KX
 
 def load(kind):
     """One kind of thing of the Overture map (tools/ruda/fetch.py), its shape in metres east and north under 'g'."""
-    out = pq.read_table(f'{RAW}ovt_{kind}.parquet').to_pylist()
+    out = pq.read_table(f'{RAW}ovt_{kind}.parquet').to_pylist(); notes = 'tools/ruda/notes.json'
+    if kind == 'segment' and os.path.exists(notes): gone = set(json.load(open(notes)).get('no roads', [])); out = [o for o in out if o['id'] not in gone]
     for o in out:
         o['g'] = transform(lambda lon, lat, *_: ((np.asarray(lon) - LON0) * KX, (np.asarray(lat) - LAT0) * KY), wkb.loads(o['geometry']))
         o['name'] = (o.get('names') or {}).get('primary')
@@ -58,10 +60,19 @@ class Ground:
         a, b = (map_coordinates(q, [(self.t.t - my) / c - .5, (mx - self.t.l) / c - .5], order=1, mode='nearest') for q in self.trees)
         return (first - .5 * a + second - b) / 2
 
+class Away(float):
+    """A distance from the road that changes along it: [[metres along the loop, distance], ...]. Counts as its middle value wherever one number is enough."""
+    def __new__(cls, points, L): o = super().__new__(cls, sum(p[1] for p in points) / len(points)); o.points = points; o.L = L; return o
+    def there(self, s): a = self.points[0][0]; return float(np.interp((s - a + self.L / 2) % self.L - self.L / 2, [p[0] - a for p in self.points], [p[1] for p in self.points]))
+def off_at(off, s): return off.there(s) if isinstance(off, Away) else off
+
 class Noted:
     """tools/ruda/notes.json: what somebody saw along the road, metre by metre, in the words of docs/MAP-DATA.md. Where it says nothing (outside `done`), seen.json and the usual rules hold."""
     def __init__(self, length):
         self.L = length; self.all = json.load(open('tools/ruda/notes.json')) if os.path.exists('tools/ruda/notes.json') else {}; self.done = self.all.get('done', [])
+        for key in ('fences', 'hedges', 'stacks'):
+            for e in self.all.get(key, []):
+                if isinstance(e[3], list): e[3] = Away(e[3], length)
     def __call__(self, key): return self.all.get(key, [])
     def covers(self, s): return any(a <= s % self.L < b for a, b in self.done)
     def span(self, a, b, step):

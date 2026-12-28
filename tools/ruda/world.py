@@ -64,11 +64,31 @@ f = np.clip((dist - 9) / 40, 0, 1); f = f * f * (3 - 2 * f)
 level = np.full(X.shape, 5.)  # metres from the middle of the road where the ditch begins: farther out where a path runs along
 for s0, s1, side, i_, o_ in NOTES['paths']: q = idx * ds; level[(q > s0) & (q < s1) & (((X - R[idx, 0]) * LEFT[idx, 0] + (N - R[idx, 1]) * LEFT[idx, 1]) * side > 0)] = 4 + o_
 H = Z[idx] * (1 - f) + H * f - .35 * np.clip((dist - level) / 5, 0, 1) * np.clip((60 - dist) / 40, 0, 1)
+# Slopes, banks and mounds as somebody saw them. What is broad goes into the heights here, what is narrow and near the road into the finer strip beside it (src/world/relief.ts).
+WAY = idx * ds; OFF = ((X - R[idx, 0]) * LEFT[idx, 0] + (N - R[idx, 1]) * LEFT[idx, 1]); TO = np.where(OFF > 0, 1, -1); OFF = np.abs(OFF) - np.where(TO > 0, left[idx], right[idx])
+ease = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); within = lambda v, a, b, soft: np.minimum(ease(v, a - soft, a + soft), 1 - ease(v, b - soft, b + soft))
+relief = {'banks': [], 'ditches': [], 'mounds': []}
+for s0, s1, side, d0, d1, high in MORE('banks'):
+    s1 += L * (s1 < s0)  # across the start of the lap
+    if d1 <= 11: relief['banks'].append([s0, s1, side, d0, d1, high]); continue
+    soft = min(12, max(5, (d1 - d0) / 4)); mid = (s0 + s1) / 2; H += (Z[idx] + high - H) * within(mid + (WAY - mid + L / 2) % L - L / 2, s0, s1, 10) * within(OFF, max(d0, 1.5) + soft * .6, d1, soft) * ((TO == side) & (dist < d1 + 60))
+for s, side, d, long_, wide_, high, kind, *_ in MORE('mounds'):
+    if kind != 'grass': continue
+    if d + wide_ / 2 <= 11: relief['mounds'].append([s, side, d, long_, wide_, high]); continue
+    q = beside(s, side, d); i_ = int(round(s / ds)) % len(R); u, v = (X - q[0]) * D[i_, 0] + (N - q[1]) * D[i_, 1], (X - q[0]) * LEFT[i_, 0] + (N - q[1]) * LEFT[i_, 1]
+    r_ = np.clip(np.hypot(u / max(9, long_ / 2), v / max(9, wide_ / 2)), 0, 1); H += high * (1 - r_ * r_) ** 2 * (1 + .5 * r_ * r_)
+for s0, s1, side, _, wide_, deep in MORE('verge'):  # the ditch runs where the verge ends towards the field, as far as it is near
+    s1 += L * (s1 < s0)
+    if deep >= .15: half_ = round(.8 + 1.1 * min(deep, 1.2), 2); relief['ditches'].append([s0, s1, side, round(max(half_ + .5, min(wide_ * .55, 4.6)), 2), half_, deep])
+log('slopes', {k_: len(v) for k_, v in relief.items()})
 ponds = []
+for s, side, d, long_, wide_ in MORE('ponds'):  # small ones that the map leaves out
+    q = beside(s, side, d); i_ = int(round(s / ds)) % len(R); a_ = np.arange(0, 2 * np.pi, .25); k_ = 1 + .12 * np.sin(3 * a_ + s) + .07 * np.sin(5 * a_)
+    lakes.append({'g': shapely.Polygon(q + D[i_] * (np.cos(a_) * k_ * long_ / 2)[:, None] + LEFT[i_] * (np.sin(a_) * k_ * wide_ / 2)[:, None]), 'small': True})
 for w in lakes:
     if w['g'].distance(line) > 420: continue
     for q in parts(w['g'].buffer(0).simplify(.6).intersection(box(-HALF + 20, -HALF + 20, HALF - 20, HALF - 20))):
-        if q.area < 120: continue
+        if q.area < 120 and 'small' not in w: continue
         c = np.array(q.exterior.coords); lv = float(np.percentile(map_coordinates(H, [(HALF - c[:, 1]) / STEP, (c[:, 0] + HALF) / STEP], order=1), 20)) - .5
         wet = paint([(q, 255)], -HALF - STEP / 2, HALF + STEP / 2, STEP, n_, n_) > 0; H[wet] = np.minimum(H[wet], lv - .9); ponds.append({'level': round(lv, 2), 'ring': np.round(c[:-1], 1).tolist()})
 hmin = float(H.min()); np.round((H - hmin) / .01).astype('<u2').tofile(OUT + 'height.bin')
@@ -79,7 +99,7 @@ log('heights', H.shape, H.min().round(1), H.max().round(1), 'ponds', len(ponds))
 B, shapes = [], []; told = MORE('houses'); toldtree = cKDTree([h['at'] for h in told] or [[1e9, 1e9]])
 def fact_of(p, h):
     """What was noted about a house, in the words of house-facts.ts."""
-    f = {k: v for k, v in h.items() if k in ('seen', 'look', 'storeys', 'attic', 'storeyHeight', 'roof', 'pitch', 'cover', 'roofColour', 'wall', 'colour', 'level', 'frames', 'accent', 'windows')}
+    f = {k: v for k, v in h.items() if k in ('seen', 'look', 'storeys', 'attic', 'storeyHeight', 'roof', 'pitch', 'cover', 'roofColour', 'wall', 'colour', 'level', 'frames', 'accent', 'windows', 'panels', 'parapet', 'boxes')}
     if h.get('extras'): f['extras'] = h['extras']
     c = p.centroid; to = R[int(rtree.query([c.x, c.y])[1])] - [c.x, c.y]
     if h.get('blind'): f['blind'] = [round(math.degrees(math.atan2(to[0], to[1])) % 360)]
@@ -128,8 +148,10 @@ field[(lay == 1) & ~free] = 6; field[(lay != 1) & (np.repeat(np.repeat(trees8, 4
 field[lay == 3] = 0
 CROP = {'wheat': 1, 'barley': 2, 'rape': 3, 'maize': 4, 'clover': 7, 'ploughed': 5, 'grass': 7, 'pasture': 7, 'fallow': 7}
 if MORE('fields'):
-    said = paint([(patch(s0, s1, side, 2, 240), CROP[crop]) for s0, s1, side, crop in MORE('fields')], -HALF, HALF, 2, W8 * 4, W8 * 4)
-    field = np.where((said > 0) & (((field > 0) & (field != 6)) | (lay == 2)) & (np.repeat(np.repeat(trees8, 4, 0), 4, 1) < 2), said, field)
+    # From far to near, so that a field seen from close by wins over one that reaches it from another stretch of the loop.
+    said = paint([(patch(s0, s1, side, d0, d1), CROP[crop]) for d0, d1 in ((160, 240), (100, 162), (55, 102), (25, 57), (2, 27)) for s0, s1, side, crop in MORE('fields')], -HALF, HALF, 2, W8 * 4, W8 * 4)
+    # Tall corn can look like low trees from space, so in a field of the open map the note counts wherever something was going to be sown.
+    field = np.where((said > 0) & (((field > 0) & (field != 6)) | ((lay == 2) & (np.repeat(np.repeat(trees8, 4, 0), 4, 1) < 2))), said, field)
 f8 = field[2::4, 2::4]; g8 = np.clip((trees8 - 1.5) / 4, 0, 1); Image.fromarray(np.dstack([f8 * 32, (g8 * 255).astype('u1'), np.zeros_like(f8)])).save(OUT + 'wide.png', optimize=True)
 log('forest', (g8 > .5).mean().round(2), 'fields', [(field == i_).mean().round(3) for i_ in range(8)])
 
@@ -151,6 +173,7 @@ np.array(out, '<u2').tofile(OUT + 'views.bin'); log('forest in sight', ((far4 > 
 grid_n = 2 * HALF // SIZE; at = [(r_, c_) for r_ in range(grid_n) for c_ in range(grid_n) if box(c_ * SIZE - HALF, HALF - (r_ + 1) * SIZE, (c_ + 1) * SIZE - HALF, HALF - r_ * SIZE).distance(line) < NEAR]
 PX = SIZE // CELL; FULL = PX + 2 * RIM; ACROSS = 2048 // FULL; M = 32  # points around a square that are worked out too, for what reaches in from outside
 near_ = lambda items, b: [(g, v) for g, v in items if g.intersects(b)]
+UNSOWN = [(patch(s0, s1, side, 0, width), 255) for s0, s1, side, kind, width, _ in MORE('verge') if width > 5 and kind in ('lawn', 'meadow')] + [(j.zone, 255) for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R))]  # grass, where the open map has a field
 OPEN_ = [(patch(s0, s1, side, d0, d1), 255) for s0, s1, side, d0, d1 in MORE('open')] + [(patch(s0, s1, side, 0, d - .8), 255) for s0, s1, side, d, *_ in MORE('woods') if d > 2]
 def square(rc):
     r_, c_ = rc; x0, n1 = c_ * SIZE - HALF, HALF - r_ * SIZE; w = PX + 2 * M; ex, en = x0 - M * CELL, n1 + M * CELL; around = box(ex, en - w * CELL, ex + w * CELL, en)
@@ -164,10 +187,10 @@ def square(rc):
         x, n = Xq + sdir[0] * s, Nq + sdir[1] * s; ray = g0 + s * math.tan(el); c = C(x, n); gz = height_at(x, n); top = gz + c
         tau += 2.5 * np.where(ray < gz, 5, np.where((ray < top) & (c > 3), np.where(ray > gz + c * .52, .085, .016), 0))
     sky = 1 - .62 * gaussian_filter(np.clip(can / 14, 0, 1), 3); light = np.exp(-tau)
-    fi = np.clip(((HALF - Nq) / 2).astype(int), 0, field.shape[0] - 1), np.clip(((Xq + HALF) / 2).astype(int), 0, field.shape[1] - 1); crop = field[fi].copy(); crop[road < 7.5] = 0
+    fi = np.clip(((HALF - Nq) / 2).astype(int), 0, field.shape[0] - 1), np.clip(((Xq + HALF) / 2).astype(int), 0, field.shape[1] - 1); crop = field[fi].copy(); crop[(road < 7.5) | (paint(near_(UNSOWN, around), ex, en, CELL, w, w) > 0)] = 0
     wide = uniform_filter(woods, 9); grown = maximum_filter(woods, footprint=[[0, 1, 0], [1, 1, 1], [0, 1, 0]])
     depth = distance_transform_edt(~((grown < .39) | (paved > .47) | (road < 5))) * CELL if ((grown < .39) | (paved > .47) | (road < 5)).any() else np.full(Xq.shape, 60.)
-    hs = paint(near_([(p, 255) for p in shapes], around.buffer(70)), ex, en, CELL, w, w) > 0; house = distance_transform_edt(~hs) * CELL if hs.any() else np.full(Xq.shape, 255.)
+    hs = paint(near_([(p, 255) for p in shapes], around.buffer(70)), ex, en, CELL, w, w) > 0; house = distance_transform_edt(~hs) * CELL if hs.any() else np.full(Xq.shape, 255.); crop[house < 12] = 0
     k0 = M - RIM; cut = lambda a: a[k0:k0 + FULL, k0:k0 + FULL]; by = lambda *a: (np.dstack([cut(q) for q in a])).clip(0, 255).astype('u1')
     # what kind of wood it is, on 8 m squares: tall pines let one look in between their trunks
     c4 = can[M:-M, M:-M].reshape(PX // 4, 4, PX // 4, 4); share = (c4 > 3).mean((1, 3)); tall = np.where(share > .15, (c4 > 13).mean((1, 3)) / share.clip(.1), 0)
@@ -183,7 +206,7 @@ for s0, s1, side, kind, _, _ in MORE('verge'):  # where somebody mows, no thicke
 for s0, s1, side, _, _, _, thick in MORE('woods'): FLOOR[side][[int(round(s / ds)) % len(R) for s in MORE.span(s0, s1, ds)]] = thick
 at_ = np.arange(len(R)) * ds; WOODS = [None] + [gaussian_filter1d(np.interp(at_, W_[:, 0], W_[:, k]), 60, mode='wrap') for k in (1, 2)]  # shares of spruce and of broad leaves along the road
 NOISE = gaussian_filter(rng.standard_normal((256, 256)), 1.6, mode='wrap'); NOISE /= NOISE.std()
-with ProcessPoolExecutor(4) as ex: done = list(ex.map(square, at, chunksize=4))
+with ProcessPoolExecutor(**HELPERS) as ex: done = list(ex.map(square, at, chunksize=4))
 rows_ = math.ceil(len(at) / ACROSS)
 for k_, (name, px) in enumerate((('ground', FULL), ('sun', FULL), ('land', FULL), ('wood', PX // 4))):
     im = np.zeros((rows_ * px, ACROSS * px, 3), 'u1')
@@ -211,7 +234,7 @@ def tops(rc):
     pk = np.argwhere(ok & (s >= maximum_filter(s, 5) - 1e-6)); more = np.argwhere(ok); more = more[own.random(len(more)) < .22]
     f_ = lambda q: np.c_[xs[q[:, 1]] + own.uniform(-.5, .5, len(q)), ns[q[:, 0]] + own.uniform(-.5, .5, len(q)), s[q[:, 0], q[:, 1]], d[q[:, 0], q[:, 1]]]
     return f_(pk), f_(more)
-with ProcessPoolExecutor(4) as ex: found = list(ex.map(tops, at, chunksize=4))
+with ProcessPoolExecutor(**HELPERS) as ex: found = list(ex.map(tops, at, chunksize=4))
 peaks = np.vstack([q[0] for q in found]); more = np.vstack([q[1] for q in found]); peaks = peaks[np.argsort(-peaks[:, 2])]; rng.shuffle(more)
 A = place(peaks, np.clip(peaks[:, 2] * .1 + 1, 2.4, 5.5)); npk = len(A); A += place(more, np.where(more[:, 3] < 45, np.clip(more[:, 2] * .13 + 1, 2.8, 5.5), np.clip(more[:, 2] * .19 + 1, 3.6, 5.5))); nn = len(A)
 def rows(gap_, d0, d1):
@@ -223,7 +246,8 @@ hb = cKDTree([q['p'][0] for q in B]).query(A[:, :2])[0]; near_i = rtree.query(A[
 leafy = (rng.random(len(A)) < np.clip(share + .22 * nz + .4 * np.exp(-wet / 30) + .25 * (hb < 28) + .1 * (A[:, 3] < 12), .02, .95)).astype('u1')  # 0 pine, 1 broad leaves, then as in forest.ts: 3 spruce
 nz2 = map_coordinates(NOISE, [(HALF - A[:, 1]) / 42 + 90, (A[:, 0] + HALF) / 42 + 40], order=1, mode='wrap'); leafy[(leafy == 0) & (rng.random(len(A)) < np.clip(WOODS[1][near_i] / np.clip(1 - share, .15, 1) + .3 * nz2, .02, .97))] = 3
 # Where the kinds of tree were noted, by side of the road, that is what grows there, up to 110 m from it.
-CODE = {'pine': 0, 'spruce': 3, 'larch': 5, 'birch': 4, 'oak': 6, 'linden': 1, 'maple': 8, 'ash': 1, 'chestnut': 8, 'willow': 1, 'poplar': 1, 'aspen': 1, 'alder': 1, 'young': 5, 'apple': 5, 'dead': 0, 'thuja': 3}
+CODE = {'pine': 0, 'spruce': 3, 'larch': 14, 'birch': 4, 'oak': 6, 'linden': 1, 'maple': 8, 'ash': 1, 'chestnut': 8, 'willow': 5, 'poplar': 11, 'aspen': 11, 'alder': 10, 'young': 5, 'apple': 5, 'dead': 0, 'thuja': 3}
+ALONE = {**CODE, 'linden': 7, 'ash': 7, 'maple': 13, 'chestnut': 13, 'willow': 12}  # those that stand in the open grow broad and round
 mine = np.where((A[:, 0] - R[near_i, 0]) * LEFT[near_i, 0] + (A[:, 1] - R[near_i, 1]) * LEFT[near_i, 1] > 0, 1, -1); luck = np.clip(rng.random(len(A)) + .16 * nz, 0, .9999)
 for s0, s1, side, _, shares, tall, _ in MORE('woods'):
     q = near_i * ds; here = np.flatnonzero((mine == side) & (A[:, 3] < 110) & (((q - s0) % L) <= ((s1 - s0) % L)))
@@ -241,10 +265,10 @@ T_ = [[*t, 0] for t in T_ if not MORE.covers(int(rtree.query(t[:2])[1]) * ds)]
 for s0, s1, side, off, step, kind, tall in MORE('rows'):
     if kind in ('thuja', 'apple'): continue  # these stand in the gardens, see roadside.py
     long = (s1 - s0) % L
-    for k in range(int(long // step) + 1): p = beside((s0 + k * step + rng.uniform(-.4, .4)) % L, side, off); T_.append([*p, tall * rng.uniform(.88, 1.1), {'linden': 7}.get(kind, CODE[kind]), 0])
+    for k in range(int(long // step) + 1): p = beside((s0 + k * step + rng.uniform(-.4, .4)) % L, side, off); T_.append([*p, tall * rng.uniform(.88, 1.1), ALONE[kind], 0])
 for s, side, off, kind, tall, wide in MORE('trees'):
-    if kind not in ('thuja', 'apple', 'dead') and tall >= 2.5: T_.append([*beside(s % L, side, off), tall, 7 if kind == 'linden' and off < 4 else CODE[kind], wide])
-for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R)): T_ += [[*j.xy((x, y)), tall, 7 if kind == 'linden' else CODE[kind], wide] for x, y, kind, tall, wide in j.q.get('trees', [])]
+    if kind not in ('thuja', 'apple', 'dead') and tall >= (4.5 if kind in ('pine', 'spruce') else 2.5): T_.append([*beside(s % L, side, off), tall, ALONE[kind], wide])
+for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R)): T_ += [[*j.xy((x, y)), tall, ALONE[kind], wide] for x, y, kind, tall, wide in j.q.get('trees', [])]
 T_ = np.array(T_); gone = cKDTree(T_[:, :2]).query(A[:, :2])[0] < 4.5; A, hgt, leafy = A[~gone], hgt[~gone], leafy[~gone]
 wide = np.r_[np.zeros(len(A)), T_[:, 4]]; A = np.vstack([A, np.c_[T_[:, :3], rtree.query(T_[:, :2])[0]]]); hgt = np.r_[hgt, T_[:, 2]]; leafy = np.r_[leafy, T_[:, 3].astype('u1')]
 # The edge of a noted wood stands where it was seen: two rows of trees where the map leaves a hole, and young ones between them where it was thick.
@@ -255,7 +279,7 @@ for s0, s1, side, d, shares, tall, thick in MORE('woods'):
         for k in np.arange(own.uniform(0, step), long, step):
             p = beside((s0 + k + own.uniform(-.7, .7)) % L, side, max(d, 1.2) + back + own.uniform(.1, 2.2)); gap = 1.7 if small else 3.3
             if small and own.random() > thick or bare_.contains(Point(p)) or stand.query(p)[0] < gap or any((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 < gap * gap for q in E_[-90:]): continue
-            kind = CODE[own.choice(kinds, p=w)]; E_.append([*p, own.uniform(2.4, 5.5) if small else tall * own.uniform(.78, 1.06), 1 if small and kind in (0, 5) else kind])
+            kind = CODE[own.choice(kinds, p=w)]; E_.append([*p, own.uniform(2.4, 5.5) if small else tall * own.uniform(.78, 1.06), 1 if small and kind not in (3, 4) else kind])
 E_ = np.array(E_); log('edge of the woods', len(E_)); wide = np.r_[wide, np.zeros(len(E_))]; A = np.vstack([A, np.c_[E_[:, :3], rtree.query(E_[:, :2])[0]]]); hgt = np.r_[hgt, E_[:, 2]]; leafy = np.r_[leafy, E_[:, 3].astype('u1')]
 far = np.ceil(map_coordinates(far4, [(HALF - A[:, 1]) / 4, (A[:, 0] + HALF) / 4], order=0) / 16).clip(0, 255); far[A[:, 3] < 45] = far[A[:, 3] < 45].clip(8)
 row = np.zeros(len(A), [('e', '<i2'), ('n', '<i2'), ('y', '<u2'), ('h', 'u1'), ('k', 'u1'), ('f', 'u1'), ('w', 'u1')]); o_ = np.lexsort(((A[:, 0] // 64), (A[:, 1] // 64)))
@@ -276,6 +300,6 @@ for i_ in range(1, len(name) + 1):
         i0 = i_
 log('names on the map', streets)
 fences = [{'k': t['class'], 'p': np.round(np.array(t['g'].simplify(.3).coords), 1).tolist()} for t in things if t['class'] in ('fence', 'hedge', 'wall') and t['g'].geom_type == 'LineString' and t['g'].distance(line) < 60]
-json.dump({'half': HALF, 'step': STEP, 'inner': 1024, 'grid': n_, 'hmin': round(hmin, 3), 'hscale': .01, 'sun': {'azimuth': math.degrees(az), 'elevation': ELEVATION}, 'river': {'level': round(hmin - 6, 2), 'rings': []}, 'ponds': ponds, 'tiles': tiles, 'buildings': B,
+json.dump({'half': HALF, 'step': STEP, 'inner': 1024, 'grid': n_, 'hmin': round(hmin, 3), 'hscale': .01, 'sun': {'azimuth': math.degrees(az), 'elevation': ELEVATION}, 'river': {'level': round(hmin - 6, 2), 'rings': []}, 'ponds': ponds, 'relief': relief, 'tiles': tiles, 'buildings': B,
            'roadHalf': np.maximum(left, right).round(2).tolist(), 'roadLeft': left.round(2).tolist(), 'roadRight': right.round(2).tolist(), 'streets': [], 'lamps': [], 'crossings': sorted([s for s in NOTES['crossings'] if not MORE.covers(s)] + MORE('crossings')), 'stops': [], 'fences': fences},  # streets, lamps and stops come from roadside.py
           open(OUT + 'world.json', 'w'), separators=(',', ':'), ensure_ascii=False); log('done', {q: os.path.getsize(OUT + q) // 1000 for q in sorted(os.listdir(OUT))})

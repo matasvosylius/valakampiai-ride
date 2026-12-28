@@ -7,6 +7,7 @@ import { inValakampiai } from '../maps';
 import type { WorldData } from './data';
 import { onPhone } from './device';
 import { SHADOW_BOTTOM, SHADOW_RADIUS, SHADOW_TOP, type Environment } from './environment';
+import { seedlings, sprouts, type Sprout } from './hedges';
 import { NOISE } from './noise.glsl';
 import { squareOf, type Seen } from './seen';
 import { texture } from './textures';
@@ -85,11 +86,14 @@ function soft(s: THREE.WebGLProgramParametersWithUniforms) {
 /** Leaves and needles in a wood swallow most of the light that falls on them. */
 const LEAF: { bounce: number; sun: [number, number, number] } = inValakampiai({ bounce: 1.25, sun: [0.60, 0.62, 0.44] }, { bounce: 1.7, sun: [0.92, 0.96, 0.56] });
 
+/** How leaves of branches.png look, wherever they grow. */
+export const leafy = (s: THREE.WebGLProgramParametersWithUniforms) => { soft(s); leafLight(s, { cards: true, wrap: 0.12, bounce: LEAF.bounce, sun: LEAF.sun }); };
+
 export function leafMaterial(env: Environment, uFade: THREE.IUniform, tall: number, lift: string, key: string): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({
     map: texture('/assets/tex/branches.png', 'color'), alphaTest: 0.42, alphaToCoverage: !onPhone(), side: THREE.DoubleSide, roughness: 0.75, vertexColors: true,
   });
-  return env.patch(m, { key, lift, translucent: 0.2, extend: (s) => { fade(s, uFade, tall); soft(s); leafLight(s, { cards: true, wrap: 0.12, bounce: LEAF.bounce, sun: LEAF.sun }); } });
+  return env.patch(m, { key, lift, translucent: 0.2, extend: (s) => { fade(s, uFade, tall); leafy(s); } });
 }
 
 /* ------------------------------------------------------------------ distant pictures */
@@ -565,9 +569,11 @@ export function shades(env: Environment, f: THREE.Vector3, x: number, y: number,
 const KINDS: { kind: Bush; seed: number }[] = [
   { kind: 'hazel', seed: 3 }, { kind: 'maples', seed: 14 }, { kind: 'rowan', seed: 25 }, { kind: 'cherry', seed: 36 }, { kind: 'dark', seed: 47 },
   { kind: 'birch', seed: 58 }, { kind: 'linden', seed: 69 }, { kind: 'pine', seed: 70 }, { kind: 'bramble', seed: 81 }, { kind: 'spruce', seed: 92 },
+  ...inValakampiai([], [{ kind: 'willow' as const, seed: 104 }, { kind: 'lilac' as const, seed: 115 }, { kind: 'garden' as const, seed: 126 }, { kind: 'conifer' as const, seed: 137 }]),
 ];
 const [HAZEL, MAPLES, ROWAN, CHERRY, DARK, BIRCH, LINDEN, PINE, BRAMBLE, SPRUCE] = KINDS.map((_, i) => i) as [number, number, number, number, number, number, number, number, number, number];
 const REACH = 150; // metres from the loop; nothing farther is ever seen up close
+const UP = new THREE.Vector3(0, 1, 0);
 const LIFT = 'smoothstep(1.5, 13.0, position.y * instanceMatrix[1][1]) * 0.7';
 
 export class Understorey {
@@ -584,6 +590,8 @@ export class Understorey {
   private mid = 0;
   far: Distant | null = null;
   private land: Land | null = null;
+  /** The bushes of hedges, by squares of ground. */
+  private sown = new Map<number, Sprout[]>();
 
   constructor(private env: Environment, private data: WorldData, renderer: THREE.WebGLRenderer, near: number, mid: number, private seen: Seen | null = null) {
     this.fades = [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()];
@@ -602,6 +610,8 @@ export class Understorey {
 
   private async build(renderer: THREE.WebGLRenderer) {
     const land = this.land = await Land.of(this.data), { inner } = this.data.meta;
+    const { long, paving } = this.data;
+    if (long) for (const t of [...sprouts(paving.info.front?.hedges ?? []), ...seedlings(paving.info.front?.plants ?? [])]) { const k = long.stock.square(t.e, -t.n), l = this.sown.get(k); if (l) l.push(t); else this.sown.set(k, [t]); }
     const { stands, items } = this.data.long ? { stands: [], items: [] } : this.plant(land, -inner, inner, N, rng(2024));
     this.patches.add(items);
     for (const [level, cap] of [[0, 170], [1, 420]] as const) {
@@ -634,8 +644,20 @@ export class Understorey {
   grow(square: number, x: number, z: number, side: number) {
     if (!this.land || !this.far) return;
     const { stands, items } = this.plant(this.land, x, -z, side / 2, rng(square + 2024));
+    this.sow(square, stands, items);
     this.patches.add(items);
     this.far.add(stands);
+  }
+  /** The hedges in a square. Beside paving there is room only for smaller bushes. */
+  private sow(square: number, stands: Stand[], items: Parameters<Patches['add']>[0]) {
+    const { data, radius } = this;
+    for (const { e, n, kind: what, wide, high, pick, far } of this.sown.get(square) ?? []) {
+      const kind = KINDS.findIndex((k) => k.kind === what), b = BUSHES[what], half = Math.min(wide / 2, data.paving.gap(e, n) - 0.1), y = data.heightAt(e, n) - 0.05;
+      if (half < 0.25) continue;
+      const s = half / radius[kind]!, sh = high / b.H, turn = pick * 40, l = lerp(0.88, 1.2, (pick * 7.3) % 1), hue = (((pick * 31) % 1) - 0.5) * 0.2, c = new THREE.Color(l * (1 + hue) * 0.93, l, l * (1 - hue) * 0.62);
+      items.push({ x: e, y, z: -n, kind, front: true, m: new THREE.Matrix4().compose(new THREE.Vector3(e, y, -n), new THREE.Quaternion().setFromAxisAngle(UP, turn), new THREE.Vector3(s, sh, s)), c });
+      stands.push({ x: e, y, z: -n, w: 2 * half, h: b.H * 1.08 * sh, cell: kind, tint: c, flip: pick > 0.5, far });
+    }
   }
   clear(square: number, x: number, z: number, side: number) { this.patches.clear(x, z, side); this.far?.drop(square); }
 
@@ -653,12 +675,15 @@ export class Understorey {
       // Thin and broken: drifts of young growth at the edge with gaps between them, where trunks and the dark of the wood show.
       let p = lerp(road < 45 ? 0.24 : 0.05, 0.62, 1 - smoothstep(depth, 7, 15)) * forest * lerp(0.12, 1.35, smoothstep(lush * 0.6 + group * 0.4, 0.28, 0.68));
       p *= 1 - (data.long ? 0.95 : 0.62) * airy;
+      // Around Kazlų Rūda somebody noted how thick it grows. Where that is more than thin, young trees and bushes shut the edge of the wood.
+      const shut = data.long ? smoothstep(1 - airy, 0.38, 0.65) * (1 - smoothstep(depth, 5, 10)) * forest : 0;
+      p = Math.max(p, 0.6 * shut);
       const house = land.toHouse(e, n);
       if (house < 22) p *= house < 9 ? 0.06 : 0.35;
       if (roll > p) continue;
       const y = data.heightAt(e, n), low = y - river < 5;
       let kind: number;
-      if (pick < lerp(0.34, 0.12, smoothstep(depth, 1, 7))) kind = BRAMBLE;
+      if (pick < lerp(0.34 - 0.2 * shut, 0.12, smoothstep(depth, 1, 7))) kind = BRAMBLE;
       else {
         const t = (pick * 7.13) % 1, wood = group + (tone - 0.5) * 0.35;
         if (low) kind = t < 0.35 ? CHERRY : t < 0.6 ? DARK : t < 0.78 ? BIRCH : t < 0.9 ? ROWAN : LINDEN;
@@ -667,7 +692,7 @@ export class Understorey {
         else kind = t < 0.24 ? ROWAN : t < 0.38 ? CHERRY : t < 0.54 ? LINDEN : t < 0.66 ? BIRCH : t < 0.78 ? PINE : t < 0.90 ? SPRUCE : MAPLES;
       }
       const b = BUSHES[KINDS[kind]!.kind], young = depth > 14 ? 0.8 : 1;
-      let s = lerp(0.68, 1.28, size) * young * (1 - 0.22 * airy);
+      let s = lerp(0.68 + 0.14 * shut, 1.28, size) * young * (1 - 0.22 * airy);
       if (kind === BRAMBLE) s *= 0.9;
       // Every branch stays off the paving; where there is little room a smaller bush grows. The map sees no farther than 4 m.
       const gap = data.paving.gap(e, n), fits = (gap - 0.12) / radius[kind]!;

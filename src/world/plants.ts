@@ -32,14 +32,14 @@ function grow(shader: THREE.WebGLProgramParametersWithUniforms, sway: number, fi
       float patch_ = fbm(root.xz * 0.037 + 11.0), wood = ${fields ? 'mod(floor(instanceColor.g), 20.0)' : 'floor(instanceColor.g)'} * 0.1;
       vec3 meadow = mix(vec3(0.151, 0.206, 0.071), vec3(0.197, 0.216, 0.090), smoothstep(0.45, 0.75, patch_))${fields ? ' * vec3(0.92, 1.05, 0.52)' : ''};
       vGround = vec4(mix(meadow, vec3(0.152, 0.136, 0.063), wood) * (0.82 + 0.36 * patch_) * uMatch, max(smoothstep(10.0, 55.0, away) * 0.85, 1.0 - up_));
-      ${fields ? /* glsl */ `int crop = int(instanceColor.g / 20.0); vCrop = crop > 0 ? 1.0 : 0.0;
+      ${fields ? /* glsl */ `int crop = int(instanceColor.g / 20.0); vCrop = crop == 3 ? 2.0 : crop > 0 ? 1.0 : 0.0;
       if (crop > 0) { float n2 = fbm(root.xz * 0.037 + 11.0); vGround.rgb = uCrops[crop] * (0.80 + 0.40 * n2) * (0.82 + 0.36 * n2) * uMatch; }` : ''}`)
     // Colour needs only brightness and warmth; the rest of the two numbers carries the woods overhead, and the third the reach.
     .replace('#include <color_vertex>', /* glsl */ `#include <color_vertex>
       float warm = fract(instanceColor.g) - 0.5;
       vColor = color * instanceColor.r * vec3(1.0 + warm, 1.0, 1.0 - warm)${fields ? ' * vec3(0.90, 1.03, 0.58)' : ''};`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vGround;${fields ? ' varying float vCrop;' : ''}`)
-    .replace('#include <color_fragment>', `#include <color_fragment>${fields ? '\n// Corn has the colour of its field; the picture of the grass gives it light and dark.\nif (vCrop > 0.5) diffuseColor.rgb = vGround.rgb * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 7.5, 0.65, 1.9) * vec3(0.88, 1.0, 0.62);' : ''}
+    .replace('#include <color_fragment>', `#include <color_fragment>${fields ? '\n// Corn has the colour of its field; the picture of the grass gives it light and dark.\nif (vCrop > 0.5) diffuseColor.rgb = vGround.rgb * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 7.5, vCrop > 1.5 ? 1.05 : 0.65, vCrop > 1.5 ? 1.45 : 1.9) * (vCrop > 1.5 ? vec3(0.96, 1.20, 0.10) : vec3(0.88, 1.0, 0.62)); // rape is one closed sheet of blossom' : ''}
       diffuseColor.rgb = mix(diffuseColor.rgb, vGround.rgb, vGround.a);`);
 }
 

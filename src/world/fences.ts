@@ -1,9 +1,14 @@
 /** The pieces that yards and roadsides are made of: lengths of fence, gates, hedges, and single conifers and bushes. */
 import { Buf, Frame, box, hex, seeded, tube, type P2, type RGB } from './buildings';
+import { inValakampiai } from '../maps';
+import { rings, type Run } from './hedges';
 import type { FenceKind } from './house-facts';
+import { growBush, type Bush, type Detail } from './treegen';
+import { noise } from './understorey';
 
 export type V3 = [number, number, number];
-export type Mat = 'leaf' | 'cards' | 'plain' | 'timber' | 'stone' | 'wire' | 'pavers';
+/** leaf: the closed skin of a hedge. cards: sprigs standing out from it. foliage: whole plants with the leaves of the forest. */
+export type Mat = 'foliage' | 'leaf' | 'cards' | 'plain' | 'timber' | 'stone' | 'wire' | 'pavers';
 export const CONC = hex('#96938c'), GREEN = hex('#24452f'), GRAPHITE = hex('#2c2f32'), GALV = hex('#9da1a3'), RAW = hex('#a08a6c', 1.5), BROWN = hex('#6f4a30', 1.6);
 export interface Look { wire: RGB; wood: RGB; stone: RGB; board: RGB; high: number }
 export const mul = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
@@ -29,17 +34,34 @@ export function card(b: Buf, p: V3, out: V3, lift: number, w: number, h: number,
 }
 
 /** A thuja or another garden conifer: a pointed skin with sprigs all over. `o` is its foot, `wide` its radius, `lush` how many sprigs it gets. */
-export function cone(buf: (m: Mat) => Buf, o: V3, high: number, wide: number, dark: number, lush: number, near: boolean, rnd: () => number, blunt = false): void {
-  const top = blunt ? 0.2 : 0.62, c: RGB = [dark * (0.9 + rnd() * 0.2), dark * (0.95 + rnd() * 0.1), dark * 0.85], base = -0.05;
-  hull(buf('leaf'), [o[0], o[1] + base, o[2]], (t) => wide * 0.86 * Math.min(1, 0.62 + t * 2.6) * Math.pow(1 - t, top), high * 0.96, near ? 8 : 6, near ? 6 : 4, c, rnd, blunt ? 0.2 : 0.09, 0.45);
+export function cone(buf: (m: Mat) => Buf, o: V3, high: number, wide: number, dark: number, lush: number, near: boolean, rnd: () => number): void {
+  const top = 0.62, c: RGB = [dark * (0.9 + rnd() * 0.2), dark * (0.95 + rnd() * 0.1), dark * 0.85], base = -0.05;
+  hull(buf('leaf'), [o[0], o[1] + base, o[2]], (t) => wide * 0.86 * Math.min(1, 0.62 + t * 2.6) * Math.pow(1 - t, top), high * 0.96, near ? 8 : 6, near ? 6 : 4, c, rnd, 0.09, 0.45);
   for (let k = 0, m = Math.round(high * wide * 60 * lush); k < m; k++) {
     const t = Math.pow(rnd(), 1.25) * 0.97, a = rnd() * 6.28, r = wide * Math.min(1, 0.62 + t * 2.6) * Math.pow(1 - t, top) * (0.86 + rnd() * 0.2), s = 0.2 + rnd() * 0.12;
     card(buf('cards'), [o[0] + Math.cos(a) * r, o[1] + base + t * high, o[2] + Math.sin(a) * r], [Math.cos(a), 0.35, Math.sin(a)], 1.3, s, s * 1.25, 0, mul(c, (0.8 + 0.5 * t) * (0.85 + rnd() * 0.3)), rnd);
   }
 }
 
+const grown = new Map<string, Record<'pos' | 'nor' | 'uv' | 'col' | 'idx', ArrayLike<number>>>();
+/** Sets a plant of treegen.ts into a mesh, `wide` times as broad and `tall` times as high as it is grown. */
+export function plant(b: Buf, kind: Bush, seed: number, detail: Detail, o: V3, wide: number, tall: number, turn: number, c: RGB): void {
+  const key = `${kind} ${seed} ${detail}`;
+  let g = grown.get(key);
+  if (!g) { const s = growBush(kind, seed, detail), a = (n: string) => s.getAttribute(n).array; grown.set(key, (g = { pos: a('position'), nor: a('normal'), uv: a('uv'), col: a('color'), idx: s.index!.array })); }
+  const { pos, nor, uv, col, idx } = g, base = b.pos.length / 3, co = Math.cos(turn), si = Math.sin(turn);
+  for (let i = 0, k = 0; i < pos.length; i += 3, k += 2) {
+    const x = pos[i]! * wide, z = pos[i + 2]! * wide, p = nor[i]!, q = nor[i + 2]!;
+    b.vert([o[0] + x * co - z * si, o[1] + pos[i + 1]! * tall, o[2] + x * si + z * co], [p * co - q * si, nor[i + 1]!, p * si + q * co], uv[k]!, uv[k + 1]!, [col[i]! * c[0], col[i + 1]! * c[1], col[i + 2]! * c[2]]);
+  }
+  for (let i = 0; i < idx.length; i += 3) b.idx.push(base + idx[i]!, base + idx[i + 1]!, base + idx[i + 2]!);
+}
+/** On the long loop garden plants are grown like those of the forest. */
+export const GROWN = inValakampiai(false, true);
+
 /** Rounded bush or, without a `foot`, a crown: a dark core wrapped in `cards` sprigs. kind: 1 pine, 2 broad leaves, 3 pale or flowering. */
 export function shrub(buf: (m: Mat) => Buf, o: V3, y: number, rx: number, ry: number, kind: 1 | 2 | 3, c: RGB, cards: number, rnd: () => number, foot = true, inside = foot ? 1.05 : 1.1): void {
+  if (GROWN && kind !== 1 && foot) return plant(buf('foliage'), rnd() < 0.75 ? 'garden' : 'lilac', 5, cards > 120 ? 0 : 1, [o[0], o[1] + y - 0.03, o[2]], rx / 0.95, ry / 1.55, rnd() * 6.28, [1.5 * c[0], 1.4 * c[1], 1.2 * c[2]]);
   hull(buf('leaf'), [o[0], o[1] + y + (foot ? -0.1 : ry * 0.22), o[2]], (t) => rx * (foot ? 0.82 : 0.5) * Math.sqrt(Math.max(0, 1 - (foot ? t : t * 2 - 1) ** 2)), ry * (foot ? 0.86 : 1.25), 7, 4, mul(c, kind === 1 ? 0.65 : inside), rnd, foot ? 0.14 : 0.24);
   for (let k = 0; k < cards; k++) {
     const v = foot ? rnd() * 0.98 : rnd() * 1.9 - 0.92, a = rnd() * 6.28, q = Math.sqrt(1 - v * v), s = (kind === 1 ? 0.42 : foot ? 0.36 : 0.33) + rnd() * 0.16, d: V3 = [Math.cos(a) * q, Math.max(0.12, v), Math.sin(a) * q], m = foot ? 0.84 + rnd() * 0.2 : 0.55 + rnd() * 0.5;
@@ -49,6 +71,7 @@ export function shrub(buf: (m: Mat) => Buf, o: V3, y: number, rx: number, ry: nu
 
 /** An old apple tree: a short stem that forks at `y` metres into a crown of five clumps, `r` metres wide each way. */
 export function fruitTree(buf: (m: Mat) => Buf, at: P2, o: V3, heightAt: (e: number, n: number) => number, y: number, r: number, lush: number, rnd: () => number): void {
+  if (GROWN) { const g = 0.95 + rnd() * 0.35; return plant(buf('foliage'), 'apple', rnd() < 0.5 ? 7 : 8, lush > 0.7 ? 0 : 1, o, (r / 2) * (0.95 + rnd() * 0.15), (y + r * 1.75) / 4.5, rnd() * 6.28, [g * (0.9 + rnd() * 0.2), g, g * 0.72]); }
   const bark = hex('#5d5148');
   tube(buf('plain'), [[o[0], o[1] - 0.2, o[2]], [o[0] + 0.05, o[1] + 0.7, o[2]], [o[0], o[1] + y, o[2] + 0.06]], [0.13, 0.1, 0.09], 7, bark);
   for (let j = 0; j < 5; j++) {
@@ -75,9 +98,50 @@ export function hedge(buf: (m: Mat) => Buf, f: Frame, len: number, high: number,
   }
 }
 
+/** Half of the outline of a hedge cut across, from its foot to the middle of its top: share of its half width, share of its height, and the way the skin looks there. */
+const CUT: [number, number, number, number][] = [[1, 0, 1, 0], [1, 0.25, 1, 0.02], [0.99, 0.5, 1, 0.04], [0.97, 0.74, 1, 0.08], [0.93, 0.92, 0.9, 0.4], [0.76, 0.985, 0.4, 0.9], [0.36, 1, 0.1, 1]];
+/** One that has grown tall ends in many rounded heads. */
+const TALL: typeof CUT = [[0.92, 0, 1, 0], [1, 0.16, 1, 0.02], [1, 0.34, 1, 0.03], [0.97, 0.52, 1, 0.06], [0.9, 0.7, 1, 0.14], [0.76, 0.85, 0.85, 0.5], [0.46, 0.96, 0.45, 0.88]];
+
+/** A clipped green wall. Trimmers are only human: it bulges a little and its top is not quite level. From 2.3 m on nobody trims the top, and one sees where one thuja ends and the next begins. */
+export function clipped(buf: (m: Mat) => Buf, run: Run, high: number, wide: number, heightAt: (e: number, n: number) => number, rnd: () => number): void {
+  const tall = high >= 2.3, cut = tall ? TALL : CUT, all = [...cut, [0, tall ? 1 : 1.005, 0, 1] as const, ...[...cut].reverse().map(([w, v, x, y]) => [-w, v, -x, y] as const)], many = all.length, half = wide / 2;
+  const b = buf('leaf'), cards = buf('cards'), rough = tall ? 0.09 * Math.min(3, high / 2.3) : 0.05, list = rings(run, tall ? 0.3 : 0.34), first = b.pos.length / 3;
+  const thuja = tall || seeded(Math.round(high * 100 + wide * 1000))() < 0.5, tone = tall ? 0.62 : thuja ? 0.8 : 0.95;
+  const ring = list.map(({ p, d, wide: slant, u }) => {
+    const at = (run.from + u) / 0.92, dent = tall ? 1 - Math.pow(Math.abs(Math.sin(at * Math.PI)), 0.6) : 0, y = heightAt(p[0], p[1]);
+    const up = high * (1 - 0.09 * dent) + (noise(p[0] * (tall ? 1.1 : 0.45), p[1] * (tall ? 1.1 : 0.45) + 60) - 0.5) * (tall ? 0.16 * high : 0.1);
+    return all.map(([w, v]): V3 => {
+      const side = Math.sign(w), out = w * half * slant * (1 - 0.2 * dent) + side * rough * ((noise(p[0] * 0.9 + side * 31, p[1] * 0.9 + v * high * 1.2) - 0.5) * 2 + noise(p[0] * 3.1 + v * 9, p[1] * 3.1 + side * 17) - 0.5);
+      return [p[0] + d[1] * out, y + (v ? v * up : -0.2), -p[1] + d[0] * out];
+    });
+  });
+  const shade = (p: V3, v: number): RGB => { const t = tone * 1.12 * (0.6 + 0.4 * Math.min(1, (v * high) / 0.8)) * (tall ? 0.6 + 0.8 * noise(p[0] * 1.3 + v, p[2] * 1.3 + v * high * 1.5) : 0.78 + 0.44 * noise(p[0] * 0.6 + v, p[2] * 0.6 + v * high * 0.7)), y = noise(p[0] * 0.21 + 80, p[2] * 0.21); return [t * (0.9 + 0.22 * y), t, t * (0.92 - 0.2 * y)]; };
+  ring.forEach((pts, i) => {
+    const { d, u } = list[i]!, far = run.from + u;
+    // The picture of the leaves lies a little askew, and never the same way twice.
+    pts.forEach((p, m) => { const [w, v, x, y] = all[m]!, l = Math.hypot(x, y); b.vert(p, [(d[1] * x) / l, y / l, (d[0] * x) / l], far + 0.5 * noise(far * 0.31, v * 2), v * high - w * half + 0.9 * noise(far * 0.23 + 9, 0), shade(p, v)); });
+    if (i) for (let m = 0, a = first + (i - 1) * many, c = a + many; m + 1 < many; m++) b.idx.push(a + m, c + m, c + m + 1, a + m, c + m + 1, a + m + 1);
+    if (i) for (let k = 0, n = Math.min(14, Math.round((2 * high + wide) * 1.45)); k < n; k++) {
+      const m = Math.min(many - 1, 1 + Math.floor(rnd() * (many - 2))), [, v, x, y] = all[m]!, p = pts[m]!, q = ring[i - 1]![m + (rnd() < 0.5 ? 1 : -1)]!, t = rnd(), s = (thuja ? 0.24 : 0.19) + rnd() * 0.06;
+      card(cards, [p[0] + (q[0] - p[0]) * t, Math.max(p[1] + (q[1] - p[1]) * t, heightAt(p[0], -p[2]) + 0.06) - 0.03, p[2] + (q[2] - p[2]) * t], [d[1] * x, 0.25 + y, d[0] * x], thuja ? 1.2 : 0.9, s, s * (thuja ? 1.25 : 1), thuja ? 0 : 2, mul(shade(p, v), 0.8 + rnd() * 0.4), rnd);
+    }
+  });
+  const end = (i: number, s: 1 | -1) => { const { d } = list[i]!, pts = ring[i]!, uv = all.map(([w, v]): P2 => [w * half, v * high]), cols = pts.map((p, m) => shade(p, all[m]![1])); b.poly(s > 0 ? [...pts].reverse() : pts, [d[0] * s, 0, -d[1] * s], s > 0 ? uv.reverse() : uv, s > 0 ? cols.reverse() : cols); };
+  if (!run.before) end(0, -1);
+  if (!run.after) end(list.length - 1, 1);
+}
+
+/** A straight piece of a hedge as a run. */
+const along = (f: Frame, len: number, first: boolean, last: boolean): Run => {
+  const at = (u: number): P2 => { const p = f.p(u, 0, 0); return [p[0], -p[2]]; };
+  return { line: [at(0), at(len)], from: 0, ...(!first && { before: at(-1) }), ...(!last && { after: at(len + 1) }) };
+};
+
 /** One length of fence, its post at the left end and, when it is the last, at the right one too. Frame: along, up, outward. */
 export function panel(buf: (m: Mat) => Buf, f: Frame, len: number, kind: FenceKind, look: Look, rnd: () => number, first: boolean, last: boolean): void {
   const ends = last ? [0, len] : [0], plain = buf('plain'), timber = buf('timber');
+  if (kind === 'hedge' && GROWN) return clipped(buf, along(f, len, first, last), look.high + 0.15, 0.8, (e, n) => f.o[1] + (f.u[1] * ((e - f.o[0]) * f.u[0] - (n + f.o[2]) * f.u[2])) / (f.u[0] ** 2 + f.u[2] ** 2), rnd);
   if (kind === 'hedge') return hedge(buf, f, len, look.high + 0.15, 0.4, 0.95, rnd, (first ? 'l' : '') + (last ? 'r' : ''));
   if (kind === 'mesh' || kind === 'pillars') {
     const wall = kind === 'pillars', y0 = wall ? 0.42 : 0.2, y1 = wall ? 1.72 : look.high, t = wall ? 0.1 : 0.06;
