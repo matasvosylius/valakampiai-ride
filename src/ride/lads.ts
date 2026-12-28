@@ -1,0 +1,141 @@
+/**
+ * Two lads on the pavement by the flats in Kazlų Rūda, both made up. They dance to the speaker that one of them carries. Whoever rides past slowly gets chased,
+ * and whoever stops has them standing beside the bike at once, wanting to know what this is about, until they ride on.
+ *
+ * Distances are metres along the map's own route, `x` is metres right of the centre line, both whichever way round the rider goes. They change nothing about the ride.
+ */
+import type { Runner } from './dog';
+
+export type Word = 'a' | 'nori' | 'stovi' | 'mauk';
+/** What it is in full, and how long it takes to say it, seconds. */
+export const WORDS: Record<Word, { text: string; long: number }> = { a: { text: 'A?!', long: 0.42 }, nori: { text: 'Ko nori?', long: 0.8 }, stovi: { text: 'Ko stovi?', long: 0.9 }, mauk: { text: 'Mauk iš čia!', long: 1.05 } };
+export type Mood = 'dance' | 'run' | 'face' | 'watch' | 'back';
+
+/** Where they dance: on the slabs between the road and the lawn. `look`: which way, 0 along the route, a quarter turn is to the right of it. */
+export const SPOT = { s: 31033, x: 4.95 } as const;
+export const HOMES = [{ s: SPOT.s - 0.85, x: SPOT.x - 0.1, look: -2.2 }, { s: SPOT.s + 0.85, x: SPOT.x + 0.2, look: -2.05 }] as const;
+/** As fast as they run, and slower than this a rider is worth running after, m/s. */
+export const TOP = 24 / 3.6, SLOW = 25 / 3.6;
+/** They notice a slow rider this many metres before and behind their spot, follow no farther than that from it, and give up this far behind. */
+const BEFORE = 55, BEHIND = 75, LEASH = 130, LOST = 13, PATIENCE = 30;
+/** Right of here they are off the road, and here they wait for a car to go by. */
+const KERB = 3.9, WAIT = 4.35, WALK = 1.55;
+/** One after the other, again and again. The first of them has the speaker. */
+const TALK: readonly (readonly [who: 0 | 1, word: Word, pause: number])[] = [[0, 'a', 0.15], [1, 'a', 0.25], [0, 'nori', 0.3], [1, 'stovi', 0.35], [0, 'a', 0.1], [0, 'mauk', 0.3], [1, 'nori', 0.25], [1, 'a', 0.3], [0, 'stovi', 0.4], [1, 'mauk', 0.2], [0, 'mauk', 0.9]];
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), short = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export class Lad {
+  s: number; x: number; v = 0;
+  heading: number;
+  mood: Mood = 'dance';
+  /** Strides so far, two steps each. */
+  stride = 0;
+  /** Which way the head turns against the body, + = right, or null while it is free to look around. */
+  gaze: number | null = null;
+  /** What he said last, how many seconds ago he began, and how often he has said something. */
+  word: Word = 'a'; since = 99; said = 0;
+  constructor(readonly me: 0 | 1) { const h = HOMES[me]; this.s = h.s; this.x = h.x; this.heading = h.look; }
+}
+
+export class Lads {
+  readonly both: readonly [Lad, Lad] = [new Lad(0), new Lad(1)];
+  private turn = 0;
+  private quiet = 0;
+  private left = 0;
+  private rest = 0;
+  /** They still owe the rider a last word. */
+  private owed = false;
+  constructor(private length: number, private random: () => number = Math.random) {}
+
+  /** The shorter way from `a` to `b` along the loop. */
+  private along(a: number, b: number) { const d = (((b - a) % this.length) + this.length) % this.length; return d > this.length / 2 ? d - this.length : d; }
+  /** The one that others would call their mood: what the one who is most upset does. */
+  get mood(): Mood { const [a, b] = this.both; for (const m of ['face', 'run', 'watch', 'back'] as const) if (a.mood === m || b.mood === m) return m; return 'dance'; }
+
+  /** Call it with every picture. `rider` is null where nobody rides. */
+  step(dt: number, rider: Runner | null, cars: readonly Runner[] = []) {
+    for (let left = Math.min(dt, 1); left > 1e-6; left -= 0.05) this.move(Math.min(left, 0.05), rider, cars);
+  }
+  /** Back to dancing at once: the view has jumped to another place. */
+  reset() { for (const l of this.both) { const h = HOMES[l.me]; l.s = h.s; l.x = h.x; l.v = 0; l.heading = h.look; l.mood = 'dance'; l.gaze = null; l.since = 99; } this.rest = 0; }
+
+  private say(who: 0 | 1, word: Word, pause: number) { const l = this.both[who]; l.word = word; l.since = 0; l.said++; this.quiet = WORDS[word].long + pause; }
+
+  private move(dt: number, r: Runner | null, cars: readonly Runner[]) {
+    this.quiet -= dt; this.left -= dt; this.rest -= dt;
+    for (const l of this.both) l.since += dt;
+    const out = r ? this.along(SPOT.s, r.s) * r.dir : 1e6;
+    if (r && Math.abs(out) > 500) { if (this.mood !== 'dance') this.reset(); return; }
+    const was = this.mood, slow = !!r && r.v < SLOW && out > -BEFORE && out < BEHIND;
+    if ((was === 'dance' || was === 'back') && slow && this.rest < 0) { this.left = PATIENCE; this.quiet = 0.2; for (const l of this.both) l.mood = 'run'; }
+    else if (was === 'run' || was === 'face') {
+      const [a, b] = this.both, behind = r ? Math.min(...[a, b].map((l) => this.along(l.s, r.s) * r.dir)) : 0, far = Math.max(...[a, b].map((l) => Math.abs(this.along(SPOT.s, l.s))));
+      // Enough is enough: they stop where they are, and the last word is theirs.
+      if (!r || far > LEASH || (behind > LOST && r.v > 1) || (r.v > SLOW + 0.8 && behind > 3) || (was === 'run' && this.left < 0)) {
+        for (const l of this.both) if (l.mood !== 'dance') l.mood = r ? 'watch' : 'back';
+        this.left = 2.8; this.rest = 6; this.owed = !!r;
+      }
+    } else if (was === 'watch' && this.left < 0) for (const l of this.both) l.mood = 'back';
+    for (const l of this.both) this.walk(l, dt, r, cars);
+    // They never talk at the same time, and hardly while they are still on the way.
+    if (this.quiet > 0 || !r) return;
+    const mood = this.mood;
+    if (this.owed && mood === 'watch') { this.owed = false; this.say(this.random() < 0.5 ? 0 : 1, 'mauk', 1); }
+    else if (mood === 'face') { const [who, word, pause] = TALK[this.turn++ % TALK.length]!; this.say(who, word, pause * (0.7 + 0.8 * this.random())); }
+    else if (mood === 'run') { const who = this.random() < 0.5 ? 0 : 1; this.say(who, this.random() < 0.55 ? 'a' : 'nori', 0.7 + 0.9 * this.random()); this.turn = 0; }
+  }
+
+  private walk(l: Lad, dt: number, r: Runner | null, cars: readonly Runner[]) {
+    const home = HOMES[l.me], off = r ? this.along(l.s, r.s) : 0, far = r ? Math.hypot(off, r.x - l.x) : 1e6;
+    const beside = r ? (l.x - r.x) * r.dir : 0;
+    if (r && l.mood === 'run' && r.v < 0.7 && far < 2.4 && beside > 0.45) l.mood = 'face'; else if (r && l.mood === 'face' && (r.v > 1.3 || far > 3.5)) l.mood = 'run';
+    let ts = 0, tx = 0, most = 0, carry = 0, look = l.heading;
+    if (r && (l.mood === 'run' || l.mood === 'face')) {
+      // On the kerb's side of the bike: one in front of the bars, the other at the hip. While it still rolls, both beside and behind it.
+      const side = r.dir, at = -off * r.dir, still = r.v < 1.3, [ahead, wide] = still ? (l.me ? [-0.05, 1.12] : [1.45, 0.62]) : l.me ? [-1.7, 1.15] : [-0.35, 1.1];
+      ts = off + r.dir * ahead; tx = r.x + side * wide; carry = still ? 0 : r.dir * r.v; most = TOP;
+      // On the wrong side of it he goes round behind.
+      if (beside < 0.35) { const clear = at < -1.7; ts = off - r.dir * 2.5; tx = clear ? r.x + side * 1.1 : r.x - side * 1.15; }
+      if (far > 6) { const lead = clamp(far / TOP, 0, 3) * 0.75; ts += r.dir * r.v * lead; carry = 0; }
+      // He looks before he runs into the road.
+      if (l.x > KERB && l.x < KERB + 1.2 && tx < KERB - 0.6 && cars.some((c) => { const t = (this.along(c.s, l.s) * c.dir) / Math.max(c.v, 1); return c.v > 1 && t > -0.5 && t < 1.8 && (c.x > 0 || r.dir < 0); })) { tx = WAIT; ts = clamp(ts, -2, 2); }
+      if (l.mood === 'face' || far < 2.6) look = Math.atan2(r.x - l.x, off);
+    } else if (r && l.mood === 'watch') { tx = l.x < KERB && r.dir > 0 ? Math.min(l.x + 0.4, WAIT) : l.x; look = Math.atan2(r.x - l.x, off); most = 0; }
+    else if (l.mood === 'back') {
+      const way = this.along(l.s, home.s);
+      most = Math.abs(way) > 25 ? 2.6 : WALK;
+      // Over to the pavement first, and along it from there.
+      ts = way; tx = l.x < KERB - 0.1 && Math.abs(way) > 3 ? WAIT : home.x;
+      if (l.x < KERB - 0.1 && Math.abs(way) > 3) ts = clamp(way, -1.5, 1.5);
+      if (Math.hypot(way, home.x - l.x) < 0.12) { l.mood = 'dance'; }
+    } else { ts = this.along(l.s, home.s); tx = home.x; most = 0.4; look = home.look; }
+
+    const dx = tx - l.x, near = Math.hypot(ts, dx);
+    let ws = carry + ts * 2, wx = dx * 2.4;
+    if (l.mood === 'watch') { ws = 0; wx = 0; }
+    if (l.mood === 'back') { ws = (ts / Math.max(near, 0.2)) * most; wx = (dx / Math.max(near, 0.2)) * most; }
+    const w = Math.hypot(ws, wx);
+    if (w > most) { ws *= most / Math.max(w, 1e-6); wx *= most / Math.max(w, 1e-6); }
+    // The last half metre is a shuffle, with the eyes on the rider.
+    const shuffles = l.mood === 'face' && near < 0.55 ? Math.min(near, dt * 0.6) : 0;
+    const want = Math.hypot(ws, wx), goes = want > 0.35 && !shuffles && !(l.mood === 'face' && near < 0.55), turn = short((goes ? Math.atan2(wx, ws) : look) - l.heading), pace = goes ? want * Math.max(0.12, Math.cos(clamp(turn, -1.45, 1.45))) : 0;
+    l.v += clamp(pace - l.v, -8 * dt, 4.2 * dt);
+    const by = clamp(turn, -dt * 6.5 / (1 + l.v / 6), dt * 6.5 / (1 + l.v / 6));
+    l.heading = short(l.heading + by);
+    l.s = (((l.s + Math.cos(l.heading) * l.v * dt) % this.length) + this.length) % this.length;
+    l.x += Math.sin(l.heading) * l.v * dt;
+    if (near > 0.02) { l.s += (ts / near) * shuffles; l.x += (dx / near) * shuffles; }
+    if (r) {
+      // Never through the bike, and never through each other.
+      const at = -this.along(l.s, r.s) * r.dir, side = Math.sign(l.x - r.x) || 1;
+      if (at > -1.3 && at < 1.25 + r.v * 0.5 && Math.abs(l.x - r.x) < 0.72 && !(at > 1.15 && r.v < 0.7)) l.x += side * Math.min(3.2 * dt, 0.72 - Math.abs(l.x - r.x));
+    }
+    const o = this.both[l.me ? 0 : 1], gs = this.along(o.s, l.s), gx = l.x - o.x, gap = Math.hypot(gs, gx);
+    if (gap < 0.75 && l.mood !== 'dance') { l.s += (gs / Math.max(gap, 0.05)) * (0.75 - gap) * Math.min(1, dt * 6); l.x += (gx / Math.max(gap, 0.05)) * (0.75 - gap) * Math.min(1, dt * 6); }
+    l.stride += dt * (l.v < 0.12 ? (Math.abs(by) > dt * 0.6 || shuffles > dt * 0.2 ? 0.7 : 0) : l.v / strideOf(l.v));
+    l.gaze = r && l.mood !== 'back' && far < 60 ? clamp(short(Math.atan2(r.x - l.x, this.along(l.s, r.s)) - l.heading), -1.2, 1.2) : l.mood === 'dance' ? null : 0;
+  }
+}
+
+/** Metres from one print of a foot to the next of the same one, walking and running. */
+export const strideOf = (v: number) => (v < 2.2 ? 0.75 + 0.42 * v : 1.67 + (v - 2.2) * 0.42);

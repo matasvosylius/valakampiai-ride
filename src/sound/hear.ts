@@ -3,11 +3,13 @@ import * as THREE from 'three';
 import type { Dog } from '../ride/dog';
 import type { Cyclist, Vehicle } from '../ride/road-users';
 import type { Route } from '../ride/route';
+import type { Lads } from '../ride/lads';
+import type { Party } from '../world/party';
 import type { Scene } from './soundscape';
 
 const facing = new THREE.Vector3();
 
-export function hear(camera: THREE.Object3D, way: Route, cars: readonly Vehicle[], bikes: readonly Cyclist[], own: Scene['own'], forest: (e: number, n: number) => number, wild: number, dog?: { of: Dog; along: Route } | null): Scene {
+export function hear(camera: THREE.Object3D, way: Route, cars: readonly Vehicle[], bikes: readonly Cyclist[], own: Scene['own'], forest: (e: number, n: number) => number, wild: number, dog?: { of: Dog; along: Route } | null, party?: { are: Lads; figures: Party } | null): Scene {
   const { x, z } = camera.position, f = camera.getWorldDirection(facing), flat = Math.hypot(f.x, f.z) || 1;
   const spot = (s: number, right: number, on = way) => { const p = on.at(s); return { x: p.x + p.dn * right, z: -(p.n - p.dx * right) }; };
   // The trees around, not only the one overhead: the road itself is always open to the sky. They only count where it is wild.
@@ -18,5 +20,6 @@ export function hear(camera: THREE.Object3D, way: Route, cars: readonly Vehicle[
     cars: cars.map((c) => ({ id: c.kind + c.slot, kind: c.kind, ...spot(c.s, c.x), v: c.v, doors: c.doors })),
     bikes: bikes.map((c) => ({ id: `bike${c.slot}`, ...spot(c.s, c.x), v: c.v, cadence: c.cadence, power: c.power, blow: c.blow })),
     ...(dog && { dog: { ...spot(dog.of.s, dog.of.x, dog.along), barks: dog.of.barks } }),
+    ...(party && { party: { x: party.figures.at.x, z: party.figures.at.z, beat: party.figures.beat, men: party.are.both.map((l) => ({ ...spot(l.s, l.x, party.figures.route), word: l.word, said: l.said })) } }),
   };
 }
