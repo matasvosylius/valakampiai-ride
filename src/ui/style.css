@@ -220,8 +220,23 @@
 .rival b:empty { display: none; }
 .rival span { overflow: hidden; text-overflow: ellipsis; }
 .rival.fresh b { color: var(--sun); }
-.last:not(.fresh) { display: none !important; }
-.last.fresh b { color: var(--sun); }
+/* The lap that has just ended */
+.hud .lap-done { grid-column: 1 / -1; display: grid; gap: calc(.4 * var(--u)); }
+.lap-done p:first-child { display: flex; align-items: baseline; gap: .5em; font-weight: 600; white-space: nowrap; }
+.lap-done p:first-child span:last-child { margin-left: auto; }
+.lap-done b { color: var(--sun); }
+.lap-done .note-of { font-weight: 600; }
+.lap-done .better { color: var(--sun); }
+/* Those just ahead and just behind. However long their names, the plate stays as wide as it is. */
+.hud .around { grid-column: 1 / -1; width: 0; min-width: 100%; }
+.near-what { font-size: .867em; color: var(--bark); }
+.near { list-style: none; }
+.near li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto; gap: .3em; align-items: baseline; margin-inline: -.4em; padding: .12em .4em; border-radius: .3em; }
+.hud .near li b { display: block; font: 600 1em/1.35 var(--text); overflow: hidden; text-overflow: ellipsis; }
+.near li span { color: var(--bark); white-space: nowrap; }
+.near .you { background: var(--hair); }
+.near .you :is(b, span) { color: var(--light); }
+.near .best b { color: var(--bark); }
 .far { display: flex; gap: .9em; }
 /* The points show themselves only when they change. */
 .rep { position: relative; }
@@ -416,8 +431,8 @@ kbd { display: grid; place-items: center; min-width: 1.75em; height: 1.75em; pad
   .hud .place { grid-row: 4; grid-template-columns: 1fr; }
   .place .map { display: none; }
   .laps-now { grid-auto-flow: column; justify-content: space-between; align-items: baseline; }
-  /* No room for everything while the last lap shows itself. */
-  .hud .last.fresh ~ .far .total { display: none; }
+  /* No room for both: the lap that has just ended, and that a new one starts. */
+  .hud .lap-line:has(+ .lap-done:not([hidden])) { display: none; }
   .road { display: none; }
   .hud .how { grid-row: 3; align-self: end; margin-bottom: .5rem; }
   .hud .keys { grid-row: 3; place-self: end start; max-width: 100%; }

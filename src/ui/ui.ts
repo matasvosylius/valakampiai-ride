@@ -735,7 +735,6 @@ export class Ui implements UiApi {
       grade: new Readout('', (k) => (k > 0 ? `+${tenth(k)}` : k < 0 ? `−${tenth(-k)}` : '0.0')),
       lapTime: new Readout('v-mid', clock),
       gap: new Readout('v-small', (k) => (Math.abs(k) < 60 ? `${Math.abs(k)} s` : clock(Math.abs(k)))),
-      lastLap: new Readout('v-small', clock),
       riding: new Readout('', clock),
       distance: new Readout('', (k) => (k / 100).toFixed(2)),
       lap: new Readout('', (k) => `lap ${k}`),
@@ -793,13 +792,14 @@ export class Ui implements UiApi {
     // ---- top right: where on the loop, and how long it takes
     const gapLabel = document.createTextNode('');
     const gapCell = h('div', { className: 'cell gap', title: 'The ghost' }, h('i', { className: 'ring' }), r.gap.el, h('span', {}, gapLabel));
-    const lastLapCell = cell('last', r.lastLap, 'last lap');
     const repCell = cell('rep', r.rep, 'rep');
     const rivalPlace = h('b'), rivalText = document.createTextNode(''), rival = h('p', { className: 'rival', hidden: true, title: 'This lap against the fastest laps' }, rivalPlace, h('span', {}, rivalText));
+    const doneLap = h('span'), doneTime = h('b', { className: 'v-mid' }), doneWatts = h('span'), note = h('p', { className: 'note-of' }), done = h('div', { className: 'lap-done', hidden: true, attrs: { role: 'status' } }, h('p', {}, doneLap, doneTime, doneWatts), note);
+    const caption = h('p', { className: 'near-what' }), near = h('ol', { className: 'near' }), around = h('div', { className: 'around', hidden: true }, caption, near);
     const lapLine = h('p', { className: 'lap-line', hidden: true, attrs: { role: 'status' } });
     const place = h('section', { className: 'plate place', attrs: { 'aria-label': 'Map and lap' } }, map.box,
-      h('div', { className: 'laps-now' }, cell('', r.lapTime, r.lap.el), gapCell, lastLapCell, h('div', { className: 'far' }, cell('total', r.riding, 'total'), cell('', r.distance, 'km'), repCell),
-        TOUCH ? h('button', { type: 'button', className: 'hold', title: 'Pause', attrs: { 'aria-label': 'Pause the ride' }, onclick: () => this.setPaused(true) }) : ''), rival, lapLine);
+      h('div', { className: 'laps-now' }, cell('', r.lapTime, r.lap.el), gapCell, h('div', { className: 'far' }, cell('total', r.riding, 'total'), cell('', r.distance, 'km'), repCell),
+        TOUCH ? h('button', { type: 'button', className: 'hold', title: 'Pause', attrs: { 'aria-label': 'Pause the ride' }, onclick: () => this.setPaused(true) }) : ''), lapLine, done, rival, around);
 
     // ---- bottom right: the road
     const street = h('p', { className: 'street' });
@@ -843,7 +843,7 @@ export class Ui implements UiApi {
     const notice = h('p', { className: 'notice', hidden: true, attrs: { role: 'alert' } });
     const el = h('div', { className: 'hud', hidden: true }, effort, h('div', { className: 'middle' }, notice, training, stop, offer), place, road, TOUCH ? how : keys);
 
-    return { el, place, lapLine, r, map, profile, dots, zones, way, wind, rival, rivalPlace, rivalText, gapCell, gapLabel, heartCell, lastLapCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
+    return { el, place, lapLine, r, map, profile, dots, zones, way, wind, rival, rivalPlace, rivalText, done, doneLap, doneTime, doneWatts, note, around, caption, near, gapCell, gapLabel, heartCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
       training, task, state, hint, plan, bunched, offer, offerWho, offerWhat, offerWhere, join, joinText, stop, stopHead, stopState, rows, pull, pullText, alone, power, erg, ergWhose, ergKey, ergText, keys, how, chart: null as ReturnType<typeof workoutChart> | null };
   }
 
@@ -893,12 +893,11 @@ export class Ui implements UiApi {
     r.riding.set(Math.floor(state.riding));
     r.distance.set(Math.floor(state.distance / 10));
     r.rep.set(state.rep);
-    r.lastLap.set(state.lastLap === null ? null : Math.round(state.lastLap));
     if (state.lap !== this.lapSeen) {
-      this.hud.lastLapCell.classList.toggle('fresh', state.lap === this.lapSeen + 1 && state.lastLap !== null);
+      if (state.lap === this.lapSeen + 1) { this.fastest.lapped(state); this.updateRival(state); }
       if (this.lapSeen) void this.fastest.load();
       this.lapSeen = state.lap;
-    } else if (state.lapTime > 12) this.hud.lastLapCell.classList.remove('fresh');
+    }
 
     const gap = state.ghostGap === null ? null : Math.round(state.ghostGap) || 0;
     r.gap.set(gap);
@@ -944,14 +943,27 @@ export class Ui implements UiApi {
     if (ergText.data !== label) ergText.data = label;
   }
 
-  /** This lap against the fastest ones. */
+  /** How the last lap did, or this one so far, against the riders around it and their own best. */
   private updateRival(state: RideState) {
-    const { rival, rivalPlace, rivalText } = this.hud, t = this.fastest.tell(state, this.route.length);
-    rival.hidden = !t;
+    const { hud } = this, t = this.fastest.tell(state, this.route.length, this.onKeyboard), put = (el: HTMLElement | Text, text: string) => { if (el.textContent !== text) el.textContent = text; };
+    hud.done.hidden = !t?.done;
+    // A phone has room for one line, and nobody needs a list of themselves.
+    hud.around.hidden = TOUCH || !t?.lines.length;
+    hud.rival.hidden = !t?.text || !hud.around.hidden;
     if (!t) return;
-    rival.classList.toggle('fresh', t.fresh);
-    if (rivalPlace.textContent !== t.place) rivalPlace.textContent = t.place;
-    if (rivalText.data !== t.text) rivalText.data = t.text;
+    if (t.done) { put(hud.doneLap, t.done.lap); put(hud.doneTime, t.done.time); put(hud.doneWatts, t.done.watts); put(hud.note, t.note); hud.note.classList.toggle('better', t.better); }
+    hud.rival.classList.toggle('fresh', !!t.done);
+    put(hud.rivalPlace, t.place);
+    put(hud.rivalText, t.text);
+    if (hud.around.hidden) return;
+    put(hud.caption, t.caption);
+    while (hud.near.children.length > t.lines.length) hud.near.lastElementChild!.remove();
+    while (hud.near.children.length < t.lines.length) hud.near.append(h('li', {}, h('span'), h('b'), h('span')));
+    t.lines.forEach((l, i) => {
+      const li = hud.near.children[i] as HTMLElement, [place, name, what] = [...li.children] as [HTMLElement, HTMLElement, HTMLElement];
+      if (li.className !== l.who) li.className = l.who;
+      put(place, l.place === null ? '' : String(l.place)); put(name, l.name); put(what, l.what);
+    });
   }
 
   /** The training with a group, or the group that could be joined, and what the shelter is worth. */
@@ -1358,7 +1370,6 @@ export class Ui implements UiApi {
     this.lapSeen = 0;
     this.recent.clear();
     this.aim.clear();
-    this.hud.lastLapCell.classList.remove('fresh');
     this.hud.power.hidden = !this.onKeyboard;
     this.hud.ergKey.hidden = this.onKeyboard;
     this.hud.how.textContent = `Tap to wave. Swipe right for a pee break${this.onKeyboard ? ', up or down for more or fewer watts' : ', left to hold your watts (ERG)'}.`;

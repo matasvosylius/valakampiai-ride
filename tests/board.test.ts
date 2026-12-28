@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error The server side is plain JavaScript without type declarations.
 import * as server from '../server/board.mjs';
 import { addLap, comeBack, isOff, lapDone, me, nameMe, rideDone, settle, takeOff, waiting, type Row } from '../src/board/client';
-import { PARTS, placeOf, standing, timeOver, turned } from '../src/board/compare';
+import { PARTS, near, standing, timeOver, turned } from '../src/board/compare';
+import { against } from '../src/board/own-best';
 import { LAP, Meter, owed, ridden, untold } from '../src/board/ridden';
 import { DEFAULT_RIDER, riderOf } from '../src/ride/physics';
 import { Route, type RouteData } from '../src/ride/route';
@@ -474,14 +475,41 @@ describe('a lap against the list while riding', () => {
     expect(standing([row('me', 600)], 'me', L, 0, L / 2, 290)).toMatchObject({ rival: null, gap: expect.closeTo(10, 3) });
     expect(standing([], 'me', L, 0, L / 2, 290)).toBeNull();
     expect(standing([row('a', 560, null)], 'me', L, 0, L / 2, 290)).toBeNull();
-    expect(placeOf([row('me', 560), row('b', 600)], 'me', 590)).toBe(1);
   });
   it('doesn’t make up a place behind the end of the list', () => {
     const full = Array.from({ length: 20 }, (_, i) => row(`r${i}`, 560 + i));
-    expect(placeOf(full, 'me', 700)).toBeNull();
-    expect(placeOf(full, 'me', 578.5)).toBe(20);
     expect(standing(full, 'me', L, 0, L / 2, 350)).toMatchObject({ place: null, rival: 'R19' });
   });
+});
+
+describe('the riders around a lap', () => {
+  const list = [560, 573, 586, 599, 612, 625].map((at, i) => ({ name: 'ABCDEF'[i]!, at })), told = (seconds: number, each = 2, full = false, best: number | null = null) => near(list, seconds, each, full, best).map((l) => `${l.place ?? '-'} ${l.name}`);
+  it('are as many ahead as behind, and more on one side where the other has too few', () => {
+    expect(told(590)).toEqual(['2 B', '3 C', '4 You', '5 D', '6 E']);
+    expect(told(500)).toEqual(['1 You', '2 A', '3 B', '4 C', '5 D']);
+    expect(told(620)).toEqual(['3 C', '4 D', '5 E', '6 You', '7 F']);
+    expect(told(700)).toEqual(['3 C', '4 D', '5 E', '6 F', '7 You']);
+    expect(told(590, 1)).toEqual(['3 C', '4 You', '5 D']);
+  });
+  it('are all there are on a short list', () => { expect(near([{ name: 'A', at: 600 }], 590, 2, false).map((l) => l.name)).toEqual(['You', 'A']); });
+  it('come with the rider’s own best in between, which takes nobody’s place', () => {
+    expect(told(590, 1, false, 588)).toEqual(['3 C', '- Your best', '4 You', '5 D']);
+    expect(told(590, 1, false, 640)).toEqual(['3 C', '4 You', '5 D', '- Your best']);
+  });
+  it('don’t make up a place where the list ends', () => { expect(told(700, 1, true)).toEqual(['5 E', '6 F', '- You']); expect(told(620, 1, true)).toEqual(['5 E', '6 You', '7 F']); });
+});
+
+it('tells how a lap did against the best one before it', () => {
+  expect([against(576.2, 580.4), against(583.5, 580.4), against(580.42, 580.4), against(700, 580), against(580, null)]).toEqual([
+    { text: '4.2 s faster than your best', better: true }, { text: '3.1 s slower than your best', better: false }, { text: 'Level with your best', better: false },
+    { text: '2:00 slower than your best', better: false }, { text: 'Your first full lap here', better: true }]);
+});
+
+it('knows the time and the watts of the lap before this one', () => {
+  const s = ride(() => 210, { laps: 2 });
+  expect(s.last!.seconds).toBe(s.laps[1]);
+  expect(s.last!.watts).toBeCloseTo(210, 0);
+  expect(s.last!.parts.reduce((a, p) => a + p, 0)).toBeCloseTo(s.last!.seconds, 6);
 });
 
 it('writes times and places', () => {
