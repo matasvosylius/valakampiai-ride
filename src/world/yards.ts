@@ -173,7 +173,7 @@ export function layPlots(ctx: WorldContext): Plot[] {
     if (h.door) { const half = big ? 1.5 : 0.62, len = lead(h.door, half, 1.2, 'path'); if (len > 1.4) ways.push({ e: h.door.e, n: h.door.n, de: h.door.outE, dn: h.door.outN, from: 0.6, len, half, kind: 'path' }); }
 
     const r = rnd(), g = rnd();
-    const fence: FenceKind = noted ? (noted[1] ? 'mesh' : 'none') : h.fact?.fence ?? (big ? (r < 0.4 ? 'iron' : 'none') : h.look === 'modern' ? (r < 0.45 ? 'slats' : r < 0.8 ? 'mesh' : 'pillars') : h.look === 'cottage' ? (r < 0.6 ? 'timber' : 'mesh') : r < 0.42 ? 'mesh' : r < 0.6 ? 'timber' : r < 0.78 ? 'pillars' : r < 0.9 ? 'hedge' : 'slats');
+    const fence: FenceKind = noted ? (noted[1] && h.fact?.fence !== 'none' ? 'mesh' : 'none') : h.fact?.fence ?? (big ? (r < 0.4 ? 'iron' : 'none') : h.look === 'modern' ? (r < 0.45 ? 'slats' : r < 0.8 ? 'mesh' : 'pillars') : h.look === 'cottage' ? (r < 0.6 ? 'timber' : 'mesh') : r < 0.42 ? 'mesh' : r < 0.6 ? 'timber' : r < 0.78 ? 'pillars' : r < 0.9 ? 'hedge' : 'slats');
     plots.push({ house: h, poly, edges, ways, fence, front: noted ? 'lawn' : h.fact?.front ?? (g < 0.32 ? 'thuja' : g < 0.44 ? 'hedge' : g < 0.62 ? 'pines' : 'lawn'), round: !big, ...(noted && { noted: true }) });
   }
   laid.set(ctx.meta, plots);

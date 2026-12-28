@@ -6,7 +6,7 @@
  */
 import { inValakampiai } from '../maps';
 
-export type RoofKind = 'gable' | 'halfhip' | 'hip' | 'mansard' | 'flat' | 'slab';
+export type RoofKind = 'gable' | 'halfhip' | 'hip' | 'mansard' | 'flat' | 'slab' | /** Half a barrel from the ground up, as the hangars of the old collective farms: doors and bands of glass in its ends. */ 'arch';
 export type Look = 'villa' | 'eighties' | 'modern' | 'cottage' | 'shed' | 'institution' | 'block';
 /**
  * mesh: welded panels on a concrete base. pillars: rendered pillars with mesh between them. timber: brown pickets.
@@ -39,7 +39,7 @@ export interface HouseFact {
   /** Glazed balconies that stand out from a block like boxes, one above the other: at every how many windows, from which storey (0 the ground floor), and their colour. On walls that face the way `on` says (compass), or on all long ones. */
   boxes?: { every?: number; from?: number; colour?: string; on?: number; /** Instead of `every`: their middles in metres from the left end of that wall, for who stands before it, and how wide they are. */ at?: number[]; wide?: number };
   /** Single walls that differ from the rest, each named by its middle [east, north]: another material (on all of it, or `from` one place to another), no windows but those listed, its own stacks of `boxes`. Metres count from the wall's left end, for who stands before it, and up from the floor. */
-  faces?: { at: [number, number]; wall?: 'plaster' | 'brick' | 'timber'; colour?: string; from?: [number, number]; blind?: boolean; windows?: [middle: number, sill: number, width: number, height: number][]; boxes?: number[] }[];
+  faces?: { at: [number, number]; wall?: 'plaster' | 'brick' | 'timber'; colour?: string; from?: [number, number]; blind?: boolean; windows?: [middle: number, sill: number, width: number, height: number][]; boxes?: number[]; /** Loggias one above the other in every storey, let into the wall behind a parapet of boards or sheet (`rails`): from and to, and on the ground floor maybe the middle of a door. */ loggias?: [from: number, to: number, door?: number][] }[];
   /** The foundation, and what closes off the loggias, one colour or another. */
   plinth?: string;
   rails?: string[];

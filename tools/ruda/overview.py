@@ -60,7 +60,7 @@ farms = Layer([(o['g'], 255) for o in load('land_cover') if o['subtype'] == 'cro
 TILLED = gaussian_filter(farms(-KNOWN[0], KNOWN[1], 50, 2 * KNOWN[0] // 50, 2 * KNOWN[1] // 50).astype('f4') / 255, 2)
 gardens = Layer([(o['g'], 255) for o in use if o['class'] in ('residential', 'allotments', 'cemetery', 'religious') and o['g'].area < 4e6]); works = Layer([(o['g'], 255) for o in use if o['class'] in ('industrial', 'commercial', 'retail')])
 built = [max(getattr(b['g'], 'geoms', [b['g']]), key=lambda p: p.area) for b in load('building')]; own = np.random.default_rng(3); roofs = Layer([(g, int(own.integers(1, 256))) for g in built])
-opened = Layer([(patch(s0, s1, side, d0, d1), 255) for s0, s1, side, d0, d1 in MORE('open')]); stands = Layer([(patch(s0, s1, side, max(d, 1.2), d + 30), int(tall * .85)) for s0, s1, side, d, _, tall, _ in MORE('woods')])  # what somebody saw beside the road
+opened = Layer([(patch(s0, s1, side, d0, d1), 255) for s0, s1, side, d0, d1 in MORE('open') + MORE('parks')]); stands = Layer([(patch(s0, s1, side, max(d, 1.2), d + 30), int(tall * .85)) for s0, s1, side, d, _, tall, _ in MORE('woods')])  # what somebody saw beside the road
 log('map', len(roads), 'roads,', len(built), 'houses')
 
 # ---------- heights
