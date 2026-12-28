@@ -83,6 +83,8 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
         const a = slope[i]!, b = slope[i + 1]!, quad: V3[] = [a[k]!, b[k]!, b[k + 1]!, a[k + 1]!], uv: P2[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
         // Where two kerbs face each other across a narrow island, or paving follows, there is no room for a bank.
         if ([b[k + 1]!, a[k + 1]!].some((v) => data.paving.asphaltGap(v[0], -v[2]) < 0.1)) break;
+        // Pieces of paving lie right behind the stones there and would have the bank stick out of them.
+        if (info.paved && [b[k + 1]!, a[k + 1]!].every((v) => data.paving.gap(v[0], -v[2]) < -0.15)) break;
         if (side < 0) quad.reverse();
         bank.poly(quad, [0, 1, 0], uv, [1, 1, 1]);
       }

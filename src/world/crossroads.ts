@@ -1,4 +1,4 @@
-/** Everything underfoot at the crossroads of Kazlų Rūda: paving of every kind up to its kerb, strips one can feel, concrete borders, manholes and drains. */
+/** Everything underfoot at the crossroads of Kazlų Rūda: paving of every kind up to its kerb, strips one can feel, concrete borders, manholes and drains. And the sports ground of the school. */
 import * as THREE from 'three';
 import { Buf, canvas, canvasTexture, seeded, type RGB } from './buildings';
 import type { WorldData } from './data';
@@ -14,13 +14,15 @@ type V3 = [number, number, number];
 type Layer = [shape: Buf, look: THREE.Material, name: string, reach: number];
 
 /** In the order of KINDS in tools/ruda/crossroads.py. */
-const enum Kind { Pavers, Slabs, Tar, Setts, Yellow, Red }
+/** Where a flat piece is compared with the ground under it: one with four corners, and one with three. */
+const MIDDLES = [[0.5, 0.5], [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5]] as const, CORNERS = [[1 / 3, 1 / 3], [0.5, 0], [0, 0.5], [0.5, 0.5], [0.6, 0.2], [0.2, 0.6], [0.2, 0.2]] as const;
+const enum Kind { Pavers, Slabs, Tar, Setts, Yellow, Red, Rubber, Turf, Chips }
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** `high`: how much of its height the kerb keeps at a place, see streets.ts. */
 export function crossroads(env: Environment, data: WorldData, surface: Surface, high: (e: number, n: number) => number): Layer[] {
-  const { info } = data.paving, gap = (e: number, n: number) => data.paving.asphaltGap(e, n), layers = Array.from({ length: 6 }, () => new Buf());
+  const { info } = data.paving, gap = (e: number, n: number) => data.paving.asphaltGap(e, n), layers = Array.from({ length: 9 }, () => new Buf());
   // Where a kerb stands: a path without one lies level with the grass.
   const kerb = new Map<number, P2[]>(), cell = (e: number, n: number) => Math.floor(e / 3) * 100003 + Math.floor(n / 3);
   for (const line of info.kerbs) for (const q of resample(line, 1.5)) { const k = cell(q[0], q[1]), list = kerb.get(k); if (list) list.push(q); else kerb.set(k, [q]); }
@@ -41,13 +43,25 @@ export function crossroads(env: Environment, data: WorldData, surface: Surface, 
 
   for (const { k, a, o, p } of info.paved ?? []) {
     const into = layers[k]!, c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180);
+    const height = k === Kind.Chips ? (e: number, n: number) => surface.at(e, n) + 0.045 : (e: number, n: number) => top(e, n) + (k > Kind.Setts ? 0.004 : 0);
+    /** A flat piece by its corners, and any point of it: from the first corner, `u` towards the second and `v` towards the last. */
+    type Piece = { e: number[]; n: number[]; y: number[] };
+    const on = ({ length }: number[], q: number[], u: number, v: number) => (length === 4 ? (q[0]! * (1 - u) + q[1]! * u) * (1 - v) + (q[3]! * (1 - u) + q[2]! * u) * v : q[0]! * (1 - u - v) + q[1]! * u + q[2]! * v);
+    const pieces: Piece[] = [];
     for (const flat of p) {
-      const at: P2[] = [];
-      for (let i = 0; i < flat.length; i += 2) at.push([o[0] + flat[i]! / 100, o[1] + flat[i + 1]! / 100]);
-      const first = into.pos.length / 3;
-      for (const [e, n] of at) into.vert([e, top(e, n) + (k > Kind.Setts ? 0.004 : 0), -n], [0, 1, 0], e * c - n * s, e * s + n * c, [1, 1, 1]);
-      if (at.length === 4) into.idx.push(first, first + 1, first + 2, first, first + 2, first + 3);
-      else for (const t of THREE.ShapeUtils.triangulateShape(at.map(([e, n]) => new THREE.Vector2(e, n)), [])) into.idx.push(first + t[0]!, first + t[1]!, first + t[2]!);
+      const e: number[] = [], n: number[] = [];
+      for (let i = 0; i < flat.length; i += 2) { e.push(o[0] + flat[i]! / 100); n.push(o[1] + flat[i + 1]! / 100); }
+      const y = e.map((x, i) => height(x, n[i]!));
+      if (e.length === 4) pieces.push({ e, n, y });
+      else for (const t of THREE.ShapeUtils.triangulateShape(e.map((x, i) => new THREE.Vector2(x, n[i]!)), [])) pieces.push({ e: t.map((i) => e[i]!), n: t.map((i) => n[i]!), y: t.map((i) => y[i]!) });
+    }
+    // Loose stones follow every bump. Anything else does where the ground would come through it, and then all of it, so that no gaps open between its pieces.
+    const pierced = ({ e, n, y }: Piece) => (e.length === 4 ? MIDDLES : CORNERS).some(([u, v]) => surface.at(on(e, e, u, v), on(e, n, u, v)) > on(e, y, u, v) - 0.012);
+    const M = k === Kind.Chips || pieces.some(pierced) ? 4 : 1;
+    for (const { e, n } of pieces) {
+      const first = into.pos.length / 3, all = e.length === 4, nr = (i: number, j: number) => first + i * (M + 1) - (all ? 0 : (i * (i - 1)) / 2) + j; // in a triangle row i holds M + 1 - i points
+      for (let i = 0; i <= M; i++) for (let j = 0; j <= (all ? M : M - i); j++) { const x = on(e, e, i / M, j / M), q = on(e, n, i / M, j / M); into.vert([x, height(x, q), -q], [0, 1, 0], x * c - q * s, x * s + q * c, [1, 1, 1]); }
+      for (let i = 0; i < M; i++) for (let j = 0; j < (all ? M : M - i); j++) { into.idx.push(nr(i, j), nr(i + 1, j), nr(i, j + 1)); if (all || j < M - i - 1) into.idx.push(nr(i + 1, j), nr(i + 1, j + 1), nr(i, j + 1)); }
     }
   }
 
@@ -62,6 +76,14 @@ export function crossroads(env: Environment, data: WorldData, surface: Surface, 
       const a = row[i]!, b = row[i + 1]!, t = 0.8 + rnd() * 0.25, tint: RGB = [t, t * 0.985, t * 0.95];
       for (const k of [0, 1, 2]) border.poly([a.v[k + 1]!, a.v[k]!, b.v[k]!, b.v[k + 1]!].reverse(), k === 1 ? [0, 1, 0] : [a.x * (k - 1), 0.1, -a.y * (k - 1)], [[0, 0], [0, 0.08], [1, 0.08], [1, 0]], tint);
     }
+  }
+
+  // Lines on rubber and turf, cut short so that they follow the ground.
+  const lines = new Buf();
+  for (const [e0, n0, e1, n1, w] of info.courts ?? []) {
+    const l = Math.hypot(e1 - e0, n1 - n0), x = (e1 - e0) / l, y = (n1 - n0) / l, many = Math.max(1, Math.ceil(l / 2)); if (l < 0.02) continue;
+    const at = (t: number, o: number): V3 => { const e = e0 + x * t - y * o, n = n0 + y * t + x * o; return [e, top(e, n) + 0.012, -n]; };
+    for (let k = 0; k < many; k++) { const a = (l * k) / many, b = (l * (k + 1)) / many; lines.poly([at(a, -w / 2), at(b, -w / 2), at(b, w / 2), at(a, w / 2)], [0, 1, 0], [[a, 0], [b, 0], [b, w], [a, w]], [1, 1, 1]); }
   }
 
   // Cast iron: a round lid or a grate from one picture, half and half.
@@ -117,11 +139,15 @@ export function crossroads(env: Environment, data: WorldData, surface: Surface, 
     ['old slabs', worn('slabs', { map: slabTexture(), color: long ? 0xe6e1d6 : 0xffffff }, 0.8), 420],
     ['paths of asphalt', worn('tar', { map: tar, normalMap: bumps, color: new THREE.Color(1.5, 1.47, 1.42) }, 0.7), 600],
     ['setts', worn('setts', { map: stones, bumpMap: stones, bumpScale: 2.2 }, 0.7), 300],
-    ['yellow tactile paving', worn('yellow', { map: feel, bumpMap: feel, bumpScale: 1.6, color: 0xc9a457 }, 0.75), 260],
+    ['yellow tactile paving', worn('yellow', { map: feel, bumpMap: feel, bumpScale: 1.6, color: 0xd2bd84 }, 0.75), 260],
     ['red tactile paving', worn('red', { map: feel, bumpMap: feel, bumpScale: 1.6, color: 0xa06a58 }, 0.75), 260],
+    ['red rubber', worn('rubber', { map: crumbs(), color: 0xa8523f }, 0.45), 600],
+    ['artificial turf', worn('turf', { map: blades(), roughness: 1 }, 0.2), 600],
+    ['crushed stone', worn('chips', { map: chips(), roughness: 1 }, 0.6), 500],
   ];
   const lid = new THREE.MeshStandardMaterial({ map: castIron(), roughness: 0.62, metalness: 0.35, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  return [...looks.map(([name, look, reach], k): Layer => [layers[k]!, look, name, reach]), [dust, grit, 'dust', 200], [border, worn('border', { color: 0xa19c91 }, 0.6), 'borders', 160], [iron, env.patch(lid, { key: 'iron' }), 'manholes', 140]];
+  return [...looks.map(([name, look, reach], k): Layer => [layers[k]!, look, name, reach]), [dust, grit, 'dust', 200], [border, worn('border', { color: 0xa19c91 }, 0.6), 'borders', 160], [iron, env.patch(lid, { key: 'iron' }), 'manholes', 140],
+    [lines, worn('court lines', { color: 0xd9d8d2, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }, 0.35), 'court lines', 260]];
 }
 
 /** Concrete pavers of 20 by 10 cm in running bond, 2 m to a tile: grey, a few warmer, sand and moss between them. */
@@ -155,6 +181,38 @@ function setts(): THREE.Texture {
   }
   speckle(g, N, rnd, 40000, 0.16);
   return canvasTexture(c, true, 1.2);
+}
+
+/** Rubber crumbs pressed together, 1 m to a tile. Pale, so that it can be tinted. */
+function crumbs(): THREE.Texture {
+  const N = 512, [c, g] = canvas(N, N), rnd = seeded(101);
+  g.fillStyle = '#cfccc6'; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 26000; i++) { const t = 150 + rnd() * 105; g.fillStyle = `rgba(${t},${t - 3},${t - 6},.55)`; g.fillRect(rnd() * N, rnd() * N, 1 + rnd() * 3, 1 + rnd() * 3); }
+  speckle(g, N, rnd, 5000, 0.3);
+  return canvasTexture(c, true, 1);
+}
+
+/** Artificial turf: short blades that all lean a little, dark sand between them, 1 m to a tile. */
+function blades(): THREE.Texture {
+  const N = 512, [c, g] = canvas(N, N), rnd = seeded(103);
+  g.fillStyle = '#33472a'; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 24000; i++) { const t = 0.75 + rnd() * 0.5; g.strokeStyle = `rgba(${74 * t},${108 * t},${52 * t},.8)`; g.beginPath(); const x = rnd() * N, y = rnd() * N; g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 4, y - 3 - rnd() * 6); g.stroke(); }
+  return canvasTexture(c, true, 1);
+}
+
+/** Crushed stone as it lies beside a road: grey and buff chips with dark gaps, 1.5 m to a tile. */
+function chips(): THREE.Texture {
+  const N = 1024, [c, g] = canvas(N, N), rnd = seeded(107);
+  g.fillStyle = '#7d766a'; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 15000; i++) {
+    const x = rnd() * N, y = rnd() * N, r = 2.5 + rnd() * rnd() * 11, t = 128 + rnd() * 62, warm = rnd() * 16, turn = rnd() * 6.28, many = 5 + Math.floor(rnd() * 3), at = Array.from({ length: many }, (_, k) => { const a = turn + (k / many) * 6.28, q = r * (0.7 + rnd() * 0.45); return [Math.cos(a) * q, Math.sin(a) * q * 0.8] as const; });
+    for (const wx of [0, -N]) for (const wy of [0, -N]) {
+      if ((wx && x < N - 14) || (wy && y < N - 14)) continue;
+      const stone = (dx: number, dy: number, fill: string) => { g.fillStyle = fill; g.beginPath(); at.forEach(([u, v], k) => (k ? g.lineTo(x + wx + u + dx, y + wy + v + dy) : g.moveTo(x + wx + u + dx, y + wy + v + dy))); g.fill(); };
+      stone(1.4, 1.8, 'rgba(48,42,34,.5)'); stone(0, 0, `rgb(${t + warm},${t + warm * 0.55},${t - 4})`);
+    }
+  }
+  return canvasTexture(c, true, 1.5);
 }
 
 /** Paving one can feel: flat-topped knobs on tiles of 30 cm. Pale, so that it can be tinted. */

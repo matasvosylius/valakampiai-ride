@@ -83,3 +83,8 @@ def bushy(kind, tall):
     """The kind of a spruce or a pine that has branches down to the grass: those noted so, and lone ones that are still young. They stand among the bushes, not among the trees."""
     if kind.startswith('dense '): return kind[6:]
     return kind if kind == 'spruce' and 4.5 <= tall <= 12 or kind == 'pine' and 4.5 <= tall <= 8 else None
+
+
+def by_square(e, n):
+    """The order of the trees in trees.bin: square by square, as src/world/stock.ts counts them, rows from the north. Takes fifths of a metre as they are written, for a tree on a border belongs to one square only."""
+    return np.lexsort((np.asarray(e, int) // 320, -np.asarray(n, int) // 320))

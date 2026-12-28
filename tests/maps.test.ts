@@ -8,6 +8,8 @@ import { Route, type RouteData } from '../src/ride/route';
 import { PACKED } from '../src/world/pack';
 import type { StreetData } from '../src/world/paving';
 import { inRows } from '../src/ui/loop';
+import type { WorldData } from '../src/world/data';
+import { RoadIndex, Surface } from '../src/world/ground';
 import { coarser, places, type Tiles } from '../src/world/tiles';
 import type { WorldMeta } from '../src/world/types';
 import { byUse } from '../src/world/house-facts';
@@ -114,7 +116,7 @@ describe('the loop from Kazlų Rūda', () => {
     for (let i = 0; i < route.count; i++) { const k = cell(data.x[i]!, data.n[i]!), list = near.get(k); if (list) list.push(i); else near.set(k, [i]); }
     let pieces = 0;
     for (const { k, o, p } of streets.paved!) for (const ring of p) {
-      pieces++; expect(k).toBeGreaterThanOrEqual(0); expect(k).toBeLessThan(6); expect(ring.length).toBeGreaterThanOrEqual(6); expect(ring.length % 2).toBe(0);
+      pieces++; expect(k).toBeGreaterThanOrEqual(0); expect(k).toBeLessThan(9); expect(ring.length).toBeGreaterThanOrEqual(6); expect(ring.length % 2).toBe(0);
       for (let v = 0; v < ring.length; v += 2) {
         const e = o[0] + ring[v]! / 100, n = o[1] + ring[v + 1]! / 100;
         for (const x of [-20, 0, 20]) for (const y of [-20, 0, 20]) for (const i of near.get(cell(e + x, n + y)) ?? []) if (Math.hypot(data.x[i]! - e, data.n[i]! - n) < Math.min(world.roadLeft[i]!, world.roadRight[i]!) - 0.4) { bad.push(`${e} ${n}`); break; }
@@ -170,6 +172,11 @@ describe('the loop from Kazlų Rūda', () => {
     }
     expect(low).toBeGreaterThan(12); expect(lone).toBeGreaterThan(50);
   });
+  it('keeps the trees of every square together, so that none of them is missed', () => {
+    const file = readFileSync(new URL('../public/data/ruda/trees.bin', import.meta.url)), trees = new Int16Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.length)), done = new Set<number>(), across = (v: number) => Math.floor((v / 5 + 8192) / 64);
+    let last = -1;
+    for (let i = 0; i < trees.length; i += 5) { const square = across(-trees[i + 1]!) * 1000 + across(trees[i]!); if (square !== last) { expect(done.has(square), `tree ${i / 5} is away from its square`).toBe(false); done.add(square); last = square; } }
+  });
   it('has deep woods behind its clearings, not just their first trees', () => {
     const trees = new DataView(new Uint8Array(readFileSync(new URL('../public/data/ruda/trees.bin', import.meta.url))).buffer), squares = new Set<string>();
     const notes = JSON.parse(readFileSync(new URL('../tools/ruda/notes.json', import.meta.url), 'utf8')) as { woods: [from: number, to: number, side: number, off: number, kinds: Record<string, number>, tall: number, thick: number][] };
@@ -204,5 +211,27 @@ describe('street names under the profile', () => {
   it('take a second row, and the least important ones go where that is not enough', () => {
     expect(inRows([{ from: 0, to: 50 }, { from: 40, to: 90 }, { from: 60, to: 100 }])).toEqual([0, 1, 0]);
     expect(inRows([{ from: 20, to: 70 }, { from: 0, to: 50 }, { from: 40, to: 90 }])).toEqual([1, 0, null]);
+  });
+});
+
+describe('the ground beside the road', () => {
+  const small = (step: number, relief: boolean) => {
+    // A straight road along a field that rises to the left, as if it were part of a loop.
+    const half = 120, grid = Math.round((2 * half) / step) + 1, slope = (e: number, n: number) => 50 + n * 0.06 + Math.sin(e / 40) * 0.4, heights = new Float32Array(grid * grid);
+    for (let j = 0; j < grid; j++) for (let i = 0; i < grid; i++) heights[j * grid + i] = slope(i * step - half, half - j * step);
+    const count = 101, x = Array.from({ length: count }, (_, i) => i * 2 - 100), at = (s: number) => ({ x: s - 100, n: 0, z: slope(s - 100, 0), dx: 1, dn: 0 });
+    const route = { data: { x, n: x.map(() => 0) }, ds: 2, count, length: 202, at, wrap: (s: number) => s, wrapIndex: (i: number) => Math.min(count - 1, Math.max(0, i)), elevation: (s: number) => at(s).z };
+    const paving = { gap: () => 9, dirtGap: () => 9 }, meta = { half, step, grid, ...(relief && { relief: { banks: [], ditches: [[60, 130, 1, 2, 1.2, 0.5]], mounds: [] } }) };
+    const data = { meta, heights, route, paving, heightAt: slope, roadHalfAt: () => 3.5 } as unknown as WorldData;
+    return new Surface(data, new RoadIndex(data));
+  };
+  it('has no ledge where the strip along the road ends, however coarse the survey is', () => {
+    for (const [step, relief] of [[2, false], [4, true], [6, true]] as const) {
+      const g = small(step, relief);
+      for (let e = -60; e <= 60; e += 3) for (const side of [1, -1]) for (let o = 8; o < 30; o += 0.1) {
+        const up = Math.abs(g.at(e, side * (o + 0.1)) - g.at(e, side * o));
+        if (up > 0.12) throw new Error(`${up.toFixed(2)} m up at ${e}, ${(side * o).toFixed(1)} with a point every ${step} m`);
+      }
+    }
   });
 });

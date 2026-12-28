@@ -43,6 +43,23 @@ export function cone(buf: (m: Mat) => Buf, o: V3, high: number, wide: number, da
   }
 }
 
+/** An old thuja that nobody has trimmed for forty years: a few pale stems from one foot, and high above the grass a loose crown whose sprays hang. */
+export function oldThuja(buf: (m: Mat) => Buf, o: V3, high: number, wide: number, rnd: () => number): void {
+  const stems = 2 + Math.floor(rnd() * 3), from = high * (0.13 + rnd() * 0.07), turn = rnd() * 6.28, olive = 0.8 + rnd() * 0.25;
+  for (let i = 0; i < stems; i++) {
+    const a = turn + (i / stems) * 6.28 + rnd() * 0.7, d = wide * (0.16 + rnd() * 0.1), tall = high * (i ? 0.72 + rnd() * 0.2 : 0.97), dx = Math.cos(a), dz = Math.sin(a), grey = 0.85 + rnd() * 0.25;
+    const on = (t: number): V3 => [o[0] + dx * (0.12 + d * Math.sqrt(t)), o[1] - 0.15 + t * tall, o[2] + dz * (0.12 + d * Math.sqrt(t))];
+    tube(buf('plain'), [0, 0.12, 0.35, 0.65, 0.96].map(on), [0.13, 0.1, 0.085, 0.06, 0.015], 7, mul(hex('#8b8172'), grey));
+    // The crown of this stem: broadest a third of the way up, then drawn out to a ragged point. A dark core inside, slimmer than the sprays reach.
+    const r = (t: number) => wide * 0.38 * Math.min(1, 0.5 + t * 1.9) * Math.pow(Math.max(0, 1 - t), 0.85), long = tall - from;
+    hull(buf('leaf'), [on(0.4)[0], o[1] + from + long * 0.1, on(0.4)[2]], (t) => r(0.1 + t * 0.78) * 0.5 * (1 - t * 0.55), long * 0.78, 7, 8, [olive * 0.2, olive * 0.23, olive * 0.14], rnd, 0.3, 0.5);
+    for (let k = 0, m = Math.round(long * wide * 24); k < m; k++) {
+      const t = Math.pow(rnd(), 1.1), b = rnd() * 6.28, deep = Math.sqrt(rnd()), q = r(t) * (0.35 + 0.75 * deep) * (0.85 + 0.3 * Math.sin(b * 3 + i + t * 9)), [x, , z] = on(Math.min(0.96, (from + t * long) / tall)), size = (0.3 + rnd() * 0.26) * (1 - 0.35 * t), c = olive * (0.3 + 0.4 * deep * deep + rnd() * 0.2);
+      card(buf('cards'), [x + Math.cos(b) * q, o[1] + from + t * long, z + Math.sin(b) * q], [Math.cos(b), 0.25, Math.sin(b)], t > 0.86 ? 0.9 : -0.35 + rnd() * 0.9, size, size * 1.5, 0, [c, c * 1.06, c * 0.6], rnd);
+    }
+  }
+}
+
 const grown = new Map<string, Record<'pos' | 'nor' | 'uv' | 'col' | 'idx', ArrayLike<number>>>();
 /** Sets a plant of treegen.ts into a mesh, `wide` times as broad and `tall` times as high as it is grown. */
 export function plant(b: Buf, kind: Bush, seed: number, detail: Detail, o: V3, wide: number, tall: number, turn: number, c: RGB): void {

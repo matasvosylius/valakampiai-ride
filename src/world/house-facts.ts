@@ -40,6 +40,9 @@ export interface HouseFact {
   boxes?: { every?: number; from?: number; colour?: string; on?: number; /** Instead of `every`: their middles in metres from the left end of that wall, for who stands before it, and how wide they are. */ at?: number[]; wide?: number };
   /** Single walls that differ from the rest, each named by its middle [east, north]: another material (on all of it, or `from` one place to another), no windows but those listed, its own stacks of `boxes`. Metres count from the wall's left end, for who stands before it, and up from the floor. */
   faces?: { at: [number, number]; wall?: 'plaster' | 'brick' | 'timber'; colour?: string; from?: [number, number]; blind?: boolean; windows?: [middle: number, sill: number, width: number, height: number][]; boxes?: number[] }[];
+  /** The foundation, and what closes off the loggias, one colour or another. */
+  plinth?: string;
+  rails?: string[];
   /** Pale fields around and below the windows. */
   panels?: string;
   windows?: 'tall' | 'ribbon' | 'wide';
