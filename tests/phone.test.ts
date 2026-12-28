@@ -5,7 +5,9 @@ import { Traffic } from '../src/ride/traffic';
 import { gesture } from '../src/ui/gestures';
 import { closedBefore, closedNow } from '../src/world/crash';
 import { handheld } from '../src/world/device';
-import { bytes, counts, decimals } from '../src/world/thrift';
+import * as THREE from 'three';
+import { usePictures } from '../src/world/textures';
+import { bytes, counts, decimals, slim } from '../src/world/thrift';
 
 describe('riding with a finger', () => {
   it('tells a tap from the swipes', () => {
@@ -55,6 +57,23 @@ describe('the lists the shapes are made of', () => {
     expect(a.all).toEqual(new Float32Array(b));
     expect(c.all.length).toBe(30000);
     expect([...c.all.slice(-6)]).toEqual([4999, 5000, 5001, 4999, 5001, 5002]);
+  });
+});
+
+describe('a shape the page forgets once it is on the graphics card', () => {
+  it('knows how big it is, with bones or without', () => {
+    usePictures('low');
+    try {
+      for (const Kind of [THREE.Mesh, THREE.SkinnedMesh]) {
+        const m = new Kind(new THREE.BoxGeometry(1, 1, 1));
+        slim(m);
+        for (const a of Object.values(m.geometry.attributes)) { const from = ('data' in a ? a.data : a) as THREE.BufferAttribute; from.onUploadCallback.call(from); }
+        expect((m.geometry.attributes.position as THREE.BufferAttribute).array).toBeNull();
+        // What three.js does with each of them before drawing: it threw here with the dog, and the loop from Kazlų Rūda didn't start.
+        expect(() => { if ((m as THREE.SkinnedMesh).boundingSphere === null) (m as THREE.SkinnedMesh).computeBoundingSphere(); }).not.toThrow();
+        expect(((m as THREE.SkinnedMesh).boundingSphere ?? m.geometry.boundingSphere)!.radius).toBeCloseTo(Math.sqrt(3) / 2);
+      }
+    } finally { usePictures('high'); }
   });
 });
 
