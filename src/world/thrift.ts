@@ -67,7 +67,10 @@ export function bytes(numbers: ArrayLike<number>, signed: boolean): THREE.Interl
 export function slim(m: THREE.Mesh) {
   if (!small()) return;
   const g = m.geometry;
-  if (!g.boundingSphere) g.computeBoundingSphere(); // three.js works it out later, from numbers that are gone by then
+  // three.js works these out later, from numbers that are gone by then. A figure with bones has a ball of its own, which it asks for right after the upload.
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  const figure = m as THREE.SkinnedMesh;
+  if (figure.isSkinnedMesh) figure.boundingSphere ??= g.boundingSphere!.clone();
   for (const [name, signed] of [['normal', true], ['color', false]] as const) {
     const a = g.attributes[name] as THREE.BufferAttribute | undefined;
     if (!a?.isBufferAttribute || !(a.array instanceof Float32Array) || a.itemSize !== 3 || a.usage !== THREE.StaticDrawUsage) continue;
