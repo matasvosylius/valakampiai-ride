@@ -115,7 +115,7 @@ export class Dog {
 
     // Its voice: a few in a row, a breath, and on.
     if (this.next > 0) return;
-    if (this.mood === 'chase' || this.mood === 'bay') { this.yaps = this.yaps > 0 ? this.yaps - 1 : 1 + Math.floor(this.random() * 4); this.bark(this.yaps > 0 ? 0.26 + 0.16 * this.random() : 0.65 + 0.7 * this.random()); }
+    if (this.mood === 'chase' || this.mood === 'bay') { this.yaps = this.yaps > 0 ? this.yaps - 1 : 2 + Math.floor(this.random() * 5); this.bark(this.yaps > 0 ? 0.36 + 0.12 * this.random() : 0.85 + 0.6 * this.random()); }
     else if (this.mood === 'watch' && this.yaps > 0) { this.yaps--; this.bark(0.5 + 0.5 * this.random()); }
   }
 
