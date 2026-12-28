@@ -1,7 +1,9 @@
 import type * as THREE from 'three';
 import type { Route } from '../ride/route';
+import type { PatchOptions } from './environment';
 import type { HouseFact } from './house-facts';
 import type { Paving } from './paving';
+import type { ReliefData } from './relief';
 import type { Sky } from './sky';
 import type { Tiles } from './tiles';
 
@@ -19,6 +21,8 @@ export interface WorldMeta {
   ponds?: { level: number; ring: [number, number][] }[];
   /** Set where the ground, its light and its woods are kept in squares along the road (tools/ruda/world.py). */
   tiles?: Tiles;
+  /** Ditches, banks and small mounds close to the road, on the long loop. */
+  relief?: ReliefData;
   /** p: footprint corners, h: wall height, z: lowest ground height (y), roof type, d: distance from the road, use: what the map says it is. */
   buildings: { p: [number, number][]; h: number; z: number; roof: 'gable' | 'flat'; d: number; use?: string; /** Noted by eye from the road, on the long loop. */ fact?: Partial<HouseFact>; /** Metres from the asphalt to where its plot begins, and whether something fences it off there. What that is, front.ts draws. */ yard?: [number, 0 | 1] }[];
   /** Metres from the centre line to the farther edge of the asphalt at each route point, then to the left and right edge. */
@@ -64,7 +68,7 @@ export interface WorldContext {
   /** The one sky every view shares. */
   sky: Sky;
   /** Adds haze and baked forest light. Call once on every lit material you create; returns the same material. */
-  patch<M extends THREE.Material>(material: M): M;
+  patch<M extends THREE.Material>(material: M, o?: PatchOptions): M;
   /** How near other riders must be to be drawn in full: 1 as usual, less on slower computers. */
   detail?: { value: number };
   /** Loads a texture from /assets, repeating, with the right colour space. */

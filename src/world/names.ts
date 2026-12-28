@@ -1,0 +1,181 @@
+/**
+ * Everything with writing on it that is not a road sign: names of shops, letters on a roof, company boards, totems, banners. What each one says, and where,
+ * comes from tools/ruda/roadside.py. All of them are painted into one picture, each as large as it can be seen from the road. The emblems are drawn
+ * here from simple shapes, only as well as one can make them out while riding by.
+ */
+import { Frame, box, canvas, canvasTexture, hex, tube, type Buf, type P2, type RGB } from './buildings';
+import type * as THREE from 'three';
+
+export type Row = [text: string, colour: string, size?: number];
+export interface Look {
+  kind?: 'letters' | 'board' | 'totem' | 'post' | 'banner';
+  lines?: Row[];
+  bg?: string;
+  logo?: string;
+  font?: 'bold' | 'condensed' | 'serif' | 'round';
+  stripe?: [colour: string, where: 'left' | 'right' | 'top' | 'bottom', share: number];
+  /** 1 if roadside.py found the wall it hangs on. */
+  wall?: 1;
+  /** Written on one side only: a totem whose back was noted by itself. */
+  one?: 1;
+}
+/** East, north, lower edge above the ground, width, height, compass heading its face looks, metres from the middle of the road. */
+export type NameSign = [e: number, n: number, up: number, wide: number, high: number, face: number, far: number, look: Look];
+export interface Pots { boards: Buf; letters: Buf; paint: Buf; metal: Buf }
+
+// ---------------------------------------------------------------- room in the picture
+
+export interface Cell { x: number; y: number; w: number; h: number }
+const RIM = 8, WIDE = 2048, HIGH = 4096;
+
+/** A place for each sign, `[width, height, metres from the eye]`, in one picture. `half`: for phones, where everything is half as large. */
+export function room(signs: readonly (readonly [number, number, number])[], half = false): { cells: Cell[]; W: number; H: number; scale: number } {
+  const W = half ? WIDE / 2 : WIDE, most = half ? HIGH / 2 : HIGH, rim = half ? RIM / 2 : RIM;
+  for (let scale = half ? 0.5 : 1; ; scale *= 0.93) {
+    const size = signs.map(([w, h, d]) => { const k = Math.min(1250 / Math.max(3.5, d), 900 / w, 460 / h) * scale; return [Math.max(12, Math.min(W - 2 * rim, Math.round(w * k))), Math.max(8, Math.round(h * k))] as const; }), cells: Cell[] = new Array(signs.length);
+    let x = 0, y = 0, row = 0;
+    for (const i of size.map((_, k) => k).sort((a, b) => size[b]![1] - size[a]![1])) {
+      const [w, h] = size[i]!;
+      if (x + w + 2 * rim > W) { x = 0; y += row; row = 0; }
+      cells[i] = { x: x + rim, y: y + rim, w, h }; x += w + 2 * rim; row = Math.max(row, h + 2 * rim);
+    }
+    const H = Math.max(64, Math.ceil((y + row) / 64) * 64);
+    if (H <= most) return { cells, W, H, scale };
+  }
+}
+
+// ---------------------------------------------------------------- painting
+
+type G = CanvasRenderingContext2D;
+type Font = NonNullable<Look['font']> | 'heavy';
+const FACE: Record<Font, string> = { bold: 'bold # Arial, Helvetica, sans-serif', heavy: "900 # 'Arial Black', Arial, Helvetica, sans-serif", condensed: 'bold # Arial, Helvetica, sans-serif', serif: "bold # Georgia, 'Times New Roman', serif", round: 'bold # Arial, Helvetica, sans-serif' };
+const path = (g: G, pts: readonly (readonly [number, number])[]) => { g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.closePath(); };
+const disc = (g: G, x: number, y: number, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+
+/**
+ * One line of text that fills its box from edge to edge if `full`, else as large as it fits. `tints`: other colours for single letters.
+ * It may be squeezed or stretched a little, as sign makers do.
+ */
+function write(g: G, text: string, x: number, y: number, w: number, h: number, colour: string, font: Font, full: boolean, align: 'left' | 'center' = 'center', tints: Record<number, string> = {}): void {
+  if (!text.trim() || w < 2 || h < 2) return;
+  const probe = 100, set = (px: number) => { g.font = FACE[font].replace('#', `${px}px`); }; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; set(probe);
+  const m = g.measureText(text), caps = g.measureText('H'), up = Math.max(caps.actualBoundingBoxAscent, m.actualBoundingBoxAscent) || 72, down = m.actualBoundingBoxDescent > 2 ? m.actualBoundingBoxDescent : 0, left = m.actualBoundingBoxLeft || 0, long = (m.actualBoundingBoxRight || m.width) + left || 1, narrow = font === 'condensed' ? 0.8 : 1;
+  let k = h / (up + down), sx = narrow; const room_ = w / (long * k * narrow);
+  if (room_ < 1) { sx = narrow * Math.max(0.78, room_); k *= Math.min(1, w / (long * k * sx)); } else if (full) { const wider = Math.min(1.35, room_); sx = narrow * wider; }
+  const px = probe * k, tw = long * k * sx, x0 = align === 'left' ? x : x + (w - tw) / 2, y0 = y + (h - (up + down) * k) / 2 + up * k;
+  set(px); g.save(); g.translate(x0 + left * k * sx, y0); g.scale(sx, 1); g.fillStyle = colour;
+  if (font === 'round') { g.strokeStyle = colour; g.lineJoin = 'round'; g.lineWidth = px * 0.05; g.strokeText(text, 0, 0); }
+  g.fillText(text, 0, 0);
+  for (const [i, c] of Object.entries(tints)) { const at = g.measureText(text.slice(0, +i)).width, one = text[+i]!; g.save(); g.beginPath(); g.rect(at, -px * 1.2, g.measureText(one).width, px * 1.5); g.clip(); g.clearRect(at, -px * 1.2, g.measureText(one).width, px * 1.5); g.fillStyle = c; g.fillText(one, at, 0); g.restore(); }
+  g.restore();
+}
+
+/** An emblem: how wide it is for its height, its picture in a box of w x h, and the name it already spells out. */
+interface Emblem { wide: number; draw: (g: G, w: number, h: number) => void; says?: RegExp; /** Behind the lines, if nobody noted another colour. */ bg?: string; ink?: string; font?: Font; /** It stands after the name. */ after?: boolean; tints?: Record<number, string> }
+const field = (c: string, r = 0) => (g: G, w: number, h: number) => { g.fillStyle = c; g.beginPath(); g.roundRect(0, 0, w, h, h * r); g.fill(); };
+const word = (wide: number, text: string, ink: string, bg: string | null, font: Font = 'heavy', r = 0.08): Emblem => ({ wide, says: new RegExp(`^${text}$`, 'i'), draw: (g, w, h) => { if (bg) field(bg, r)(g, w, h); const m = bg ? 0.17 : 0; write(g, text, w * (bg ? 0.07 : 0), h * m, w * (bg ? 0.86 : 1), h * (1 - 2 * m), ink, font, true); }, ...(bg ? { bg } : {}), ink });
+const plus = (g: G, x: number, y: number, r: number, t: number, c: string) => { g.fillStyle = c; g.fillRect(x - r, y - t, 2 * r, 2 * t); g.fillRect(x - t, y - r, 2 * t, 2 * r); };
+export const EMBLEMS: Record<string, Emblem> = {
+  maxima: { wide: 1, after: true, font: 'heavy', ink: '#1d3f94', tints: { 2: '#d8232a' }, draw: (g, w, h) => { field('#d8232a', 0.06)(g, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = h * 0.2; g.lineCap = 'butt'; for (const k of [0, 1]) { g.beginPath(); g.moveTo(w * (k ? 0.8 : 0.2), h * 0.14); g.lineTo(w * (k ? 0.2 : 0.8), h * 0.86); g.stroke(); } } },
+  ikea: { wide: 2.45, bg: '#0a5aa8', ink: '#0a5aa8', says: /^ikea$/i, draw: (g, w, h) => { field('#0a5aa8')(g, w, h); g.fillStyle = '#fbd914'; g.beginPath(); g.ellipse(w / 2, h / 2, w * 0.47, h * 0.45, 0, 0, 7); g.fill(); write(g, 'IKEA', w * 0.14, h * 0.27, w * 0.72, h * 0.46, '#0a5aa8', 'heavy', true); } },
+  aibe: { ...word(2.1, 'Aibė', '#ffffff', '#d5232b', 'round', 0.2) },
+  pepco: { ...word(3.3, 'PEPCO', '#ffffff', '#1a4fa3', 'heavy', 0.1) },
+  lpexpress: { wide: 2.4, bg: '#ffd400', ink: '#c8102e', says: /^lp ?express$/i, draw: (g, w, h) => { field('#ffd400', 0.06)(g, w, h); write(g, 'LP', w * 0.07, h * 0.12, w * 0.5, h * 0.4, '#c8102e', 'heavy', false, 'left'); write(g, 'EXPRESS', w * 0.07, h * 0.6, w * 0.86, h * 0.27, '#c8102e', 'heavy', true); g.fillStyle = '#c8102e'; path(g, [[w * 0.62, h * 0.14], [w * 0.92, h * 0.31], [w * 0.62, h * 0.5], [w * 0.7, h * 0.31]]); g.fill(); } },
+  eurovaistine: { wide: 1, bg: '#ffffff', ink: '#00874a', draw: (g, w, h) => { plus(g, w / 2, h / 2, w * 0.48, w * 0.17, '#00874a'); plus(g, w / 2, h / 2, w * 0.26, w * 0.055, '#ffffff'); } },
+  camelia: { wide: 1, bg: '#ffffff', ink: '#2f7d3c', draw: (g, w, h) => { for (let k = 0; k < 5; k++) { const a = -1.571 + k * 1.2566; disc(g, w / 2 + Math.cos(a) * w * 0.25, h / 2 + Math.sin(a) * h * 0.25, w * 0.21, k % 2 ? '#d8447c' : '#c22f6a'); } disc(g, w / 2, h / 2, w * 0.12, '#f3c94a'); } },
+  gintarine: { wide: 1, bg: '#ffffff', ink: '#e07b10', draw: (g, w, h) => { disc(g, w / 2, h / 2, w * 0.48, '#f29a1f'); plus(g, w / 2, h / 2, w * 0.28, w * 0.1, '#ffffff'); } },
+  benu: { wide: 1, bg: '#ffffff', ink: '#d5202c', draw: (g, w, h) => { disc(g, w / 2, h / 2, w * 0.48, '#d5202c'); plus(g, w / 2, h / 2, w * 0.28, w * 0.1, '#ffffff'); } },
+  vaistine: { wide: 1, bg: '#ffffff', ink: '#1b8a45', draw: (g, w, h) => plus(g, w / 2, h / 2, w * 0.47, w * 0.17, '#1b8a45') },
+  orlen: { wide: 0.95, bg: '#ffffff', ink: '#d2121d', draw: (g, w, h) => { g.fillStyle = '#d2121d'; path(g, [[0.98, 0.3], [0.7, 0.05], [0.36, 0.08], [0.08, 0.34], [0, 0.72], [0.12, 1], [0.24, 0.72], [0.4, 0.92], [0.46, 0.66], [0.66, 0.78], [0.62, 0.55], [0.82, 0.55], [0.74, 0.42]].map(([x, y]) => [x! * w, y! * h] as const)); g.fill(); disc(g, w * 0.62, h * 0.27, w * 0.05, '#ffffff'); } },
+  viada: { wide: 1, bg: '#ffffff', ink: '#0b4da0', draw: (g, w, h) => { g.fillStyle = '#f08a1c'; path(g, [[0, h * 0.1], [w * 0.36, h * 0.1], [w * 0.5, h * 0.62], [w * 0.64, h * 0.1], [w, h * 0.1], [w * 0.64, h * 0.95], [w * 0.36, h * 0.95]]); g.fill(); } },
+  circlek: { wide: 1, bg: '#ffffff', ink: '#d5202c', draw: (g, w, h) => { disc(g, w / 2, h / 2, w * 0.48, '#d5202c'); write(g, 'K', w * 0.28, h * 0.26, w * 0.44, h * 0.48, '#ffffff', 'heavy', false); } },
+  iki: word(1.7, 'IKI', '#ffffff', '#d5202c', 'heavy', 0.18), norfa: word(3.1, 'NORFA', '#ffd200', '#0c4da2'), rimi: word(2, 'Rimi', '#ffffff', '#d5202c', 'round', 0.4),
+  lidl: { wide: 1, bg: '#0050aa', ink: '#ffffff', says: /^lidl$/i, draw: (g, w, h) => { field('#0050aa')(g, w, h); disc(g, w / 2, h / 2, w * 0.46, '#e3000f'); disc(g, w / 2, h / 2, w * 0.41, '#ffef00'); write(g, 'LIDL', w * 0.16, h * 0.34, w * 0.68, h * 0.3, '#0050aa', 'heavy', true); } },
+  unisend: word(3.4, 'unisend', '#ffffff', '#5b2be0', 'round', 0.2), omniva: word(3, 'omniva', '#ffffff', '#ff6600', 'round', 0.1),
+  dpd: { wide: 2.2, bg: '#ffffff', ink: '#414042', says: /^dpd$/i, draw: (g, w, h) => { const c = h * 0.46, x = h * 0.45; for (const [q, t] of [[0, '#dc0032'], [1, '#b80029'], [2, '#ef4066']] as const) { g.fillStyle = t; const a = (k: number): readonly [number, number] => [x + Math.cos(k * 1.0472 - 1.5708) * c, h / 2 + Math.sin(k * 1.0472 - 1.5708) * c]; path(g, q === 0 ? [a(4), a(5), [x, h / 2], a(3)] : q === 1 ? [a(1), a(2), a(3), [x, h / 2]] : [a(0), a(1), [x, h / 2], a(5)]); g.fill(); } write(g, 'dpd', h * 1.05, h * 0.2, w - h * 1.1, h * 0.7, '#414042', 'bold', false, 'left'); } },
+  post: { wide: 1.2, bg: '#ffffff', ink: '#c8102e', draw: (g, w, h) => { g.strokeStyle = '#c8102e'; g.lineWidth = h * 0.11; g.beginPath(); g.arc(w * 0.42, h * 0.42, h * 0.26, 0.6, 6.2); g.stroke(); g.fillStyle = '#c8102e'; path(g, [[w * 0.5, h * 0.62], [w * 0.98, h * 0.42], [w * 0.98, h * 0.94]]); g.fill(); g.fillRect(w * 0.04, h * 0.62, w * 0.5, h * 0.11); } },
+  seb: { ...word(2.2, 'S|E|B', '#1b1b1b', null), says: /^seb$/i },
+  swedbank: { wide: 1, bg: '#ffffff', ink: '#5a2d1c', draw: (g, w, h) => { disc(g, w / 2, h / 2, w * 0.48, '#ee7203'); disc(g, w / 2, h * 0.38, w * 0.24, '#ffd9ae'); g.fillStyle = '#ffd9ae'; g.fillRect(w * 0.46, h * 0.5, w * 0.08, h * 0.34); g.fillRect(w * 0.28, h * 0.78, w * 0.44, h * 0.05); } },
+  luminor: { wide: 1, bg: '#4b1a4d', ink: '#ffffff', draw: (g, w, h) => { disc(g, w / 2, h / 2, w * 0.45, '#ffffff'); disc(g, w * 0.62, h * 0.4, w * 0.36, '#4b1a4d'); } },
+  telia: { wide: 1, bg: '#ffffff', ink: '#990ae3', draw: (g, w, h) => { for (const [t, c] of [[0, '#990ae3'], [1, '#b84bed'], [2, '#d79af6']] as const) { g.strokeStyle = c; g.lineWidth = h * 0.15; g.beginPath(); g.ellipse(w / 2, h / 2, w * (0.4 - t * 0.11), h * (0.4 - t * 0.02), 0.5, 0.4 + t * 0.4, 4.4 + t * 0.5); g.stroke(); } } },
+  senukai: { wide: 1, bg: '#ffffff', ink: '#d5202c', draw: (g, w, h) => { field('#d5202c', 0.1)(g, w, h); write(g, 'K', w * 0.2, h * 0.16, w * 0.6, h * 0.68, '#ffffff', 'heavy', false); } },
+  perlas: { wide: 1, bg: '#ffffff', ink: '#0b4da0', draw: (g, w, h) => { disc(g, w / 2, h / 2, w * 0.47, '#0b4da0'); disc(g, w * 0.56, h * 0.44, w * 0.27, '#ffffff'); disc(g, w * 0.62, h * 0.38, w * 0.1, '#cfe0f5'); } },
+};
+const ALSO: Record<string, string> = { 'maxima x': 'maxima', 'ikea industry': 'ikea', aibė: 'aibe', 'lp express': 'lpexpress', 'euro vaistinė': 'eurovaistine', eurovaistinė: 'eurovaistine', gintarinė: 'gintarine', 'gintarinė vaistinė': 'gintarine', 'benu vaistinė': 'benu', vaistinė: 'vaistine', pharmacy: 'vaistine', 'circle k': 'circlek', 'lietuvos paštas': 'post', paštas: 'post', 'lt post': 'post', kesko: 'senukai', moki: 'senukai' };
+/** A round or square mark with the first letter of the name, where nobody has drawn the real one. */
+const unknown = (name: string, ink: string): Emblem => ({ wide: 1, draw: (g, w, h) => { field(ink, 0.22)(g, w, h); write(g, (name.match(/[\p{L}\d]/u)?.[0] ?? '•').toUpperCase(), w * 0.2, h * 0.2, w * 0.6, h * 0.6, light(ink) ? '#2a2c2e' : '#ffffff', 'heavy', false); } });
+const light = (c: string) => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) > 165; };
+export const emblem = (name: string | undefined, lines: Row[] = []): Emblem | null => { if (!name) return null; const k = name.toLowerCase().trim(); return EMBLEMS[k] ?? EMBLEMS[ALSO[k] ?? ''] ?? unknown(lines[0]?.[0] ?? name, lines[0]?.[1] ?? '#3a6ea5'); };
+
+/** Paints one sign into a box of w x h. Its colour runs `rim` farther out on every side, so that nothing foreign shines in from its neighbours. */
+export function paint(g: G, w: number, h: number, rim: number, { kind = 'board', lines = [], bg, logo, font = 'bold', stripe }: Look): void {
+  const mark = emblem(logo, lines), loose = kind === 'letters', back = bg ?? mark?.bg ?? (lines.some((l) => light(l[1])) ? '#2f4a6a' : '#efefea');
+  let x = 0, y = 0, W = w, H = h;
+  if (loose) { const c = lines[0]?.[1] ?? mark?.ink ?? '#808080'; g.globalAlpha = 0.03; g.fillStyle = c; g.fillRect(-rim, -rim, w + 2 * rim, h + 2 * rim); g.globalAlpha = 1; } // see-through, but of the colour of the letters
+  else { g.fillStyle = back; g.fillRect(-rim, -rim, w + 2 * rim, h + 2 * rim); }
+  if (stripe) {
+    const [c, where, share] = stripe, sw = w * share, sh = h * share; g.fillStyle = c;
+    if (where === 'left') { g.fillRect(-rim, -rim, sw + rim, h + 2 * rim); x += sw; W -= sw; } else if (where === 'right') { g.fillRect(w - sw, -rim, sw + rim, h + 2 * rim); W -= sw; }
+    else if (where === 'top') { g.fillRect(-rim, -rim, w + 2 * rim, sh + rim); y += sh; H -= sh; } else { g.fillRect(-rim, h - sh, w + 2 * rim, sh + rim); H -= sh; }
+  }
+  if (!loose) { const m = Math.min(W, H) * (kind === 'totem' ? 0.1 : 0.12); x += m; y += m; W -= 2 * m; H -= 2 * m; }
+  const rows = lines.filter((l) => l[0].trim() && !(mark?.says?.test(l[0].trim()) ?? false));
+  if (mark) {
+    const put = (px: number, py: number, pw: number, ph: number) => { const k = Math.min(pw / mark.wide, ph); g.save(); g.translate(px + (pw - k * mark.wide) / 2, py + (ph - k) / 2); mark.draw(g, k * mark.wide, k); g.restore(); };
+    if (!rows.length) return put(x, y, W, H);
+    if (W / H > 1.5) { const p = Math.min(H * mark.wide, W * 0.42), gap = Math.min(H * 0.22, W * 0.04); put(mark.after ? x + W - p : x, y, p, H); if (!mark.after) x += p + gap; W -= p + gap; } else { const p = Math.min(H * 0.5, W / mark.wide), gap = H * 0.05; put(x, y, W, p); y += p + gap; H -= p + gap; }
+  }
+  const sum = rows.reduce((s, l) => s + (l[2] || 1), 0), gap = rows.length > 1 ? 0.2 : 0, one = H / (sum * (1 + gap) - gap * (rows.at(-1)?.[2] || 1)), f: Font = mark?.font && font === 'bold' ? mark.font : font;
+  for (const [text, colour, size = 1] of rows) { write(g, text, x, y, W, one * size, colour, f, loose || rows.length === 1, 'center', mark?.tints && /^maxima\b/i.test(text) ? mark.tints : {}); y += one * size * (1 + gap); }
+}
+
+/** Paints all of them. */
+export function picture(signs: NameSign[], half: boolean): { map: THREE.Texture; uv: (i: number) => [number, number, number, number] } {
+  const { cells, W, H } = room(signs.map(([, , , w, h, , far]) => [w, h, far] as const), half), [c, g] = canvas(W, H), rim = half ? RIM / 2 : RIM;
+  signs.forEach(([, , , , , , , look], i) => { const q = cells[i]!; g.save(); g.translate(q.x, q.y); g.beginPath(); g.rect(-rim, -rim, q.w + 2 * rim, q.h + 2 * rim); g.clip(); paint(g, q.w, q.h, rim, look); g.restore(); });
+  return { map: canvasTexture(c, true), uv: (i) => { const q = cells[i]!; return [q.x / W, 1 - (q.y + q.h) / H, (q.x + q.w) / W, 1 - q.y / H]; } };
+}
+
+// ---------------------------------------------------------------- shapes
+
+const STEEL = hex('#7d8285'), times = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k], PAPER: RGB = [0.92, 0.92, 0.92];
+/** Height of the wall at a point just behind the sign, or null if it hangs on no house. */
+export type Behind = (e: number, n: number) => number | null;
+
+export function nameSign({ boards, letters, paint: solid, metal }: Pots, [e, n, up, w, h, face, , look]: NameSign, [u0, v0, u1, v1]: [number, number, number, number], heightAt: (e: number, n: number) => number, behind: Behind): void {
+  const kind = look.kind ?? 'board', a = (face * Math.PI) / 180, y = heightAt(e, n), f = Frame.facing(e, n, y, Math.sin(a), Math.cos(a)), l = -w / 2, r = w / 2, top = up + h, bg = hex(look.bg ?? emblem(look.logo, look.lines)?.bg ?? '#d8d8d2');
+  const print = (b: Buf, g: Frame, z: number, c: RGB) => b.poly([g.p(l, up, z), g.p(r, up, z), g.p(r, top, z), g.p(l, top, z)], g.w, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], c);
+  const turned = new Frame(f.o, [-f.u[0], 0, -f.u[2]], f.v), leg = (u: number, z: number, from: number, to: number, t = 0.035) => box(metal, f, u - t, u + t, from, to, z - t, z + t, STEEL, 'd');
+  const roof = look.wall ? behind(e - Math.sin(a) * 0.8, n - Math.cos(a) * 0.8) : null, over = roof !== null && y + top > roof + 0.12;
+  if (kind === 'letters') {
+    // Cut out of something thick: the same picture a few times, one behind the other, the edges in shade.
+    const deep = Math.max(0.05, Math.min(0.16, h * 0.13)), N = 5;
+    for (let k = 0; k < N; k++) print(letters, f, 0.03 + (deep * k) / (N - 1), k === N - 1 ? PAPER : times(PAPER, 0.34 + k * 0.05));
+    if (over || !look.wall) {
+      const foot = over ? roof! - y - 0.1 : -0.3, count = Math.max(2, Math.ceil(w / 2.2) + 1);
+      for (const v of [0.22, 0.78]) box(metal, f, l + 0.05, r - 0.05, up + h * v - 0.02, up + h * v + 0.02, -0.03, 0.02, STEEL);
+      for (let k = 0; k < count; k++) { const u = l + 0.12 + ((w - 0.24) * k) / (count - 1); leg(u, -0.04, foot, up + h * 0.8, 0.022); if (over) tube(metal, [f.p(u, up + h * 0.7, -0.05), f.p(u, foot, -0.75)], 0.018, 5, STEEL); }
+    }
+    return;
+  }
+  if (kind === 'banner') {
+    // Cloth, a little loose between its corners.
+    const N = 8, M = 2, z = (i: number, j: number) => 0.03 + 0.035 * Math.sin((i / N) * 9 + up * 7) * Math.sin((i / N) * Math.PI) + (j === 1 ? 0.03 * Math.sin((i / N) * 5 + w) : 0);
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+      const at = (p: number, q: number) => f.p(l + (w * p) / N, up + (h * q) / M, z(p, q)), pts = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], uv = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([p, q]): P2 => [u0 + ((u1 - u0) * p!) / N, v0 + ((v1 - v0) * q!) / M]), lean = (z(i, 1) - z(i + 1, 1)) / (w / N), k = Math.hypot(1, lean), nor: [number, number, number] = [(f.w[0] + f.u[0] * lean) / k, 0, (f.w[2] + f.u[2] * lean) / k];
+      boards.poly(pts, nor, uv, PAPER); solid.poly([...pts].reverse(), [-nor[0], 0, -nor[2]], uv, times(bg, 0.7));
+    }
+    if (!look.wall) for (const u of [l - 0.05, r + 0.05]) tube(metal, [f.p(u, -0.3, 0), f.p(u, top + 0.06, 0)], 0.026, 7, STEEL, true);
+    return;
+  }
+  if (kind === 'totem') {
+    const d = Math.max(0.1, Math.min(0.28, w * 0.14)); box(solid, f, l - 0.03, r + 0.03, up - 0.3, top + 0.03, -d, d, times(bg, 0.72), 'fb');
+    for (const g of look.one ? [f] : [f, turned]) { print(boards, g, d + 0.004, PAPER); for (const [p, q, s, t] of [[l - 0.03, l, up - 0.3, top + 0.03], [r, r + 0.03, up - 0.3, top + 0.03], [l, r, top, top + 0.03], [l, r, up - 0.3, up]] as const) solid.poly([g.p(p, s, d), g.p(q, s, d), g.p(q, t, d), g.p(p, t, d)], g.w, [[0, 0], [1, 0], [1, 1], [0, 1]], times(bg, 0.72)); }
+    return;
+  }
+  // A board with a rim, its back plain; on posts where nothing else can hold it.
+  const d = w * h > 3 ? 0.09 : 0.05, t = Math.min(0.035, Math.min(w, h) * 0.05), c = light(look.bg ?? '#ffffff') ? times(bg, 0.55) : times(bg, 1.25);
+  box(solid, f, l - t, r + t, up - t, top + t, 0, d, c); print(boards, f, d + 0.004, PAPER);
+  if (over) for (const u of [l + w * 0.15, r - w * 0.15]) { leg(u, -0.03, roof! - y - 0.1, top - h * 0.1, 0.025); tube(metal, [f.p(u, top - h * 0.2, -0.04), f.p(u, roof! - y - 0.05, -0.7)], 0.018, 5, STEEL); }
+  if (kind === 'post' || (!look.wall && up > 0.25)) for (const u of w > 0.95 ? [l + Math.min(0.25, w * 0.12), r - Math.min(0.25, w * 0.12)] : [0]) leg(u, -0.036, -0.4, top - 0.03, h * w > 2 ? 0.045 : 0.032);
+}

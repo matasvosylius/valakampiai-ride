@@ -20,6 +20,7 @@
 | Trolleybus 3 | Left out, because no usable times were found |
 | Extra buses | Invented. The real timetable leaves long gaps, so an extra bus 15 joins ahead of you when you have had none in front for about ten minutes. It stops at the same stops. There is never more than one bus near you |
 | Other cyclists | Invented: the people, their bikes, when they come and what they train |
+| Names on shops, boards and carved figures near Kazlų Rūda | Written down by eye from what stands beside the road, where it could be read. What could not be read is left out or shown as mere lines |
 | The five teams | Real names. Their kits are drawn in code after photos, simplified and without sponsors' names; only Atletų kalvė's carries its maker's. The riders are nobody in particular, and that they meet you is made up |
 | The three friends you can ride as | Drawn in code after photos of friends of the author: clothes, helmets, glasses, beards and bikes, the bikes without their lettering. Faces, heights, and whatever the photos don't show are made up, and nobody is named |
 | The meeting place | The real bus stop by Lizdeikos g. 14 |
@@ -36,6 +37,7 @@
 |---|---|
 | The way of the loop | The roads in the open map, 31.8 km. The idea came from a ride of the author's; the recording itself isn't part of the game |
 | Hills | Two open surveys of the land, with the trees taken off and evened out along the road. Checked against the heights recorded on that ride: the same hills, usually within about 2 m. Short steep bits are rounder than in reality |
+| Ditches, banks and mounds beside the road | Too small for those surveys. Noted by eye like the things beside the road; their depths and heights are estimates |
 | Side roads, tracks, paths, water, bus stops, pylons, speed limits, street names, buildings | Overture Maps, which is made from OpenStreetMap. Buildings missing there come from Microsoft's outlines |
 | Woods: where the trees stand and how tall they are | The same open tree-height map as in Valakampiai. Which trees grow on each side of the road, how tall they are, how close to it the wood begins and how thick the undergrowth is, was judged by eye from Street View. About 5,000 trees along the edges were added for that |
 | What stands along the road: fences, gates, hedges, drives, single trees, verges, ditches, footpaths, kerbs, poles, lamps, signs, rails, bus stops, wells, letterboxes, carved posts | Noted by eye while looking along the whole loop in Street View, about 1,000 views, in `tools/ruda/notes.json`. Places are good to a few metres, heights and widths are estimates |
@@ -77,15 +79,29 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | List | One entry |
 |---|---|
 | `houses` | by number of the building: walls, roof, colours, storeys, windows and extras, in the words of `src/world/house-facts.ts` |
-| `fences`, `hedges` | from, to, side, distance, kind, height, colour or width |
+| `fences`, `hedges` | from, to, side, distance, kind, height, colour or width. Where the distance changes: `[[place, distance], …]` |
+| kinds of `hedges` | `green wall` is clipped and closed, `thuja` is cones side by side; `bushes`, `lilac` and `thicket` (willow, hazel and young birches along ditches, 3 to 6 m high) grow as they like |
 | `drives` | place, side, width, surface, length, gate |
-| `trees`, `rows` | place, side, distance, kind, height, width of the crown |
+| `trees`, `rows` | place, side, distance, kind, height, width of the crown. Pines and spruces lower than 4.5 m and maples lower than 2.5 m are drawn as young ones, green down to the ground |
 | `woods` | from, to, side, distance, shares of each kind of tree, height, undergrowth from 0 to 1 |
 | `open` | where the tree map shows trees that are gone |
-| `verge` | from, to, side, what it is, width, whether there is a ditch |
+| `verge` | from, to, side, what it is, width, how deep the ditch at its far edge is |
+| `banks` | from, to, side, from and to in metres off the asphalt, height above the road's edge (below 0 for a hollow) |
+| `ponds` | place, side, distance of its middle, length, width |
+| `made` | place, side, distance of its middle, which way its front looks (degrees from the way of the ride), the parts it is built of (`src/world/made.ts`), what it is |
 | `road` | from, to, width, how light, how worn, width of the bare shoulder |
 | `walks` | from, to, side, distance, width, surface, whether there is a kerb |
 | `signs`, `things`, `posts`, `rails`, `poles`, `lamps`, `shelters` | place, side, distance, kind, colour |
+| `names` | writing on shops and boards: place, side, distance, lower edge above the ground, width, height, which way it looks (180 towards the rider coming, 90 right, 270 left), and `{kind, lines: [[text, colour, size]], bg, logo, font, stripe}`. `kind` is `letters`, `board`, `totem`, `post` or `banner`. What hangs higher than 0.4 m is moved onto the nearest wall that looks the same way |
+| `fields` | from, to, side, what grows there. Where two reach the same land, the nearer one wins |
+| `no fences` | from, to, side, from and to in metres off the asphalt: fences of the open map that nobody saw there |
+| `no roads` | the number in the open map of a road that is not there |
+| `no street signs` | place of a street sign that is not there |
+| `sculptures` | place, side, distance, a sentence that says what it is, height, colour, which way it looks. `src/world/sculptures.ts` picks the shape from the words and reads details from them (hat, sun, stones, plate, fence) |
+| `mounds` | place, side, distance of the middle, length, width, height, kind (`earth`, `sand`, `chips`, `gravel`, `manure`, `rubble`), colour. `grass` is part of the land |
+| `stacks` | from, to, side, distance, height, kind (`logs`, `planks`, `pallets`, `firewood`), colour |
+
+A fence of `pillar boards` has a second colour, for its pillars. A pole of the kind `stub` stands on a foot of concrete; 2 in place of its strut makes an A of two legs. One pole of another kind than the rest of its line has its own kind as a sixth value. The big things of the furniture works are `silos`, `cyclones`, `conveyor`, `steel chimney`, `substation` and `lattice pylon`, and `hall` and `docks` among the extras of a house give it ribbed sheets, bands of windows and doors for lorries. A word nobody can draw is printed by `roadside.py` and left out, or drawn as the plainest of its kind.
 
 The crossroads of the town are small plans in `tools/ruda/junctions.json`, one for each place, read by `tools/ruda/crossroads.py`. `s` is the middle in metres along the loop. All other places are metres from there: to the right of the ride, then ahead. Directions are degrees, `0` ahead and `90` right; for a sign it is the way its face looks. The game draws them in `src/world/crossroads.ts`. What a plan can hold:
 
@@ -99,7 +115,7 @@ The crossroads of the town are small plans in `tools/ruda/junctions.json`, one f
 | `signs`, `posts`, `rails`, `covers`, `drains`, `cars` | what stands or lies there |
 | `trees`, `felled`, `plants`, `hedges`, `fences`, `graves` | what grows there, and what bounds the plots |
 
-Inside a plan's circle its own signs and things take the place of those from the other two files.
+Inside a plan's circle, or its `zone` if it has one, its own signs and things take the place of those from the other two files. With `kept` the noted ones stay.
 
 The clouds are drawn on their own, in about two minutes. Do it again if the sun is moved, because its light on them is part of the picture:
 

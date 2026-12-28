@@ -7,6 +7,7 @@ import { onPhone } from './device';
 import type { Environment } from './environment';
 import { NOISE } from './noise.glsl';
 import { Pieces } from './pieces';
+import { Relief } from './relief';
 import { texture } from './textures';
 import { placeGlsl, placesTexture } from './tiles';
 import type { WorldPart } from './types';
@@ -48,10 +49,10 @@ export function streetMap(data: WorldData, anisotropy = 1): { glsl: string; unif
   };
 }
 
-/** What grows in the fields of the long loop, by the number tools/ruda/world.py gives them: the colour seen from above and how tall it stands at the end of June. 6 is the grassy seam between two fields, 7 a meadow. */
+/** What grows in the fields of the long loop, by the number tools/ruda/world.py gives them: the colour seen from above and how tall it stands at the end of June; the rape is in full bloom. 6 is the grassy seam between two fields, 7 a meadow. */
 export const CROPS: { name: string; colour: [number, number, number]; tall: number }[] = [
   { name: 'grass', colour: [0, 0, 0], tall: 0 },
-  { name: 'wheat', colour: [0.158, 0.252, 0.046], tall: 0.85 }, { name: 'barley', colour: [0.262, 0.292, 0.086], tall: 0.75 }, { name: 'rape', colour: [0.104, 0.188, 0.046], tall: 0.85 },
+  { name: 'wheat', colour: [0.158, 0.252, 0.046], tall: 0.85 }, { name: 'barley', colour: [0.262, 0.292, 0.086], tall: 0.75 }, { name: 'rape', colour: [0.470, 0.520, 0.000], tall: 1.1 },
   { name: 'maize', colour: [0.105, 0.185, 0.044], tall: 0.7 }, { name: 'soil', colour: [0.196, 0.146, 0.100], tall: 0 },
   { name: 'seam', colour: [0.112, 0.182, 0.046], tall: 0.8 }, { name: 'meadow', colour: [0.100, 0.184, 0.040], tall: 0.6 },
 ];
@@ -137,7 +138,7 @@ export function groundMaterial(env: Environment, data: WorldData, verge: boolean
           float path = smoothstep(-aa, aa, sd.g) * (1.0 - hard);
           sandy = max(sandy * (1.0 - smoothstep(-3.0, -1.0, max(sd.r, sd.g))), smoothstep(-0.35, 0.25, sd.b + (n1 - 0.5) * 0.9 + (n3 - 0.5) * 0.3) * 0.92);
           vec3 trodden = mix(sand, fl * vec3(0.80, 0.60, 0.42), wood * 0.75);
-          ${data.long ? 'trodden = mix(trodden * vec3(0.60, 0.55, 0.50), c, 0.8 * smoothstep(0.44, 0.60, n2 * 0.65 + n1 * 0.35)); // brown earth there, half grown over' : ''}
+          ${data.long ? 'trodden = mix(trodden * vec3(0.84, 0.79, 0.71), c, 0.62 * smoothstep(0.46, 0.62, n2 * 0.65 + n1 * 0.35)); // pale sand and grit there, half grown over' : ''}
           // Beside any paving: a strip of dust and grit, then short worn grass.
           float beside = max(sd.r, sd.g) + (n3 - 0.5) * 0.25 + (n1 - 0.5) * 0.35;
           vec3 gritty = mix(fl * vec3(0.66, 0.56, 0.42), vec3(0.32, 0.30, 0.25) * (0.6 + 0.8 * texture2D(tRoad, p / 1.3).r * 3.0), 0.55);
@@ -224,37 +225,94 @@ export class RoadIndex {
 }
 
 const OFFS = [-0.12, 0.1, 0.45, 1.0, 2.0, 3.4];
+/** Points of the loop in one length of the strip. */
+const SEG = 100;
+/** The same where a ditch or a bank was seen: closer together, and as far out as that reaches. */
+const FINE = [-0.12, 0.1, 0.45, 1.0, 1.6, 2.3, 3.1, 4], BEYOND = 6;
 
 /** Heights of the ground as it is actually drawn, so kerbs, paint and pavements lie on it. */
 export class Surface {
   /** Points of the terrain grid that are sunk under the road and verge, which have their own finer mesh. */
-  private sunk = new Set<number>();
+  private sunk = new Map<number, number>();
   private rows = new Map<number, { d: number[]; y: number[] }>();
 
   /** The surveyed ground, before the road's edges were shaped. */
   private survey: WorldData['heightAt'];
 
+  /** What was seen of ditches and banks, on the long loop. */
+  private relief: Relief | null;
+
   constructor(private data: WorldData, private roads: RoadIndex) {
     this.survey = data.heightAt;
+    this.relief = data.meta.relief ? new Relief(data.meta.relief, data.route.length, data.paving) : null;
     const { half, step, grid } = data.meta;
     const { x, n } = data.route.data, reach = Math.ceil(7.2 / step);
     for (let k = 0; k < x.length; k++) {
       const i0 = Math.round((x[k]! + half) / step), j0 = Math.round((half - n[k]!) / step);
       for (let j = Math.max(0, j0 - reach); j <= Math.min(grid - 1, j0 + reach); j++) for (let i = Math.max(0, i0 - reach); i <= Math.min(grid - 1, i0 + reach); i++) {
         const o = j * grid + i;
-        if ((x[k]! - i * step + half) ** 2 + (n[k]! - half + j * step) ** 2 < 7.2 ** 2) this.sunk.add(o);
+        if ((x[k]! - i * step + half) ** 2 + (n[k]! - half + j * step) ** 2 < 7.2 ** 2) this.sunk.set(o, Math.fround(data.heights[o]! - 0.55));
+      }
+    }
+    if (this.relief) this.sink();
+  }
+
+  /** How high point `o` of the terrain grid is drawn. */
+  drawn(o: number): number { return this.sunk.get(o) ?? this.data.heights[o]!; }
+
+  /** Under a ditch or a bank the grid goes down farther out and deeper still. */
+  private sink(): void {
+    const { half, step, grid } = this.data.meta, { x, n } = this.data.route.data;
+    for (let k = 0; k < x.length; k += 2) for (const side of [1, -1]) {
+      if (!this.fine(k, side)) continue;
+      const { d, y } = this.row(k, side), wide = d[d.length - 1]! - 2.3, low = Math.min(...y) - 0.5, p = this.data.route.at(k * this.data.route.ds), reach = Math.ceil(wide / step);
+      const i0 = Math.round((x[k]! + half) / step), j0 = Math.round((half - n[k]!) / step);
+      for (let j = Math.max(0, j0 - reach); j <= Math.min(grid - 1, j0 + reach); j++) for (let i = Math.max(0, i0 - reach); i <= Math.min(grid - 1, i0 + reach); i++) {
+        const e = i * step - half - x[k]!, q = half - j * step - n[k]!, off = (q * p.dx - e * p.dn) * side;
+        if (off < -1 || off > wide || Math.abs(e * p.dx + q * p.dn) > step) continue;
+        const o = j * grid + i; this.sunk.set(o, Math.min(this.drawn(o), low));
       }
     }
   }
 
-  /** How high point `o` of the terrain grid is drawn. */
-  drawn(o: number): number { const h = this.data.heights[o]!; return this.sunk.has(o) ? Math.fround(h - 0.55) : h; }
+  /** Is the strip beside route point `i` one of the finer ones? They come in lengths of SEG points. */
+  fine(i: number, side: number): boolean {
+    if (!this.relief) return false;
+    const { count, ds } = this.data.route, from = Math.floor(i / SEG) * SEG, k = from * 2 + (side > 0 ? 1 : 0), old = this.fines.get(k);
+    if (old !== undefined) return old;
+    let yes = false;
+    for (let q = from; q <= Math.min(from + SEG, count) && !yes; q += 2) yes = this.relief.reach(q * ds, side) > 0;
+    this.fines.set(k, yes);
+    return yes;
+  }
+  private fines = new Map<number, boolean>();
 
   /** Verge heights from the asphalt outward at route point `i`; side +1 is left of travel. */
-  row(i: number, side: number): { d: number[]; y: number[] } {
-    const { data } = this, { route } = data, k = i * 2 + (side > 0 ? 1 : 0), old = this.rows.get(k);
+  row(i: number, side: number, fine = this.fine(i, side)): { d: number[]; y: number[] } {
+    const k = (i * 2 + (side > 0 ? 1 : 0)) * 2 + (fine ? 1 : 0), old = this.rows.get(k);
     if (old) return old;
-    const s = i * route.ds, p = route.at(s), hw = data.roadHalfAt(s, side), d: number[] = [], y: number[] = [];
+    const row = fine ? this.shaped(i, side) : this.plain(i, side);
+    if (onPhone() && this.rows.size > 6000) this.rows.clear(); // quickly worked out again
+    this.rows.set(k, row);
+    return row;
+  }
+
+  private shaped(i: number, side: number): { d: number[]; y: number[] } {
+    const { data } = this, { route } = data, s = i * route.ds, p = route.at(s), hw = data.roadHalfAt(s, side), d = FINE.map((o) => hw + o), last = d[d.length - 1]!;
+    // How far the strip goes changes slowly, so that its edge makes no steps.
+    let far = 0;
+    for (const q of [-12, -6, 0, 6, 12]) far += Math.max(SPREAD, hw + this.relief!.reach(s + q, side) + 3.4) / 5;
+    for (let c = 1; c <= BEYOND; c++) d.push(last + ((far - last) * c) / BEYOND);
+    const y = d.map((o, c) => {
+      const e = p.x - p.dn * side * o, n = p.n + p.dx * side * o, t = THREE.MathUtils.smoothstep(o, hw + 0.2, 8), end = c === d.length - 1;
+      const bump = c > 1 && !end ? 0.05 * Math.sin(s * 0.7 + c * 2) * Math.sin(s * 0.23 + side) : 0, base = (p.z - 0.055) * (1 - t) + (this.survey(e, n) + 0.03) * t;
+      return (end ? base : this.relief!.at(s, side, o - hw, base, p.z - 0.055, e, n)) + bump - (c === 0 ? 0.05 : 0);
+    });
+    return { d, y };
+  }
+
+  private plain(i: number, side: number): { d: number[]; y: number[] } {
+    const { data } = this, { route } = data, s = i * route.ds, p = route.at(s), hw = data.roadHalfAt(s, side), d: number[] = [], y: number[] = [];
     for (let c = 0; c <= OFFS.length; c++) {
       const o = c < OFFS.length ? hw + OFFS[c]! : SPREAD, ground = this.survey(p.x - p.dn * side * o, p.n + p.dx * side * o);
       const t = THREE.MathUtils.smoothstep(o, hw + 0.2, 8);
@@ -262,10 +320,7 @@ export class Surface {
       d.push(o);
       y.push((p.z - 0.055) * (1 - t) + (ground + 0.03) * t + bump - (c === 0 ? 0.05 : 0));
     }
-    const row = { d, y };
-    if (onPhone() && this.rows.size > 6000) this.rows.clear(); // quickly worked out again
-    this.rows.set(k, row);
-    return row;
+    return { d, y };
   }
 
   private terrain(e: number, n: number): number {
@@ -287,18 +342,19 @@ export class Surface {
 
   at(e: number, n: number): number {
     const ground = this.terrain(e, n), at = this.locate(e, n);
-    if (!at || Math.abs(at.off) >= SPREAD) return ground;
-    const { route } = this.data, off = Math.abs(at.off), f = route.wrap(at.s) / route.ds, i = Math.floor(f);
+    if (!at) return ground;
+    const { route } = this.data, off = Math.abs(at.off), f = route.wrap(at.s) / route.ds, i = Math.floor(f), side = at.off > 0 ? 1 : -1, fine = this.fine(route.wrapIndex(i), side);
+    if (off >= (fine ? this.row(route.wrapIndex(i), side, true).d.at(-1)! : SPREAD)) return ground;
     const hw = this.data.roadHalfAt(at.s, at.off);
     if (off < hw) return route.elevation(at.s) - off * 0.018;
     const read = (k: number) => {
-      const { d, y } = this.row(route.wrapIndex(k), at.off > 0 ? 1 : -1);
+      const { d, y } = this.row(route.wrapIndex(k), side, fine);
       let c = 0;
       while (c < d.length - 2 && off > d[c + 1]!) c++;
       return y[c]! + ((y[c + 1]! - y[c]!) * (off - d[c]!)) / (d[c + 1]! - d[c]!);
     };
-    const a = read(i);
-    return Math.max(ground, a + (read(i + 1) - a) * (f - i));
+    const a = read(i), strip = a + (read(i + 1) - a) * (f - i);
+    return Math.max(ground, strip);
   }
 }
 
@@ -399,21 +455,23 @@ function buildVerge(env: Environment, data: WorldData, surface: Surface): Pieces
   const { route } = data;
   const pieces = new Pieces('verge', route), strips: THREE.BufferGeometry[] = [];
   const mat = groundMaterial(env, data, true);
-  const cols = OFFS.length + 2; // the last one is a skirt that closes the gap to the terrain
-  const SEG = 100;
   for (let start = 0; start < route.count; start += SEG) {
     const rows = Math.min(SEG, route.count - start) + 1;
     for (const side of [1, -1]) {
+      const fine = surface.fine(start, side), cols = (fine ? FINE.length + BEYOND : OFFS.length + 1) + 1; // the last one is a skirt that closes the gap to the terrain
       const pos: number[] = [], nor: number[] = [], edge: number[] = [], idx: number[] = [];
       for (let r = 0; r < rows; r++) {
         const s = (start + r) * route.ds;
         const p = route.at(s), hw = data.roadHalfAt(s, side);
         const lx = -p.dn * side, ln = p.dx * side; // outward
-        const row = surface.row(route.wrapIndex(start + r), side);
+        const row = surface.row(route.wrapIndex(start + r), side, fine), next = fine ? surface.row(route.wrapIndex(start + r + 1), side, true) : row;
         for (let c = 0; c < cols; c++) {
           const k = Math.min(c, cols - 2), d = row.d[k]!;
           pos.push(p.x + lx * d, row.y[k]! - (c === cols - 1 ? 0.9 : 0), -(p.n + ln * d));
-          nor.push(0, 1, 0);
+          if (fine && c > 1) { // lit as it slopes
+            const a = Math.max(1, k - 1), b = Math.min(cols - 2, k + 1), out = (row.y[b]! - row.y[a]!) / (row.d[b]! - row.d[a]!), on = (next.y[k]! - row.y[k]!) / route.ds, l = Math.hypot(1, out, on);
+            nor.push((-out * lx - on * p.dx) / l, 1 / l, (out * ln + on * p.dn) / l);
+          } else nor.push(0, 1, 0);
           edge.push(Math.max(0, d - hw));
           if (r < rows - 1 && c < cols - 1) {
             const a = r * cols + c, b = a + cols;

@@ -24,12 +24,13 @@ const KINDS: { species: Species; seed: number }[] = [
   { species: 'maple', seed: 71 }, { species: 'young', seed: 83 }, { species: 'oak', seed: 64 }, { species: 'linden', seed: 45 },
   { species: 'birch', seed: 97 }, { species: 'birch', seed: 19 }, { species: 'alder', seed: 28 }, { species: 'poplar', seed: 52 }, { species: 'young', seed: 90 },
   { species: 'pine', seed: 101 }, { species: 'pine', seed: 126 },
-  ...inValakampiai([], [{ species: 'avenue' as const, seed: 45 }, { species: 'avenue' as const, seed: 77 }]),
+  ...inValakampiai([], [{ species: 'avenue' as const, seed: 45 }, { species: 'avenue' as const, seed: 145 }, { species: 'round' as const, seed: 77 }, { species: 'round' as const, seed: 177 }, { species: 'willow' as const, seed: 33 }]),
 ];
-const [SPRUCE, HIGH_SPRUCE, MAPLE, YOUNG, OAK, LINDEN, BIRCH, BIRCH2, ALDER, POPLAR, YOUNG2, EDGE_PINE, AVENUE] = [4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18] as const;
-/** What the type column of trees.bin means from 2 on: trees placed by hand, whose species is known. `pick` is 0..1. */
+const [SPRUCE, HIGH_SPRUCE, MAPLE, YOUNG, OAK, LINDEN, BIRCH, BIRCH2, ALDER, POPLAR, YOUNG2, EDGE_PINE, AVENUE, ROUND, WILLOW] = [4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22] as const;
+/** What the type column of trees.bin means from 2 on: trees placed by hand, whose species is known. `pick` is 0..1. From 10 on only on the long loop, where 7, 12 and 13 are lindens (and ashes), willows and maples (and chestnuts) that stand in the open, and 14 larches. */
 const KNOWN: Record<number, (pick: number) => number> = {
-  2: (p) => Math.floor(p * 4), 3: (p) => SPRUCE + Math.floor(p * 3), 4: (p) => (p < 0.5 ? BIRCH : BIRCH2), 5: (p) => (p < 0.5 ? YOUNG : YOUNG2), 6: () => OAK, 7: (p) => inValakampiai(LINDEN, p < 0.5 ? AVENUE : AVENUE + 1), 8: () => MAPLE, 9: (p) => EDGE_PINE + Math.floor(p * 2),
+  2: (p) => Math.floor(p * 4), 3: (p) => SPRUCE + Math.floor(p * 3), 4: (p) => (p < 0.5 ? BIRCH : BIRCH2), 5: (p) => (p < 0.5 ? YOUNG : YOUNG2), 6: () => OAK, 7: () => inValakampiai<number>(LINDEN, AVENUE), 8: () => MAPLE, 9: (p) => EDGE_PINE + Math.floor(p * 2),
+  10: () => ALDER, 11: () => POPLAR, 12: () => WILLOW, 13: () => ROUND, 14: (p) => HIGH_SPRUCE - 1 + Math.floor(p * 2),
 };
 /** Metres from the loop beyond which a tree is only ever seen as a picture. A phone draws trees in full only close by. */
 const NEAR_LOOP = () => (onPhone() ? 80 : 260);
@@ -123,7 +124,10 @@ export class Forest implements WorldPart {
   }
   private halves: number[] = [];
   /** Half the width of a kind's picture, metres at 20 m. */
-  private half(kind: number) { return (this.halves[kind] ??= Math.min(6, widest(this.shape(kind, 0).leaves))); }
+  private half(kind: number) { return (this.halves[kind] ??= Math.min(kind >= AVENUE ? 12 : 6, widest(this.shape(kind, 0).leaves))); }
+  private girths: number[] = [];
+  /** Half the width of its crown as somebody would judge it, who overlooks the few twigs that stick out. */
+  private girth(kind: number) { return (this.girths[kind] ??= bulk(this.shape(kind, 0).leaves)); }
 
   private lowest = new Map<number, number>();
   /** Trees and bushes within `reach` of a place. */
@@ -212,7 +216,7 @@ export class Forest implements WorldPart {
   private read(t: Float32Array, r: () => number) {
     const { data, roads } = this, land = this.land!, items: Parameters<Patches['add']>[0] = [], stands: Stand[] = [], river = data.meta.river.level;
     const q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3(), bays = data.paving.info.bays ?? [];
-    const under = (kind: number, sy: number, top = 2.6) => this.lowReach(kind, sy, data.long && kind >= AVENUE ? 2.2 : top), twigs = (kind: number, sy: number) => this.twigs(kind, sy);
+    const under = (kind: number, sy: number, top = data.long && kind >= AVENUE ? 2.2 : 2.6) => this.lowReach(kind, sy, top), twigs = (kind: number, sy: number) => this.twigs(kind, sy);
     const wall = (e: number, n: number) => this.wall(e, n);
     const nearby = NEAR_LOOP(), phone = onPhone();
     for (let i = 0; i < t.length; i += 6) {
@@ -221,17 +225,18 @@ export class Forest implements WorldPart {
       const far = data.long ? t[i + 5]! : this.o.seen?.far('tree', e, -n) ?? Infinity;
       // Nobody sees it from the road, and a phone has no view from above.
       if (phone && far === 0 && land.road(e, n) > nearby) continue;
-      const road = land.road(e, n), low = y - river < 5, asked = data.long && type === 3, planted = data.long && type === 7, known = asked ? undefined : KNOWN[Math.round(type)], sy = h / TREE_H;
-      let clear = 99; // metres to the nearest asphalt or footway
+      const road = land.road(e, n), low = y - river < 5, asked = data.long && type === 3, town = data.long && (type === 7 || type === 12 || type === 13), known = asked ? undefined : KNOWN[Math.round(type)], sy = h / TREE_H;
+      let clear = 99, lane = 99; // metres to the nearest asphalt or footway, and to the road one rides on
       if (road < 400) {
         clear = data.paving.gap(e, n);
-        if (clear < (planted ? 0.1 : 0.5)) continue;
+        if (clear < (town ? 0.1 : 0.5)) continue;
         if (clear > 3.9) clear = 99;
       }
       if (road < 26) {
         // The map's tree heights know nothing about where the road widens.
         const near = roads.nearest(e, n), d = near ? data.roadGap(e, n, near) : 99;
         if (d < 1.3) continue;
+        lane = d;
         clear = Math.min(clear, d);
       }
       // Spruces like company and shade: they stand in groups, more of them deep in the wood.
@@ -256,6 +261,7 @@ export class Forest implements WorldPart {
         leafy ||= roll < 0.6;
         kind = leafy ? (pick < 0.4 ? YOUNG : pick < 0.75 ? OAK : LINDEN) : conifer();
       } else if (asked) kind = SPRUCE + Math.floor(pick * 3);
+      else if (data.long && leafy && h < 6.5) kind = pick < 0.7 ? (pick < 0.35 ? YOUNG : YOUNG2) : pick < 0.85 ? BIRCH : BIRCH2; // what closes the edge of a wood
       else if (inside && data.long) {
         // The map of the long loop already tells how much grows where: birch, alder and aspen in the damp woods there.
         kind = !leafy ? conifer() : pick < 0.24 ? BIRCH : pick < 0.42 ? BIRCH2 : pick < 0.64 ? ALDER : pick < 0.75 ? POPLAR : pick < 0.84 ? MAPLE : pick < 0.90 ? OAK : YOUNG;
@@ -268,12 +274,16 @@ export class Forest implements WorldPart {
       } else kind = !leafy ? conifer() : pick < 0.25 ? MAPLE : pick < 0.42 ? LINDEN : pick < 0.60 ? OAK : pick < 0.70 ? YOUNG : pick < 0.85 ? BIRCH : BIRCH2;
       // Trees that grow in the light are broad for their height; young ones even more so.
       let sx = sy * lerp(0.86, 1.18, fat) * (leafy ? (edge ? 1.08 : 0.92) * (h < 10 ? 1.2 : 1) : !inside ? 1.15 : 1);
-      if (crown > 0.5) sx = THREE.MathUtils.clamp(crown / (2 * this.half(kind)), sy * 0.45, sy * 2.2); // as wide as somebody saw it
-      const seen = crown > 0.5 && leafy; // a street tree, trimmed clear of the traffic: it keeps its width
+      const asSeen = () => THREE.MathUtils.clamp(crown / (2 * this.girth(kind)), sy * 0.45, sy * 2.2); // as wide as somebody saw it
+      const broad = crown > 0.5 && leafy; // a tree in the open, trimmed clear of the traffic: it keeps its width
+      // Those over a path have longer trunks, and those over the road all the more.
+      const trunk = (k: number) => { const w = crown > 0.5 ? crown / 2 / this.girth(k) : sy; return k + (h < (lane + 0.9 < this.lowReach(k, sy, 3) * w ? 18 : clear < this.girth(k) * w ? 12 : 9) ? 1 : 0); }, trimmed = () => trunk(kind === MAPLE || kind === OAK || kind === ROUND || kind === ROUND + 1 ? ROUND : AVENUE);
+      if (kind === AVENUE || kind === ROUND) { kind = trunk(kind); sx = sy * lerp(0.92, 1.12, fat); }
+      if (crown > 0.5) sx = asSeen();
       // Nobody rides through twigs: beside the road crowns start high, and they reach out only so far.
-      if (leafy && clear < 5 * sx && !planted) {
+      if (leafy && clear < 5 * sx && !town) {
         if (!known && (kind === YOUNG || kind === LINDEN)) kind = MAPLE;
-        const over = kind >= AVENUE ? 3.2 : h > 14 ? 2.6 : h > 9 ? 1.1 : 0.3;
+        const over = kind >= AVENUE || broad ? 3.2 : h > 14 ? 2.6 : h > 9 ? 1.1 : 0.3;
         sx = Math.min(sx, Math.max(sy * 0.55, (clear + over) / this.half(kind)));
       }
       if (!known && !asked && kind >= SPRUCE && kind <= HIGH_SPRUCE && clear < 4) kind = Math.floor(pick * 4);
@@ -284,13 +294,13 @@ export class Forest implements WorldPart {
         if (low_ * sx > clear - 0.12) {
           let slim = (clear - 0.12) / low_;
           // Somebody saw a broad crown here: over a road or a footway it has been cut clear from below, not from the side.
-          if (crown > 0.5 && leafy && h > 7 && slim < sx * 0.85) { kind = pick < 0.5 ? AVENUE : AVENUE + 1; sx = THREE.MathUtils.clamp(crown / (2 * this.half(kind)), sy * 0.45, sy * 2.2); low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx; }
+          if (broad && h > 7 && slim < sx * 0.85) { kind = trimmed(); sx = asSeen(); low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx; }
           if (slim < sy * 0.4) {
             // A tree placed by hand stays, with a barer trunk if need be.
             if (!known) continue;
-            if (seen && h > 7) { kind = under(AVENUE, sy) > 0 ? MAPLE : AVENUE; sx = THREE.MathUtils.clamp(crown / (2 * this.half(kind)), sy * 0.45, sy * 2.2); }
+            if (broad && h > 7) { kind = trimmed(); sx = asSeen(); }
             else if (h > 9) kind = leafy ? BIRCH : data.long && kind >= SPRUCE && kind <= HIGH_SPRUCE ? HIGH_SPRUCE : 1;
-            low_ = under(kind, sy); slim = low_ > 0 && !(seen && h > 7) ? (clear - 0.12) / low_ : sx;
+            low_ = under(kind, sy); slim = low_ > 0 && !(broad && h > 7) ? (clear - 0.12) / low_ : sx;
             if (slim < sy * 0.25) continue;
           }
           // Along the open road the edge of the wood is seen from far away: nothing there is squeezed, a birch or a pine takes its place.
@@ -302,12 +312,14 @@ export class Forest implements WorldPart {
           if (kind >= SPRUCE && kind <= HIGH_SPRUCE && slim < sx * (asked ? 0.5 : 0.75)) { kind = known || asked ? HIGH_SPRUCE : Math.floor(pick * 4); low_ = under(kind, sy); slim = low_ > 0 ? (clear - 0.12) / low_ : sx; }
           sx = Math.min(sx, slim);
         }
-        const hang = clear < 6 ? seen ? this.lowReach(kind, sy, 2.4) : under(kind, sy, 3.3) : 0; // trees on a slope stand a little deeper, so look somewhat higher up
+        const hang = clear < 6 ? broad || town ? this.lowReach(kind, sy, 2.4) : under(kind, sy, 3.3) : 0; // trees on a slope stand a little deeper, so look somewhat higher up
         if (hang > 0) { // in the crook of two kerbs there is less room than straight ahead
           let out = 0;
           for (let a = 0; a < 6.2; a += 0.524) out = Math.max(out, 0.1 - data.paving.gap(e + Math.cos(a) * hang * sx, n + Math.sin(a) * hang * sx));
-          if (out > 0.1) sx = Math.max(seen ? sx * 0.75 : sy * (known ? 0.1 : 0.25), sx - (out * 1.3) / hang);
+          if (out > 0.1) sx = Math.max(broad || town ? sx * 0.75 : sy * (known ? 0.1 : 0.25), sx - (out * 1.3) / hang);
         }
+        // Over the lanes themselves no leaves hang as low as the eyes of the camera.
+        if (data.long && (broad || town)) { const low = this.lowReach(kind, sy, 3); if (low * sx > lane + 0.4) sx = Math.max(sx * 0.75, (lane + 0.4) / low); }
         // A dead twig low on the trunk must not reach over paving either: turn the tree until it points elsewhere.
         if (clear < 6) for (let k = 0; k < 8 && twigs(kind, sy).some(([a, b]) => data.paving.gap(e + (a * Math.cos(turn) + b * Math.sin(turn)) * sx, n + (a * Math.sin(turn) - b * Math.cos(turn)) * sx) < 0.05); k++) turn += 0.785;
         if (house) {
@@ -325,6 +337,7 @@ export class Forest implements WorldPart {
       }
       const l = lerp(0.80, 1.18, tone) * (data.long ? leafy ? 1.32 : 1.1 : 1), hue = ((tone * 7.7) % 1 - 0.5) * (leafy ? 0.2 : 0.12), c = new THREE.Color(l * (1 + hue), l, l * (1 - hue));
       if (data.long && leafy) { c.r *= 0.93; c.b *= 0.62; } // fresh leaves, full of sun
+      if (type === 14) { c.r *= 1.6; c.g *= 1.7; } // a larch is far lighter than a spruce
       if (road < nearby) items.push({ x: e, y, z: -n, kind, m: new THREE.Matrix4().compose(pos.set(e, y - 0.08, -n), q.setFromAxisAngle(Y, turn), sc.set(sx, sy, sx)), c });
       stands.push({ x: e, y: y - 0.08, z: -n, w: 2 * this.half(kind) * sx, h: 20.8 * sy, cell: kind, tint: c, flip: turn > 3.14, far });
     }
@@ -399,6 +412,13 @@ export class Forest implements WorldPart {
 }
 
 const { lerp, smoothstep } = THREE.MathUtils;
+
+/** Metres from the stem within which all but the outermost leaves are, at size 1. */
+export function bulk(geo: THREE.BufferGeometry): number {
+  const p = geo.getAttribute('position').array, d = new Float32Array(p.length / 3);
+  for (let i = 0; i < d.length; i++) d[i] = Math.hypot(p[i * 3]!, p[i * 3 + 2]!);
+  return d.sort()[Math.floor(d.length * 0.94)]!;
+}
 
 /** Metres from a point to a closed outline, negative inside it. */
 function toOutline(p: [number, number][], e: number, n: number): number {

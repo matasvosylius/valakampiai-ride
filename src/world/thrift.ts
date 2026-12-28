@@ -30,7 +30,9 @@ export class Numbers<T extends Float32Array | Uint32Array = Float32Array> {
     if (f !== undefined) q[n++] = f;
     this.length = n;
   }
-  /** All of them, just as long as it has to be. */
+  /** Changes one that is already there. */
+  put(i: number, v: number) { this.list[i] = v; }
+  /** All of them, just as long as it has to be: a copy, so ask once and don't write into it. */
   get all(): T { return this.list.slice(0, this.length) as T; }
 }
 export const decimals = () => new Numbers(new Float32Array(256));

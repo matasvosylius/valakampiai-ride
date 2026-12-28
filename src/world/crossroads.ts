@@ -113,7 +113,7 @@ export function crossroads(env: Environment, data: WorldData, surface: Surface, 
   });
   const feel = tactile(), stones = setts(), tar = texture('/assets/tex/asphalt_clean_diffuse.jpg', 'color'), bumps = texture('/assets/tex/asphalt_clean_nor_gl.jpg', 'data');
   const looks: [string, THREE.Material, number][] = [
-    ['pavers', worn('pavers', { map: pavers() }, 1), 420],
+    ['pavers', worn('pavers', { map: pavers(), ...(long && { color: new THREE.Color(1.24, 1.21, 1.14) }) }, 1), 420],
     ['old slabs', worn('slabs', { map: slabTexture(), color: long ? 0xe6e1d6 : 0xffffff }, 0.8), 420],
     ['paths of asphalt', worn('tar', { map: tar, normalMap: bumps, color: new THREE.Color(1.5, 1.47, 1.42) }, 0.7), 600],
     ['setts', worn('setts', { map: stones, bumpMap: stones, bumpScale: 2.2 }, 0.7), 300],

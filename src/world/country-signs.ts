@@ -25,7 +25,9 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
   const RED = '#a30f15', BLUE = '#06367a', PALE = '#eceeee', INK = '#111';
   let x = 0, y = y0, row = 0;
   /** The next free place, from left to right and then down. */
+  const all = [...new Set(keys)], used = new Set(keys);
   const put = (key: string, w: number, h: number, draw: () => void) => {
+    if (!used.has(key)) return; // the picture has room only for what stands beside this road
     if (x + w > 2048) { x = 0; y += row; row = 0; }
     slot(key, x, y, w, h, draw);
     x += w; row = Math.max(row, h);
@@ -62,7 +64,7 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     bumpy: () => { g.beginPath(); g.ellipse(104, 194, 24, 20, 0, Math.PI, 0); g.fill(); g.beginPath(); g.ellipse(152, 194, 24, 20, 0, Math.PI, 0); g.fill(); g.fillRect(74, 192, 108, 7); },
   };
   for (const w of WARNINGS) put(w, 256, 256, () => warning(pictures[w]));
-  for (const n of ['20', '40', '60', '70', '80', '90']) put(n, 256, 256, () => {
+  for (const n of ['20', '40', '60', '70', '80', '90', '10 t']) put(n, 256, 256, () => {
     g.fillStyle = RED; g.fillRect(0, 0, 256, 256);
     g.fillStyle = '#f0f0ee'; g.beginPath(); g.arc(128, 128, 97, 0, 7); g.fill();
     g.fillStyle = INK; fitted(n, 128, 134, 170, 124);
@@ -73,6 +75,16 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     g.fillStyle = '#7d8080'; fitted(n, 128, 134, 170, 124);
     g.strokeStyle = '#3a3c3c'; for (let k = -2; k <= 2; k++) stroke(6, 52 + k * 13, 204 + k * 13, 204 + k * 13, 52 + k * 13);
   });
+  put('no vehicles', 256, 256, () => { g.fillStyle = RED; g.fillRect(0, 0, 256, 256); g.fillStyle = '#f0f0ee'; g.beginPath(); g.arc(128, 128, 97, 0, 7); g.fill(); });
+  for (const key of ['end all', 'end overtaking']) put(key, 256, 256, () => {
+    g.fillStyle = PALE; g.fillRect(0, 0, 256, 256);
+    if (key === 'end overtaking') for (const cx of [84, 172]) { // two cars side by side, seen from behind
+      g.fillStyle = '#8d9090'; g.beginPath(); g.moveTo(cx - 34, 160); g.lineTo(cx - 34, 128); g.lineTo(cx - 22, 100); g.lineTo(cx + 22, 100); g.lineTo(cx + 34, 128); g.lineTo(cx + 34, 160); g.closePath(); g.fill();
+      g.fillRect(cx - 30, 158, 13, 12); g.fillRect(cx + 17, 158, 13, 12); g.fillStyle = PALE; g.fillRect(cx - 19, 106, 38, 18);
+    }
+    g.strokeStyle = '#3a3c3c'; for (let k = -2; k <= 2; k++) stroke(7, 48 + k * 15, 208 + k * 15, 208 + k * 15, 48 + k * 15);
+    g.strokeStyle = '#5c5e5e'; g.lineWidth = 6; g.beginPath(); g.arc(128, 128, 120, 0, 7); g.stroke();
+  });
   for (const way of ['left', 'right'] as const) put(`chevron ${way}`, 256, 256, () => {
     g.fillStyle = RED; g.fillRect(0, 0, 256, 256);
     g.strokeStyle = PALE; g.lineJoin = 'miter'; if (way === 'left') { g.translate(256, 0); g.scale(-1, 1); }
@@ -80,7 +92,6 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
   });
   x = 0; y += row; row = 0;
 
-  const all = [...new Set(keys)];
   for (const key of all.filter((k) => k.startsWith('town:') || k.startsWith('end:'))) put(key, 512, 256, () => {
     const over = key.startsWith('end:');
     g.fillStyle = INK; g.fillRect(0, 0, 512, 256);

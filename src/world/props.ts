@@ -333,6 +333,7 @@ class Site {
 export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   const { meta, route, heightAt } = ctx, site = await Site.create(ctx), rnd = seeded(77), { info } = ctx.paving;
   const [farm, country] = meta.tiles ? await Promise.all([import('./farmyard'), import('./country')]) : []; // what stands along a country road, only one map has it
+  const made = meta.tiles ? await import('./extras').then((m) => m.extras(ctx)) : null;
   const streets = [...new Set(info.corners ? info.corners.flatMap((c) => c[2].map((b) => b[2])) : [...meta.streets.map((s) => s[1]), ...SIDE_STREETS.map((s) => s[3])])];
   const atlas = signAtlas(streets, [...new Set(meta.stops.map((s) => s[2]))].filter(Boolean), info.corners ? info.signs.flatMap((s) => s[4]) : []);
   const metal = new Buf(), paint = new Buf(), faces = new Buf(), wood = new Buf(), glass = new Buf(), pavers = new Buf(), mesh = new Buf(), hedge = new Buf(), walls = new Buf(), cable = new Buf(), tall = new Buf();
@@ -579,7 +580,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     site.take(q.e, q.n, what === 'boulder' ? 0.8 : 0.3);
     const post = (h: number, r0: number, r1: number, col: RGB, buf = paint) => tube(buf, [[q.e, y - 0.3, -q.n], [q.e, y + h, -q.n]], [r0, r1], 10, col, true);
     if (what === 'marker') marker(q, side);
-    else if (own && farm?.farmThing({ paint, wood, metal, glass, walls, tall }, f, what, colour)) { /* drawn */ }
+    else if (own && (made?.plant(f, what, colour, { paint, tall, walls }) || farm?.farmThing({ paint, wood, metal, glass, walls, tall }, f, what, colour))) { /* drawn */ }
     else if (what === 'bench') seat(f, 1.8);
     else if (what === 'carving' || what === 'cross') country?.carving(wood, f, what === 'cross', Math.round(q.e), colour);
     else if (what === 'water tower') country?.waterTower(tall, f);
@@ -824,6 +825,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
 
   // ================================================================ fences, hedges and walls
   meta.fences.forEach((fence, index) => {
+    if (fence.k === 'hedge' && info.front) return; // yards.ts draws those along with the noted ones
     // Only the kind is mapped. Fences close to the road get timber pickets, the others welded green mesh.
     const near = fence.p.some((q) => site.gap(q[0], q[1]) < 18);
     for (let i = 0; i + 1 < fence.p.length; i++) {
@@ -874,6 +876,8 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     }
   });
 
+  made?.raise({ paint, metal, walls, wood, glass, mesh });
+
   // ================================================================ materials and meshes
   const std = (o: THREE.MeshStandardMaterialParameters, name: string) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); m.name = `prop-${name}`; return ctx.patch(m); };
   const steel = std({ metalness: 0.7, roughness: 0.42 }, 'metal');
@@ -897,6 +901,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   if (hedge.idx.length) add(hedge, std({ map: leafTexture(), roughness: 0.9 }, 'hedge'));
   add(cable, std({ roughness: 0.7 }, 'cable'), false, info.pylons ? 1600 : 700);
   add(tall, std({ roughness: 0.6, metalness: 0.2 }, 'tall'), true, 2600);
+  for (const [b, m, name, cast, reach] of made?.skins() ?? []) add(b, std(m, name), cast, reach);
   add(glass, std({ color: 0x9fb0ac, transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }, 'glass'), false, 400);
   add(mesh, std({ map: wireTexture(), transparent: true, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false }, 'wire'), false, 400);
   // A long row of lamps goes in lengths of its own, so that those far away cost nothing.

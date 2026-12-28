@@ -67,6 +67,7 @@ export async function loadWorldData(): Promise<WorldData> {
     Paving.load(),
   ]);
   const route = new Route(routeData), long = meta.tiles ? await loadLong(route, meta) : null, trees = long ? new Float32Array(0) : await mappedTrees();
+  long?.stock.hedge((paving.info.front?.hedges ?? []).filter((h) => h[1] >= 2 && h[0] !== 'thuja' && h[0] !== 'green wall').map((h) => h[3]));
   const seen = long ? Promise.resolve(long.stock.seen(route, long.wood)) : loadSeen(meta.half, route);
   const raw = new Uint16Array(hbuf);
   const heights = Float32Array.from(raw, (v) => meta.hmin + v * meta.hscale);

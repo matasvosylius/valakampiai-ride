@@ -5,12 +5,14 @@
  */
 import * as THREE from 'three';
 import { Buf, Frame, box, canvas, canvasTexture, hex, inside, planHouses, procedural, rect, seeded, tube, type HousePlan, type P2, type RGB } from './buildings';
-import { BROWN, CONC, GALV, GRAPHITE, GREEN, cone, fruitTree, gate, hedge, hull, mul, panel, shrub, type Look, type Mat, type V3 } from './fences';
+import { BROWN, CONC, GALV, GRAPHITE, GREEN, GROWN, clipped, cone, fruitTree, gate, hedge, hull, mul, panel, shrub, type Look, type Mat, type V3 } from './fences';
 import type { Item } from './front';
+import { mapped } from './hedges';
 import type { FenceKind } from './house-facts';
 import { mappedTrees } from './data';
 import { onPhone } from './device';
 import { counts, decimals, pause, slim } from './thrift';
+import { leafy as leaves } from './understorey';
 import type { WorldContext, WorldPart } from './types';
 
 /** A paved strip from the wall outward. `gate`: where it meets the fence. */
@@ -312,7 +314,10 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
     if (plot.front === 'thuja') for (const e of roadside) along(e, 0.85, small ? 1.15 : 0.95 + rnd() * 0.1, 0.42, (x, y) => thuja(x, y, small ? 1.5 + rnd() * 0.25 : 2.1 + rnd() * 0.9, small ? 0.38 : 0.52));
     if (plot.front === 'hedge' && plot.fence !== 'hedge') for (const e of roadside) {
       const L = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]), du = (e.b[0] - e.a[0]) / L, dn = (e.b[1] - e.a[1]) / L;
-      for (let u = 0.7; u + 1 < L - 0.5; u += 1) { const x = e.a[0] + du * (u + 0.5) - dn * 0.8, y = e.a[1] + dn * (u + 0.5) + du * 0.8; if (!room(x, y, 0.45) || !room(x - du * 0.5, y - dn * 0.5, 0.15)) continue; const a = ground(x - du * 0.5, y - dn * 0.5), b = ground(x + du * 0.5, y + dn * 0.5); hedge(buf, new Frame(a, [b[0] - a[0], b[1] - a[1], b[2] - a[2]], [0, 1, 0]), 1, 1.65, 0.36, dark + 0.2, rnd, 'lr'); taken.push([x, y, 0.3]); }
+      let line: P2[] = [];
+      const cut = () => { if (line.length > 1) clipped(buf, { line, from: 0 }, 1.65, 0.72, heightAt, rnd); line = []; };
+      for (let u = 0.7; u + 1 < L - 0.5; u += 1) { const x = e.a[0] + du * (u + 0.5) - dn * 0.8, y = e.a[1] + dn * (u + 0.5) + du * 0.8; if (!room(x, y, 0.45) || !room(x - du * 0.5, y - dn * 0.5, 0.15)) { cut(); continue; } if (GROWN) { if (!line.length) line.push([x - du * 0.5, y - dn * 0.5]); line.push([x + du * 0.5, y + dn * 0.5]); taken.push([x, y, 0.3]); continue; } const a = ground(x - du * 0.5, y - dn * 0.5), b = ground(x + du * 0.5, y + dn * 0.5); hedge(buf, new Frame(a, [b[0] - a[0], b[1] - a[1], b[2] - a[2]], [0, 1, 0]), 1, 1.65, 0.36, dark + 0.2, rnd, 'lr'); taken.push([x, y, 0.3]); }
+      cut();
     }
     if (!big && plot.front !== 'wood' && !(plot.front === 'lawn' && plot.fence === 'none')) for (const e of edges) if (e.tag === 'side' && rnd() < 0.3) { const high = 1.9 + rnd() * 1.4; along(e, 0.9, 1.02, 0.45, (x, y) => thuja(x, y, high * (0.92 + rnd() * 0.16), 0.55)); }
     yield;
@@ -392,6 +397,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
   const leafy = { roughness: 0.92, side: THREE.DoubleSide } as const, plaster = ctx.texture('/assets/tex/white_plaster_02_diffuse.jpg', 'color');
   plaster.repeat.set(1 / 3, 1 / 3);
   const materials: Record<Mat, THREE.MeshStandardMaterial> = {
+    foliage: ctx.patch(new THREE.MeshStandardMaterial({ name: 'yard-foliage', vertexColors: true, map: ctx.texture('/assets/tex/branches.png', 'color'), alphaTest: 0.42, alphaToCoverage: !onPhone(), side: THREE.DoubleSide, roughness: 0.75 }), { key: 'yard-foliage', translucent: 0.2, extend: leaves }),
     leaf: std({ map: leafTexture(), roughness: 0.95 }, 'leaf'),
     cards: std({ map: sprigs(), alphaTest: 0.42, alphaToCoverage: !onPhone(), ...leafy }, 'cards'),
     plain: std({ roughness: 0.6 }, 'plain'),
@@ -418,7 +424,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
   const object = new THREE.Group(), meshes: Shown[] = [];
   object.name = 'yards';
   let triangles = 0;
-  const FAR: Record<Mat | 'lawn', number> = { leaf: 260, cards: 140, plain: 260, timber: 260, stone: 260, wire: 130, pavers: 260, lawn: 420 };
+  const FAR: Record<Mat | 'lawn', number> = { foliage: 260, leaf: 260, cards: 140, plain: 260, timber: 260, stone: 260, wire: 130, pavers: 260, lawn: 420 };
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, kind: Mat | 'lawn', shadow: boolean) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = `yard-${kind}`;
@@ -433,7 +439,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
   };
   const finish = () => {
     for (const l of lawns.values()) add(l.geometry(), grass, 'lawn', false);
-    for (const [k, b] of chunks) if (b.idx.length) { const kind = k.split('|')[0] as Mat; add(b.geometry(), materials[kind], kind, kind === 'leaf' || kind === 'plain' || kind === 'timber' || kind === 'stone'); }
+    for (const [k, b] of chunks) if (b.idx.length) { const kind = k.split('|')[0] as Mat; add(b.geometry(), materials[kind], kind, kind === 'foliage' || kind === 'leaf' || kind === 'plain' || kind === 'timber' || kind === 'stone'); }
     lawns.clear(); chunks.clear();
   };
   finish();
@@ -451,7 +457,8 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
     for (const [e, n] of p.poly) g.box.expandByPoint(corner.set(e, heightAt(e, n), -n));
   }
   const front = ctx.paving.info.front;
-  if (front) for (const item of (await import('./front')).frontItems(front)) { const [e, n] = item.at, g = groupAt(e, n); g.front.push(item); g.box.expandByPoint(corner.set(e, heightAt(e, n), -n)); }
+  const planted = front && [...front.hedges, ...mapped(ctx.meta.fences.filter((f) => f.k === 'hedge').map((f) => f.p), front.hedges, (e, n) => ctx.paving.gap(e, n) < 0.55 || ctx.paving.dirtGap(e, n) < -0.2)];
+  if (front) for (const item of (await import('./front')).frontItems({ ...front, hedges: planted! })) { const [e, n] = item.at, g = groupAt(e, n); g.front.push(item); g.box.expandByPoint(corner.set(e, heightAt(e, n), -n)); }
   let busy: { g: Group; work: Generator<undefined> } | null = null;
   const all = function* (g: Group) {
     for (const { at, make } of g.front) { make(bufs(at[0], at[1]), heightAt); yield; }

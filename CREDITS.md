@@ -21,8 +21,8 @@
 
 The game itself shows the credits for the map, the tree heights and the terrain. They have to stay visible in every copy.
 
-## Teams and brands
+## Teams, shops and brands
 
-Energus Cycling, Šiandien lengvai, Colibri Cycling, Top Team Cycling, Atletų kalvė, Trek, Specialized, MAAP, Solaris, Wahoo, Strava, TrainingPeaks and all other names belong to their owners. They are here because these teams really ride this loop. This is a hobby project: none of them made, paid for or approved it, and the licences above give nobody the right to use their names, logos or kits.
+Energus Cycling, Šiandien lengvai, Colibri Cycling, Top Team Cycling, Atletų kalvė, Trek, Specialized, MAAP, Solaris, Wahoo, Strava, TrainingPeaks and all other names belong to their owners. They are here because these teams really ride this loop. The shops, chemists, factories and other places beside the loop near Kazlų Rūda (MAXIMA, IKEA Industry, REGUSA, iki and the rest) carry the names that anybody riding past sees on them, redrawn in code, and they belong to their owners as well. This is a hobby project: none of them made, paid for or approved it, and the licences above give nobody the right to use their names, logos or kits.
 
 If one of them is yours and you want something changed or taken out, open an issue.

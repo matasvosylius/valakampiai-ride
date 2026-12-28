@@ -12,6 +12,8 @@ export const PLOT = 64, LEG = 64;
 export const TREE_BYTES = 10;
 /** Squares this many away from the rider are planted whatever can be seen: their trees throw shadows onto the road. */
 const CLOSE = 2;
+/** The same for those with a tall hedge. */
+const HEDGED = 4;
 /** Stretches of road before and behind the rider whose woods stand ready, and those whose woods may stay. */
 const READY = 3, KEEP = 6;
 
@@ -22,6 +24,8 @@ export class Stock {
   /** Squares to be seen from each stretch. */
   private views: Uint16Array[] = [];
   readonly across: number;
+  /** Squares with hedges high enough to be seen from afar. The map of the trees, from which the views were worked out, does not know them. */
+  private hedged = new Set<number>();
 
   constructor(trees: ArrayBuffer, views: ArrayBuffer, private half: number, private hmin: number) {
     this.view = new DataView(trees);
@@ -33,6 +37,15 @@ export class Stock {
     }
     const v = new Uint16Array(views);
     for (let o = 0; o < v.length; o += v[o]! + 1) this.views.push(v.subarray(o + 1, o + 1 + v[o]!));
+  }
+
+  /** Lines of tall hedges, east and north. */
+  hedge(lines: [number, number][][]) { for (const l of lines) for (const [e, n] of l) this.hedged.add(this.square(e, -n)); }
+  /** Squares around one that count whatever the views say. */
+  private about(square: number): number[] {
+    const out: number[] = [], a = this.across;
+    for (let i = -HEDGED; i <= HEDGED; i++) for (let j = -HEDGED; j <= HEDGED; j++) { const q = square + i * a + j; if ((Math.abs(i) <= CLOSE && Math.abs(j) <= CLOSE) || this.hedged.has(q)) out.push(q); }
+    return out;
   }
 
   /** The square around x, z: rows from the north, columns from the west. */
@@ -63,8 +76,7 @@ export class Stock {
   private leg(k: number) { const n = this.views.length; return ((k % n) + n) % n; }
   /** The squares that should stand ready for a rider at x, z, `s` metres along the road, the nearest first; and those that may stay. */
   wanted(x: number, z: number, s: number): { ready: number[]; keep: Set<number> } {
-    const here = Math.floor(s / LEG), keep = new Set<number>(), ready = new Set<number>(), a = this.across, at = this.square(x, z);
-    for (let i = -CLOSE; i <= CLOSE; i++) for (let j = -CLOSE; j <= CLOSE; j++) ready.add(at + i * a + j);
+    const here = Math.floor(s / LEG), keep = new Set<number>(), ready = new Set(this.about(this.square(x, z)));
     for (let k = -KEEP; k <= KEEP; k++) for (const q of this.views[this.leg(here + k)]!) { keep.add(q); if (Math.abs(k) <= READY) ready.add(q); }
     for (const q of ready) keep.add(q);
     const far = (q: number) => { const c = this.corner(q); return Math.hypot(c.x + PLOT / 2 - x, c.z + PLOT / 2 - z); };
@@ -83,8 +95,7 @@ export class Stock {
         if (least > 400) return null;
         const at = Math.floor((best * route.ds) / LEG), near = new Set<number>();
         for (const k of [-1, 0, 1]) for (const q of this.views[this.leg(at + k)]!) near.add(q);
-        const c = this.square(x, z), a = this.across;
-        for (let i = -CLOSE; i <= CLOSE; i++) for (let j = -CLOSE; j <= CLOSE; j++) near.add(c + i * a + j);
+        for (const q of this.about(this.square(x, z))) near.add(q);
         return (_kind, square) => near.has(square);
       },
     };

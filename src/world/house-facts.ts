@@ -34,12 +34,14 @@ export interface HouseFact {
   /** Boards laid level instead of upright. */
   level?: boolean;
   frames?: string;
-  /** Second material: the top storey, the ground floor, the gables, or brick fields between pale piers. */
-  accent?: { on: 'top' | 'base' | 'attic' | 'piers' | 'bands'; wall: 'plaster' | 'brick' | 'timber'; colour: string };
+  /** Second material: the top storey, the ground floor, the gables, brick fields between pale piers, or upright stripes over the whole height (between the `boxes`, if there are any). */
+  accent?: { on: 'top' | 'base' | 'attic' | 'piers' | 'bands' | 'columns'; wall: 'plaster' | 'brick' | 'timber'; colour: string; /** The stripes themselves, on the wall with the `boxes`: from and to in metres from its left end. */ at?: [number, number][] };
+  /** Glazed balconies that stand out from a block like boxes, one above the other: at every how many windows, from which storey (0 the ground floor), and their colour. On walls that face the way `on` says (compass), or on all long ones. */
+  boxes?: { every?: number; from?: number; colour?: string; on?: number; /** Instead of `every`: their middles in metres from the left end of that wall, for who stands before it, and how wide they are. */ at?: number[]; wide?: number };
   /** Pale fields around and below the windows. */
   panels?: string;
   windows?: 'tall' | 'ribbon' | 'wide';
-  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | 'church' | 'panels')[];
+  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | 'church' | 'panels' | 'hall' | 'docks')[];
   /** Compass directions that a wall without windows faces; a short one keeps a single window at its left end. */
   blind?: number[];
   parapet?: number;

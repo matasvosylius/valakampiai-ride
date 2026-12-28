@@ -8,6 +8,7 @@ import { KERB_H, KERB_W, slabs } from './footing';
 import { groundMaterial, type Surface } from './ground';
 import { NOISE } from './noise.glsl';
 import { Pieces } from './pieces';
+import { woodenPole } from './poles';
 import { texture } from './textures';
 import type { WorldPart } from './types';
 
@@ -220,12 +221,13 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
       posts.poly([[-0.1, 1], [0.1, 1], [0.1, 0], [-0.1, 0]].map(([w, t]): V3 => f.p(k * (t ? 2.0 : 1.5), 9.066, w!)), [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], hex('#d9d6c4'));
     }
   }
-  const heads: V3[][] = info.poles.map(({ p: [e, n], strut, kind, high = 9.2, wires: count = 4, lamp }, i) => {
-    const post = kind === 'wood' ? hex('#75695a') : concrete;
-    const y = surface.at(e, n), to = info.poles[Math.min(info.poles.length - 1, i + 1)]!.p, from = info.poles[Math.max(0, i - 1)]!.p;
+  const heads: V3[][] = info.poles.map(({ p: [e, n], strut, legs, kind, high = 9.2, wires: count = 4, lamp }, i) => {
+    const y = surface.at(e, n), to = info.poles[Math.min(info.poles.length - 1, i + 1)]!.p, from = info.poles[Math.max(0, i - 1)]!.p, wooden = kind === 'wood' || kind === 'stub';
     const f = Frame.facing(e, n, y, to[0] - from[0], to[1] - from[1]);
-    tube(posts, [f.p(0, -0.4, 0), f.p(0, high * 0.48, 0), f.p(0, high, 0)], [0.17, 0.135, 0.1], 8, post, true);
-    if (strut) { const q = surface.at(strut[0], strut[1]); tube(posts, [[strut[0], q - 0.3, -strut[1]], f.p(0, high * 0.8, 0)], [0.14, 0.1], 8, post); }
+    if (wooden) return woodenPole(posts, f, { stub: kind === 'stub', high, count, seed: Math.round(e * 3 + n), ...(strut && { strut: [strut[0], surface.at(strut[0], strut[1]), -strut[1]] }), ...(legs && { legs }), ...(lamp !== undefined && { lamp }) });
+    tube(posts, [f.p(0, -0.4, 0), f.p(0, high * 0.48, 0), f.p(0, high, 0)], [0.17, 0.135, 0.1], 8, concrete, true);
+    if (legs) tube(posts, [f.p(0, -0.3, 2.2), f.p(0, high * 0.86, 0.08)], [0.14, 0.1], 8, concrete);
+    else if (strut) { const q = surface.at(strut[0], strut[1]); tube(posts, [[strut[0], q - 0.3, -strut[1]], f.p(0, high * 0.8, 0)], [0.14, 0.1], 8, concrete); }
     if (lamp !== undefined) {
       const a = (lamp * Math.PI) / 180, g = Frame.facing(e, n, y, Math.sin(a), Math.cos(a)), v = high - 0.75;
       tube(posts, [g.p(0, v - 0.5, 0.08), g.p(0, v, 0.32), g.p(0, v + 0.12, 1.45)], 0.026, 6, steel);
