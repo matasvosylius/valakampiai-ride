@@ -217,7 +217,7 @@ export interface MapView {
   setFree(area: { left: number; top: number; right: number; bottom: number }): void;
 }
 /** A place with its name on the map. */
-export interface MapPlace { name: string; at: [number, number]; kind: 'beach' | 'bridge' }
+export interface MapPlace { name: string; at: [number, number]; kind: 'beach' | 'bridge' | 'village' }
 
 export interface StravaStatus { running: boolean; configured: boolean; connected: boolean; athlete?: string; /** On the internet, not on the owner's Mac. */ online?: boolean; /** The only address where uploads work, when it is not this one. */ site?: string }
 

@@ -10,10 +10,12 @@ export interface Air {
   uStretch: THREE.IUniform<THREE.Vector2>;
   /** Middle of the loop, x and z. */
   uMiddle: THREE.IUniform<THREE.Vector2>;
+  /** How much farther than over Valakampiai one sees before the haze, and half the width of the land that is drawn. */
+  uReach: THREE.IUniform<THREE.Vector2>;
 }
 
 export const AIR = /* glsl */ `${CLEAR_SKY}
-uniform vec3 uSun; uniform vec2 uStretch, uMiddle;
+uniform vec3 uSun; uniform vec2 uStretch, uMiddle, uReach;
 const vec3 SUNLIGHT = vec3(1.62, 1.33, 0.98), SKYLIGHT = vec3(0.40, 0.50, 0.66);
 float raise(float y) { return uStretch.y + (y - uStretch.y) * uStretch.x; }
 /** Brings the bright sky of the ride into the range of the painted map. */
@@ -23,9 +25,9 @@ vec3 airColor(vec3 dir) { return soft(clearSky(normalize(vec3(dir.x, 0.0, dir.z)
 /** Haze grows with distance, and swallows everything towards the edge of what is mapped. */
 vec3 hazed(vec3 c, vec3 world) {
   vec3 ray = world - cameraPosition;
-  float d = length(ray), rim = distance(world.xz, uMiddle);
+  float d = length(ray) / uReach.x, rim = distance(world.xz, uMiddle) / uReach.y;
   float f = 1.0 - exp(-pow(d * 0.000112, 2.4));
-  f = 1.0 - (1.0 - f) * (1.0 - smoothstep(1800.0, 5400.0, rim));
+  f = 1.0 - (1.0 - f) * (1.0 - smoothstep(0.3, 0.9, rim));
   return mix(c, airColor(ray), f);
 }
 /** From light to screen colour. */
@@ -36,11 +38,11 @@ vec3 show(vec3 c) {
 `;
 
 /** `sun` is compass bearing and height above the horizon in degrees; `level` is the height of the river. */
-export function makeAir(sky: Sky, sun: [number, number], level: number, middle: THREE.Vector2): Air {
+export function makeAir(sky: Sky, sun: [number, number], level: number, middle: THREE.Vector2, reach: THREE.Vector2): Air {
   const a = THREE.MathUtils.degToRad(sun[0]), h = THREE.MathUtils.degToRad(sun[1]);
   return {
     ...sky.uniforms,
     uSun: { value: new THREE.Vector3(Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h)) },
-    uStretch: { value: new THREE.Vector2(1, level) }, uMiddle: { value: middle },
+    uStretch: { value: new THREE.Vector2(1, level) }, uMiddle: { value: middle }, uReach: { value: reach },
   };
 }

@@ -231,6 +231,7 @@
 .start-dot i { position: absolute; inset: -10px; z-index: 1; border-radius: 50%; background: var(--route); border: 3.5px solid #fff; box-shadow: 0 1px 6px rgb(10 22 34 / .5); transition: transform .15s; }
 .start-dot:hover i, .start-dot.held i { transform: scale(1.18); }
 .start-dot.held { cursor: grabbing; }
+.start-dot.away { visibility: hidden; }
 @keyframes glow { 50% { transform: scale(1.35); opacity: .55; } }
 
 .skip { position: absolute; left: 50%; bottom: 2rem; translate: -50% 0; padding: .55rem 1.1rem !important; border-radius: 99px; background: #15202be0; color: #fff; font-family: system-ui, sans-serif; font-weight: 600; font-size: .92rem; animation: settle .3s .5s backwards; }
