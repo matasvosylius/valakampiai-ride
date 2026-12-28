@@ -428,7 +428,7 @@ const OUTFITS: Record<Outfit, (s: Sheet) => void> = { energus, siandien, colibri
 
 // ───────────────────────────────────────────────────────────── everybody else
 
-export type Design = 'plain' | 'band' | 'yoke' | 'hoops' | 'fade' | 'slash' | 'halves';
+export type Design = 'plain' | 'band' | 'yoke' | 'hoops' | 'fade' | 'slash' | 'halves' | 'express';
 export interface Kit { design: Design; main: string; second: string; trim: string; sleeve: string; cuff: string; shorts: string; gripper: string; sock: string }
 
 /** Dyed cloth and lacquer in daylight are duller than a colour picker suggests. */
@@ -440,6 +440,20 @@ function plain(s: Sheet, chosen: Kit) {
   const { g } = s, W = s.canvas.width, H = W / 2;
   const shape = (ink: string, pts: [number, number][]) => { g.fillStyle = ink; g.beginPath(); for (const [u, v] of pts) g.lineTo(u * W, v * H); g.fill(); };
   switch (kit.design) {
+    case 'express':
+      // A bargain race jersey with a chequered waist and a little too much sponsor print.
+      s.box('torso', 0, 0.51, 1, 0.78, kit.second);
+      for (let i = 0; i < 24; i++) {
+        const v = 0.35 + (i % 2) * 0.07;
+        s.box('torso', i / 24, v, (i + 1) / 24, v + 0.07, kit.trim);
+      }
+      for (const u of [0, 0.5]) {
+        s.text('torso', u, 0.65, 'AliExpress', { high: 0.049, ink: '#ffffff', italic: true, wide: 0.83 });
+        s.print('torso', u, 0.84, [1, 0.7], 0.014, 0.17, kit.trim, 21);
+      }
+      s.text('pocket', 0.5, 0.53, 'PRO TEAM', { high: 0.028, ink: kit.trim, italic: true });
+      for (const c of ['shorts', 'shortsL'] as const) s.text(c, 0.72, 0.56, 'AliExpress', { high: 0.032, ink: kit.trim, turned: c === 'shorts' ? Math.PI / 2 : -Math.PI / 2 });
+      break;
     case 'band': s.box('torso', 0, 0.6, 1, 0.73, kit.second); s.box('torso', 0, 0.575, 1, 0.588, kit.trim); s.box('torso', 0, 0.742, 1, 0.755, kit.trim); break;
     case 'yoke': s.box('torso', 0, 0.7, 1, 1, kit.second); s.box('torso', 0, 0.675, 1, 0.7, kit.trim); break;
     case 'hoops': for (let i = 0; i < 6; i++) s.box('torso', 0, 0.12 + i * 0.125, 1, 0.165 + i * 0.125, kit.second); break;

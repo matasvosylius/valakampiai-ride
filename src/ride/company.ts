@@ -58,7 +58,7 @@ export class Company {
       let a = this.along.get(slot);
       // Somebody else, or the same one the other way round.
       if (!a || a.c.look !== f.look || a.c.dir !== f.dir) {
-        a = { given: f, pass: new Passing(), nose: new Nose(), blew: f.blows, from: s, c: { slot, dir: f.dir, s, x: f.x, v: Math.max(0, f.v), drift: 0, look: f.look, power: f.power, cadence: f.cadence, wave: 0, gaze: 0, team: f.team, who: f.who, tri: false, rest: f.rests ? 1 : 0, way: 2, turn: 0, blow: 0, cue: 0, how: 'fingers' } };
+        a = { given: f, pass: new Passing(), nose: new Nose(), blew: f.blows, from: s, c: { slot, dir: f.dir, s, x: f.x, v: Math.max(0, f.v), drift: 0, look: f.look, power: f.power, cadence: f.cadence, wave: 0, gaze: 0, team: f.team, who: f.who, solo: null, rest: f.rests ? 1 : 0, way: 2, turn: 0, blow: 0, cue: 0, how: 'fingers' } };
         a.pass.x = f.x;
         this.along.set(slot, a);
       }

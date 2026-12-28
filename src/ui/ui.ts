@@ -1,7 +1,7 @@
 import './style.css';
 import './home.css';
 import { TOUCH } from './gestures';
-import { TEAM_NAMES, type Team, type Who } from '../ride/road-users';
+import { TEAM_NAMES, WHO, type Team, type Who } from '../ride/road-users';
 import { failed, loaded, loading } from '../loading/loader';
 import { changeMap, inAddress, MAP, MAPS } from '../maps';
 import type { Route } from '../ride/route';
@@ -24,8 +24,7 @@ type Screen = 'start' | 'explore' | 'ride' | 'summary' | 'flight';
 /** Travelling speeds while looking around the loop, m/s. */
 const PACES = [{ v: 8.4, name: 'Riding pace' }, { v: 34, name: '4× faster' }, { v: 100, name: '12× faster' }];
 
-/** The four to ride as. Their pictures are in riders.webp, side by side in this order. */
-const FIGURES: [Who, string][] = [['own', 'White bike'], ['vest', 'Black vest'], ['white', 'White jersey'], ['violet', 'Violet bike']];
+const FIGURES: Record<Who, string> = { own: 'White bike', vest: 'Black vest', white: 'White jersey', violet: 'Violet bike', teal: 'Woman in teal' };
 
 /** A piece of text that is only written when its number changes. */
 class Readout {
@@ -370,9 +369,15 @@ export class Ui implements UiApi {
 
   /** Whom to ride as: in Settings, and once more where friends join, in one row. A choice in one place shows in the other. */
   private buildWho(row = false) {
-    const all = this.radios<Who>(row ? 'who-joins' : 'who', 'Ride as', row ? 'who row' : 'who', FIGURES.map(([value, name]) => ({ value, body: [h('i', { className: value }), h('small', {}, name)] })), this.settings.rideAs, (rideAs) => {
+    // dev/rider.ts draws the pictures side by side in this order.
+    const options = WHO.map((value, i) => {
+      const picture = h('i');
+      picture.style.backgroundPositionX = `${i * 100 / (WHO.length - 1)}%`;
+      return { value, body: [picture, h('small', {}, FIGURES[value])] };
+    });
+    const all = this.radios<Who>(row ? 'who-joins' : 'who', 'Ride as', row ? 'who row' : 'who', options, this.settings.rideAs, (rideAs) => {
       this.change({ rideAs });
-      for (const f of this.figures) f.querySelectorAll('input').forEach((input, i) => { input.checked = FIGURES[i]![0] === rideAs; });
+      for (const f of this.figures) f.querySelectorAll('input').forEach((input) => { input.checked = input.value === rideAs; });
     });
     all.append(h('p', { className: 'note' }, row ? 'Your friends see you like this.' : 'Friends in the same ride see you like this.'));
     this.figures.push(all);

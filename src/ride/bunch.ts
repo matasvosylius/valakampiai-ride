@@ -34,7 +34,7 @@ export interface Other extends Cyclist {
 export function newcomer(slot: number, dir: 1 | -1, s: number, x: number, pace: number, random: () => number): Other {
   return {
     slot, dir, s, x, v: pace, drift: 0, look: random(), power: 150, cadence: 85, wave: 0, gaze: 0, pace, friendly: random() < 0.55, delay: 0, up: 0, greeted: false,
-    phase: random() * 6, itch: 12 + random() * 200, team: null, tri: false, age: 0, rest: 0, way: 0, turn: 0, blow: 0, cue: 0, how: 'fingers',
+    phase: random() * 6, itch: 12 + random() * 200, team: null, solo: null, age: 0, rest: 0, way: 0, turn: 0, blow: 0, cue: 0, how: 'fingers',
   };
 }
 
@@ -42,7 +42,7 @@ export function newcomer(slot: number, dir: 1 | -1, s: number, x: number, pace: 
 export const LEGS = 235;
 /** Legs: how hard and how fast they turn for the speed `v` they want. */
 export function effort(r: Other, grade: number, v: number, dt: number, shelter = 0) {
-  const need = r.holds ? r.holds * LEGS : (r.tri ? 0.17 : 0.24) * (1 - shelter) * r.v ** 3 + (0.005 + grade) * 80 * 9.81 * r.v, coast = v < r.v - 0.3 || need < 25 || r.v < 0.5 || r.blow > 0;
+  const need = r.holds ? r.holds * LEGS : (r.solo === 'tri' ? 0.17 : 0.24) * (1 - shelter) * r.v ** 3 + (0.005 + grade) * 80 * 9.81 * r.v, coast = v < r.v - 0.3 || need < 25 || r.v < 0.5 || r.blow > 0;
   r.power += ((coast ? 0 : clamp(need, 60, 600)) - r.power) * (1 - Math.exp(-dt * 3));
   r.cadence = coast ? 0 : clamp(78 + 14 * Math.sin(r.phase) + (r.v - r.pace) * 2.5 + 16 * Math.max(0, (r.holds ?? 0) - 1), 62, 112);
 }
@@ -62,7 +62,7 @@ export function manners(r: Other, off: number, dt: number, random: () => number)
   // Only while rolling steadily with both hands on the bars, and where the rider gets to see it.
   if (r.blow > 0) { r.blow += dt / BLOW; if (r.blow >= 1) { r.blow = 0; r.itch = 70 + random() * 160; } } else {
     r.itch -= dt;
-    if (r.itch < 0) { if (r.v > 4 && r.wave === 0 && r.cue === 0 && r.up <= 0 && r.rest === 0 && !r.tri && off > 3.5 && off < 45) r.blow = 1e-6; else r.itch = 1.5; }
+    if (r.itch < 0) { if (r.v > 4 && r.wave === 0 && r.cue === 0 && r.up <= 0 && r.rest === 0 && r.solo !== 'tri' && off > 3.5 && off < 45) r.blow = 1e-6; else r.itch = 1.5; }
   }
 }
 
@@ -167,8 +167,8 @@ export class Bunch {
       const s = me + 90 + this.random() * 700;
       if (!this.unseen(s) || vehicles.some((c) => Math.abs(c.s - s) < 60) || bikes.some((b) => Math.abs(b.s - s) < 45) || this.loners.some((r) => Math.abs(r.s - s) < 30)) continue;
       // Now and then a triathlete on a time trial bike, or two from one of the teams.
-      const luck = this.random(), tri = !pair && luck < 0.16, team = luck > 0.62 ? TEAMS[Math.floor(this.random() * TEAMS.length)]! : null, friendly = this.random() < (tri ? 0.3 : 0.55);
-      for (let i = 0; i < (pair ? 2 : 1); i++) this.loners.push(Object.assign(newcomer(free[i]!, -1, s + (i ? 2.7 : 0), -LINE, tri ? Math.max(pace, 9.8) : pace, this.random), { friendly, tri, team }));
+      const luck = this.random(), solo = !pair && luck < 0.16 ? 'tri' : null, team = luck > 0.62 ? TEAMS[Math.floor(this.random() * TEAMS.length)]! : null, friendly = this.random() < (solo ? 0.3 : 0.55);
+      for (let i = 0; i < (pair ? 2 : 1); i++) this.loners.push(Object.assign(newcomer(free[i]!, -1, s + (i ? 2.7 : 0), -LINE, solo ? Math.max(pace, 9.8) : pace, this.random), { friendly, solo, team }));
       return true;
     }
     return false;

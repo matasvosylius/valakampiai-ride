@@ -70,7 +70,7 @@ export function ride(seed: number, minutes: number, pace: (t: number, s: number)
         if (isVehicle(c) && c.kind === 'bus' && c.dir > 0 && old.off > 0 && old.off < 50 && off <= 0) out.passed++;
         if (isVehicle(c) && c.dir < 0 && (c as { waits?: boolean }).waits && c.v < 0.3) out.waited += dt;
         if (!isVehicle(c) && c.dir > 0 && Math.abs(off) < 8) out.company += dt;
-        if (!isVehicle(c)) { if (c.team && c.dir > 0 && c.x < 4) out.teams.add(`${c.team} ${c.slot} ${c.look}`); if (c.blow > 0 && c.blow < 0.02) out.blows++; if (c.team && c.dir > 0 && c.x < 4 && Math.abs(off) < 12) out.crew += dt; if (c.tri && passed) out.tris++; }
+        if (!isVehicle(c)) { if (c.team && c.dir > 0 && c.x < 4) out.teams.add(`${c.team} ${c.slot} ${c.look}`); if (c.blow > 0 && c.blow < 0.02) out.blows++; if (c.team && c.dir > 0 && c.x < 4 && Math.abs(off) < 12) out.crew += dt; if (c.solo === 'tri' && passed) out.tris++; }
         if (isVehicle(c) && c.doors >= 0.5 && old.doors < 0.5) out.halts++;
         if (stop !== old.stop && !old.open) { out.skipped++; watch?.('skipped', -9, time, t, s, v); }
         out.jolt = Math.max(out.jolt, Math.abs(c.v - old.v) / dt);
