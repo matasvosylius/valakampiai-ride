@@ -27,8 +27,8 @@ export interface Scene {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The speaker: how loud right beside it, and how loud the two shout, from where on it is heard and got ready, metres, its samples a second and how many of them are worked out at once. */
 const MUSIC = { gain: 0.36, voice: 0.62, far: 280, ready: 560, rate: 32000, piece: 4000 };
-/** Seconds from one bark to the next in bark.wav (tools/bark.py), and the same for the recorded shouts, shouts.wav (tools/shouts.py): both men, each word, twice. Cars and other bikes are heard no farther than this, metres, and only the nearest few. */
-const BARK = 0.4, SHOUT = { long: 1.25, takes: 2, words: ['a', 'nori', 'stovi', 'mauk'] }, FAR = { car: 150, bike: 22 }, MOST = { car: 5, bike: 3 };
+/** Seconds from one bark to the next in bark.wav (tools/bark.py). Cars and other bikes are heard no farther than this, metres, and only the nearest few. */
+const BARK = 0.4, FAR = { car: 150, bike: 22 }, MOST = { car: 5, bike: 3 };
 
 /** A few seconds of noise that joins up with itself. */
 function hiss(ctx: BaseAudioContext, colour: 'white' | 'pink' | 'brown', seconds: number, seed: number): AudioBuffer {
@@ -79,8 +79,6 @@ export class Soundscape {
   /** The music as far as it has been worked out, and what plays it. */
   private song: { buffer: AudioBuffer; made: number } | null = null;
   private shouts = new Map<string, AudioBuffer>();
-  /** The recorded ones: undefined before they are asked for, null while there are none. */
-  private recorded?: AudioBuffer | null;
   private shouted: number[] = [];
   private playing: { src: AudioBufferSourceNode; from: number; fade: GainNode; air: BiquadFilterNode; loud: GainNode; pan: StereoPannerNode } | null = null;
 
@@ -284,15 +282,10 @@ export class Soundscape {
   }
   /** What the two have to say. Each shout is made once, a while before anybody can hear it. */
   private voices(ear: Ear, men: NonNullable<Scene['party']>['men']) {
-    const { ctx } = this, rate = MUSIC.rate;
-    if (this.recorded === undefined) {
-      this.recorded = null;
-      fetch('/assets/sound/shouts.wav').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((q) => ctx.decodeAudioData(q)).then((q) => { this.recorded = q; }).catch(() => { /* then the made ones have to do */ });
-    }
-    const none = this.recorded ? undefined : SHOUT.words.flatMap((w) => [0, 1].map((k) => `${w}${k}`)).find((k) => !this.shouts.has(k));
+    const { ctx } = this, rate = MUSIC.rate, none = (['a', 'nori', 'stovi', 'mauk'] as const).flatMap((w) => [0, 1].map((k) => `${w}${k}`)).find((k) => !this.shouts.has(k));
     if (none) { const made = shout(none.slice(0, -1) as Word, none.endsWith('1') ? 1 : 0, rate), b = ctx.createBuffer(1, made.length, rate); b.getChannelData(0).set(made); this.shouts.set(none, b); }
     men.forEach((m, k) => {
-      const again = this.shouted[k] !== undefined && m.said > this.shouted[k]!, at = heard(ear, m.x, m.z, 9), real = this.recorded, buffer = real ?? this.shouts.get(`${m.word}${k}`);
+      const again = this.shouted[k] !== undefined && m.said > this.shouted[k]!, at = heard(ear, m.x, m.z, 9), buffer = this.shouts.get(`${m.word}${k}`);
       this.shouted[k] = m.said;
       if (!again || !buffer || at.d > 120) return;
       const src = ctx.createBufferSource(), air = ctx.createBiquadFilter(), loud = ctx.createGain(), pan = ctx.createStereoPanner(), back = ctx.createGain(), wall = ctx.createDelay(0.3), dull = ctx.createBiquadFilter(), far = ctx.createGain();
@@ -300,8 +293,7 @@ export class Soundscape {
       // The flats give it back.
       wall.delayTime.value = 0.09; dull.type = 'lowpass'; dull.frequency.value = 1700; far.gain.value = 0.16;
       src.connect(air).connect(loud).connect(pan).connect(this.out); pan.connect(back).connect(this.wood); loud.connect(wall).connect(dull).connect(far).connect(this.out);
-      if (real) src.start(this.now + 0.01, ((k * SHOUT.words.length + SHOUT.words.indexOf(m.word)) * SHOUT.takes + (m.said % SHOUT.takes)) * SHOUT.long, SHOUT.long - 0.01); else src.start(this.now + 0.01);
-      src.onended = () => { pan.disconnect(); back.disconnect(); if ('close' in ctx) setTimeout(() => far.disconnect(), 400); };
+      src.start(this.now + 0.01); src.onended = () => { pan.disconnect(); back.disconnect(); if ('close' in ctx) setTimeout(() => far.disconnect(), 400); };
     });
   }
   private hush() {
