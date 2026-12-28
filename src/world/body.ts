@@ -369,6 +369,23 @@ export function buildHelmet(kind: Lid, head: Bucket) {
   head.add(crest, { bone: B.head, paint: 'helmet', tint: ventTint });
   head.add(trim, { bone: B.head, paint: kind === 'open' ? 'helmet' : 'satin' });
   straps(head);
+  glasses(head);
+}
+
+/** A cloth cap with a curved peak. */
+export function runningCap(head: Bucket) {
+  const crown = new THREE.SphereGeometry(1, 24, 10, 0, 2 * PI, 0, PI / 2);
+  crown.scale(0.083, 0.083, 0.108);
+  head.add(from(crown, place(H(-0.012, 0.034), tilt)), { bone: B.head, paint: 'helmet' });
+  const peak = new THREE.SphereGeometry(1, 20, 8).scale(0.078, 0.004, 0.062);
+  const p = peak.getAttribute('position');
+  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - 2.6 * p.getX(i) ** 2);
+  peak.computeVertexNormals();
+  head.add(from(peak, place(H(0.09, 0.046), tilt)), { bone: B.head, paint: 'helmet2' });
+  glasses(head);
+}
+
+function glasses(head: Bucket) {
   const lens: Mesh = { p: [], i: [] }, LU = 26, LV = 7;
   for (let j = 0; j <= LV; j++) for (let i = 0; i <= LU; i++) {
     const u = (i / LU) * 2 - 1, a = u * 1.2, v = j / LV, au = Math.abs(u), nose = Math.exp(-Math.pow(u / 0.115, 2)) * 0.017;
