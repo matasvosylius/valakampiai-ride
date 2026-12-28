@@ -1,6 +1,6 @@
 /**
  * Everything that can be heard, made from noise and simple waves: tyres, wind, chain and freewheel, cars and the bus passing,
- * others on their bikes, leaves and birds. No recordings. Quiet on purpose: this is what a ride sounds like, not a film.
+ * others on their bikes, leaves and birds. No recordings, but for the dog: a real cocker spaniel. Quiet on purpose: this is what a ride sounds like, not a film.
  */
 import type { Away } from '../ride/stop';
 import { PUSH } from '../ride/nose';
@@ -20,8 +20,8 @@ export interface Scene {
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-/** Cars and other bikes are heard no farther than this, metres, and only the nearest few. */
-const FAR = { car: 150, bike: 22 }, MOST = { car: 5, bike: 3 };
+/** Seconds from one bark to the next in bark.wav (tools/bark.py). Cars and other bikes are heard no farther than this, metres, and only the nearest few. */
+const BARK = 0.4, FAR = { car: 150, bike: 22 }, MOST = { car: 5, bike: 3 };
 
 /** A few seconds of noise that joins up with itself. */
 function hiss(ctx: BaseAudioContext, colour: 'white' | 'pink' | 'brown', seconds: number, seed: number): AudioBuffer {
@@ -67,6 +67,8 @@ export class Soundscape {
   private bump = 40;
   private breeze = 0;
   private barks: number | null = null;
+  private barking?: AudioBuffer | null;
+  private last = 0;
 
   constructor(private ctx: BaseAudioContext, to: AudioNode, private random: () => number = Math.random) {
     this.noise = { white: hiss(ctx, 'white', 3, 11), pink: hiss(ctx, 'pink', 5, 23), brown: hiss(ctx, 'brown', 6, 37) };
@@ -217,23 +219,26 @@ export class Soundscape {
   // ---- the dog
   private dog({ ear, dog }: Scene) {
     if (!dog) { this.barks = null; return; }
+    if (this.barking === undefined) {
+      this.barking = null; // asked for once, as soon as there is a dog
+      fetch('/assets/sound/bark.wav').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((q) => this.ctx.decodeAudioData(q)).then((q) => { this.barking = q; }).catch(() => { /* a dog without a voice is no reason to stop */ });
+    }
     const again = this.barks !== null && dog.barks > this.barks, at = heard(ear, dog.x, dog.z, 7);
     this.barks = dog.barks;
-    if (again && at.d < 260) this.bark(0.3 * at.gain, at.pan, at.top);
+    if (again && at.d < 260) this.bark(0.5 * at.gain, at.pan, at.top);
   }
-  /** One bark of a small dog: a rough voice that leaps up and falls again, through an open throat, with a cough of breath. */
+  /** One bark, never the same one twice in a row. The house and the wood give a little of it back. */
   private bark(gain: number, side: number, top: number) {
-    const { ctx, random } = this, t = this.now + 0.01, k = 0.94 + 0.14 * random(), long = 0.13 + 0.05 * random(), voice = ctx.createOscillator(), rough = ctx.createOscillator(), shake = ctx.createGain(), open = ctx.createGain(), air = ctx.createBiquadFilter(), pan = ctx.createStereoPanner(), back = ctx.createGain();
-    voice.type = 'sawtooth';
-    voice.frequency.setValueAtTime(400 * k, t); voice.frequency.exponentialRampToValueAtTime(820 * k, t + 0.03); voice.frequency.exponentialRampToValueAtTime(610 * k, t + long * 0.6); voice.frequency.exponentialRampToValueAtTime(330 * k, t + long);
-    rough.type = 'triangle'; rough.frequency.value = 74 + 22 * random(); shake.gain.value = 90 * k; rough.connect(shake).connect(voice.frequency);
-    open.gain.setValueAtTime(0, t); open.gain.linearRampToValueAtTime(gain, t + 0.009); open.gain.setValueAtTime(gain, t + long * 0.45); open.gain.exponentialRampToValueAtTime(gain * 0.01 + 1e-5, t + long); open.gain.linearRampToValueAtTime(0, t + long + 0.02);
-    air.type = 'lowpass'; air.frequency.value = Math.min(top, 7000); pan.pan.value = side; back.gain.value = 0.35;
-    for (const [hz, q, loud] of [[980, 2.2, 1], [1850, 3, 0.75], [3300, 3, 0.3]] as const) { const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.frequency.value = hz * k; f.Q.value = q; g.gain.value = loud; voice.connect(f).connect(g).connect(open); }
-    open.connect(air).connect(pan).connect(this.out); pan.connect(back).connect(this.wood);
-    this.puff({ gain: gain * 0.5, hz: 1500 * k, q: 0.8, rise: 0.006, fall: long * 0.8, pan: side });
-    for (const o of [voice, rough]) { o.start(t); o.stop(t + long + 0.03); }
-    voice.onended = () => { pan.disconnect(); back.disconnect(); };
+    const { ctx, random, barking } = this;
+    if (!barking) return;
+    const t = this.now + 0.01, n = Math.floor(barking.duration / BARK), src = ctx.createBufferSource(), air = ctx.createBiquadFilter(), loud = ctx.createGain(), pan = ctx.createStereoPanner(), back = ctx.createGain(), wall = ctx.createDelay(0.3), dull = ctx.createBiquadFilter(), far = ctx.createGain();
+    this.last = (this.last + 1 + Math.floor(random() * (n - 1))) % n;
+    src.buffer = barking; src.playbackRate.value = 0.98 + 0.07 * random();
+    air.type = 'lowpass'; air.frequency.value = top; loud.gain.value = gain * (0.8 + 0.2 * random()); pan.pan.value = side; back.gain.value = 0.3;
+    wall.delayTime.value = 0.08 + 0.03 * random(); dull.type = 'lowpass'; dull.frequency.value = 1500; far.gain.value = 0.1;
+    src.connect(air).connect(loud).connect(pan).connect(this.out); pan.connect(back).connect(this.wood); loud.connect(wall).connect(dull).connect(far).connect(this.out);
+    src.start(t, this.last * BARK, BARK - 0.005);
+    src.onended = () => { pan.disconnect(); back.disconnect(); if ('close' in ctx) setTimeout(() => far.disconnect(), 400); };
   }
 
   // ---- birds
