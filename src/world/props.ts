@@ -462,9 +462,9 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     tube(paint, [[e, y + 0.745, -n], [e, y + 0.76, -n]], 0.15, 12, BLACK, true);
   };
   const sheltered = meta.shelters ?? SHELTER, seated = meta.benches ?? BENCH;
-  for (const [s, side, name] of meta.stops) {
+  for (const [s, side, name, off] of meta.stops) {
     if (ELSEWHERE.includes(s)) continue;
-    const known = ON_PAVEMENT[s], q = known ? { ...site.beside(known[0], side, known[1]), s: known[0] } : site.find(MOVED[s] ?? s, side, 1.05, 8);
+    const known = off === undefined ? ON_PAVEMENT[s] : [s, off] as const, q = known ? { ...site.beside(known[0], side, known[1]), s: known[0] } : site.find(MOVED[s] ?? s, side, 1.05, 8);
     if (!q) continue;
     signPost(q.e, q.n, q.dx * side, q.dn * side, 3, [
       { shape: 'square', w: 0.45, h: 0.64, key: 'bus', y: 2.62, both: true },
@@ -698,7 +698,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
       box(metal, f, -0.6, 0.6, 7.85, 7.93, -0.04, 0.04, GALV);
     } else if (what === 'steel shelter' || what === 'grey shelter') {
       // Steel posts and a thin roof that curls over at the front; the back is open or glazed.
-      const long = what === 'steel shelter', W = long ? 2.4 : 1.5, D = 0.77, H = 2.4, col = long ? hex('#77716a') : hex('#8d9091');
+      const long = what === 'steel shelter', W = long ? 2.4 : 1.5, D = 0.77, H = 2.4, own = info.corners && colour ? (typeof colour === 'string' ? hex(colour) : colour) : null, col = own ?? (long ? hex('#77716a') : hex('#8d9091')), roof = own ? hex('#a9aaa5') : col;
       const corners = [-1, 1].flatMap((a) => [-1, 1].map((b) => f.p(a * W, 0, b * D))).map((p) => heightAt(p[0], -p[2]) - y), top = Math.max(0, ...corners) + 0.1, g2 = f.at(0, top, 0);
       box(pavers, g2, -W - 0.2, W + 0.2, Math.min(...corners) - top - 0.3, 0, -D - 0.2, D + 0.1, [1, 1, 1], 'd');
       const posts = long ? [-W, -W / 3, W / 3, W] : [-W, 0, W];
@@ -710,7 +710,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
       for (let k = 0; k + 1 < curve.length; k++) {
         const [w0, v0] = curve[k]!, [w1, v1] = curve[k + 1]!, l = Math.hypot(w1 - w0, v1 - v0), n: [number, number, number] = [(-f.w[0] * (v1 - v0)) / l, (w1 - w0) / l, (-f.w[2] * (v1 - v0)) / l], uv: P2[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
         const pts = [g2.p(-W - 0.3, v1, w1), g2.p(W + 0.3, v1, w1), g2.p(W + 0.3, v0, w0), g2.p(-W - 0.3, v0, w0)];
-        paint.poly(pts, n, uv, col); paint.poly([...pts].reverse().map((p): [number, number, number] => [p[0], p[1] - 0.03, p[2]]), [-n[0], -n[1], -n[2]], uv, hex('#55524e'));
+        paint.poly(pts, n, uv, roof); paint.poly([...pts].reverse().map((p): [number, number, number] => [p[0], p[1] - 0.03, p[2]]), [-n[0], -n[1], -n[2]], uv, hex('#55524e'));
       }
       seat(g2.at(0, 0, -D + 0.42), long ? 2.3 : 1.6);
       site.take(q.e, q.n, 2.2);

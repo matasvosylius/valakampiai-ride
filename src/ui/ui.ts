@@ -284,7 +284,7 @@ export class Ui implements UiApi {
     const credits = h('p', { className: 'credits note', id: 'credits' },
       'Map data © ', out('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors'),
       '. Tree heights: Meta and World Resources Institute, CC BY 4.0, source imagery © 2016 Maxar. Terrain: ', out('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Tilezen and its sources'),
-      ...(MAP.club ? [] : [', and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Roads and buildings also from the ', out('https://docs.overturemaps.org/attribution/', 'Overture Maps Foundation')]),
+      ...(MAP.id === 'valakampiai' ? [] : [', and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Roads and buildings also from the ', out('https://docs.overturemaps.org/attribution/', 'Overture Maps Foundation')]),
       '. Textures and plants: ', out('https://polyhaven.com', 'Poly Haven'), '. The view from above is painted from the same data. Land more than 2 km away is partly made up.');
     this.panels.add('settings', 'settings', 'Settings', this.buildWho(), this.buildNumbers(),
       this.slider('difficulty', 'Trainer difficulty', 'How much of each hill you feel in the pedals. Your speed always follows the real hill.', (v) => `${v}%`),
@@ -823,7 +823,7 @@ export class Ui implements UiApi {
     const ergText = document.createTextNode(''), ergKey = key('E', ergText, 'ERG mode: the trainer holds the watts you choose, whatever the hill', () => this.actions.toggleErg());
     // The line folds up by itself. A phone shows none of it (see gestures.ts), only once how to do without.
     const keys: HTMLElement = h('nav', { className: 'keys', attrs: { 'aria-label': 'Keys' } }, power, ergKey,
-      ...(MAP.club ? [key('→', 'Bus stop', 'Pull in at the bus stop, where the teams wait', () => this.actions.pullIn())] : []),
+      key('→', 'Bus stop', 'Pull in at the bus stop, where the teams wait', () => this.actions.pullIn()),
       key('W', 'Wave', 'Wave to the cyclists nearby. A click on one of them does it too.', () => this.actions.greet()),
       key('T', 'Turn round', 'Turn round and ride the loop the other way', () => this.actions.turnRound()),
       key('F', 'Farmer’s Blow', 'Clear the nose towards the verge', () => this.actions.blow()),

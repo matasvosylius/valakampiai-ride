@@ -20,7 +20,7 @@ describe('traffic on country roads', () => {
   it('has the same limits for those who ride the other way', () => {
     const back = mirroredFacts(facts, route.length), at = (list: [number, number][], s: number) => list.filter(([a]) => a <= s).at(-1)![1];
     for (let s = 50; s < route.length; s += 500) expect(at(back.limits!, route.length - s)).toBe(at(facts.limits!, s));
-    expect(back.club).toBe(false);
+    expect(back.buses).toBe(false);
     expect(mirrored(route).length).toBeCloseTo(route.length, 3);
   });
 });

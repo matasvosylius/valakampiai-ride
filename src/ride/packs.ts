@@ -128,6 +128,8 @@ export interface Yard {
   /** The road begins to narrow again, and from here on nobody may still be on the pavement. */
   narrows: number;
   end: number;
+  /** Where a bus pulls off the road and the road's own list knows nothing of it: metres right of the centre line to the kerb, from distance to distance. */
+  bay?: [number, number][];
 }
 /** The two stops by Lizdeikos g. 14, one on each side: the one for the usual way round, and the one across the road as those see it who ride the other way. */
 export const YARD: Yard = {
@@ -138,6 +140,14 @@ export const yardBack = (L: number): Yard => ({
   stand: [L - 2735.4, 7.25], along: 7.6, narrows: L - 2698, end: L - 2684,
   teams: [[[L - 2727.4, 8.5, 0.3, 2], [L - 2729.7, 8.3, -0.22, 0]], [[L - 2719.9, 8.5, -0.3, 0], [L - 2722.2, 8.75, 0.34, 1]], [[L - 2712.3, 8.7, 0.28, 1], [L - 2714.6, 8.45, -0.26, 2]]],
 });
+/** The Ligoninė stop on Vytauto g. in Kazlų Rūda, on both sides. The bays are the ones in tools/ruda/seen.json; the shelter stands ahead of the teams on this side, and behind the rider on the other. */
+export const ligonine = (L: number): [Yard, Yard] => [{
+  stand: [470, 6.85], along: 7.02, narrows: 500, end: 512, bay: [[463, 3.6], [479, 6.5], [504, 6.5], [521, 3.6]],
+  teams: [[[477, 8.02, 0.3, 2], [474.8, 7.8, -0.22, 0]], [[484, 7.85, -0.3, 0], [481.8, 8.08, 0.34, 1]], [[491, 8.02, 0.28, 1], [488.8, 7.82, -0.26, 2]]],
+}, {
+  stand: [L - 429.5, 6.75], along: 6.95, narrows: L - 404, end: L - 395.5, bay: [[L - 441, 3.7], [L - 426, 6.4], [L - 401, 6.4], [L - 389, 3.7]],
+  teams: [[[L - 422.5, 8, 0.3, 2], [L - 424.7, 7.75, -0.22, 0]], [[L - 415.5, 7.8, -0.3, 0], [L - 417.7, 8.05, 0.34, 1]], [[L - 408.5, 8, 0.28, 1], [L - 410.7, 7.78, -0.26, 2]]],
+}];
 /** One of each for whoever comes by: something easy, something steady, something hard. */
 const MENU: Plan[][] = [[PLANS.zone2, PLANS.zone2, PLANS.recovery], [PLANS.tempo, PLANS.sweet], [PLANS.intervals, PLANS.sprints]];
 const PAST = 0.2;
