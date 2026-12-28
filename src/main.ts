@@ -19,7 +19,7 @@ import { FRIEND, isFriend, MOST_FRIENDS } from './ride/company';
 import { cueShape } from './ride/cue';
 import { FIRST, holdable } from './ride/erg';
 import { DEFAULT_RIDER, riderOf } from './ride/physics';
-import { LOST, type Training } from './ride/packs';
+import { LOST, ligonine, type Training } from './ride/packs';
 import { isWho, TEAM_NAMES, type Cyclist, type Who } from './ride/road-users';
 import { Dog } from './ride/dog';
 import { Route, type RouteData } from './ride/route';
@@ -373,13 +373,12 @@ async function main() {
     pullIn() {
       if (mode !== 'ride' || !ways || !session || session.paused || halt.away) return;
       const { pull, traffic, turn } = ways, meet = traffic.meeting;
-      if (!MAP.club) return; // no team waits anywhere
       if (pull.holds || pull.phase === 'in' || pull.phase === 'out') return;
       if (pull.phase === 'asked') { pull.ask(); ui.toast('You stay on the road'); return; }
       if (traffic.training) { ui.toast('You are riding with a group. Leave it first, then pull in.'); return; }
       const away = Math.round(ways.route.wrap(traffic.yard[0] - session.at));
       if (turn.phase !== 'off') return;
-      if (!meet) ui.toast(traffic.opposite ? 'The teams wait on the other side of the road' : `The teams wait at the bus stop by Lizdeikos g. 14, ${away < 1000 ? `${Math.round(away / 10) * 10} m` : `${(away / 1000).toFixed(1)} km`} from here`);
+      if (!meet) ui.toast(traffic.opposite ? 'The teams wait on the other side of the road' : `The teams wait at ${MAP.stop}, ${away < 1000 ? `${Math.round(away / 10) * 10} m` : `${(away / 1000).toFixed(1)} km`} from here`);
       else if (!PullIn.reaches(meet.off, session.speed)) ui.toast(`Too late to stop here.${TOUCH ? '' : ' Press 1, 2 or 3 and a team rolls out with you.'}`);
       else { if (halt.asked) halt.ask(); pull.ask(); }
     },
@@ -884,7 +883,7 @@ async function main() {
       (part) => world!.add(part));
     [cars, buses, others] = made;
     const { humps, centre } = ctx.paving.info;
-    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, club: MAP.club, buses: !pocket });
+    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, ...(MAP.id === 'ruda' && { yards: ligonine(route.length) }), buses: MAP.bus && !pocket });
     land = await Land.of(world.data);
     verges = new Verges(ctx, (e, n, reach) => world!.forest.around(e, n, reach));
     ghost = new Rider(world.ctx, { ghost: true });

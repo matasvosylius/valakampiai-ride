@@ -33,8 +33,8 @@ export interface WorldMeta {
   streets: [number, string][];
   lamps: number[];
   crossings: number[];
-  /** [distance along the lap, side (+1 left of travel, -1 right), name] */
-  stops: [number, number, string][];
+  /** [distance along the lap, side (+1 left of travel, -1 right), name, metres from the asphalt to its sign where that was noted] */
+  stops: [number, number, string, number?][];
   /** Those of the stops that have a shelter, a bench or a bin, where the map says so. */
   shelters?: number[];
   benches?: number[];

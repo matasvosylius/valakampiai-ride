@@ -11,7 +11,7 @@ import type { Cueing } from './cue';
 import { shelter } from './draft';
 import { ahead, HALT, joins, LINES, planned, RIDE_FROM, ROLL, SHORT, type Line } from './bus15';
 import { Bunch, CYCLISTS, type Other, type Seen } from './bunch';
-import { yardBack } from './packs';
+import { YARD, yardBack, type Yard } from './packs';
 import { GHOST_LINE, LINE, Passing, type Slow } from './passing';
 import type { RiderParams } from './physics';
 import type { Cyclist, Vehicle } from './road-users';
@@ -50,9 +50,9 @@ export interface RoadFacts {
   mirrored?: boolean;
   /** [from, km/h], where the loop has signs of its own; without them it is the one in Valakampiai. */
   limits?: [number, number][];
-  /** False on a loop without teams at a bus stop and without bus 15. */
-  club?: boolean;
-  /** Whether bus 15 comes along. Not on a phone. */
+  /** The bus stops where teams wait, for the usual way round and for the other one; without them the two in Valakampiai. */
+  yards?: readonly [Yard, Yard];
+  /** Whether bus 15 comes along. Only in Vilnius, and not on a phone. */
   buses?: boolean;
 }
 
@@ -113,7 +113,7 @@ export class Traffic {
   /** That place, as this way round counts it, if the loop has one. */
   private readonly bridge: [number, number] | null;
 
-  constructor(private route: Route, private facts: RoadFacts, private random: () => number = Math.random, private lines: readonly Line[] = facts.club === false || facts.buses === false ? [] : LINES) {
+  constructor(private route: Route, private facts: RoadFacts, private random: () => number = Math.random, private lines: readonly Line[] = facts.buses === false ? [] : LINES) {
     const here = ([a, b]: [number, number]): [number, number] => (facts.mirrored ? [route.length - b, route.length - a] : [a, b]);
     const fast = here(FAST), own = facts.limits;
     this.bridge = own ? null : here(BRIDGE);
@@ -142,8 +142,14 @@ export class Traffic {
     this.pace = [brakingFor(1), brakingFor(-1)];
     this.bunch = new Bunch(route, random, (s) => this.unseen(s));
     const { right } = facts;
-    if (right && facts.club !== false) this.bunch.packs.edge = (s) => right[this.index(s)]!;
-    if (facts.mirrored) this.bunch.packs.yard = yardBack(route.length);
+    const [there, back] = facts.yards ?? [YARD, yardBack(route.length)], yard = facts.mirrored ? back : there, { bay } = yard;
+    this.bunch.packs.yard = yard;
+    if (right) this.bunch.packs.edge = (s) => {
+      const q = route.wrap(s), k = bay ? bay.findIndex(([to]) => to > q) : 0;
+      if (!bay || k < 1) return right[this.index(s)]!;
+      const [a, from] = bay[k - 1]!, [b, to] = bay[k]!;
+      return from + ((to - from) * (q - a)) / (b - a);
+    };
   }
 
   get cyclists(): readonly Cyclist[] { return this.bunch.riders; }

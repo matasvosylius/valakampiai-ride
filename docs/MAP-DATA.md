@@ -23,7 +23,7 @@
 | Names on shops, boards and carved figures near Kazlų Rūda | Written down by eye from what stands beside the road, where it could be read. What could not be read is left out or shown as mere lines |
 | The five teams | Real names. Their kits are drawn in code after photos, simplified and without sponsors' names; only Atletų kalvė's carries its maker's. The riders are nobody in particular, and that they meet you is made up |
 | The three friends you can ride as | Drawn in code after photos of friends of the author: clothes, helmets, glasses, beards and bikes, the bikes without their lettering. Faces, heights, and whatever the photos don't show are made up, and nobody is named |
-| The meeting place | The real bus stop by Lizdeikos g. 14 |
+| The meeting place | The real bus stop by Lizdeikos g. 14, and the real Ligoninė stop in Kazlų Rūda |
 | The rider and their bike | Drawn in code after a photo of the author: green and blue MAAP jersey, white helmet, and the white Trek Madone SLR 7 Gen 8, its proportions measured from that photo and from the maker's picture of the bike, without its lettering. A likeness, not a scan |
 | The dog at 16.3 km near Kazlų Rūda | One does run out at cyclists there. This one is made up: a small mongrel, modelled in code. It runs 25 km/h at most, so whoever rides faster gets away. It changes nothing about your speed |
 | Riding in the wind shadow | Calculated. The savings are typical published values for riding close behind others, not measured on this loop |
@@ -94,7 +94,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `ponds` | place, side, distance of its middle, length, width |
 | `made` | place, side, distance of its middle, which way its front looks (degrees from the way of the ride), the parts it is built of (`src/world/made.ts`), what it is |
 | `road` | from, to, width, how light, how worn, width of the bare shoulder |
-| `walks` | from, to, side, distance, width, surface, whether there is a kerb (`far`: stones along the far edge only, and grass over the near one) |
+| `walks` | from, to, side, distance, width, surface, whether there is a kerb (`far`: stones along the far edge only, and grass over the near one; `bay`: the distance counts from the kerb of a bus bay) |
 | `signs`, `things`, `posts`, `rails`, `poles`, `lamps`, `shelters` | place, side, distance, kind, colour. A pole away from the road can have `[east, north]` for its distance |
 | `names` | writing on shops and boards: place, side, distance, lower edge above the ground, width, height, which way it looks (180 towards the rider coming, 90 right, 270 left), and `{kind, lines: [[text, colour, size]], bg, logo, font, stripe}`. `kind` is `letters`, `board`, `totem`, `post` or `banner`. What hangs higher than 0.4 m is moved onto the nearest wall that looks the same way |
 | `fields` | from, to, side, what grows there. Where two reach the same land, the nearer one wins |

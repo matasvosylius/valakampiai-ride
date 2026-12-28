@@ -118,6 +118,21 @@ export class Paving {
   gap(e: number, n: number): number { return -Math.max(this.read(e, n, 0), this.read(e, n, 1)); }
   /** Same, asphalt only. */
   asphaltGap(e: number, n: number): number { return -this.read(e, n, 0); }
-  /** Same, for dirt paths and gravel tracks. */
+  /** Does a kerb stand between this place, `off` metres from the asphalt, and the road? */
+  kerbed(e: number, n: number, off: number): boolean {
+    const cell = (x: number, y: number) => Math.floor(x) * 100003 + Math.floor(y);
+    if (!this.stones) {
+      this.stones = new Set();
+      for (const line of this.info.kerbs) for (let i = 1; i < line.length; i++) {
+        const [a, b] = line[i - 1]!, [c, d] = line[i]!, steps = Math.max(1, Math.ceil(Math.hypot(c - a, d - b) / 0.7));
+        for (let k = 0; k <= steps; k++) this.stones.add(cell(a + ((c - a) * k) / steps, b + ((d - b) * k) / steps));
+      }
+    }
+    const reach = Math.ceil(off + 0.3);
+    for (let i = -reach; i <= reach; i++) for (let j = -reach; j <= reach; j++) if (Math.hypot(i, j) <= off + 1 && this.stones.has(cell(e + i, n + j))) return true;
+    return false;
+  }
+  private stones: Set<number> | null = null;
+  /** Same as `gap`, for dirt paths and gravel tracks. */
   dirtGap(e: number, n: number): number { return -this.read(e, n, 2); }
 }

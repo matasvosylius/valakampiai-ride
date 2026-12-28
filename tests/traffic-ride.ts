@@ -1,6 +1,7 @@
 /** Simulated rides among cars, buses and other cyclists, shared by the traffic tests. */
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
+import { ligonine } from '../src/ride/packs';
 import { DEFAULT_RIDER, stepSpeed } from '../src/ride/physics';
 import { Route, type RouteData } from '../src/ride/route';
 import type { Cyclist, Vehicle } from '../src/ride/road-users';
@@ -14,7 +15,7 @@ let world: Edges, junctions: [number, number][], L: number;
 /** Every test file starts in Valakampiai; those about another loop go there first. */
 export function goTo(folder: '' | 'ruda/') {
   route = new Route(read<RouteData>(`${folder}route.json`)); streets = read<StreetData>(`${folder}streets.json`); world = read<Edges>(`${folder}world.json`); L = route.length;
-  facts = { humps: streets.humps.map((h) => h[0]), centre: streets.centre, crossings: world.crossings, left: world.roadLeft, right: world.roadRight, ...(folder ? { limits: world.limits!, club: false } : {}) };
+  facts = { humps: streets.humps.map((h) => h[0]), centre: streets.centre, crossings: world.crossings, left: world.roadLeft, right: world.roadRight, ...(folder ? { limits: world.limits!, yards: ligonine(L), buses: false } : {}) };
   // Lakštingalų g., the bridge, and the other places where the centre line announces a junction.
   junctions = streets.centre.flatMap(([a, kind], i): [number, number][] => (kind === 1 ? [[a, streets.centre[i + 1]?.[0] ?? route.length]] : []));
 }
@@ -27,6 +28,8 @@ export function dice(seed: number) { let a = seed >>> 0; return () => { a = (a +
 export function join(t: Traffic, seed: number) { const o = t.offer; if (!o || o.asked) return; if (o.waits) t.choose(seed % t.meeting!.teams.length); else t.accept(); }
 
 type Being = Vehicle | Cyclist;
+/** Metres right of the centre line to the edge of the asphalt, the bay at the teams' stop included. */
+const kerb = (i: number) => { const s = i * route.ds, bay = facts.yards?.[0].bay, k = bay ? bay.findIndex(([to]) => to > s) : 0; if (!bay || k < 1) return world.roadRight[i]!; const [a, from] = bay[k - 1]!, [b, to] = bay[k]!; return from + ((to - from) * (s - a)) / (b - a); };
 const isVehicle = (b: Being): b is Vehicle => 'kind' in b;
 
 /** Rides on for some minutes and writes down everything that matters. Distances are the smallest gaps seen, in metres. Three riders in four say yes to every group they come near. */
@@ -74,7 +77,7 @@ export function ride(seed: number, minutes: number, pace: (t: number, s: number)
       }
       out.fastest = Math.max(out.fastest, c.v);
       // The crew waits on the pavement and rolls down from it where the road is widest.
-      if (isVehicle(c) || c.x < 3.4) note('edge', Math.min(world.roadRight[i]! - (c.x + half), world.roadLeft[i]! + (c.x - half)));
+      if (isVehicle(c) || c.x < 3.4) note('edge', Math.min(kerb(i) - (c.x + half), world.roadLeft[i]! + (c.x - half)));
       if (isVehicle(c)) {
         // A bike is 1.8 m long; beside it only the gap to the side counts.
         const { len, wide } = sizeOf(c), side = (b: { s: number; x: number }) => (Math.abs(apart(c.s, b.s)) < len / 2 + 0.9 ? Math.abs(c.x - b.x) - wide / 2 : Infinity);

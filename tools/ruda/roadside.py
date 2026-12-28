@@ -145,11 +145,15 @@ for s, side, off, face, height, keys in MORE('signs'):
 
 # ---------- pedestrian crossings are drawn from the list; stops
 stops, shelter, bench, bins = [], [], [], []
+SEEN_ = [(s % L, side, off) for s, side, off, _, _, keys in MORE('signs') if 'bus' in keys and off <= 12]  # where the sign of a stop was seen to stand
 for t in things:
     if t['class'] != 'bus_stop' or t['g'].distance(line) > 25: continue
-    s = along(t['g']); side = 1 if (np.array(t['g'].coords[0]) - R[at(s)]) @ LEFT[at(s)] > 0 else -1; stops.append([round(s), side, t['name'] or ''])  # most have no name in the map, and none is made up
+    s = along(t['g']); side = 1 if (np.array(t['g'].coords[0]) - R[at(s)]) @ LEFT[at(s)] > 0 else -1; seen_ = min((q for q in SEEN_ if q[1] == side and abs(wrap(q[0] - s)) < 25), key=lambda q: abs(wrap(q[0] - s)), default=None)
+    stops.append([round(seen_[0]), side, t['name'] or '', seen_[2]] if seen_ else [round(s), side, t['name'] or ''])  # most have no name in the map, and none is made up
     for key, list_ in (('shelter', shelter), ('bench', bench), ('bin', bins)):
-        if t['tags'].get(key) == 'yes': list_.append(round(s))
+        near_ = lambda what, far=25: [q for q in MORE(what) if q[1] == side and abs(wrap(q[0] - s)) < far]
+        own_ = [q for q in near_('things') if q[3] == key] or (key != 'bin' and [q for q in near_('shelters', 30) if q[3] != 'none']) or (key == 'bin' and [q for q in near_('made') if 'bin' in str(q[5]).split()])  # noted by eye already
+        if t['tags'].get(key) == 'yes' and not own_: list_.append(stops[-1][0])
 here = lambda s, far=60: [q for q in MORE('shelters') if abs(wrap(q[0] - s)) < far]
 stops = sorted(q for q in stops if not (MORE.covers(q[0]) and here(q[0]) and min(h[2] for h in here(q[0])) > 12))  # one stands in a side street
 shelter = [s for s in shelter if not MORE.covers(s)]
