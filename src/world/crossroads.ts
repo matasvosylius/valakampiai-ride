@@ -14,6 +14,8 @@ type V3 = [number, number, number];
 type Layer = [shape: Buf, look: THREE.Material, name: string, reach: number];
 
 /** In the order of KINDS in tools/ruda/crossroads.py. */
+/** Where a flat piece is compared with the ground under it: one with four corners, and one with three. */
+const MIDDLES = [[0.5, 0.5], [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5]] as const, CORNERS = [[1 / 3, 1 / 3], [0.5, 0], [0, 0.5], [0.5, 0.5], [0.6, 0.2], [0.2, 0.6], [0.2, 0.2]] as const;
 const enum Kind { Pavers, Slabs, Tar, Setts, Yellow, Red, Rubber, Turf, Chips }
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -41,19 +43,25 @@ export function crossroads(env: Environment, data: WorldData, surface: Surface, 
 
   for (const { k, a, o, p } of info.paved ?? []) {
     const into = layers[k]!, c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180);
+    const height = k === Kind.Chips ? (e: number, n: number) => surface.at(e, n) + 0.045 : (e: number, n: number) => top(e, n) + (k > Kind.Setts ? 0.004 : 0);
+    /** A flat piece by its corners, and any point of it: from the first corner, `u` towards the second and `v` towards the last. */
+    type Piece = { e: number[]; n: number[]; y: number[] };
+    const on = ({ length }: number[], q: number[], u: number, v: number) => (length === 4 ? (q[0]! * (1 - u) + q[1]! * u) * (1 - v) + (q[3]! * (1 - u) + q[2]! * u) * v : q[0]! * (1 - u - v) + q[1]! * u + q[2]! * v);
+    const pieces: Piece[] = [];
     for (const flat of p) {
-      const at: P2[] = [];
-      for (let i = 0; i < flat.length; i += 2) at.push([o[0] + flat[i]! / 100, o[1] + flat[i + 1]! / 100]);
-      const first = into.pos.length / 3;
-      if (k === Kind.Chips && at.length === 4) { // loose stones follow every bump
-        const M = 3, [p0, p1, p2, p3] = at as [P2, P2, P2, P2], mix = (u: number, v: number, x: 0 | 1) => (p0[x] * (1 - u) + p1[x] * u) * (1 - v) + (p3[x] * (1 - u) + p2[x] * u) * v;
-        for (let i = 0; i <= M; i++) for (let j = 0; j <= M; j++) { const e = mix(i / M, j / M, 0), n = mix(i / M, j / M, 1); into.vert([e, surface.at(e, n) + 0.045, -n], [0, 1, 0], e * c - n * s, e * s + n * c, [1, 1, 1]); }
-        for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) { const q = first + i * (M + 1) + j, r = q + M + 1; into.idx.push(q, r, r + 1, q, r + 1, q + 1); }
-        continue;
-      }
-      for (const [e, n] of at) into.vert([e, k === Kind.Chips ? surface.at(e, n) + 0.06 : top(e, n) + (k > Kind.Setts ? 0.004 : 0), -n], [0, 1, 0], e * c - n * s, e * s + n * c, [1, 1, 1]);
-      if (at.length === 4) into.idx.push(first, first + 1, first + 2, first, first + 2, first + 3);
-      else for (const t of THREE.ShapeUtils.triangulateShape(at.map(([e, n]) => new THREE.Vector2(e, n)), [])) into.idx.push(first + t[0]!, first + t[1]!, first + t[2]!);
+      const e: number[] = [], n: number[] = [];
+      for (let i = 0; i < flat.length; i += 2) { e.push(o[0] + flat[i]! / 100); n.push(o[1] + flat[i + 1]! / 100); }
+      const y = e.map((x, i) => height(x, n[i]!));
+      if (e.length === 4) pieces.push({ e, n, y });
+      else for (const t of THREE.ShapeUtils.triangulateShape(e.map((x, i) => new THREE.Vector2(x, n[i]!)), [])) pieces.push({ e: t.map((i) => e[i]!), n: t.map((i) => n[i]!), y: t.map((i) => y[i]!) });
+    }
+    // Loose stones follow every bump. Anything else does where the ground would come through it, and then all of it, so that no gaps open between its pieces.
+    const pierced = ({ e, n, y }: Piece) => (e.length === 4 ? MIDDLES : CORNERS).some(([u, v]) => surface.at(on(e, e, u, v), on(e, n, u, v)) > on(e, y, u, v) - 0.012);
+    const M = k === Kind.Chips || pieces.some(pierced) ? 4 : 1;
+    for (const { e, n } of pieces) {
+      const first = into.pos.length / 3, all = e.length === 4, nr = (i: number, j: number) => first + i * (M + 1) - (all ? 0 : (i * (i - 1)) / 2) + j; // in a triangle row i holds M + 1 - i points
+      for (let i = 0; i <= M; i++) for (let j = 0; j <= (all ? M : M - i); j++) { const x = on(e, e, i / M, j / M), q = on(e, n, i / M, j / M); into.vert([x, height(x, q), -q], [0, 1, 0], x * c - q * s, x * s + q * c, [1, 1, 1]); }
+      for (let i = 0; i < M; i++) for (let j = 0; j < (all ? M : M - i); j++) { into.idx.push(nr(i, j), nr(i + 1, j), nr(i, j + 1)); if (all || j < M - i - 1) into.idx.push(nr(i + 1, j), nr(i + 1, j + 1), nr(i, j + 1)); }
     }
   }
 
