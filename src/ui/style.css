@@ -416,6 +416,7 @@ kbd { display: grid; place-items: center; min-width: 1.75em; height: 1.75em; pad
   .hud .last.fresh ~ .far .total { display: none; }
   .road { display: none; }
   .hud .how { grid-row: 3; align-self: end; margin-bottom: .5rem; }
+  .hud .keys { grid-row: 3; place-self: end start; max-width: 100%; }
   .hud > .how { position: static; }
   .hud .toasts { top: 40%; }
   .look .plate { position: absolute; }
