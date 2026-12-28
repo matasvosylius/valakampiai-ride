@@ -21,6 +21,7 @@ SIZE, CELL, RIM, NEAR = 256, 2, 1, 190     # squares of ground: metres along a s
 STRETCH, SQUARE = 64, 64                   # views.bin: metres of road, metres of a square
 route = json.load(open(OUT + 'route.json')); R = np.c_[route['x'], route['n']]; Z = np.array(route['z']); L = route['length']; ds = L / len(R); rtree = cKDTree(R)
 line = LineString(np.vstack([R, R[:1]])); NOTES = json.load(open('tools/ruda/seen.json')); MORE = Noted(L)
+CLEARED = MORE('open') + [q[:5] for q in MORE('parks')]  # a park is a lawn with single trees, so its ground is as open as a clearing's
 D = np.roll(R, -1, 0) - np.roll(R, 1, 0); D /= np.hypot(*D.T)[:, None]; LEFT = np.c_[-D[:, 1], D[:, 0]]
 ELEVATION = 19.072265625  # as on the other loop, so both share one sky
 el, lat, dec = math.radians(ELEVATION), math.radians(LAT0), math.radians(23.3)  # end of June
@@ -67,7 +68,13 @@ H = Z[idx] * (1 - f) + H * f - .35 * np.clip((dist - level) / 5, 0, 1) * np.clip
 # Slopes, banks and mounds as somebody saw them. What is broad goes into the heights here, what is narrow and near the road into the finer strip beside it (src/world/relief.ts).
 WAY = idx * ds; OFF = ((X - R[idx, 0]) * LEFT[idx, 0] + (N - R[idx, 1]) * LEFT[idx, 1]); TO = np.where(OFF > 0, 1, -1); OFF = np.abs(OFF) - np.where(TO > 0, left[idx], right[idx])
 ease = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); within = lambda v, a, b, soft: np.minimum(ease(v, a - soft, a + soft), 1 - ease(v, b - soft, b + soft))
-relief = {'banks': [], 'ditches': [], 'mounds': []}
+relief = {'banks': [], 'ditches': [], 'mounds': [], 'lays': []}
+own_ = np.random.default_rng(77); ROLL = gaussian_filter(own_.standard_normal(X.shape), 1.5); ROLL /= ROLL.std()  # lawns are never quite even: knolls and hollows some 20 m across
+for side, across in MORE('lays'):  # the lie of the land across a stretch: cross-sections, and between them what lies between them
+    relief['lays'].append([side, across]); s0, s1 = across[0][0], across[-1][0]; at_s = (WAY - (s0 + s1) / 2 + L / 2) % L - L / 2 + (s0 + s1) / 2; near_ = (TO == side) & (at_s > s0 - 12) & (at_s < s1 + 12) & (dist < 130); q_, d_ = at_s[near_], OFF[near_]
+    far = np.array([p[-1][0] for _, p in across], float); tall_ = np.array([np.interp(d_, [0] + [v[0] for v in p], [0] + [v[1] for v in p]) for _, p in across]); k = np.clip(np.searchsorted([s for s, _ in across], q_, 'right') - 1, 0, len(across) - 2); a_, b_ = np.array([s for s, _ in across], float)[k], np.array([s for s, _ in across], float)[k + 1]
+    t = ease(q_, a_, b_); cols = np.arange(len(q_)); high = tall_[k, cols] * (1 - t) + tall_[k + 1, cols] * t; end = far[k] * (1 - t) + far[k + 1] * t; much = np.minimum(ease(q_, s0 - 12, s0), 1 - ease(q_, s1, s1 + 12)) * (1 - ease(d_, end, end + 30))
+    H[near_] += (Z[idx][near_] + high + .1 * ROLL[near_] * ease(d_, 9, 16) - H[near_]) * much
 for s0, s1, side, d0, d1, high in MORE('banks'):
     s1 += L * (s1 < s0)  # across the start of the lap
     if d1 <= 11: relief['banks'].append([s0, s1, side, d0, d1, high]); continue
@@ -100,7 +107,7 @@ log('heights', H.shape, H.min().round(1), H.max().round(1), 'ponds', len(ponds))
 B, shapes = [], []; told = MORE('houses'); toldtree = cKDTree([h['at'] for h in told] or [[1e9, 1e9]])
 def fact_of(p, h):
     """What was noted about a house, in the words of house-facts.ts."""
-    f = {k: v for k, v in h.items() if k in ('seen', 'look', 'storeys', 'attic', 'storeyHeight', 'roof', 'pitch', 'cover', 'roofColour', 'wall', 'colour', 'level', 'frames', 'accent', 'plinth', 'rails', 'windows', 'panels', 'parapet', 'boxes', 'faces')}
+    f = {k: v for k, v in h.items() if k in ('seen', 'look', 'storeys', 'attic', 'storeyHeight', 'roof', 'pitch', 'cover', 'roofColour', 'wall', 'colour', 'level', 'frames', 'accent', 'plinth', 'rails', 'windows', 'panels', 'parapet', 'boxes', 'faces', 'fence')}
     if h.get('extras'): f['extras'] = h['extras']
     c = p.centroid; to = R[int(rtree.query([c.x, c.y])[1])] - [c.x, c.y]
     if h.get('blind'): f['blind'] = [round(math.degrees(math.atan2(to[0], to[1])) % 360)]
@@ -152,7 +159,7 @@ if MORE('fields'):
     # From far to near, so that a field seen from close by wins over one that reaches it from another stretch of the loop.
     said = paint([(patch(s0, s1, side, d0, d1), CROP[crop]) for d0, d1 in ((160, 240), (100, 162), (55, 102), (25, 57), (2, 27)) for s0, s1, side, crop in MORE('fields')], -HALF, HALF, 2, W8 * 4, W8 * 4)
     # Tall corn can look like low trees from space, so in a field of the open map the note counts wherever something was going to be sown.
-    felled = paint([(patch(s0, s1, side, d0, d1), 1) for s0, s1, side, d0, d1 in MORE('open')], -HALF, HALF, 2, W8 * 4, W8 * 4) > 0  # what somebody saw cleared is as they saw it, whatever the open map says
+    felled = paint([(patch(s0, s1, side, d0, d1), 1) for s0, s1, side, d0, d1 in CLEARED], -HALF, HALF, 2, W8 * 4, W8 * 4) > 0  # what somebody saw cleared is as they saw it, whatever the open map says
     field = np.where((said > 0) & (felled | ((field > 0) & (field != 6)) | ((lay == 2) & (np.repeat(np.repeat(trees8, 4, 0), 4, 1) < 2))), said, field)
 f8 = field[2::4, 2::4]; g8 = np.clip((trees8 - 1.5) / 4, 0, 1); Image.fromarray(np.dstack([f8 * 32, (g8 * 255).astype('u1'), np.zeros_like(f8)])).save(OUT + 'wide.png', optimize=True)
 log('forest', (g8 > .5).mean().round(2), 'fields', [(field == i_).mean().round(3) for i_ in range(8)])
@@ -161,7 +168,7 @@ log('forest', (g8 > .5).mean().round(2), 'fields', [(field == i_).mean().round(3
 n4 = 2 * HALF // 4 + 1; a4 = np.arange(n4) * 4 - HALF; X4, N4 = np.meshgrid(a4, -a4); top4 = np.stack(list(ThreadPoolExecutor(4).map(lambda i_: C(X4[i_], N4[i_]), range(n4)))).astype('f4'); top4 = np.where(top4 > 2, gaussian_filter(top4, .5), top4 * 0).astype('f4')
 DEEP = lambda d, tall, shares: d >= 20 and tall >= 17 and shares.get('pine', 0) + shares.get('spruce', 0) >= .5  # a wood seen behind a clearing goes on behind its first trees, also where the map took all of it for felled
 on4 = lambda items: paint(items, -HALF - 2, HALF + 2, 4, n4, n4)
-top4[on4([(patch(s0, s1, side, d0, d1), 1) for s0, s1, side, d0, d1 in MORE('open')]) > 0] = 0; top4 = np.maximum(top4, on4([(patch(s0, s1, side, max(d, 1.2), d + (42 if DEEP(d, tall, shares) else 8)), int(tall * .85)) for s0, s1, side, d, shares, tall, _ in MORE('woods')])).astype('f4')  # so that these hide and show what they do in truth
+top4[on4([(patch(s0, s1, side, d0, d1), 1) for s0, s1, side, d0, d1 in CLEARED]) > 0] = 0; top4 = np.maximum(top4, on4([(patch(s0, s1, side, max(d, 1.2), d + (42 if DEEP(d, tall, shares) else 8)), int(tall * .85)) for s0, s1, side, d, shares, tall, _ in MORE('woods')])).astype('f4')  # so that these hide and show what they do in truth
 g4 = height_at(X4, N4).astype('f4'); every = np.arange(0, len(R), 6); eye = np.c_[R[every], Z[every] + 2.4].astype('f8'); stretch = (every * ds // STRETCH).astype('i4'); count = math.ceil(L / STRETCH); side = 2 * HALF // SQUARE
 lib = os.path.join(tempfile.mkdtemp(), 'see.so'); subprocess.run(['gcc', '-O3', '-ffast-math', '-shared', '-fPIC', '-o', lib, 'tools/ruda/see.c', '-lm'], check=True); see = ctypes.CDLL(lib).look
 p_ = lambda a: a.ctypes.data_as(ctypes.c_void_p); d_ = ctypes.c_double
@@ -179,7 +186,7 @@ grid_n = 2 * HALF // SIZE; at = [(r_, c_) for r_ in range(grid_n) for c_ in rang
 PX = SIZE // CELL; FULL = PX + 2 * RIM; ACROSS = 2048 // FULL; M = 32  # points around a square that are worked out too, for what reaches in from outside
 near_ = lambda items, b: [(g, v) for g, v in items if g.intersects(b)]
 UNSOWN = [(patch(s0, s1, side, 0, width), 255) for s0, s1, side, kind, width, _ in MORE('verge') if width > 5 and kind in ('lawn', 'meadow')] + [(j.zone, 255) for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R))]  # grass, where the open map has a field
-OPEN_ = [(patch(s0, s1, side, d0, d1), 255) for s0, s1, side, d0, d1 in MORE('open')] + [(patch(s0, s1, side, 0, d - .8), 255) for s0, s1, side, d, *_ in MORE('woods') if d > 2]
+OPEN_ = [(patch(s0, s1, side, d0, d1), 255) for s0, s1, side, d0, d1 in CLEARED] + [(patch(s0, s1, side, 0, d - .8), 255) for s0, s1, side, d, *_ in MORE('woods') if d > 2]
 def square(rc):
     r_, c_ = rc; x0, n1 = c_ * SIZE - HALF, HALF - r_ * SIZE; w = PX + 2 * M; ex, en = x0 - M * CELL, n1 + M * CELL; around = box(ex, en - w * CELL, ex + w * CELL, en)
     xs = ex + (np.arange(w) + .5) * CELL; ns = en - (np.arange(w) + .5) * CELL; Xq, Nq = np.meshgrid(xs, ns)
@@ -208,6 +215,7 @@ def square(rc):
 at_ = np.arange(len(R)) * ds; W_ = np.array(NOTES['woods'], float); FLOOR = {1: np.full(len(R), np.nan), -1: np.full(len(R), np.nan)}
 for s0, s1, side, kind, _, _ in MORE('verge'):  # where somebody mows, no thicket stands behind either
     if kind == 'lawn': FLOOR[side][[int(round(s / ds)) % len(R) for s in MORE.span(s0, s1, ds)]] = .12
+for s0, s1, side, _, _ in MORE('parks'): FLOOR[side][[int(round(s / ds)) % len(R) for s in MORE.span(s0, s1, ds)]] = 0
 for s0, s1, side, _, _, _, thick in MORE('woods'): FLOOR[side][[int(round(s / ds)) % len(R) for s in MORE.span(s0, s1, ds)]] = thick
 at_ = np.arange(len(R)) * ds; WOODS = [None] + [gaussian_filter1d(np.interp(at_, W_[:, 0], W_[:, k]), 60, mode='wrap') for k in (1, 2)]  # shares of spruce and of broad leaves along the road
 NOISE = gaussian_filter(rng.standard_normal((256, 256)), 1.6, mode='wrap'); NOISE /= NOISE.std()
@@ -221,7 +229,7 @@ tiles = {'size': SIZE, 'px': PX, 'rim': RIM, 'across': ACROSS, 'down': rows_, 'c
 log('squares of ground', len(at), 'picture', ACROSS * FULL, rows_ * FULL)
 
 # ---------- trees: real tops of the tree map near the road, an even planting of the woods in sight farther off
-asphalt = unary_union([g for g, _ in paved_ if g.distance(line) < 260]); bare = unary_union([asphalt.buffer(.6), unary_union([g for g, _ in dirt_ if g.distance(line) < 260]), homes, lake.buffer(1)] + [Polygon([beside(s, side, 0) for s in (a, b)] + [beside(s, side, deep) for s in (b, a)]) for a, b, side, deep in NOTES['clearings']] + [patch(s0, s1, side, d0, d1) for s0, s1, side, d0, d1 in MORE('open')] + [patch(s0, s1, side, 0, d) for s0, s1, side, d, *_ in MORE('woods') if d > 1.5]); bare_ = unary_union([asphalt.buffer(.5), homes])
+asphalt = unary_union([g for g, _ in paved_ if g.distance(line) < 260]); bare = unary_union([asphalt.buffer(.6), unary_union([g for g, _ in dirt_ if g.distance(line) < 260]), homes, lake.buffer(1)] + [Polygon([beside(s, side, 0) for s in (a, b)] + [beside(s, side, deep) for s in (b, a)]) for a, b, side, deep in NOTES['clearings']] + [patch(s0, s1, side, d0, d1) for s0, s1, side, d0, d1 in CLEARED] + [patch(s0, s1, side, 0, d) for s0, s1, side, d, *_ in MORE('woods') if d > 1.5]); bare_ = unary_union([asphalt.buffer(.5), homes])
 taken, G_ = {}, 6.0
 def place(pts, gaps):
     ok = []

@@ -33,4 +33,17 @@ describe('ditches, banks and mounds beside the road', () => {
     const r = make({ mounds: [[300, 1, 6, 8, 6, 1]] });
     expect(at(r, 300, 1, 6)).toBeCloseTo(51); expect(at(r, 303, 1, 6)).toBeLessThan(50.6); expect(at(r, 305, 1, 6)).toBe(50);
   });
+  it('lets a whole stretch rise and fall as it was seen, starting level with the road', () => {
+    const r = make({ lays: [[1, [[100, [[2, 0.5], [5, 0.5], [20, 1]]], [140, [[2, 1], [5, 1], [20, 1]]]]]] });
+    expect(at(r, 100, 1, 3)).toBeCloseTo(50.5); expect(at(r, 120, 1, 3)).toBeCloseTo(50.75); expect(at(r, 140, 1, 3)).toBeCloseTo(51);
+    expect(at(r, 120, 1, 0)).toBeCloseTo(50); expect(at(r, 120, 1, 1)).toBeGreaterThan(50.2);
+    // Beyond its reach the heights of the map take over, and it ends softly.
+    expect(r.reach(120, 1)).toBeGreaterThan(9); expect(at(r, 120, 1, 20)).toBe(50);
+    expect(at(r, 146, 1, 3)).toBeGreaterThan(50.2); expect(at(r, 146, 1, 3)).toBeLessThan(50.9);
+    expect(at(r, 160, 1, 3)).toBe(50); expect(at(r, 120, -1, 3)).toBe(50);
+  });
+  it('digs its ditches into that lie of the land', () => {
+    const lays: [number, [number, [number, number][]][]][] = [[1, [[100, [[2, 0.5], [20, 0.5]]], [200, [[2, 0.5], [20, 0.5]]]]]], r = make({ lays, ditches: [[100, 200, 1, 5, 1.2, 0.6]] });
+    expect(at(r, 150, 1, 8)).toBeCloseTo(50.5); expect(at(r, 150, 1, 5)).toBeLessThan(50.1);
+  });
 });

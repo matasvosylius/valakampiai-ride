@@ -316,9 +316,10 @@ export class Surface {
     let far = 0;
     for (const q of [-12, -6, 0, 6, 12]) far += Math.max(this.spread, hw + this.relief!.reach(s + q, side) + 1.1 + this.pull) / 5;
     for (let c = 1; c <= BEYOND; c++) d.push(last + ((far - last) * c) / BEYOND);
+    const rolls = this.relief!.rolls(s, side);
     const y = d.map((o, c) => {
       const e = p.x - p.dn * side * o, n = p.n + p.dx * side * o, t = THREE.MathUtils.smoothstep(o, hw + 0.2, 8), end = c === d.length - 1;
-      const bump = c > 1 && !end ? 0.05 * Math.sin(s * 0.7 + c * 2) * Math.sin(s * 0.23 + side) * this.loose(e, n) : 0, base = (p.z - 0.055) * (1 - t) + (this.survey(e, n) + 0.03) * t;
+      const bump = c > 1 && !end ? (rolls && o > hw + 5 ? 0.09 : 0.05) * Math.sin(s * 0.7 + c * 2) * Math.sin(s * 0.23 + side) * this.loose(e, n) : 0, base = (p.z - 0.055) * (1 - t) + (this.survey(e, n) + 0.03) * t;
       return (end ? base : this.relief!.at(s, side, o - hw, base, p.z - 0.055, e, n)) + bump - (c === 0 ? 0.05 : 0);
     });
     return { d, y };

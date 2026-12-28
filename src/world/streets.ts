@@ -170,7 +170,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
   for (const [e0, n0, e1, n1, w, tone] of info.lines) strip([e0, n0], [e1, n1], w, lay, tone === 2 ? tyre : tone === 3 ? bright : tone ? yellow : white);
   for (const [e, n, x, y] of info.teeth) {
     const at = (t: number, o: number): V3 => { const a = e + x * t - y * o, b = n + y * t + x * o; return [a, lay(a, b), -b]; };
-    paint.poly([at(0, -0.25), at(0.65, 0), at(0, 0.25)].reverse(), [0, 1, 0], [[0, 0], [1, 0], [0, 1]], white);
+    paint.poly([at(0, -0.25), at(0.65, 0), at(0, 0.25)], [0, 1, 0], [[0, 0], [1, 0], [0, 1]], white);
   }
   /** Point on the loop, x metres right of centre. */
   const on = (s: number, x: number): P2 => { const p = route.at(s); return [p.x + p.dn * x, p.n - p.dx * x]; };

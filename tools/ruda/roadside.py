@@ -239,11 +239,11 @@ for a, b, side, off, step, kind in NOTES['poles']:
     n = max(1, round((b - a) / step))
     for k in range(n + 1): poles.append({'p': np.round(beside(a + (b - a) * k / n, side, off), 2).tolist(), 'kind': kind}); taken.append(np.array(poles[-1]['p']))
     wires += [[len(poles) - n - 1 + k, len(poles) - n + k] for k in range(n)]
-for row in MORE('poles'):  # each as [distance, side, metres off, lamp, strut], in the order of the wires
+for row in MORE('poles'):  # each as [distance, side, metres off, lamp, strut], in the order of the wires; the metres can also be the place itself, [east, north]
     last = None
     if row['kind'] not in ('wood', 'concrete', 'stub'): odd_word('poles', row['kind']); row['kind'] = 'wood'
     for s, side, off, lamp, strut, *own_kind in row['at']:  # one pole of another kind than the rest of its line can say so
-        i = at(s % L); p = beside(s % L, side, off); to = -LEFT[i] * side; o = {'p': np.round(p, 2).tolist(), 'kind': (own_kind or [row['kind']])[0], 'high': row.get('height', 9), 'wires': row.get('wires', 4)}
+        i = at(s % L); p = np.array(off, float) if isinstance(off, list) else beside(s % L, side, off); to = -LEFT[i] * side; o = {'p': np.round(p, 2).tolist(), 'kind': (own_kind or [row['kind']])[0], 'high': row.get('height', 9), 'wires': row.get('wires', 4)}
         if lamp: o['lamp'] = round(math.degrees(math.atan2(to[0], to[1])) % 360, 1)
         if strut == 2: o['legs'] = 2
         elif strut: o['strut'] = np.round(p - to * .4 + D[i] * 2.6 if strut == 1 else p + D[i] * strut[0] - to * strut[1], 2).tolist()  # or as it was seen: metres along the ride, and away from the road

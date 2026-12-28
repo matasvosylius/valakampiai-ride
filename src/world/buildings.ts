@@ -690,7 +690,7 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
       for (const q of road) { const d = (q[0] - R.cx) ** 2 + (q[1] - R.cy) ** 2; if (d < best) { best = d; to = q; } }
       const l = Math.hypot(to[0] - R.cx, to[1] - R.cy), tx = (to[0] - R.cx) / l, ty = (to[1] - R.cy) / l;
       let score = -Infinity, drive = 2.6;
-      const wantGarage = fact?.extras?.includes('garage') || (!fact && area > 105 && look !== 'cottage' && !grand(look) && rnd() < 0.6) || (look === 'shed' && area > 15);
+      const wantGarage = fact?.extras?.includes('garage') || (!fact && area > 105 && look !== 'cottage' && !grand(look) && rnd() < 0.6) || (look === 'shed' && roof !== 'arch' && area > 15);
       const spots = p.map((a, i) => {
         const b = p[(i + 1) % p.length]!, L = Math.hypot(b[0] - a[0], b[1] - a[1]), oe = (b[1] - a[1]) / L, on = -(b[0] - a[0]) / L;
         return { a, b, L, oe, on, i, u: (x: number): P2 => [a[0] + ((b[0] - a[0]) * x) / L, a[1] + ((b[1] - a[1]) * x) / L] };
@@ -841,10 +841,11 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     const cellar = near && !shed && slope > 1.9, plinthTop = cellar ? h.ground.low + 0.5 : floor - 0.08;
 
     // ---- roof surface over the walls
-    const bx = -R.ay, by = R.ax, gabled = h.roof === 'gable' || h.roof === 'halfhip', flat = h.roof === 'flat';
+    const bx = -R.ay, by = R.ax, arch = h.roof === 'arch', gabled = arch || h.roof === 'gable' || h.roof === 'halfhip', flat = h.roof === 'flat';
     const across = (e: number, n: number) => (e - R.cx) * bx + (n - R.cy) * by;
-    const rise = R.lb * pitch, clip = h.roof === 'halfhip' ? rise * 0.55 : rise;
-    const under = (v: number) => top + Math.min(clip, Math.max(0, R.lb - Math.abs(v)) * pitch);
+    const rise = arch ? R.lb : R.lb * pitch, clip = h.roof === 'halfhip' ? rise * 0.55 : rise;
+    const ARCH = Array.from({ length: 23 }, (_, k): P2 => [R.lb * Math.cos((k * Math.PI) / 22), rise * Math.sin((k * Math.PI) / 22)]);
+    const under = (v: number) => arch ? top + rise * Math.sqrt(Math.max(0, 1 - (v / R.lb) ** 2)) : top + Math.min(clip, Math.max(0, R.lb - Math.abs(v)) * pitch);
     const wallTop = flat ? top + h.parapet : top;
     const local = (u: number, v: number, y: number, Q: Rect = R): V3 => [Q.cx + Q.ax * u - Q.ay * v, y, -(Q.cy + Q.ay * u + Q.ax * v)];
 
@@ -863,7 +864,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       const vA = across(a[0], a[1]), vB = across(b[0], b[1]);
       const topAt = gabled ? (u: number) => under(vA + ((vB - vA) * u) / L) : () => wallTop;
       const cuts: number[] = [];
-      if (gabled) for (const v of [0, R.lb, -R.lb, R.lb - clip / pitch, clip / pitch - R.lb]) if ((vA - v) * (vB - v) < -1e-6) cuts.push(((v - vA) / (vB - vA)) * L);
+      if (gabled) for (const v of arch ? ARCH.map((q) => q[0]) : [0, R.lb, -R.lb, R.lb - clip / pitch, clip / pitch - R.lb]) if ((vA - v) * (vB - v) < -1e-6) cuts.push(((v - vA) / (vB - vA)) * L);
       const ridge = gabled && vA * vB < 0 ? (-vA / (vB - vA)) * L : -1;
 
       // ---- openings
@@ -874,8 +875,8 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       const door = h.door?.edge === i ? h.door : undefined, garage = h.garage?.edge === i ? h.garage : undefined;
       const traits = Array.from({ length: g.n }, () => ({ narrow: !big && !shed && g.n > 1 && rnd() < 0.16, r: rnd() }));
       if (garage) open.push({ u0: garage.u - garage.w / 2, u1: garage.u + garage.w / 2, y0: Math.max(floor - 0.05, ground(garage.u) + 0.03), y1: Math.min(floor + 2.25, top - 0.15), kind: 'garage', cell: 0, level: 0 });
-      const faces = fact?.faces?.filter((q) => Math.hypot(at(L / 2)[0] - q.at[0], at(L / 2)[1] - q.at[1]) < 1.5) ?? [], listed = faces.find((q) => q.windows)?.windows, own = faces.find((q) => q.boxes)?.boxes;
-      const facing = (Math.atan2(dn, -dx) * 180) / Math.PI, blind = !!listed || faces.some((q) => q.blind) || L > 7 && (extra('panels') || extra('hall') || extra('docks') || !!fact?.blind?.some((b) => Math.abs(((b - facing + 540) % 360) - 180) < 40)); // facing: the wall's outward compass direction
+      const faces = fact?.faces?.filter((q) => Math.hypot(at(L / 2)[0] - q.at[0], at(L / 2)[1] - q.at[1]) < 1.5) ?? [], listed = faces.find((q) => q.windows)?.windows, own = faces.find((q) => q.boxes)?.boxes, let_in = faces.find((q) => q.loggias)?.loggias ?? [];
+      const facing = (Math.atan2(dn, -dx) * 180) / Math.PI, blind = arch || !!listed || !!let_in.length || faces.some((q) => q.blind) || L > 7 && (extra('panels') || extra('hall') || extra('docks') || !!fact?.blind?.some((b) => Math.abs(((b - facing + 540) % 360) - 180) < 40)); // facing: the wall's outward compass direction
       const boxes = fact?.boxes && own ? { ...fact.boxes, at: own } : fact?.boxes && L > 12 && (fact.boxes.on === undefined || Math.abs(((fact.boxes.on - facing + 540) % 360) - 180) < 50) ? fact.boxes : undefined, every = boxes?.every ?? 2, stacks = !boxes ? [] : boxes.at ?? Array.from({ length: g.n }, (_, k) => k).filter((k) => k % every === Math.floor(every / 2)).map(g.at), boxHalf = boxes?.wide ? boxes.wide / 2 : Math.min(1.75, g.full * 0.5 - 0.12);
       const boxed = (k: number, s: number) => !!boxes && s >= (boxes.from ?? 1) && stacks.some((u) => Math.abs(u - g.at(k)) < boxHalf + (boxes.at ? 0.45 : 0));
       const stair = look === 'institution' && storeys > 1 && !extra('loggias') && L > 17 ? (door ? door.col : Math.floor(g.n / 2)) : -1;
@@ -896,7 +897,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
             continue;
           }
           if (fact?.windows === 'ribbon' && L > 7) continue;
-          if (blind && (faces.length || !(s > 0 && k === 0 && L < 13))) continue;
+          if (blind && (arch || faces.length || !(s > 0 && k === 0 && L < 13))) continue;
           if (near && boxed(k, s) && clear(uc)) continue;
           if (garage && s <= 0 && Math.abs(uc - garage.u) < garage.w / 2 + 0.3 + w / 2) continue;
           if (shed && (garage || (i + h.index) % 2)) continue;
@@ -921,6 +922,11 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         }
       }
       if (near) for (const [u, y, w, hh] of listed ?? []) open.push({ u0: u - w / 2, u1: u + w / 2, y0: floor + y, y1: floor + y + hh, kind: 'window', cell: cell(), level: Math.floor(y / sh) });
+      for (const [u0, u1, way] of let_in) for (let s = 0; s < storeys; s++) {
+        const y = floor + s * sh, from = s === 0 && way !== undefined ? way + 0.75 : u0;
+        if (from > u0) open.push({ u0: way! - 0.5, u1: way! + 0.5, y0: y, y1: y + 2.1, kind: 'door', cell: 0, level: 0 });
+        open.push({ u0: from + 0.04, u1: u1 - 0.04, y0: y + 1.02, y1: Math.min(y + sh - 0.3, top - 0.35), kind: 'window', cell: cell(), level: s });
+      }
       // rooms under the roof look out of the gable
       if (ridge > 1 && ridge < L - 1 && !shed && clear(ridge)) {
         const sillY = h.attic ? top + 0.4 : top + Math.min(0.7, rise * 0.25), hh = h.attic ? 1.35 : 0.8, reach = R.lb - (sillY + hh + 0.3 - top) / pitch;
@@ -977,6 +983,13 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         }
       }
 
+      if (arch && ridge > 0) { // the end of a hangar: rusty doors, one band of glass over them and one at each side
+        const sheet = buf('plain'), pane = hex('#23282a'), bar = mul(wallCol, 0.9), k = R.lb / 9, door = h.accent?.colour ?? hex('#7a4032');
+        const band = (u0: number, u1: number, y0: number, y1: number) => { rect(sheet, f, ridge + u0 * k, ridge + u1 * k, floor + y0 * k, floor + y1 * k, 0.03, pane); for (let u = u0; u <= u1 + 0.01; u += (u1 - u0) / 7) rect(sheet, f, ridge + u * k - 0.05, ridge + u * k + 0.05, floor + y0 * k, floor + y1 * k, 0.05, bar); };
+        for (const s of [-1, 1]) for (let q = 0; q < 4; q++) rect(sheet, f, ridge + (s < 0 ? -4.2 + q * 1.05 : q * 1.05) * k + 0.02, ridge + (s < 0 ? -3.15 + q * 1.05 : (q + 1) * 1.05) * k - 0.02, base, floor + 4.5 * k, 0.04, mul(door, 0.86 + ((q * 5 + (s > 0 ? 3 : 0)) % 7) * 0.05));
+        band(-4.1, 4.1, 6.3, 7.3); band(-7.8, -4.9, 3, 4); band(4.9, 7.8, 3, 4);
+      }
+
       if (!near) {
         for (const o of open) {
           const v = o.cell === 5 ? 7 : frameCol[0] < 0.05 ? (o.cell % 2 ? 6 : 5) : frameCol[0] < 0.3 ? (o.cell % 2 ? 4 : 3) : o.cell % 3, n = Math.max(1, Math.round((o.u1 - o.u0) / 1.9)), w = (o.u1 - o.u0) / n;
@@ -1017,6 +1030,17 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
           const y = floor + s * sh;
           box(buf('plaster'), f, u - hw, u + hw, y - 0.16, y - 0.02, 0, 1.15, mul(wallCol, 0.85), 'blr');
           if (s < storeys) box(buf('plain'), f, u - hw + 0.07, u + hw - 0.07, y + 0.08, y + 1.02, 1.08, 1.12, fact?.rails ? hex(pick(rnd(), fact.rails)) : k % 4 === 1 ? hex('#8d9a90') : hex('#a39a88'), 'lr');
+        }
+      }
+      for (const [k, [u0, u1, way]] of let_in.entries()) for (let s = 0; s < storeys; s++) { // the parapets stand a little before the wall: some of dark boards with gaps, some of pale ribbed sheet
+        const y = floor + s * sh, a = s === 0 && way !== undefined ? way + 0.75 : u0, tone = (fact?.rails ?? ['#6d4a34', '#aeb6bb'])[(s * 3 + k * 2 + i) % (fact?.rails?.length ?? 2)]!, c = hex(tone), sheet = c[0] < c[2] * 1.15;
+        box(buf('plaster'), f, u0, u1, y - 0.2, y - 0.04, 0, 0.05, hex('#b9b3a4'), 'blr');
+        if (sheet) {
+          box(buf('plain'), f, a, u1, y - 0.02, y + 1, 0, 0.06, c, 'blr');
+          for (let u = a + 0.12; u < u1 - 0.05; u += 0.24) box(buf('plain'), f, u, u + 0.1, y - 0.02, y + 1, 0.06, 0.085, c, 'bd');
+        } else {
+          box(buf('plain'), f, a, u1, y - 0.02, y + 0.98, 0, 0.02, mul(c, 0.25), 'b');
+          for (let r = 0; r < 5; r++) box(buf('plain'), f, a, u1, y + r * 0.2, y + r * 0.2 + 0.16, 0.03, 0.075, mul(c, 0.9 + 0.05 * ((r * 7 + s) % 5)), 'b');
         }
       }
       if (boxes) for (const u of stacks) {
@@ -1292,6 +1316,17 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       const T = { ...M, la: M.la - inset, lb: M.lb - inset }, t = Math.min(0.5, 2.2 / T.lb);
       hipped(T, top + tall + 0.12, t, 0.16, false);
       peak = top + tall + T.lb * t;
+    } else if (arch) {
+      // Bent sheets side by side, some duller than others.
+      const n = Math.max(3, Math.round(R.la / 1.6)), w = (2 * R.la) / n, out = 0.08;
+      peak = top + rise;
+      ARCH.slice(1).forEach(([v1, y1], k) => {
+        const [v0, y0] = ARCH[k]!, m = Math.hypot((v0 + v1) / 2, (y0 + y1) / 2), s = (v0 + v1) / 2 / m, c = (y0 + y1) / 2 / m, normal: V3 = [bx * s, c, -by * s];
+        for (let q = 0; q < n; q++) {
+          const a = q * w - R.la, b = a + w, at3 = (u: number, v: number, y: number) => local(u, v * (1 + out / R.lb), top + y * (1 + out / R.lb));
+          facet(roofBuf, [at3(a, v0, y0), at3(b, v0, y0), at3(b, v1, y1), at3(a, v1, y1)], normal, [[a, k], [b, k], [b, k + 1], [a, k + 1]], mul(h.roofCol, 0.9 + ((q * 7 + (k >> 2) * 3) % 5) * 0.035));
+        }
+      });
     } else if (gabled) {
       const eave = h.over + (shed ? 0 : 0.04), verge = shed ? 0.2 : modern ? 0.12 : 0.38, th = (shed ? 0.1 : 0.2) * Math.hypot(1, pitch), la = R.la + verge, run = R.lb + eave, low = top - eave * pitch, high = top + rise, cs = 1 / Math.hypot(1, pitch);
       const cv = R.lb - clip / pitch, back = h.roof === 'halfhip' ? Math.min(R.la * 0.7, (high - top - clip) / 1.5) : 0;

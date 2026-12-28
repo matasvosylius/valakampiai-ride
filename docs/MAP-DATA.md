@@ -80,20 +80,22 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 
 | List | One entry |
 |---|---|
-| `houses` | by number of the building: walls, roof, colours, storeys, windows and extras, in the words of `src/world/house-facts.ts` |
+| `houses` | by number of the building: walls, roof, colours, storeys, windows and extras, in the words of `src/world/house-facts.ts`. `faces` are single walls that differ from the rest, also with `loggias` |
 | `fences`, `hedges` | from, to, side, distance, kind, height, colour or width. Where the distance changes: `[[place, distance], …]` |
 | kinds of `hedges` | `green wall` is clipped and closed, `thuja` is cones side by side; `bushes`, `lilac` and `thicket` (willow, hazel and young birches along ditches, 3 to 6 m high) grow as they like |
 | `drives` | place, side, width, surface, length, gate |
 | `trees`, `rows` | place, side, distance, kind, height, width of the crown. Pines and spruces lower than 4.5 m and maples lower than 2.5 m are drawn as young ones, green down to the ground. A `thuja` higher than 5.5 m is an old one, with bare stems |
 | `woods` | from, to, side, distance, shares of each kind of tree, height, undergrowth from 0 to 1 |
 | `open` | where the tree map shows trees that are gone |
+| `parks` | from, to, side, from and to in metres off the asphalt: tall trees over a mown lawn. Every tree and every path in it is noted, none is taken from the maps |
 | `verge` | from, to, side, what it is (`lawn`, `meadow`, `weeds`, `sand`, `gravel`, `paved`, or `chips` for crushed stone), width, how deep the ditch at its far edge is |
 | `banks` | from, to, side, from and to in metres off the asphalt, height above the road's edge (below 0 for a hollow) |
+| `lays` | the lie of the land where it is not flat: side, then cross-sections `[place, [[metres off the asphalt, height above the road's edge], …]]`. Paths, trees and all else there go up and down with it |
 | `ponds` | place, side, distance of its middle, length, width |
 | `made` | place, side, distance of its middle, which way its front looks (degrees from the way of the ride), the parts it is built of (`src/world/made.ts`), what it is |
 | `road` | from, to, width, how light, how worn, width of the bare shoulder |
-| `walks` | from, to, side, distance, width, surface, whether there is a kerb |
-| `signs`, `things`, `posts`, `rails`, `poles`, `lamps`, `shelters` | place, side, distance, kind, colour |
+| `walks` | from, to, side, distance, width, surface, whether there is a kerb (`far`: stones along the far edge only, and grass over the near one) |
+| `signs`, `things`, `posts`, `rails`, `poles`, `lamps`, `shelters` | place, side, distance, kind, colour. A pole away from the road can have `[east, north]` for its distance |
 | `names` | writing on shops and boards: place, side, distance, lower edge above the ground, width, height, which way it looks (180 towards the rider coming, 90 right, 270 left), and `{kind, lines: [[text, colour, size]], bg, logo, font, stripe}`. `kind` is `letters`, `board`, `totem`, `post` or `banner`. What hangs higher than 0.4 m is moved onto the nearest wall that looks the same way |
 | `fields` | from, to, side, what grows there. Where two reach the same land, the nearer one wins |
 | `no fences` | from, to, side, from and to in metres off the asphalt: fences of the open map that nobody saw there |
