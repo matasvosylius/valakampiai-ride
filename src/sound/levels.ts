@@ -41,16 +41,19 @@ export function bicycle(v: number, cadence: number, power: number, draft = 0) {
   };
 }
 
-/** Engine and tyres of a car or a bus. */
-export function motor(kind: 'car' | 'bus', v: number, pulls: number) {
-  const steps = kind === 'car' ? [0, 4.5, 8.5, 13, 30] : [0, 4, 7.5, 12, 30], i = Math.max(0, steps.findIndex((s) => s > v) - 1), share = clamp((v - steps[i]!) / (steps[i + 1]! - steps[i]!), 0, 1);
+/** Engine and tyres of a car, a bus or a truck with logs. */
+export function motor(kind: 'car' | 'bus' | 'truck', v: number, pulls: number) {
+  const steps = kind === 'car' ? [0, 4.5, 8.5, 13, 30] : kind === 'bus' ? [0, 4, 7.5, 12, 30] : [0, 3, 6, 9.5, 14, 19, 30], i = Math.max(0, steps.findIndex((s) => s > v) - 1), share = clamp((v - steps[i]!) / (steps[i + 1]! - steps[i]!), 0, 1);
   const turns = kind === 'car' ? (v < 0.5 ? 820 : 1250 + 1000 * share) : v < 0.5 ? 620 : 850 + 800 * share, load = clamp(0.45 + pulls * 0.5, 0.35, 1);
   return {
     // Two beats a turn from four cylinders, three from six.
-    engine: { hz: (turns / 60) * (kind === 'car' ? 2 : 3), gain: (kind === 'car' ? 0.03 : 0.055) * load },
-    road: { hz: kind === 'car' ? 480 + 22 * v : 330 + 16 * v, gain: (kind === 'car' ? 0.32 : 0.3) * Math.min(1.6, Math.pow(v / 13, 1.3)) },
+    engine: { hz: (turns / 60) * (kind === 'car' ? 2 : 3), gain: { car: 0.03, bus: 0.055, truck: 0.1 }[kind] * load },
+    road: { hz: kind === 'car' ? 480 + 22 * v : 330 + (kind === 'bus' ? 16 : 11) * v, gain: { car: 0.32, bus: 0.3, truck: 0.4 }[kind] * Math.min(1.6, Math.pow(v / 13, 1.3)) },
   };
 }
+
+/** The two notes of a truck's air horn, and what its driver plays on it, [start, length] in seconds. None of it is polite. */
+export const HORN = { hz: [233, 294], calls: [[[0, 0.2], [0.31, 0.2], [0.62, 1.35]], [[0, 1.9]], [[0, 0.55], [0.7, 1.2]]] } as const;
 
 /** What the slider says, as loudness: half way sounds like half. */
 export const loudness = (slider: number) => Math.pow(clamp(slider, 0, 1), 2);

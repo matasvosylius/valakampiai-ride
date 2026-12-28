@@ -29,6 +29,8 @@ export interface RideMap {
   bus: boolean;
   /** Whether a dog comes running out of a farm (ride/dog.ts). */
   dog: boolean;
+  /** From where to where trucks with logs overtake, metres along the lap. */
+  trucks?: readonly [number, number];
   /** Its shape for the loading screen and the badge, in the frame of the drawing in index.html, which is the one of Valakampiai. */
   outline: string | null;
 }
@@ -37,7 +39,7 @@ const RUDA = 'M367.0 252.7C365.6 242.7 364.3 232.8 362.9 222.8C358.8 217.3 354.8
 
 export const MAPS: Record<MapId, RideMap> = {
   valakampiai: { id: 'valakampiai', name: 'Valakampių žiedas', place: 'Vilnius', where: 'Loop in Vilnius', short: 'Valakampiai', file: 'valakampiu-ziedas', km: '5.27', folder: '/data/', home: 2680, glide: 420, overview: '/assets/overview/', stop: 'the bus stop by Lizdeikos g. 14', bus: true, dog: false, outline: null },
-  ruda: { id: 'ruda', name: 'Kazlųrūdietiškas', place: 'Kazlų Rūda', where: 'Loop from Kazlų Rūda', short: 'Kazlų Rūda', file: 'kazlurudietiskas', km: '31.8', folder: '/data/ruda/', home: 180, glide: 3300, overview: '/assets/overview/ruda/', stop: 'the Ligoninė bus stop in Kazlų Rūda', bus: false, dog: true, outline: RUDA },
+  ruda: { id: 'ruda', name: 'Kazlųrūdietiškas', place: 'Kazlų Rūda', where: 'Loop from Kazlų Rūda', short: 'Kazlų Rūda', file: 'kazlurudietiskas', km: '31.8', folder: '/data/ruda/', home: 180, glide: 3300, overview: '/assets/overview/ruda/', stop: 'the Ligoninė bus stop in Kazlų Rūda', bus: false, trucks: [2700, 9300], dog: true, outline: RUDA },
 };
 
 export const isMap = (id: unknown): id is MapId => typeof id === 'string' && Object.hasOwn(MAPS, id);
