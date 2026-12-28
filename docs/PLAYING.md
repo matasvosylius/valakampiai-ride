@@ -16,7 +16,7 @@ Cars and buses keep to the side of you, wait behind you when there is no room, a
 
 ## Riding with a team
 
-Five Vilnius teams ride here: **Energus Cycling, Šiandien lengvai, Colibri Cycling, Top Team Cycling** and **Atletų kalvė**. A group is always one team, and never more than four people with you in it. There are three ways to join one:
+Six Vilnius teams ride here: **Energus Cycling, Šiandien lengvai, Colibri Cycling, Top Team Cycling, Atletų kalvė** and **BLITZ Cycling**. A group is always one team, and never more than four people with you in it. There are three ways to join one:
 
 - **At the bus stop by Lizdeikos g. 14**, just after the usual start, and at the Ligoninė stop on the loop from Kazlų Rūda. Up to three teams wait there, each with its own training. Press **→** to pull in and choose in peace, or press **1**, **2** or **3** as you ride up and that team comes along. **←** takes you back onto the road alone. The stop across the road works the same when you ride the other way.
 - **Catch a group ahead of you** and press **J**.

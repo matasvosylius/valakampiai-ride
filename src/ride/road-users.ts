@@ -18,9 +18,9 @@ interface Moving {
 }
 
 /** The amateur teams of Vilnius that ride here. */
-export const TEAMS = ['energus', 'siandien', 'colibri', 'topteam', 'kalve'] as const;
+export const TEAMS = ['energus', 'siandien', 'colibri', 'topteam', 'kalve', 'blitz'] as const;
 export type Team = (typeof TEAMS)[number];
-export const TEAM_NAMES: Record<Team, string> = { energus: 'Energus Cycling', siandien: 'Šiandien lengvai', colibri: 'Colibri Cycling', topteam: 'Top Team Cycling', kalve: 'Atletų kalvė' };
+export const TEAM_NAMES: Record<Team, string> = { energus: 'Energus Cycling', siandien: 'Šiandien lengvai', colibri: 'Colibri Cycling', topteam: 'Top Team Cycling', kalve: 'Atletų kalvė', blitz: 'BLITZ Cycling' };
 
 /** Whom somebody can ride as: the author, which is the usual one, or one of the author's three friends. */
 export const WHO = ['own', 'vest', 'white', 'violet'] as const;

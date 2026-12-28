@@ -1,6 +1,6 @@
 /**
  * The other cyclists on the loop: two builds, road and time trial bikes, and people with their own kit, bike, helmet, skin and
- * size. The five teams wear the jerseys of real amateur teams of Vilnius (see kits.ts); those people are invented. The four
+ * size. The six teams wear the jerseys of real amateur teams of Vilnius (see kits.ts); those people are invented. The four
  * whom somebody can ride as are in people.ts. They are only made for friends who ride along from other computers.
  *
  * Each person is one draw call: bike, clothes, skin and spokes share a mesh and a material that tells them apart by `aKind`.
@@ -79,6 +79,7 @@ const RIDES: Record<(typeof TEAMS)[number], Person['paint'][]> = {
   colibri: [{ frame: '#1d2147', helmet: WHITE, shoe: WHITE, glove: BLACK, lens: '#26222e' }, { frame: '#b7b2a6', helmet: BLACK, shoe: BLACK, glove: BLACK, lens: '#1d1f22' }, { frame: '#e3e4e4', mast: '#e3e4e4', helmet: WHITE, shoe: WHITE, glove: '#1d2147', hair: '#5a3a20', lens: '#40162a' }, { frame: '#1b1c1f', helmet: WHITE, shoe: WHITE, glove: BLACK, lens: '#26222e' }],
   topteam: [{ frame: '#24262a', helmet: WHITE, shoe: WHITE, glove: '#e07a9a', lens: '#2f6b4a' }, { frame: '#dcdcd8', mast: '#dcdcd8', helmet: WHITE, shoe: WHITE, glove: BLACK, lens: '#24303a' }, { frame: '#c9b27c', helmet: WHITE, shoe: WHITE, glove: '#3aa6ab', hair: '#2a1a12', lens: '#5a3416' }, { frame: '#24262a', helmet: '#26282c', shoe: BLACK, glove: BLACK, lens: '#1d1f22' }],
   kalve: [{ frame: '#e8e9e8', mast: '#e8e9e8', helmet: WHITE, shoe: WHITE, glove: BARE, glasses: '#f0761c', lens: '#2a1730' }, { frame: '#1b1c1f', helmet: WHITE, shoe: WHITE, glove: BARE, lens: '#24303a' }, { frame: '#e8e9e8', mast: '#e8e9e8', helmet: WHITE, shoe: WHITE, glove: BLACK, hair: '#6b4320', lens: '#40162a' }, { frame: '#1d2f66', helmet: BLACK, shoe: WHITE, glove: BLACK, glasses: '#f0761c', lens: '#1d1f22' }],
+  blitz: [{ frame: '#1c1f22', tan: '#7d4e2c', helmet: BLACK, shoe: WHITE, glove: BARE, glasses: '#3fb8ae', lens: '#b8321f', bottle: '#c21f6e', bottleTop: '#1a1a1a' }, { frame: '#d9dbdc', mast: '#d9dbdc', helmet: WHITE, shoe: WHITE, glove: BARE, glasses: '#3fb8ae', lens: '#1d1f22' }, { frame: '#1f3a35', helmet: WHITE, shoe: WHITE, glove: BARE, hair: '#4a2f1c', lens: '#24303a' }, { frame: '#f4301c', mast: '#35b3a8', helmet: WHITE, shoe: WHITE, glove: BARE, glasses: '#2f8fd0', lens: '#2f8fd0', bottle: '#e6e6e2' }],
 };
 for (const team of TEAMS) RIDES[team].forEach((paint, i) => PEOPLE.push({ ...BODIES[i]!, kit: team, flash: i !== 1, paint: { ...carbon, ...paint } }));
 

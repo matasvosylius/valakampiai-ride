@@ -1,5 +1,5 @@
 /**
- * What everybody wears, drawn in code: the rider's own kit, the five Vilnius teams, and invented kits for all the others.
+ * What everybody wears, drawn in code: the rider's own kit, the six Vilnius teams, and invented kits for all the others.
  * The team kits follow the colours, shapes and names in photos of those teams; sponsors are left out.
  *
  * All kits share the cloth layout in cloth.ts. Round the trunk u runs from the zip over the wearer's left side to the spine at
@@ -123,6 +123,27 @@ class Sheet {
         }
       }
       this.g.putImageData(px, x0, y0);
+    }
+  }
+  /**
+   * Draws across the seat, up to `half` metres to each side of the seam in the middle: metres as somebody behind sees them. Each leg has its
+   * own half, and there the cloth is drawn out round the hip; `u` and `v` are fitted to the body, and small tiles follow them.
+   */
+  seat(half: number, draw: (g: CanvasRenderingContext2D) => void) {
+    const a = CLOTH.shorts, turn = (a.w * a.mx) / a.turns, high = a.h * a.my, step = half / 7;
+    for (const [c, m] of [['shorts', 1], ['shortsL', -1]] as const) {
+      const place = (x: number, y: number) => {
+        const u = 0.378 + 0.933 * x + 0.834 * y - 8.33 * x * y + 5.82 * x * x - 4.43 * y * y, v = 0.164 - 0.172 * x + 1.088 * y + 6.19 * x * y + 2.59 * x * x + 4.71 * y * y;
+        return [m * u * turn, v * high] as const;
+      };
+      for (let i = 0; i < 7; i++) for (let j = -3; j < 3; j++) {
+        const x = i * step, y = j * step, [px, py] = place(x, y), [rx, ry] = place(x + step, y), [dx, dy] = place(x, y + step);
+        this.at(c, 0, 0, (g) => {
+          g.transform((m * (rx - px)) / step, (m * (ry - py)) / step, (dx - px) / step, (dy - py) / step, px, py); g.translate(-m * x, -y);
+          g.beginPath(); g.rect(m > 0 ? x - 0.0002 : -x - step - 0.0002, y - 0.0002, step + 0.0004, step + 0.0004); g.clip();
+          draw(g);
+        });
+      }
     }
   }
   zip(ink: string) { for (const u of [0, 1]) this.box('torso', u - 0.0022, 0, u + 0.0022, 1, ink); }
@@ -373,6 +394,81 @@ function kalve(s: Sheet) {
   s.box('pocket', 0, 0, 1, 0.07, WHITE); s.box('torso', 0, 0.02, 1, 0.045, '#c65fc0');
 }
 
+/** The word of Blitz, `w` metres wide: leaning letters that end in points, a star for the bar of the t. No font has them. */
+function flash(g: CanvasRenderingContext2D, w: number, ink: Ink) {
+  g.save(); g.scale(w / 311, w / 311); g.translate(-156, -52); g.fillStyle = ink;
+  g.beginPath(); g.moveTo(11.5, 0); g.lineTo(38.5, 0); g.quadraticCurveTo(34, 24, 27, 50); g.quadraticCurveTo(38, 30, 57, 29); g.bezierCurveTo(78, 29, 86, 42, 82, 60); g.bezierCurveTo(77, 90, 55, 108, 30, 107); g.quadraticCurveTo(8, 106, 1, 96); g.quadraticCurveTo(9, 48, 11.5, 0); g.closePath();
+  g.moveTo(53, 40); g.bezierCurveTo(36, 46, 27, 74, 27, 92); g.bezierCurveTo(29, 99, 38, 97, 43, 88); g.bezierCurveTo(54, 72, 60, 54, 57, 43); g.quadraticCurveTo(56, 39, 53, 40); g.closePath(); g.fill('evenodd');
+  g.beginPath(); g.moveTo(98, 0); g.lineTo(123, 0); g.quadraticCurveTo(116, 50, 111, 100); g.lineTo(85, 101); g.quadraticCurveTo(94, 50, 98, 0); g.fill();
+  g.beginPath(); g.ellipse(144, 8, 14.5, 11, -0.15, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(133, 26.5); g.lineTo(156.5, 25); g.quadraticCurveTo(151, 60, 147, 96); g.lineTo(120, 97.5); g.quadraticCurveTo(128, 62, 133, 26.5); g.fill();
+  g.beginPath(); g.moveTo(203, 2); g.quadraticCurveTo(203, 20, 212, 21); g.lineTo(236, 21); g.lineTo(234, 42); g.quadraticCurveTo(212, 40, 197, 47); g.bezierCurveTo(180, 58, 177, 80, 197, 80); g.quadraticCurveTo(216, 79, 234, 64); g.bezierCurveTo(224, 86, 206, 94, 189, 94); g.bezierCurveTo(160, 93, 152, 76, 159, 60); g.quadraticCurveTo(163, 49, 173, 43); g.lineTo(163, 41); g.lineTo(166, 29); g.quadraticCurveTo(192, 25, 203, 2); g.fill();
+  g.beginPath(); g.moveTo(242, 23); g.quadraticCurveTo(278, 25, 311, 18); g.quadraticCurveTo(306, 32, 294, 46); g.lineTo(264, 82); g.quadraticCurveTo(290, 82, 304, 69); g.lineTo(301, 96); g.quadraticCurveTo(268, 90, 235, 95); g.quadraticCurveTo(236, 88, 242, 80); g.lineTo(274, 38); g.quadraticCurveTo(256, 37, 240, 45); g.closePath(); g.fill();
+  g.restore();
+}
+
+/** Bands of blue, pink, teal and cream that wind round the body like oil on water, one pink sleeve and one of mint, and the name on everything. */
+function blitz(s: Sheet) {
+  const INK = '#15161b', WHITE = '#f1f0ec', BLACK = '#0f1013', MAKER = '"DIN Alternate", Bahnschrift, "Arial Narrow", Arial, sans-serif', PLAIN = FONT.replace('"Arial Black", ', '');
+  s.all('#7f9fe0', 'torso', 'pocket', 'sleeve', 'sleeveL'); s.all('#7488dc', 'collar'); s.all(BLACK, 'shorts', 'shortsL'); s.all(WHITE, 'sock');
+  // How high each band lies and its colour, from the hem up, at ten places round the body: from the zip over the left side and the spine.
+  const ROUND: [number, [number, string][]][] = [
+    [0, [[0.17, '#5c93e2'], [0.22, '#efb9c4'], [0.27, '#d6deac'], [0.33, '#7ac8c8'], [0.42, '#80c9d0'], [0.55, '#88cbdb'], [0.75, '#6da2e6'], [0.95, '#7b8fe2']]],
+    [0.1, [[0.17, '#4b98e8'], [0.22, '#eac6ac'], [0.27, '#a6d0b8'], [0.32, '#76c6c8'], [0.395, '#f07fc6'], [0.51, '#4b92e8'], [0.7, '#8ed4e0'], [0.92, '#8ed4e0']]],
+    [0.17, [[0.15, '#4b98e8'], [0.21, '#dce0b0'], [0.26, '#80cabd'], [0.31, '#76c6c8'], [0.37, '#e883d0'], [0.49, '#3f86e4'], [0.64, '#8ed4e0'], [0.92, '#8ed4e0']]],
+    [0.25, [[0.1, '#dfe2b6'], [0.13, '#84ccc0'], [0.17, '#6cc2c8'], [0.2, '#96a0e0'], [0.25, '#ea82d0'], [0.36, '#2f76e0'], [0.5, '#74c4d0'], [0.9, '#8ed4e0']]],
+    [0.35, [[0.17, '#f08cc4'], [0.28, '#f598c8'], [0.335, '#e8e6b6'], [0.37, '#66c2c8'], [0.41, '#ea86d8'], [0.49, '#2c70e0'], [0.62, '#4590ea'], [0.9, '#66bae6']]],
+    [0.5, [[0.17, '#f48ac8'], [0.31, '#f6a2cc'], [0.42, '#eee4b4'], [0.5, '#60bec6'], [0.6, '#f082da'], [0.68, '#3a7ee8'], [0.8, '#5aa2ee'], [0.95, '#3d90e8']]],
+    [0.65, [[0.21, '#3aacec'], [0.31, '#f79ecb'], [0.41, '#eee4b4'], [0.51, '#60bec6'], [0.62, '#ee8ede'], [0.7, '#bd94ea'], [0.8, '#aa94ea'], [0.95, '#7a96ec']]],
+    [0.75, [[0.12, '#5ab6ea'], [0.24, '#f492c8'], [0.38, '#f7abc0'], [0.47, '#f2c4b2'], [0.54, '#8d8ae0'], [0.62, '#7d70d8'], [0.75, '#8672da'], [0.95, '#a080e0']]],
+    [0.84, [[0.17, '#6fa6ea'], [0.25, '#ec9fdc'], [0.36, '#eea6cc'], [0.47, '#dce2b2'], [0.53, '#8cc8d6'], [0.62, '#8abce4'], [0.74, '#8c73da'], [0.95, '#8f7cdc']]],
+    [0.92, [[0.17, '#7c94e6'], [0.22, '#eca2d2'], [0.28, '#f0bcbc'], [0.33, '#d6e0b0'], [0.41, '#7ac8c8'], [0.55, '#86c9da'], [0.74, '#8671da'], [0.95, '#8a78dc']]],
+  ];
+  // The low sun takes blue out of everything: these colours have more of it, and more strength, than they show.
+  const lit = (hex: string): RGB => { const [r, g, b] = rgb(hex), grey = 0.3 * r + 0.6 * g + 0.1 * b, k = 1.16; return [grey + (r - grey) * k, grey + (g - grey) * k, (grey + (b - grey) * k) * 1.07 + 6]; };
+  const bands = ROUND.map(([at, list]) => ({ at, high: list.map((l) => l[0]), ink: list.map((l) => lit(l[1])) }));
+  bands.push({ ...bands[0]!, at: 1 });
+  const PINK = lit('#f892c6'), CORAL = lit('#f58aa8'), VIOLET = lit('#9680e2'), MINT = lit('#86d2d8'), PALE = lit('#98d8e4');
+  s.points(['torso', 'pocket', 'sleeve', 'sleeveL'], ({ c, u, v, x, y, z }) => {
+    if (c === 'sleeve') return blend(blend(PINK, CORAL, smooth(0.35, 0.6, u) * smooth(1, 0.75, u)), VIOLET, smooth(0.6, 0.84, v + 0.05 * noise(x * 8, y * 6, z * 8)));
+    if (c === 'sleeveL') return blend(MINT, PALE, smooth(0.35, 0.9, v));
+    // The pockets lie where their panel stands on the back, so that the bands run on over them.
+    const turn = c === 'pocket' ? 0.322 + 0.356 * u : u, h = (c === 'pocket' ? 0.189 + 0.211 * v : v) + 0.018 * noise(x * 7, y * 5, z * 7);
+    let i = 0; while (i < bands.length - 2 && bands[i + 1]!.at <= turn) i++;
+    const a = bands[i]!, b = bands[i + 1]!, k = smooth(0, 1, (turn - a.at) / (b.at - a.at)), high = (j: number) => lerp(a.high[j]!, b.high[j]!, k), ink = (j: number) => blend(a.ink[j]!, b.ink[j]!, k);
+    let j = 0; while (j < a.high.length - 1 && high(j + 1) < h) j++;
+    return j === a.high.length - 1 ? ink(j) : blend(ink(j), ink(j + 1), smooth(0.08, 0.92, (h - high(j)) / (high(j + 1) - high(j))));
+  });
+  // The club's motto on a cream oval with a smile, half behind the field with the name: on the chest, and small on the left shoulder.
+  const motto = (g: CanvasRenderingContext2D) => {
+    g.fillStyle = '#e4daa6'; g.beginPath(); g.ellipse(0.004, 0, 0.052, 0.036, -0.35, 0, 7); g.fill();
+    g.fillStyle = INK; g.font = `800 100px ${PLAIN}`; g.textAlign = 'left';
+    ['PROFESSIONAL', 'AMATEUR', 'CLUB'].forEach((word, i) => { g.save(); g.translate(-0.03, -0.0005 + i * 0.0088); g.scale(0.000079, 0.000079); g.fillText(word, 0, 0); g.restore(); });
+    g.fillStyle = '#f6b53a'; g.beginPath(); g.arc(-0.042, 0.003, 0.0095, 0, 7); g.fill();
+    g.strokeStyle = g.fillStyle = '#5a3412'; g.lineWidth = 0.0013; g.beginPath(); g.arc(-0.042, 0.0035, 0.005, 0.3, 2.84); g.stroke();
+    for (const m of [-1, 1]) { g.beginPath(); g.arc(-0.042 + m * 0.0033, 0.0005, 0.0012, 0, 7); g.fill(); }
+  };
+  s.at('torso', 0.925, 0.79, motto); s.at('torso', 0.395, 0.885, motto);
+  const field = (u: number, v: number, w: number, h: number, ink: string, name: number, tall: number) => s.at('torso', u, v, (g) => {
+    g.fillStyle = ink; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 0.016); g.fill();
+    g.save(); g.translate(0, 0.008); g.scale(1, tall); flash(g, name, INK); g.restore();
+    g.translate(w * 0.29, -h / 2 + 0.013); g.scale(0.00013, 0.00013); g.font = `600 100px ${PLAIN}`; g.textAlign = 'center'; g.fillStyle = INK; g.fillText('@blitzcycling', 0, 0);
+  });
+  field(0, 0.58, 0.31, 0.158, '#a9dcf2', 0.272, 1.12); field(0.5, 0.765, 0.37, 0.124, '#9ccafb', 0.332, 0.86);
+  s.text('torso', 0.91, 0.905, 'GOBIK', { high: 0.0125, ink: WHITE, weight: 700, gap: 8, font: MAKER });
+  // A sponsor's block on a pink diamond, and again low on the right pocket; it says nothing.
+  s.at('torso', 0.1, 0.81, (g) => { g.save(); g.rotate(Math.PI / 4); g.fillStyle = '#f2709e'; g.beginPath(); g.roundRect(-0.027, -0.027, 0.054, 0.054, 0.012); g.fill(); g.restore(); });
+  s.print('torso', 0.1, 0.81, [0.8, 1, 0.9], 0.0074, 0.034, INK, 23); s.print('pocket', 0.84, 0.36, [0.8, 1, 0.9], 0.0115, 0.052, INK, 29);
+  // The name just above both cuffs, up and down the thighs, and across the seat.
+  s.seat(0.066, (g) => flash(g, 0.13, WHITE));
+  for (const c of ['sleeve', 'sleeveL'] as const) s.at(c, 0.85, 0.82, (g) => flash(g, 0.112, INK));
+  for (const [c, m] of [['shorts', 1], ['shortsL', -1]] as const) s.at(c, 0.68, 0.6, (g) => { g.rotate((m * Math.PI) / 2); flash(g, 0.175, WHITE); });
+  s.pair('shorts', 0, 0.875, 1.15, 1, '#1b1b1f');
+  s.zip(INK); s.seams();
+  // The hem at the back is a band of plain light blue.
+  s.box('torso', 0.31, 0, 0.69, 0.122, '#84ccf6'); s.box('torso', 0.31, 0.118, 0.69, 0.128, '#3f8fae');
+}
+
 // ───────────────────────────────────────────────────────────── three friends
 
 /** A thin black wind vest over a bright yellow-green jersey full of short slanting dashes; black shorts. */
@@ -424,7 +520,7 @@ function white(s: Sheet) {
 
 /** The kits of real teams and people; one of the friends has the same jersey as the rider. */
 export type Outfit = Team | 'vest' | 'white' | 'own';
-const OUTFITS: Record<Outfit, (s: Sheet) => void> = { energus, siandien, colibri, topteam, kalve, vest, white, own: (s) => ownKit(s.canvas) };
+const OUTFITS: Record<Outfit, (s: Sheet) => void> = { energus, siandien, colibri, topteam, kalve, blitz, vest, white, own: (s) => ownKit(s.canvas) };
 
 // ───────────────────────────────────────────────────────────── everybody else
 
