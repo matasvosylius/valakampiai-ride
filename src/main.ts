@@ -55,6 +55,7 @@ import { footing } from './world/footing';
 import { Pace } from './world/pace';
 import { buildProps } from './world/props';
 import { DogFigure } from './world/dog';
+import { Runner } from './world/runner';
 import { Stream } from './world/stream';
 import { parked as parkedCars } from './world/streets';
 import { small, usePictures } from './world/textures';
@@ -114,6 +115,7 @@ async function main() {
   /** Whom the rider looks like, and whether that is what they have chosen by now. */
   let wears: Who | null = null, dressed: Promise<void> = Promise.resolve();
   let rider: Rider | null = null, ghost: Rider | null = null, stream: Stream | null = null, dog: { is: Dog; figure: DogFigure } | null = null;
+  let runner: Runner | null = null;
   let cars: CarsPart | null = null, buses: BusesPart | null = null, others: CyclistsPart | null = null, ways: Ways | null = null;
   /** The rider's own greeting: seconds the arm still stays up, how far up it is, whom they look at (slot), and how far the head has turned. */
   const palm = { left: 0, up: 0, to: null as number | null, gaze: 0 };
@@ -729,7 +731,13 @@ async function main() {
   // The usual way round has to be the world's own route: whoever asks what lies beside the road (footing.ts, verge.ts) tells by it which side that is.
   const setWay = (soft: boolean) => { if (!ways || !world || !cameras) return; world.ctx.way = ways.back ? ways.route : world.ctx.route; if (soft) cameras.turned(ways.route); else cameras.way = ways.route; };
   /** Nobody on the road, and the clock of the bus timetable set to `clock`. `back`: the rider goes the other way round. */
-  const emptyRoad = (clock?: number, back = false) => { ways?.clear(clock); if (ways) ways.back = back; setWay(false); showTraffic(0); };
+  const emptyRoad = (clock?: number, back = false) => {
+    ways?.clear(clock);
+    if (ways) ways.back = back;
+    if (runner) runner.object.visible = false;
+    setWay(false);
+    showTraffic(0);
+  };
 
   const ray = new THREE.Raycaster(), spot = new THREE.Vector2();
   /** The other cyclist under the pointer. */
@@ -822,6 +830,7 @@ async function main() {
       if (!session.paused) { showTraffic(dt); showDog(dt); }
       if (halt.away) cameras.watch(s, line, halt.away, ground, dt);
       else cameras.ride(s, line, v, rider?.eye ?? world.camera, dt, (ahead) => traffic?.near(ahead, v) ?? 0, turn, traffic?.mates, saddle.up * saddle.low);
+      runner?.drive(session.elapsed, world.camera);
       showNames();
       world.expose(onMap(s), dt);
     } else {
@@ -835,6 +844,7 @@ async function main() {
         ways?.traffic.update(dt, glide, tour.speed, [], true, friends?.road(false));
         showTraffic(dt);
         showDog(dt);
+        if (ways) runner?.drive(ways.traffic.clock - PREVIEW_FROM, world.camera);
         showNames();
         ui.updateExplore(glide);
       } else {
@@ -879,6 +889,8 @@ async function main() {
     };
     const { ctx } = world;
     ui.setLoading(0, false, 'Building the houses…');
+    // The runner and the cyclists share the same body while the figures are built.
+    if (MAP.id === 'valakampiai') { runner = new Runner(ctx); world.place(runner.object); }
     const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
       (part) => world!.add(part));
     [cars, buses, others] = made;

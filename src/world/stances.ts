@@ -3,7 +3,7 @@
  * bike, walk, and stand by the trees. Points are forward, up, right in metres: from the road under the middle of the bike, or
  * from the ground under the person once they are off it.
  */
-import { F, clamp, lerp, smooth, PI, type Limb, type Stance, type V3 } from './skeleton';
+import { ANKLE, F, X, clamp, lerp, smooth, PI, type Limb, type Stance, type V3 } from './skeleton';
 
 type P3 = [number, number, number];
 const FRONT: P3 = [1, 0.12, 0];
@@ -113,6 +113,30 @@ export function onFoot(o: Stance, w: OnFoot): Stance {
     s.hips.y += 0.012 * Math.cos(4 * PI * cycle) - 0.028 * w.stride; s.turn = 0.09 * Math.sin(2 * PI * cycle) * w.stride;
     s.high = o.high - 0.06; s.look = o.look; s.nod = o.nod;
     mix(o, o, s, smooth(0, 0.35, w.stride) * (1 - w.squat));
+  }
+  return o;
+}
+
+const TOE = F(0.085, 0.01);
+/** Each foot stays on the road for 30% of the cycle, so both feet leave the ground between steps. */
+export function run(o: Stance, metres: number): Stance {
+  const stride = 2.6, cycle = metres / stride, swing = Math.cos(2 * PI * (cycle - 0.33));
+  mix(o, STAND, STAND, 0);
+  o.low = 0.44; o.high = 0.78; o.turn = 0.12 * swing;
+  o.hips.set(0, 0.9 - 0.036 * Math.cos(4 * PI * (cycle - 0.15)), 0);
+  for (const side of [0, 1] as const) {
+    const m = side ? -1 : 1, foot = o.feet[side], hand = o.hands[side];
+    const p = (cycle + side * 0.5) % 1, flight = Math.max(0, (p - 0.3) / 0.7);
+    // Plant the toe, then roll the ankle over it before the foot swings forward.
+    const toe = 0.4 + stride * (smooth(0, 1, flight) - p), lift = 0.24 * Math.sin(PI * flight) ** 2;
+    foot.pitch = 1.3 * smooth(0.16, 0.44, p) * smooth(0.92, 0.48, p);
+    foot.out = 0;
+    foot.at.subVectors(ANKLE, TOE).applyAxisAngle(X, -foot.pitch);
+    foot.at.x = m * 0.065; foot.at.y += lift; foot.at.z -= toe;
+    // The wrist swings in an arc opposite the knee on the same side.
+    const arm = 0.54 + 0.67 * m * swing;
+    hand.at.set(m * 0.19 - 0.055 * swing, o.hips.y + 0.49 - 0.37 * Math.cos(arm), -0.1 - 0.37 * Math.sin(arm));
+    hand.bend.set(m * 0.23, o.hips.y + 0.23, 0.075);
   }
   return o;
 }

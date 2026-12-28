@@ -91,9 +91,13 @@ function makeBody(build: Build) {
 }
 /** Bodies take longest, and several people share one, so they are kept until the crowd is ready. */
 const bodies = new Map<Build, ReturnType<typeof makeBody>>();
-function buildParts({ build, bike, lid, bottles }: Look): { b: Buckets; inverses: THREE.Matrix4[] } {
+export function bodyFor(build: Build) {
   let body = bodies.get(build);
   if (!body) bodies.set(build, (body = makeBody(build)));
+  return body;
+}
+function buildParts({ build, bike, lid, bottles }: Look): { b: Buckets; inverses: THREE.Matrix4[] } {
+  const body = bodyFor(build);
   const { torso, cloth, skin, gloves, face, hair } = body.parts, frame = buckets('hard', 'spokes', 'blur', 'chain', 'screen'), head = new Bucket();
   buildBike(bike, frame, body.foot, bottles);
   buildHelmet(lid, head);
