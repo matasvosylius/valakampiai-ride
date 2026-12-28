@@ -86,7 +86,7 @@ The watts on the screen are the mean of the last three seconds, as on most bike 
 
 Everything you ride on a trainer counts by itself, from the first 100 metres, also when you close the page without finishing the ride. After each ride, and under **Leaderboard**, you see your own rides, kilometres and time in this browser.
 
-- **Fastest laps:** your fastest full lap on this loop, ridden the usual way round (clockwise in Valakampiai, anticlockwise from Kazlų Rūda) and without a pause.
+- **Fastest laps:** your fastest full lap on this loop, whichever way round. A pause is fine: the clock stands still meanwhile. If you turn round and soon turn back, your lap goes on, with the detour in its time.
 - **Most km:** everything you have ridden, parts of laps too.
 
 You need not type anything. The list calls you "Rider" and a number until you give a name, after a ride or under **Leaderboard**. To stay off it, press **Keep me off the list** or, once you are on it, **Remove me**. Rides with the keyboard don't count.
@@ -95,7 +95,7 @@ You need not type anything. The list calls you "Rider" and a number until you gi
 
 The game saves your ride in your own browser every few seconds, once you have ridden for a minute. After a crash, a reload or a closed page, open the game again in the same browser, and the start page offers it:
 
-- **Continue your ride** connects your trainer again and puts you back on the same spot, standing, with the same distance, times, laps and climbing. A workout goes on where it was, and so do the watts you held. The time away counts like a pause, so that lap doesn't go on the leaderboard. A team has ridden on without you, and the pictures from before are gone.
+- **Continue your ride** connects your trainer again and puts you back on the same spot, standing, with the same distance, times, laps and climbing. A workout goes on where it was, and so do the watts you held. The time away counts like a pause, so that lap still goes on the leaderboard. A team has ridden on without you, and the pictures from before are gone.
 - **Finish and save** shows the usual page after a ride, with everything up to there.
 
 It stays there until you save the file, upload it, or leave it without saving, also if you start a new ride first.

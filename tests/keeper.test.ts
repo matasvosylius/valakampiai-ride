@@ -121,7 +121,7 @@ describe('a ride that is taken up again', () => {
     expect(Math.abs(b.samples.at(-1)!.lat - lat) + Math.abs(b.samples.at(-1)!.lon - lon)).toBeLessThan(0.02);
   });
 
-  it('goes on from a stand, as after a pause: the time away is in no clock, and the lap is not for the list', async () => {
+  it('goes on from a stand, as after a pause: the time away is in no clock, and the lap still counts', async () => {
     const s = fresh(), { again } = await cut(s, 900), b = again(T0 + 4000), { elapsed, riding, distance, lapTime } = b, count = b.samples.length;
     expect([b.speed, b.laps.length]).toEqual([0, 1]);
     await on(b, 60, { clock: 0 });
@@ -131,12 +131,19 @@ describe('a ride that is taken up again', () => {
     expect(b.distance).toBeGreaterThan(distance + 300);
     expect(b.samples[count]!.time).toBe(T0 + 4001);
     for (let i = 1; i < b.samples.length; i++) { expect(b.samples[i]!.time).toBeGreaterThan(b.samples[i - 1]!.time); expect(b.samples[i]!.distance).toBeGreaterThanOrEqual(b.samples[i - 1]!.distance); }
-    const best = b.best;
+    const parts = () => b.best!.parts.reduce((a, p) => a + p, 0);
     await on(b, 400, { clock: 60, watts: 320 });
-    // Much faster, and still not the fastest: that lap had the gap. The next one counts again.
-    expect([b.laps.length, b.lapCounted, b.best]).toEqual([2, false, best]);
+    expect([b.laps.length, b.lapCounted, b.best!.seconds]).toEqual([2, true, b.laps[1]]);
+    expect(parts()).toBeCloseTo(b.laps[1]!, 3);
     await on(b, 450, { clock: 460, watts: 320 });
     expect([b.laps.length, b.lapCounted, b.best!.seconds]).toEqual([3, true, b.laps[2]]);
+    expect(parts()).toBeCloseTo(b.laps[2]!, 3);
+  });
+
+  it('still knows that a part of the lap was ridden with the keyboard', async () => {
+    const s = fresh(), { again } = await cut(s, 300, (t) => { if (t === 100) s.reading({ power: 200 }); }), b = again();
+    await on(b, 500, { clock: 0 });
+    expect([b.laps.length, b.lapCounted, b.best]).toEqual([1, false, null]);
   });
 
   it('has rising times even if the clock of the computer was set back', async () => {

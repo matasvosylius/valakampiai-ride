@@ -1,7 +1,7 @@
 /** One ride: distance, speed, laps, ghost, workout and the once-a-second record. No drawing and no Bluetooth. */
 import type { LapMark, Sample } from '../record/fit';
 import type { Reading } from '../trainer/codec';
-import type { Lap, Missed, Summary } from '../ui/types';
+import type { Lap, Summary } from '../ui/types';
 import { workoutAt, type Workout } from '../workouts/parse';
 import { Erg } from './erg';
 import { gathering, riderOf, stepSpeed, type RiderParams } from './physics';
@@ -16,17 +16,21 @@ const STEP = 0.1;
 const WHEEL = 0.7, HEAVIEST = 0.06, EVEN = 1.2;
 /** The share of a downhill that the trainer gets. Zwift gives half as well. */
 const DOWNHILL = 0.5;
+/** Metres a turn may take along the road. Whoever comes back this close to where their lap began starts a new one. */
+const TURN = 25;
 
 export type Command = { kind: 'grade'; grade: number } | { kind: 'power'; watts: number };
 
 /**
- * A ride as it is written down, all but its samples, so that it can go on after the page was closed. When this changes, FORMAT in record/keeper.ts goes up.
+ * A ride as it is written down, all but its samples, so that it can go on after the page was closed. When this changes so that older rides can't be read, FORMAT in record/keeper.ts goes up.
  * How fast they were is left out: they set off again from a stand.
  */
 export interface Written {
   distance: number; elapsed: number; riding: number; ascent: number; top: number;
   base: number; back: boolean;
-  laps: number[]; lapFrom: number; lapStart: number; lapCounted: boolean; spoilt: Missed; work: number; parts: number[]; marks: LapMark[];
+  laps: number[]; lapFrom: number; lapStart: number; lapCounted: boolean; work: number; parts: number[]; marks: LapMark[];
+  /** Some of this lap was ridden with the keyboard. Rides from before 0.8.0 don't say. */
+  keys?: boolean;
   best: { seconds: number; watts: number; parts: number[] } | null;
   pedals: boolean; counted: boolean;
   riderKg: number; bikeKg: number;
@@ -36,6 +40,9 @@ export interface Written {
   /** The rider's own watts for the trainer to hold. */
   erg: number | null;
 }
+
+/** What tells one lap from the others: where and when it began, and how far into it they are. */
+interface Begun { began: number; metres: number; start: number; work: number; parts: readonly number[]; keys: boolean; marks: number }
 
 /** Any slower and they stand. m/s */
 const STILL = 0.5;
@@ -57,17 +64,23 @@ export class Session {
   grouped = false;
   readonly samples: Sample[] = [];
   readonly laps: number[] = [];
-  /** The fastest lap that may go on the list: on a real trainer from line to line, the usual way round, without a pause. */
+  /** The fastest lap for the list: a full one on a real trainer, whichever way round, whether they paused or turned back on the way or not. */
   best: { seconds: number; watts: number; parts: number[] } | null = null;
-  /** Whether the lap before this one may. */
+  /** Whether the lap before this one was ridden on a trainer from line to line. */
   lapCounted = false;
-  /** Nothing has happened on this lap so far that keeps it off the list, and the joules pushed on it. */
-  private fair = true;
-  /** What kept the last full lap off the list. */
-  private spoilt: Missed = null;
+  /** Some of this lap was ridden with the keyboard, which keeps it off the list. */
+  private keys = false;
+  /** Joules pushed on this ride, and by the time this lap began. */
   private work = 0;
-  /** Seconds spent on each part of the loop on this lap. */
+  private workFrom = 0;
+  /** Seconds spent on each part of the loop, counted the usual way round, and by the time this lap began. */
   private parts = new Array<number>(PARTS).fill(0);
+  private partsFrom: readonly number[] = [...this.parts];
+  /** Where on the loop this lap began. */
+  private began: number;
+  /** The lap they were on when they last turned round, and the distance there. It goes on if they turn back. */
+  private left: Begun | null = null;
+  private turned = 0;
   private lapStart = 0;
   private marks: LapMark[] = [];
   private age = Infinity;
@@ -104,25 +117,26 @@ export class Session {
   constructor(private route: Route, readonly rider: RiderParams, readonly ghost: GhostLap | null, readonly workout: Workout | null, private startedAt: number, readonly from = 0) {
     this.top = route.elevation(from);
     this.base = from;
+    this.began = route.wrap(from);
     this.ghostLead = ghost ? ghostTime(ghost, route.wrap(from)) : 0;
   }
 
   /** To write the ride down. The samples are apart, because they only ever get more. */
   written(): Written {
-    const { distance, elapsed, riding, ascent, top, base, back, lapFrom, lapStart, lapCounted, spoilt, work, best, pedals, counted, ghostLead, workout, rider: { riderKg, bikeKg } } = this;
+    const { distance, elapsed, riding, ascent, top, base, back, lapFrom, lapStart, lapCounted, keys, best, pedals, counted, ghostLead, workout, rider: { riderKg, bikeKg } } = this;
     return {
-      distance, elapsed, riding, ascent, top, base, back, lapFrom, lapStart, lapCounted, spoilt, work, best, pedals, counted, ghostLead, workout, riderKg, bikeKg,
-      laps: [...this.laps], parts: [...this.parts], marks: [...this.marks], ghost: this.ghost?.time ?? null, erg: this.erg.own,
+      distance, elapsed, riding, ascent, top, base, back, lapFrom, lapStart, lapCounted, keys, best, pedals, counted, ghostLead, workout, riderKg, bikeKg,
+      work: this.work - this.workFrom, laps: [...this.laps], parts: this.lapParts(), marks: [...this.marks], ghost: this.ghost?.time ?? null, erg: this.erg.own,
     };
   }
 
   /**
-   * A ride that was written down, to go on from there. The time away counts like a pause: the lap it falls into can't go on the list any more.
+   * A ride that was written down, to go on from there. The time away counts like a pause.
    * `ways`: the loop the usual way round, and the other way.
    */
   static again(ways: readonly [Route, Route], { riderKg, bikeKg, ghost, workout, erg, ...was }: Written, samples: readonly Sample[], startedAt: number): Session {
     const s = new Session(ways[was.back ? 1 : 0], riderOf(riderKg, bikeKg), ways[0].data.ghost.find((g) => g.time === ghost) ?? null, workout, startedAt);
-    Object.assign(s, was, { fair: false });
+    Object.assign(s, was, { began: s.route.wrap(was.base + was.lapFrom) });
     for (const q of samples) s.samples.push(q);
     if (erg !== null) s.erg.hold(erg, 0);
     return s;
@@ -133,7 +147,7 @@ export class Session {
   /** `real`: from a trainer, not from the keyboard. */
   reading(r: Reading, real = false) {
     this.pedals = real;
-    if (!real) this.fair = false;
+    if (!real) this.keys = true;
     if (r.power !== undefined) { this.power = Math.max(0, r.power); this.age = 0; }
     if (r.cadence !== undefined) { this.cadence = r.cadence; this.counted ||= r.cadence > 0; }
     if (r.heartRate !== undefined) this.heart(r.heartRate);
@@ -153,7 +167,7 @@ export class Session {
    */
   get felt() { const { grade } = this; return grade < 0 ? grade * DOWNHILL : grade; }
   /** Where on the loop this lap began, and how far into it they are. */
-  get lapBegan() { return this.route.wrap(this.base + this.lapFrom); }
+  get lapBegan() { return this.began; }
   get lapMetres() { return (this.distance - this.lapFrom) % this.route.length; }
   get lapTime() { return this.elapsed - this.lapStart; }
   get point() { return this.workout ? workoutAt(this.workout, this.elapsed) : null; }
@@ -170,7 +184,7 @@ export class Session {
 
   /** Move time forward, however long the gap was since the last call. */
   advance(dt: number, now: number) {
-    if (this.paused) { this.fair = false; this.weight = 0; this.erg.letGo(); this.sprint.end(); return; }
+    if (this.paused) { this.weight = 0; this.erg.letGo(); this.sprint.end(); return; }
     for (let left = dt; left > 1e-6;) {
       const h = Math.min(STEP, left);
       left -= h;
@@ -193,22 +207,22 @@ export class Session {
       this.elapsed += h;
       if (this.speed > STILL) this.riding += h;
       this.work += this.power * h;
-      const part = partAt(this.lapS, this.route.length);
+      const on = partAt(this.lapS, this.route.length), part = this.back ? PARTS - 1 - on : on;
       this.parts[part]! += h;
       this.climb();
       const ridden = this.distance - this.lapFrom, lap = Math.floor(ridden / this.route.length);
       if (lap > Math.floor(before / this.route.length)) {
         const at = this.elapsed - (ridden - lap * this.route.length) / Math.max(this.speed, 0.1);
-        const seconds = at - this.lapStart, over = this.power * (this.elapsed - at);
+        const seconds = at - this.lapStart, late = this.elapsed - at, over = this.power * late;
+        // The last moment belongs to the next lap already.
+        this.parts[part]! -= late;
         this.laps.push(seconds);
-        this.parts[part]! -= this.elapsed - at;
-        this.lapCounted = this.fair && !this.back;
-        this.spoilt = this.lapCounted || !this.pedals ? null : this.back ? 'back' : 'pause';
-        if (this.lapCounted && seconds < (this.best?.seconds ?? Infinity)) this.best = { seconds, watts: (this.work - over) / seconds, parts: this.parts };
-        this.parts = new Array<number>(PARTS).fill(0);
-        this.parts[part] = this.elapsed - at;
-        this.fair = true;
-        this.work = over;
+        this.lapCounted = !this.keys;
+        if (this.lapCounted && seconds < (this.best?.seconds ?? Infinity)) this.best = { seconds, watts: (this.work - over - this.workFrom) / seconds, parts: this.lapParts() };
+        this.partsFrom = [...this.parts];
+        this.parts[part]! += late;
+        this.keys = false;
+        this.workFrom = this.work - over;
         this.lapStart = at;
         this.marks.push({ start: this.marks.at(-1)?.end ?? 0, end: this.samples.length });
       }
@@ -216,17 +230,36 @@ export class Session {
     }
   }
 
-  /** They have turned round here: the same place, seen on the loop the other way round, and a new lap. */
+  /** Seconds spent on each part of the loop on this lap. */
+  private lapParts() { return this.parts.map((p, k) => p - this.partsFrom[k]!); }
+
+  /**
+   * They have turned round here: the same place, seen on the loop the other way round. That is a new lap, unless they have only ridden back a
+   * little and now turn again: then the lap from before goes on, and the way there and back is in its time.
+   */
   reverse(route: Route) {
-    const L = route.length, at = L - this.route.wrap(this.at);
+    const at = route.length - this.route.wrap(this.at), was = this.left;
+    this.left = { began: this.began, metres: this.lapMetres, start: this.lapStart, work: this.workFrom, parts: this.partsFrom, keys: this.keys, marks: this.marks.length };
     this.route = route;
     this.base = at - this.distance;
-    this.lapFrom = this.distance;
-    this.lapStart = this.elapsed;
-    this.fair = true;
-    this.work = 0;
-    this.parts.fill(0);
-    if (this.samples.length > (this.marks.at(-1)?.end ?? 0)) this.marks.push({ start: this.marks.at(-1)?.end ?? 0, end: this.samples.length });
+    if (was && this.distance - this.turned < was.metres - TURN) {
+      this.began = was.began;
+      this.lapFrom = this.distance - route.wrap(at - was.began);
+      this.lapStart = was.start;
+      this.workFrom = was.work;
+      this.partsFrom = was.parts;
+      this.keys ||= was.keys;
+      this.marks.length = Math.min(this.marks.length, was.marks);
+    } else {
+      this.began = route.wrap(at);
+      this.lapFrom = this.distance;
+      this.lapStart = this.elapsed;
+      this.workFrom = this.work;
+      this.partsFrom = [...this.parts];
+      this.keys = false;
+      if (this.samples.length > (this.marks.at(-1)?.end ?? 0)) this.marks.push({ start: this.marks.at(-1)?.end ?? 0, end: this.samples.length });
+    }
+    this.turned = this.distance;
     this.back = !this.back;
     this.heading = 0;
     // Back on the usual way, the ghost sets off again side by side.
@@ -301,7 +334,7 @@ export class Session {
       avgHeartRate: hr.length ? hr.reduce((a, s) => a + s.heartRate!, 0) / hr.length : null,
       avgCadence: turning.length ? turning.reduce((a, s) => a + s.cadence, 0) / turning.length : 0,
       ascent: this.ascent, laps: this.laps,
-      best: this.bestLap, missed: this.best ? null : this.laps.length ? this.spoilt : this.pedals ? 'short' : null,
+      best: this.bestLap, short: !this.best && this.pedals,
     };
   }
 }

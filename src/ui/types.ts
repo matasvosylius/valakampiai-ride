@@ -34,8 +34,8 @@ export interface RideState {
   lapTime: number;
   riding: number; // seconds on the move since the start
   lastLap: number | null; // seconds
-  /** For the list of the fastest laps: where this lap began, how far into it they are, and whether the last one may go on it. Null the other way round. */
-  race: { from: number; metres: number; counted: boolean } | null;
+  /** For the list of the fastest laps: where this lap began, how far into it they are, whether they ride the loop the other way round, and whether the last lap may go on it. */
+  race: { from: number; metres: number; back: boolean; counted: boolean };
   /** Seconds ahead (+) of or behind (-) the ghost, null when there is none. */
   ghostGap: number | null;
   ghostLapS: number | null;
@@ -69,8 +69,8 @@ export interface Summary {
   laps: number[]; // seconds each
   /** The fastest lap that may go on the list of all riders. */
   best: Lap | null;
-  /** Why there is none, if a trainer was there: a pause in the lap, the other way round, or not a full lap. */
-  missed: Missed;
+  /** A trainer was there, but it was not a full lap. */
+  short: boolean;
   /** Pictures from the ride to choose from, the best first. */
   pictures?: { label: string; picture: Promise<Blob> }[];
   /** Points for greeting: won on this ride (or lost), and altogether. */
@@ -84,7 +84,6 @@ export interface Summary {
 export interface Unfinished { map?: MapId; started: number; metres: number; seconds: number; keys: boolean }
 
 /** A lap as the list of the fastest checks it. */
-export type Missed = 'pause' | 'back' | 'short' | null;
 export interface Lap { seconds: number; watts: number; riderKg: number; bikeKg: number; /** Seconds on each part of the loop, see src/board/compare.ts. */ parts: number[] }
 
 /** A friend in the ride. */

@@ -1,20 +1,19 @@
 /** The leaderboard, with the fastest laps and the most kilometres: a card on the start page, and a few lines on the screen after a ride. */
 import { addLap, board, comeBack, isOff, me, nameMe, rideDone, settle, takeOff, waiting, type Board, type Far, type Place, type Row } from '../board/client';
-import { placeOf, standing } from '../board/compare';
+import { placeOf, standing, turned } from '../board/compare';
 import { ridden, type Ridden } from '../board/ridden';
 import { keptName } from '../friends/invite';
-import { MAP } from '../maps';
 import { h, message, minutes, nth, tenths } from './dom';
-import type { Lap, Missed, RideState } from './types';
+import type { Lap, RideState } from './types';
 
 type Timed = 'week' | 'all';
 type List = Timed | 'most';
 
 const NOTES = {
-  times: `Your fastest full lap on a smart trainer goes on by itself, ridden ${MAP.round} and without a pause. A name is up to you.`,
+  times: 'Your fastest full lap on a smart trainer goes on by itself, whichever way round. The clock stops while you pause. A name is up to you.',
   most: 'Everything you ride on a smart trainer counts by itself, on both loops, parts of a lap too. A name is up to you.',
 };
-const MISSED = { pause: 'No time for the list: a lap with a pause doesn’t count.', back: 'No time for the list: laps the other way round don’t count.', short: 'One full lap without a pause gives you a time for the list.' };
+const SHORT = 'One full lap on a trainer gives you a time for the list.';
 const SEEN = 'Everybody can see the time, the average watts and the kilometres you ride here, and the name if you give one.';
 /** 21.1 km, 4 km, 1,234 km */
 export const km = (n: number) => `${n.toLocaleString('en', { maximumFractionDigits: n < 100 ? 1 : 0 })} km`;
@@ -26,7 +25,7 @@ export class FastestLaps {
   private list: List = 'week';
   private rows: Board | null = null;
   private lap: Lap | null = null;
-  private missed: Missed = null;
+  private short = false;
   private atHome = true;
   /** What the lines about the lap are showing, and whether there is anything to show. */
   private told = '';
@@ -75,12 +74,12 @@ export class FastestLaps {
       this.shown(b !== null, b?.riders ?? 0, b?.laps ?? 0);
     } catch (e) { if (this.on) this.say.textContent = message(e, ''); return; }
     this.draw();
-    if (this.atHome) this.home(); else this.offer(this.lap, this.missed);
+    if (this.atHome) this.home(); else this.offer(this.lap, this.short);
   }
 
   /** What there is to say about the lap just now, or null: the place it would have so far and the gap to the next one, and at first how the last one did. */
   tell({ race, lap, lapTime, lastLap }: RideState, length: number): { place: string; text: string; fresh: boolean } | null {
-    if (!race || !this.rows) return null;
+    if (!this.rows) return null;
     // Early in the week there may be nobody yet.
     const week = this.rows.week.length > 0, rows = week ? this.rows.week : this.rows.all, mine = me()?.who, when = week ? 'this week' : 'of all time';
     if (!rows.length) return null;
@@ -90,7 +89,7 @@ export class FastestLaps {
     }
     // Right after the line nobody is ahead of anybody.
     if (race.metres < 150) return null;
-    const s = standing(rows, mine, length, race.from, race.metres, lapTime);
+    const s = standing(race.back ? rows.map(turned) : rows, mine, length, race.from, race.metres, lapTime);
     if (!s) return null;
     const by = Math.round(Math.abs(s.gap)), far = by < 60 ? `${by} s` : `${Math.floor(by / 60)}:${String(by % 60).padStart(2, '0')}`, who = s.rival ?? 'your best';
     return { place: s.place === null || s.rival === null ? '' : nth(s.place), text: !by ? `level with ${who}` : s.gap > 0 ? `${far} ahead of ${who}` : `${far} behind ${who}`, fresh: false };
@@ -114,32 +113,32 @@ export class FastestLaps {
   home() {
     this.atHome = true;
     this.before.append(this.mine);
-    this.put(waiting(), null);
+    this.put(waiting(), false);
   }
 
   /** The screen after a ride. Without a lap that counts it says why, except to those on the keyboard. */
-  offer(lap: Lap | null, missed: Missed) {
+  offer(lap: Lap | null, short: boolean) {
     this.atHome = false;
     this.after.append(this.mine);
-    this.put(lap, missed);
+    this.put(lap, short);
   }
 
-  private put(lap: Lap | null, missed: Missed) {
+  private put(lap: Lap | null, short: boolean) {
     const m = me(), nameless = this.atHome && !lap && !!m?.who && !m.name;
-    const now = this.on && !isOff() && (lap || missed || nameless) ? `${lap?.seconds} ${missed} ${this.atHome} ${nameless}` : '';
+    const now = this.on && !isOff() && (lap || short || nameless) ? `${lap?.seconds} ${short} ${this.atHome} ${nameless}` : '';
     this.mine.hidden = !now;
     if (now && now === this.told) return;
     this.told = now;
     this.lap = lap;
-    this.missed = missed;
+    this.short = short;
     this.head.hidden = this.atHome;
     if (!now) return;
     this.problem.textContent = this.why.textContent = '';
     this.name.value = m?.name || keptName();
     this.form(null);
-    this.time.hidden = !lap && !missed;
+    this.time.hidden = !lap && !short;
     if (!lap) {
-      this.time.textContent = missed ? MISSED[missed] : '';
+      this.time.textContent = short ? SHORT : '';
       // Kilometres count without a full lap, too.
       void rideDone().then((sum) => {
         if (this.told !== now) return;

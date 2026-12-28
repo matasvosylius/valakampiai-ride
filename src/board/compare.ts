@@ -1,7 +1,7 @@
 /** Compares a lap with those on the list while it is being ridden: every time there comes with its splits around the loop. */
 import type { Row } from './client';
 
-/** The loop is cut into this many equal parts, counted from its own start line, wherever a lap begins. The server expects as many. */
+/** The loop is cut into this many equal parts, counted from its own start line the usual way round, wherever a lap begins and whichever way it goes. The server expects as many. */
 export const PARTS = 20;
 export const partAt = (s: number, length: number) => Math.min(PARTS - 1, Math.max(0, Math.floor((s / length) * PARTS)));
 
@@ -17,6 +17,9 @@ export function timeOver(parts: readonly number[], length: number, from: number,
   }
   return seconds;
 }
+
+/** The same lap for somebody who rides the loop the other way round: what comes last on the list comes first there. */
+export const turned = (r: Row): Row => ({ ...r, parts: r.parts && [...r.parts].reverse() });
 
 export interface Standing {
   /** 1 for the lead, or null behind the last one the list shows: nobody knows how many more there are. */
