@@ -827,7 +827,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
   const raise = (h: HousePlan, slot: number) => {
     const { p, R, floor, top, sh, storeys, look, fact, pitch, wallCol, trim, frame: frameCol } = h, near = fine(h), rnd = seeded(h.index + 7001), A = h.area;
     const buf = bufAt(near), shed = look === 'shed', big = grand(look), modern = look === 'modern', extra = (k: NonNullable<HouseFact['extras']>[number]) => fact?.extras?.includes(k) ?? false;
-    const plinthCol = pick(rnd(), [CONCRETE, hex('#77736c'), hex('#5e5a55'), hex('#8d8172')]), gutterCol = modern ? GRAPHITE : pick(rnd(), [ZINC, trim, hex('#4a2f22'), hex('#2f3134')]);
+    const told = pick(rnd(), [CONCRETE, hex('#77736c'), hex('#5e5a55'), hex('#8d8172')]), plinthCol = fact?.plinth ? hex(fact.plinth) : told, gutterCol = modern ? GRAPHITE : pick(rnd(), [ZINC, trim, hex('#4a2f22'), hex('#2f3134')]);
     const uvOff = Math.floor(rnd() * 3), surround = look === 'cottage' ? PALE : look === 'villa' && !fact && rnd() < 0.3 ? hex('#e4dfd2') : undefined;
     const box0 = boxes[slot]!, neighbours = near ? plans.filter((_, j) => { const b = boxes[j]!; return j !== slot && b[0] < box0[2] + 2 && b[2] > box0[0] - 2 && b[1] < box0[3] + 2 && b[3] > box0[1] - 2; }) : [];
     const blockedAt = (e: number, n: number) => inside(p, e, n) || neighbours.some((o) => inside(o.p, e, n));
@@ -1016,7 +1016,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         for (let s = 0; s <= storeys; s++) {
           const y = floor + s * sh;
           box(buf('plaster'), f, u - hw, u + hw, y - 0.16, y - 0.02, 0, 1.15, mul(wallCol, 0.85), 'blr');
-          if (s < storeys) box(buf('plain'), f, u - hw + 0.07, u + hw - 0.07, y + 0.08, y + 1.02, 1.08, 1.12, k % 4 === 1 ? hex('#8d9a90') : hex('#a39a88'), 'lr');
+          if (s < storeys) box(buf('plain'), f, u - hw + 0.07, u + hw - 0.07, y + 0.08, y + 1.02, 1.08, 1.12, fact?.rails ? hex(pick(rnd(), fact.rails)) : k % 4 === 1 ? hex('#8d9a90') : hex('#a39a88'), 'lr');
         }
       }
       if (boxes) for (const u of stacks) {

@@ -76,11 +76,12 @@ WALKS = [[a, b, side, off, w, k, True] for j in JUNCTIONS for k, a, b, side, off
 for s0, s1, side, off, width, kind, kerb in WALKS:
     if kind == 'gravel': soil.append(band(s0, s1, side, off, off + width)); continue
     noted.append((kind if kind in crossroads.KINDS else 'slabs', band(s0, s1, side, .15 if kerb and off < .5 else off, off + width).difference(own_side[side].intersection(band(s0, s1, side, -.5, 25)))))
-soil += [j.poly(p) for j in JUNCTIONS for p in j.q.get('soil', [])]
+soil += [j.poly(p) for j in JUNCTIONS for p in j.q.get('soil', [])]; over += [j.poly(p) for j in JUNCTIONS for p in j.q.get('over', [])]
 # The red running track of a school, six metres wide, as the open map draws its middle line.
-noted += [('red', o['g'].buffer(3, cap_style='flat')) for o in load('land_use') if o['class'] == 'track' and o['g'].geom_type in ('LineString', 'MultiLineString') and o['g'].distance(line) < 40]
+tracks_ = sorted([o['g'] for o in load('land_use') if o['class'] == 'track' and o['g'].geom_type == 'LineString' and o['g'].distance(line) < 40], key=lambda g: g.length); noted += [('rubber', g.buffer(3, cap_style='flat')) for g in tracks_]
 for s0, s1, side, kind, width, _ in MORE('verge'):
-    if kind in ('sand', 'gravel') and width < 9: soil.append(band(s0, s1, side, -.1, width, .35))
+    if kind in ('sand', 'gravel'): soil.append(band(s0, s1, side, -.1, width, .35))
+    elif kind == 'chips': noted.append(('chips', band(s0, s1, side, -.05, width, .3).difference(own_side[side].intersection(band(s0, s1, side, -.5, 25)))))
     elif kind == 'paved' and width < 9 and not any(q[2] == side and q[3] < .5 and (s0 + s1) / 2 > q[0] - 1 and (s0 + s1) / 2 < q[1] + 1 for q in MORE('walks')): lanes_.append(band(s0, s1, side, -.1, width).difference(plans))
 for s0, s1, _, _, _, bare in MORE('road'):
     if bare >= .2: soil += [band(s0, s1, side, -.1, min(2.2, bare), .3) for side in (1, -1)]
@@ -96,8 +97,8 @@ asphalt = unary_union([asphalt.difference(plans)] + [crossroads.asphalt_of(j, ne
 asphalt = asphalt.difference(homes)
 town = unary_union([line.buffer(48).intersection(Point(beside(s, 0)).buffer(70)) for s in list(range(0, 560, 40)) + list(range(30600, int(L), 40))])
 paths_ = unary_union(walks); made = crossroads.build(JUNCTIONS, asphalt, noted, paths_.intersection(town).difference(homes), unary_union(over), lambda s: (beside(s % L, 0), D[at(s % L)]))
-made['by'] = {k: g.difference(homes) for k, g in made['by'].items()}; trodden = unary_union(list(made['by'].values()))
-walk = unary_union([paths_.difference(town), trodden]).difference(asphalt).difference(homes); dirt = unary_union(tracks + trails + soil).difference(asphalt).difference(unary_union([j.poly(p) for j in JUNCTIONS for p in j.q.get('lawn', [])]))
+made['by'] = {k: g.difference(homes) for k, g in made['by'].items()}; trodden = unary_union([g for k, g in made['by'].items() if k != 'chips'])
+walk = unary_union([paths_.difference(town), trodden]).difference(asphalt).difference(homes); dirt = unary_union(tracks + trails + soil + [made['by'].get('chips', Polygon())]).difference(asphalt).difference(unary_union([j.poly(p) for j in JUNCTIONS for p in j.q.get('lawn', [])]))
 raised = []  # pavements behind a kerb, open where a street or a drive comes in
 for s0, s1, side, w, *tar in NOTES['pavements']:
     run = None
@@ -131,7 +132,7 @@ Image.fromarray(im).save(OUT + 'streets.png', optimize=True); log('squares', len
 kerbs = [[np.round(beside(s, side * edge_(s, side)), 2).tolist() for s in np.arange(a, b + .1, 2.)] for a, b, side, w, *own in raised if own[1:] != [2]]
 # Where a kerb was noted it follows the edge of the asphalt, also a little way into every drive.
 beside_kerb = unary_union([band(s0, s1, side, -.4, 2.1) for s0, s1, side, *_, kerb in WALKS if kerb]).difference(plans.buffer(-.05))
-stones = crossroads.lines_in(shapely.line_merge(unary_union(crossroads.lines_in(asphalt.boundary.intersection(beside_kerb)) + made['kerbs']))); kerbs += [np.round(shapely.segmentize(q.simplify(.015), 4).coords, 2).tolist() for q in stones if q.length > 1.5]
+stones = crossroads.lines_in(shapely.line_merge(unary_union(crossroads.lines_in(asphalt.boundary.intersection(beside_kerb)) + made['kerbs']))); kerbs += [np.round(shapely.segmentize(q.simplify(.015), 4).coords, 2).tolist() for q in stones if q.length > 3]
 def heading(p):
     """Which way the street runs that a piece of paving belongs to, in degrees."""
     i = int(rtree.query(p)[1]); v = D[i]
@@ -140,7 +141,7 @@ def heading(p):
         if near__[0] < 11: t = near__[1].project(Point(p)); a, b = (np.array(near__[1].interpolate(max(0, t + k)).coords[0]) for k in (-1.5, 1.5)); v = (b - a) / max(1e-6, np.hypot(*(b - a)))
     return math.degrees(math.atan2(v[0], v[1]))
 paved = [q for k, g in made['by'].items() for q in crossroads.pieces(g, k, heading)]
-rim = unary_union([g for k, g in made['by'].items() if k != 'setts']).buffer(.02).boundary.difference(asphalt.buffer(.45)); edging = [np.round(q.simplify(.03).coords, 2).tolist() for q in crossroads.lines_in(rim) if q.length > 1.2]
+rim = unary_union([g for k, g in made['by'].items() if k not in ('setts', 'chips')]).buffer(.02).boundary.difference(asphalt.buffer(.45)); edging = [np.round(q.simplify(.03).coords, 2).tolist() for q in crossroads.lines_in(rim) if q.length > 1.2]
 log('kerb stones', round(sum(LineString(k).length for k in kerbs)), 'm, paving', {k: round(g.area) for k, g in made['by'].items()}, 'in', sum(len(q['p']) for q in paved), 'pieces, edging', round(sum(LineString(k).length for k in edging)), 'm, lines', len(made['paint'].lines))
 # ---------- the centre line: long gaps where one sees far, a solid line in bends and at crossings with short gaps ahead of it, and what was noted
 n_ = len(R); turn = np.unwrap(np.arctan2(D[:, 1], D[:, 0])); swing = np.abs((np.roll(turn, -20) - np.roll(turn, 20) + math.pi) % (2 * math.pi) - math.pi); closed = np.zeros(n_, bool)
@@ -153,7 +154,7 @@ for s0, s1, k, *_ in MORE('lines'): mode[[at(s) for s in MORE.span(s0, s1, ds)]]
 centre = [[round(i * ds), int(mode[i])] for i in range(n_) if i == 0 or mode[i] != mode[i - 1]]
 edges_ = [e for e in NOTES['edges'] if not MORE.covers((e[0] + e[1]) / 2)] + [[a, b, side, 1 if k == 'solid' else 2] for s0, s1, _, *both in MORE('lines') for side, k in zip((1, -1), both) if k != 'none' for a, b in ([(s0, s1)] if s1 > s0 else [(s0, L), (0, s1)])] + [[s - 26, s + 26, side, 2] for s, side in NOTES['bays']]
 json.dump({'x0': -HALF, 'n1': HALF, 'step': STEP, 'w': im.shape[1], 'h': im.shape[0], 'range': RANGE, 'tiles': {'size': SIZE, 'px': PX, 'rim': RIM, 'across': ACROSS, 'down': down, 'cols': grid_n, 'x0': -HALF, 'n1': HALF, 'at': [r_ * grid_n + c_ for (r_, c_), _ in got]},
-           'kerbs': kerbs, 'pavements': raised, 'bands': [], 'lawns': [np.round(g.simplify(.5).exterior.coords, 1).tolist() for j in JUNCTIONS for g in crossroads.parts(j.disc.buffer(4))] + [np.round(j.poly(j.q['graves']).exterior.coords, 1).tolist() for j in JUNCTIONS if 'graves' in j.q], 'aprons': [], 'signs': [], 'things': [], 'flex': [], 'bays': [], 'lines': made['paint'].lines, 'teeth': made['paint'].teeth, 'paved': paved, 'edging': edging, 'drops': made['drops'] + low, 'covers': made['covers'], 'drains': made['drains'], 'centre': centre, 'edges': edges_, 'lanes': [], 'arrows': [], 'wedges': [], 'humps': [h for h in NOTES['humps'] if not MORE.covers(h[0])] + [[s, 1.8 if kind == 'tar' else .5] for s, kind in MORE('humps')], 'ways': ways,
+           'kerbs': kerbs, 'pavements': raised, 'bands': [], 'lawns': [np.round(g.simplify(.5).exterior.coords, 1).tolist() for j in JUNCTIONS for g in crossroads.parts(j.disc.buffer(4))] + [np.round(j.poly(j.q['graves']).exterior.coords, 1).tolist() for j in JUNCTIONS if 'graves' in j.q], 'aprons': [], 'signs': [], 'things': [], 'flex': [], 'bays': [], 'lines': made['paint'].lines, 'teeth': made['paint'].teeth, 'courts': crossroads.fields(JUNCTIONS, tracks_), 'paved': paved, 'edging': edging, 'drops': made['drops'] + low, 'covers': made['covers'], 'drains': made['drains'], 'centre': centre, 'edges': edges_, 'lanes': [], 'arrows': [], 'wedges': [], 'humps': [h for h in NOTES['humps'] if not MORE.covers(h[0])] + [[s, 1.8 if kind == 'tar' else .5] for s, kind in MORE('humps')], 'ways': ways,
            'asphalt': [[s0, tone, wear, bare] for s0, _, _, tone, wear, bare in sorted(MORE('road'))],
            'bollards': [], 'posts': [], 'twins': [], 'poles': [], 'wires': [], 'mown': NOTES['mown'] + [[a, b, side, min(width, 12)] for s0, s1, side, kind, width, _ in MORE('verge') if kind == 'lawn' for a, b in ([(s0, s1)] if s1 > s0 else [(s0, round(L)), (0, s1)])]}, open(OUT + 'streets.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 log('done')

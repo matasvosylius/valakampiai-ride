@@ -10,7 +10,7 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-KINDS = ['pavers', 'slabs', 'tar', 'setts', 'yellow', 'red']
+KINDS = ['pavers', 'slabs', 'tar', 'setts', 'yellow', 'red', 'rubber', 'turf', 'chips']
 flat = lambda g: [q for q in getattr(g, 'geoms', [g]) if not q.is_empty]
 parts = lambda g: [q for q in flat(g) if q.geom_type == 'Polygon']
 lines_in = lambda g: [q for q in flat(shapely.line_merge(g) if g.geom_type == 'MultiLineString' else g) if q.geom_type == 'LineString']
@@ -133,7 +133,7 @@ def build(js, asphalt, noted, other, wide_open, side_of):
         kerbs += lines_in(asphalt.boundary.intersection(j.zone.buffer(-.05)).difference(bare))
     # What lies on top cuts what is below, so that no two kinds share a place.
     top = Polygon(); out = {}
-    for k in ('yellow', 'red', 'setts', 'slabs', 'tar', 'pavers'): g = unary_union(by[k]).difference(top); out[k] = unary_union([p for p in parts(g.buffer(-.02).buffer(.02)) if p.area > .12]); top = unary_union([top, out[k].buffer(.005)])
+    for k in ('yellow', 'red', 'rubber', 'turf', 'setts', 'slabs', 'tar', 'pavers', 'chips'): g = unary_union(by[k]).difference(top); out[k] = unary_union([p for p in parts(g.buffer(-.02).buffer(.02)) if p.area > .12]); top = unary_union([top, out[k].buffer(.005)])
     return {'paint': paint, 'by': out, 'kerbs': kerbs, 'drops': drops, 'covers': covers, 'drains': drains, 'zones': zones}
 
 def side_strip(j): return LineString([j.xy((0, -40)), j.xy((0, 40))]).buffer(3.6)  # the loop itself stays asphalt
@@ -173,6 +173,17 @@ class Underfoot:
             for k in range(max(1, int(r * 12))):
                 q = np.array(p[:2]) + r * np.array([math.cos(k / max(1, int(r * 12)) * 2 * math.pi), math.sin(k / max(1, int(r * 12)) * 2 * math.pi)])
                 if self.clear(q, road, walk): return np.round(q, 2).tolist()
+
+def fields(js, tracks):
+    """White lines on sports grounds, as [east, north, east, north, width]: what a plan lists, and the lanes of a running track 6 m wide."""
+    out = []
+    def run(pts, w): out.extend([*np.round(a, 2).tolist(), *np.round(b, 2).tolist(), w] for a, b in zip(pts, pts[1:]))
+    for j in js:
+        for w, *pts in j.q.get('courts', []): run([j.xy(p) for p in pts], w)
+    for k, g in enumerate(tracks):  # where one joins another, it is the other's lanes that go on
+        for off in (-2.94, -1.76, -.59, .59, 1.76, 2.94):
+            for l in lines_in(shapely.offset_curve(g, off).difference(unary_union([q.buffer(3, cap_style='flat') for q in tracks[:k]] + [Polygon()]))): run(np.array(shapely.segmentize(l.simplify(.03), 6).coords), .06)
+    return out
 
 def beside_the_road(js):
     """What stands at the crossroads: signs as [east, north, compass, height, plates], name posts, rails and small things."""

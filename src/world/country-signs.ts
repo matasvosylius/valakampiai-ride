@@ -64,7 +64,7 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     bumpy: () => { g.beginPath(); g.ellipse(104, 194, 24, 20, 0, Math.PI, 0); g.fill(); g.beginPath(); g.ellipse(152, 194, 24, 20, 0, Math.PI, 0); g.fill(); g.fillRect(74, 192, 108, 7); },
   };
   for (const w of WARNINGS) put(w, 256, 256, () => warning(pictures[w]));
-  for (const n of ['20', '40', '60', '70', '80', '90', '10 t']) put(n, 256, 256, () => {
+  for (const n of ['10', '20', '40', '60', '70', '80', '90', '10 t']) put(n, 256, 256, () => {
     g.fillStyle = RED; g.fillRect(0, 0, 256, 256);
     g.fillStyle = '#f0f0ee'; g.beginPath(); g.arc(128, 128, 97, 0, 7); g.fill();
     g.fillStyle = INK; fitted(n, 128, 134, 170, 124);

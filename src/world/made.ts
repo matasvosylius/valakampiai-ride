@@ -22,7 +22,9 @@ export type Part =
   /** A field of boards from one foot to another: x, z, x, z, lower edge, height, width of a board, gap, upright (0) or level (1). */
   | ['boards', Skin, string, number, number, number, number, number, number, number, number, (0 | 1)?]
   /** An egg-shaped thing: middle, half its width, height and depth. */
-  | ['ball', Skin, string, number, number, number, number, number, number];
+  | ['ball', Skin, string, number, number, number, number, number, number]
+  /** A ring that stands upright, as of a concrete well: its foot, radius outside, thickness of its wall, depth, turned by degrees seen from above. */
+  | ['ring', Skin, string, number, number, number, number, number, number, number?];
 /** [east, north, compass heading its front looks to, parts] */
 export type Made = [number, number, number, Part[]];
 
@@ -40,6 +42,16 @@ function ball(b: Buf, f: Frame, [rx, ry, rz]: V3, c: RGB, rough: number): void {
     first.push(b.vert(f.p(d[0] * rx, d[1] * ry, d[2] * rz), nor, (i / n) * rx * 6, (j / m) * ry * 3, mul(c, 0.8 + 0.2 * (j / m))));
   }
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const k = j * (n + 1) + i, [p, q, r, s] = [first[k]!, first[k + 1]!, first[k + n + 2]!, first[k + n + 1]!]; b.idx.push(p, r, q, p, s, r); }
+}
+
+function ring(b: Buf, f: Frame, r: number, wall: number, deep: number, c: RGB, rough: number): void {
+  const n = Math.max(12, Math.round(32 / rough)), d = deep / 2, at_ = (a: number, q: number, z: number) => f.p(Math.cos(a) * q, r + Math.sin(a) * q, z), way = (a: number, k: number): V3 => [0, 1, 2].map((i) => (f.u[i]! * Math.cos(a) + f.v[i]! * Math.sin(a)) * k) as V3;
+  const strip = (p: [number, number], q: [number, number], normal: (a: number) => V3, tone: RGB) => {
+    for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2, k = a * r; b.vert(at_(a, ...p), normal(a), k, 0, tone); b.vert(at_(a, ...q), normal(a), k, Math.hypot(p[0] - q[0], p[1] - q[1]), tone); }
+    const first = b.pos.length / 3 - 2 * (n + 1); for (let i = 0; i < n; i++) { const k = first + 2 * i; b.idx.push(k, k + 2, k + 3, k, k + 3, k + 1); }
+  };
+  const back: V3 = [-f.w[0], -f.w[1], -f.w[2]];
+  strip([r, d], [r, -d], (a) => way(a, 1), c); strip([r - wall, -d], [r - wall, d], (a) => way(a, -1), mul(c, 0.72)); strip([r - wall, d], [r, d], () => f.w, c); strip([r, -d], [r - wall, -d], () => back, mul(c, 0.85));
 }
 
 export function build(bufs: Record<Skin, Buf>, f: Frame, parts: Part[], rough = 1): void {
@@ -83,6 +95,7 @@ export function build(bufs: Record<Skin, Buf>, f: Frame, parts: Part[], rough = 
         break;
       }
       case 'ball': { const [, , , x, y, z, rx, ry, rz] = p; ball(b, at(f, x, y, z), [rx, ry, rz], c, rough); break; }
+      case 'ring': { const [, , , x, y, z, r, wall, deep, turn] = p; ring(b, at(f, x, y, z, turn), r, wall, deep, c, rough); break; }
     }
   }
 }

@@ -23,6 +23,8 @@ export interface StreetData {
   bands: { w: number; p: [number, number, number, number][] }[];
   /** Only in Kazlų Rūda, see crossroads.ts. Paving cut into small pieces: kind, angle of its pattern in degrees, a corner [east, north], and outlines in centimetres from there. */
   paved?: { k: number; a: number; o: [number, number]; p: number[][] }[];
+  /** White lines on what is laid for sports: [e0, n0, e1, n1, width]. */
+  courts?: [number, number, number, number, number][];
   /** Thin concrete borders of pavements. */
   edging?: [number, number][][];
   /** Where a kerb is let into the ground: [east, north, half length]. */

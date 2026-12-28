@@ -100,7 +100,7 @@ log('heights', H.shape, H.min().round(1), H.max().round(1), 'ponds', len(ponds))
 B, shapes = [], []; told = MORE('houses'); toldtree = cKDTree([h['at'] for h in told] or [[1e9, 1e9]])
 def fact_of(p, h):
     """What was noted about a house, in the words of house-facts.ts."""
-    f = {k: v for k, v in h.items() if k in ('seen', 'look', 'storeys', 'attic', 'storeyHeight', 'roof', 'pitch', 'cover', 'roofColour', 'wall', 'colour', 'level', 'frames', 'accent', 'windows', 'panels', 'parapet', 'boxes', 'faces')}
+    f = {k: v for k, v in h.items() if k in ('seen', 'look', 'storeys', 'attic', 'storeyHeight', 'roof', 'pitch', 'cover', 'roofColour', 'wall', 'colour', 'level', 'frames', 'accent', 'plinth', 'rails', 'windows', 'panels', 'parapet', 'boxes', 'faces')}
     if h.get('extras'): f['extras'] = h['extras']
     c = p.centroid; to = R[int(rtree.query([c.x, c.y])[1])] - [c.x, c.y]
     if h.get('blind'): f['blind'] = [round(math.degrees(math.atan2(to[0], to[1])) % 360)]
@@ -289,8 +289,8 @@ for s0, s1, side, d, shares, tall, thick in MORE('woods'):
             kind = CODE[own.choice(kinds, p=w)]; E_.append([*p, own.uniform(2.4, 5.5) if small else tall * own.uniform(.78, 1.06), 1 if small and kind not in (3, 4) else kind])
 E_ = np.array(E_); log('edge of the woods', len(E_)); wide = np.r_[wide, np.zeros(len(E_))]; A = np.vstack([A, np.c_[E_[:, :3], rtree.query(E_[:, :2])[0]]]); hgt = np.r_[hgt, E_[:, 2]]; leafy = np.r_[leafy, E_[:, 3].astype('u1')]
 far = np.ceil(map_coordinates(far4, [(HALF - A[:, 1]) / 4, (A[:, 0] + HALF) / 4], order=0) / 16).clip(0, 255); far[A[:, 3] < 45] = far[A[:, 3] < 45].clip(8)
-row = np.zeros(len(A), [('e', '<i2'), ('n', '<i2'), ('y', '<u2'), ('h', 'u1'), ('k', 'u1'), ('f', 'u1'), ('w', 'u1')]); o_ = np.lexsort(((A[:, 0] // 64), (A[:, 1] // 64)))
-row['e'], row['n'], row['y'], row['h'], row['k'], row['f'] = np.round(A[:, 0] * 5), np.round(A[:, 1] * 5), np.round((height_at(A[:, 0], A[:, 1]) - hmin) * 100), np.round(hgt * 6).clip(0, 255), leafy, far; row['w'] = np.round(wide * 10).clip(0, 255); row[o_].tofile(OUT + 'trees.bin')
+row = np.zeros(len(A), [('e', '<i2'), ('n', '<i2'), ('y', '<u2'), ('h', 'u1'), ('k', 'u1'), ('f', 'u1'), ('w', 'u1')])
+row['e'], row['n'], row['y'], row['h'], row['k'], row['f'] = np.round(A[:, 0] * 5), np.round(A[:, 1] * 5), np.round((height_at(A[:, 0], A[:, 1]) - hmin) * 100), np.round(hgt * 6).clip(0, 255), leafy, far; row['w'] = np.round(wide * 10).clip(0, 255); row[by_square(row['e'], row['n'])].tofile(OUT + 'trees.bin')
 log('trees', len(A), 'tops', npk, 'near', nn, 'within 60 m', int((A[:, 3] < 60).sum()), 'kinds', dict(zip(*(q.tolist() for q in np.unique(leafy, return_counts=True)))), 'height near the road', np.percentile(hgt[A[:, 3] < 40], [10, 50, 90]).round(1))
 
 # ---------- things along the road

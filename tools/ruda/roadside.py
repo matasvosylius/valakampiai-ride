@@ -197,7 +197,7 @@ for t in things:
         if t['class'] == 'artwork' and any(math.dist(p, beside(s % L, side, off)) < 14 for s, side, off, *_ in MORE('sculptures')): continue  # somebody looked at it more closely
         out.append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.degrees(math.atan2(q[0], q[1])) % 360, 1), {'artwork': 'carving', 'information': 'board', 'water_tower': 'water tower', 'communication_tower': 'mast'}[t['class']]])
 # One-off things put together from simple parts (src/world/made.ts). They look the way they were seen to: degrees from the way of the ride.
-made = [[*np.round(beside(s % L, side, off), 2).tolist(), round((math.degrees(math.atan2(*D[at(s % L)])) + look) % 360, 1), parts] for s, side, off, look, parts, *_ in MORE('made')]
+made = [[*np.round(beside(s % L, side, off), 2).tolist(), round((math.degrees(math.atan2(*D[at(s % L)])) + look) % 360, 1), parts] for s, side, off, look, parts, *_ in MORE('made')] + [[*np.round(j.xy((x, y)), 2).tolist(), j.compass(deg), parts] for j in JUNCTIONS for x, y, deg, parts, *_ in j.q.get('made', [])]
 rails = [np.round(np.array(t['g'].coords), 2).tolist() for t in things if t['class'] == 'guard_rail' and t['g'].distance(line) < 30]
 beside_path = lambda a, b, side: any(q[2] == side and q[0] - 60 < a and b < q[1] + 20 for q in NOTES['paths'])
 # Between the road and the path beside it runs a rail, open wherever somebody turns off.
@@ -246,10 +246,11 @@ for row in MORE('poles'):  # each as [distance, side, metres off, lamp, strut], 
         i = at(s % L); p = beside(s % L, side, off); to = -LEFT[i] * side; o = {'p': np.round(p, 2).tolist(), 'kind': (own_kind or [row['kind']])[0], 'high': row.get('height', 9), 'wires': row.get('wires', 4)}
         if lamp: o['lamp'] = round(math.degrees(math.atan2(to[0], to[1])) % 360, 1)
         if strut == 2: o['legs'] = 2
-        elif strut: o['strut'] = np.round(p - to * .4 + D[i] * 2.6, 2).tolist()
-        poles.append(o); taken.append(p)
-        if last is not None and np.hypot(*(p - last)) < 95: wires.append([len(poles) - 2, len(poles) - 1])
-        last = p
+        elif strut: o['strut'] = np.round(p - to * .4 + D[i] * 2.6 if strut == 1 else p + D[i] * strut[0] - to * strut[1], 2).tolist()  # or as it was seen: metres along the ride, and away from the road
+        k = next((k for k, q in enumerate(poles) if math.dist(q['p'], p) < .7), len(poles))  # where two lines meet they hang on one pole
+        if k == len(poles): poles.append(o); taken.append(p)
+        if last is not None and math.dist(poles[last]['p'], p) < 95: wires.append([last, k])
+        last = k
 lamps = []
 for s, side, off, kind, *_ in MORE('lamps') + [[a + k * step, side, off, kind] for a, b, step, side, off, kind, *_ in MORE('lamp rows') for k in range(int((b - a) % L // step) + 1)]:
     p = beside(s % L, side, off); i = at(s % L); to = -LEFT[i] * side; taken.append(p); lamps.append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.degrees(math.atan2(to[0], to[1])) % 360, 1), kind])
@@ -319,7 +320,7 @@ for b in world['buildings']:
     if b['d'] > 60 or not MORE.covers(s): continue
     lines = [q[3] for q in MORE('fences') + MORE('hedges') if q[2] == side and ((s - q[0] + 5) % L) <= ((q[1] - q[0]) % L) + 10 and q[3] < b['d']]
     at_house = lambda list_: [q for q in list_ if q[2] == side and ((s - q[0]) % L) <= ((q[1] - q[0]) % L)]
-    free = max([.8] + [q[3] + q[4] + .3 for q in at_house(MORE('walks')) if q[3] < 6] + [q[4] for q in at_house(MORE('verge')) if q[3] in ('sand', 'gravel', 'paved') and q[4] < 9])  # behind the footpath and the sand
+    free = max([.8] + [q[3] + q[4] + .3 for q in at_house(MORE('walks')) if q[3] < 6] + [q[4] for q in at_house(MORE('verge')) if q[3] in ('sand', 'gravel', 'chips', 'paved') and q[4] < 9])  # behind the footpath and the sand
     if lines or b['d'] < 42 or 30150 < s < 30830: b['yard'] = [round(min(lines), 1), 1] if lines else [round(min(free, max(.8, b['d'] - HALF[side][at(s)] - .5)), 1), 0]
 crossroads.yard_fronts(JUNCTIONS, front)
 # Where a fence was noted on a wall of the map, that wall is only its foot.
@@ -365,6 +366,7 @@ for row in MORE('names'):
             taken_faces.setdefault('totem', []).append((p, face, o))
         names_.append([*round2(*p, up, wide, high, face), round(max(3, HALF[side][i] + off), 1), o])
     except Exception as e: print('names: cannot read', row, repr(e))
+names_ += [[*round2(*j.xy((x, y)), up, wide, high, j.compass(deg)), round(max(3, abs(x)), 1), dict(what, kind=SIGNS[what.get('kind', 'board')])] for j in JUNCTIONS for x, y, up, wide, high, deg, what in j.q.get('boards', [])]
 sculptures = []
 for row in MORE('sculptures'):
     try:
@@ -416,7 +418,7 @@ for i in sorted({int(i) for j in JUNCTIONS for i in np.flatnonzero(np.hypot(*(at
     to = None if car or trees['w'][i] == 0 and trees['k'][i] not in (7, 12, 13) and under(p)[0] > .5 else under.aside(p, .7, .25, 2.6)
     if to is None: keep[i] = False
     else: trees['e'][i], trees['n'][i] = np.round(np.array(to) * 5)
-keep &= ~np.any([np.hypot(*(at_ - p).T) < r for p, r in felled] + [np.zeros(len(trees), bool)], axis=0) | (own.query(at_)[0] < 1) | (trees['w'] > 0) & (trees['h'] >= 90); trees = trees[keep]; trees[np.lexsort((trees['e'] // 320, trees['n'] // 320))].tofile(OUT + 'trees.bin'); print('trees taken away', int((~keep).sum()))
+keep &= ~np.any([np.hypot(*(at_ - p).T) < r for p, r in felled] + [np.zeros(len(trees), bool)], axis=0) | (own.query(at_)[0] < 1) | (trees['w'] > 0) & (trees['h'] >= 90); trees = trees[keep]; trees[by_square(trees['e'], trees['n'])].tofile(OUT + 'trees.bin'); print('trees taken away', int((~keep).sum()))
 
 world.update({'crossings': sorted([round(s, 1) for s in planned_crossings] + [s for s in world['crossings'] if all(abs(wrap(s - q)) > 14 for q in planned_crossings)]), 'streets': names, 'limits': limits[1], 'stops': stops, 'lamps': [], 'wild': wild, 'shelters': shelter, 'benches': bench, 'bins': bins})
 streets.update({'signs': signs, 'corners': corners, 'things': out, 'made': made, 'rails': rails, 'barriers': barriers, 'pylons': pylons, 'poles': poles, 'wires': wires, 'lamps': lamps, 'front': front, 'bays': cars, 'names': names_, 'sculptures': sculptures, 'mounds': mounds, 'stacks': stacks})

@@ -83,10 +83,10 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `fences`, `hedges` | from, to, side, distance, kind, height, colour or width. Where the distance changes: `[[place, distance], …]` |
 | kinds of `hedges` | `green wall` is clipped and closed, `thuja` is cones side by side; `bushes`, `lilac` and `thicket` (willow, hazel and young birches along ditches, 3 to 6 m high) grow as they like |
 | `drives` | place, side, width, surface, length, gate |
-| `trees`, `rows` | place, side, distance, kind, height, width of the crown. Pines and spruces lower than 4.5 m and maples lower than 2.5 m are drawn as young ones, green down to the ground |
+| `trees`, `rows` | place, side, distance, kind, height, width of the crown. Pines and spruces lower than 4.5 m and maples lower than 2.5 m are drawn as young ones, green down to the ground. A `thuja` higher than 5.5 m is an old one, with bare stems |
 | `woods` | from, to, side, distance, shares of each kind of tree, height, undergrowth from 0 to 1 |
 | `open` | where the tree map shows trees that are gone |
-| `verge` | from, to, side, what it is, width, how deep the ditch at its far edge is |
+| `verge` | from, to, side, what it is (`lawn`, `meadow`, `weeds`, `sand`, `gravel`, `paved`, or `chips` for crushed stone), width, how deep the ditch at its far edge is |
 | `banks` | from, to, side, from and to in metres off the asphalt, height above the road's edge (below 0 for a hollow) |
 | `ponds` | place, side, distance of its middle, length, width |
 | `made` | place, side, distance of its middle, which way its front looks (degrees from the way of the ride), the parts it is built of (`src/world/made.ts`), what it is |
@@ -111,9 +111,11 @@ The crossroads of the town are small plans in `tools/ruda/junctions.json`, one f
 | `arms` | the side streets: line, width, surface, crossings, centre line, pavements |
 | `corners` | a corner and its radius |
 | `across`, `teeth`, `lines`, `blocks`, `marks` | crossings over the ridden road, give-way teeth, other paint |
-| `walks`, `hug`, `paved`, `along` | pavements: with a line of their own, or following the kerb |
-| `tar`, `cut`, `lawn`, `soil`, `bare` | more asphalt, less of it, grass, gravel, edges without a kerb |
-| `signs`, `posts`, `rails`, `covers`, `drains`, `cars` | what stands or lies there |
+| `walks`, `hug`, `paved`, `along` | pavements: with a line of their own, or following the kerb. The kinds are `pavers`, `slabs`, `tar`, `setts`, `yellow`, `red`, `rubber`, `turf` and `chips` |
+| `courts` | white lines on sports grounds: width, then the points |
+| `tar`, `cut`, `over`, `lawn`, `soil`, `bare` | more asphalt, less of it, where cars drive over the pavement, grass, gravel, edges without a kerb |
+| `signs`, `names`, `boards`, `posts`, `rails`, `covers`, `drains`, `cars` | what stands or lies there. A board has its height above the ground, width, height, the way it looks and what is written on it |
+| `made` | place, the way its front looks, its parts (`src/world/made.ts`), what it is |
 | `trees`, `felled`, `plants`, `hedges`, `fences`, `graves` | what grows there, and what bounds the plots |
 
 Inside a plan's circle, or its `zone` if it has one, its own signs and things take the place of those from the other two files. With `kept` the noted ones stay.

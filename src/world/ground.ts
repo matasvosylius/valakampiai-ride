@@ -12,7 +12,8 @@ import { texture } from './textures';
 import { placeGlsl, placesTexture } from './tiles';
 import type { WorldPart } from './types';
 
-const SPREAD = 9.5; // verge half width, metres from the road's centre line
+/** The verge half width, metres from the road's centre line, and how far from there the terrain grid is sunk under it. */
+const SPREAD = 9.5, UNDER = 7.2;
 
 /** What covers the ground where. One for all who draw it. */
 let cover: THREE.Texture | undefined;
@@ -242,16 +243,22 @@ export class Surface {
   /** What was seen of ditches and banks, on the long loop. */
   private relief: Relief | null;
 
+  /** How far a sunk point of the grid pulls its triangles down with it. The strip has to cover them, or its edge would be a ledge. */
+  private readonly pull: number;
+  private readonly spread: number;
+
   constructor(private data: WorldData, private roads: RoadIndex) {
     this.survey = data.heightAt;
     this.relief = data.meta.relief ? new Relief(data.meta.relief, data.route.length, data.paving) : null;
     const { half, step, grid } = data.meta;
-    const { x, n } = data.route.data, reach = Math.ceil(7.2 / step);
+    this.pull = step > 2 ? step * Math.SQRT2 : SPREAD - UNDER;
+    this.spread = UNDER + this.pull;
+    const { x, n } = data.route.data, reach = Math.ceil(UNDER / step);
     for (let k = 0; k < x.length; k++) {
       const i0 = Math.round((x[k]! + half) / step), j0 = Math.round((half - n[k]!) / step);
       for (let j = Math.max(0, j0 - reach); j <= Math.min(grid - 1, j0 + reach); j++) for (let i = Math.max(0, i0 - reach); i <= Math.min(grid - 1, i0 + reach); i++) {
         const o = j * grid + i;
-        if ((x[k]! - i * step + half) ** 2 + (n[k]! - half + j * step) ** 2 < 7.2 ** 2) this.sunk.set(o, Math.fround(data.heights[o]! - 0.55));
+        if ((x[k]! - i * step + half) ** 2 + (n[k]! - half + j * step) ** 2 < UNDER ** 2) this.sunk.set(o, Math.fround(data.heights[o]! - 0.55));
       }
     }
     if (this.relief) this.sink();
@@ -265,7 +272,7 @@ export class Surface {
     const { half, step, grid } = this.data.meta, { x, n } = this.data.route.data;
     for (let k = 0; k < x.length; k += 2) for (const side of [1, -1]) {
       if (!this.fine(k, side)) continue;
-      const { d, y } = this.row(k, side), wide = d[d.length - 1]! - 2.3, low = Math.min(...y) - 0.5, p = this.data.route.at(k * this.data.route.ds), reach = Math.ceil(wide / step);
+      const { d, y } = this.row(k, side), wide = d[d.length - 1]! - this.pull, low = Math.min(...y) - 0.5, p = this.data.route.at(k * this.data.route.ds), reach = Math.ceil(wide / step);
       const i0 = Math.round((x[k]! + half) / step), j0 = Math.round((half - n[k]!) / step);
       for (let j = Math.max(0, j0 - reach); j <= Math.min(grid - 1, j0 + reach); j++) for (let i = Math.max(0, i0 - reach); i <= Math.min(grid - 1, i0 + reach); i++) {
         const e = i * step - half - x[k]!, q = half - j * step - n[k]!, off = (q * p.dx - e * p.dn) * side;
@@ -297,15 +304,21 @@ export class Surface {
     return row;
   }
 
+  /** 1 on grass, 0 where the ground is paved or rolled flat and has no bumps. */
+  private loose(e: number, n: number): number {
+    const { paving } = this.data;
+    return this.relief ? THREE.MathUtils.smoothstep(Math.min(paving.gap(e, n), paving.dirtGap(e, n)), 0.3, 1.6) : 1;
+  }
+
   private shaped(i: number, side: number): { d: number[]; y: number[] } {
     const { data } = this, { route } = data, s = i * route.ds, p = route.at(s), hw = data.roadHalfAt(s, side), d = FINE.map((o) => hw + o), last = d[d.length - 1]!;
     // How far the strip goes changes slowly, so that its edge makes no steps.
     let far = 0;
-    for (const q of [-12, -6, 0, 6, 12]) far += Math.max(SPREAD, hw + this.relief!.reach(s + q, side) + 3.4) / 5;
+    for (const q of [-12, -6, 0, 6, 12]) far += Math.max(this.spread, hw + this.relief!.reach(s + q, side) + 1.1 + this.pull) / 5;
     for (let c = 1; c <= BEYOND; c++) d.push(last + ((far - last) * c) / BEYOND);
     const y = d.map((o, c) => {
       const e = p.x - p.dn * side * o, n = p.n + p.dx * side * o, t = THREE.MathUtils.smoothstep(o, hw + 0.2, 8), end = c === d.length - 1;
-      const bump = c > 1 && !end ? 0.05 * Math.sin(s * 0.7 + c * 2) * Math.sin(s * 0.23 + side) : 0, base = (p.z - 0.055) * (1 - t) + (this.survey(e, n) + 0.03) * t;
+      const bump = c > 1 && !end ? 0.05 * Math.sin(s * 0.7 + c * 2) * Math.sin(s * 0.23 + side) * this.loose(e, n) : 0, base = (p.z - 0.055) * (1 - t) + (this.survey(e, n) + 0.03) * t;
       return (end ? base : this.relief!.at(s, side, o - hw, base, p.z - 0.055, e, n)) + bump - (c === 0 ? 0.05 : 0);
     });
     return { d, y };
@@ -314,9 +327,9 @@ export class Surface {
   private plain(i: number, side: number): { d: number[]; y: number[] } {
     const { data } = this, { route } = data, s = i * route.ds, p = route.at(s), hw = data.roadHalfAt(s, side), d: number[] = [], y: number[] = [];
     for (let c = 0; c <= OFFS.length; c++) {
-      const o = c < OFFS.length ? hw + OFFS[c]! : SPREAD, ground = this.survey(p.x - p.dn * side * o, p.n + p.dx * side * o);
+      const o = c < OFFS.length ? hw + OFFS[c]! : this.spread, e = p.x - p.dn * side * o, n = p.n + p.dx * side * o, ground = this.survey(e, n);
       const t = THREE.MathUtils.smoothstep(o, hw + 0.2, 8);
-      const bump = c > 1 && c < OFFS.length ? 0.05 * Math.sin(s * 0.7 + c * 2) * Math.sin(s * 0.23 + side) : 0;
+      const bump = c > 1 && c < OFFS.length ? 0.05 * Math.sin(s * 0.7 + c * 2) * Math.sin(s * 0.23 + side) * this.loose(e, n) : 0;
       d.push(o);
       y.push((p.z - 0.055) * (1 - t) + (ground + 0.03) * t + bump - (c === 0 ? 0.05 : 0));
     }
@@ -344,7 +357,7 @@ export class Surface {
     const ground = this.terrain(e, n), at = this.locate(e, n);
     if (!at) return ground;
     const { route } = this.data, off = Math.abs(at.off), f = route.wrap(at.s) / route.ds, i = Math.floor(f), side = at.off > 0 ? 1 : -1, fine = this.fine(route.wrapIndex(i), side);
-    if (off >= (fine ? this.row(route.wrapIndex(i), side, true).d.at(-1)! : SPREAD)) return ground;
+    if (off >= (fine ? this.row(route.wrapIndex(i), side, true).d.at(-1)! : this.spread)) return ground;
     const hw = this.data.roadHalfAt(at.s, at.off);
     if (off < hw) return route.elevation(at.s) - off * 0.018;
     const read = (k: number) => {

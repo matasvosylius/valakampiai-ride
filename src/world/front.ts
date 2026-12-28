@@ -3,7 +3,7 @@
  * their gates, hedges, paved drives, garden conifers and apple trees. yards.ts makes them square by square, with the gardens.
  */
 import { Frame, box, hex, seeded, tube, type Buf, type P2, type RGB } from './buildings';
-import { CONC, GRAPHITE, card, clipped, cone, fruitTree, lath, mul, panel, shrub, type Look, type Mat, type V3 } from './fences';
+import { CONC, GRAPHITE, card, clipped, cone, fruitTree, lath, mul, oldThuja, panel, shrub, type Look, type Mat, type V3 } from './fences';
 import { isWild, runs } from './hedges';
 
 /** chain: soft netting on posts. mesh: stiff panels on a low base. sheet: ribbed steel. concrete: cast slabs between posts. rail: a pole or two. churchyard: pickets between white pillars. pillar boards: upright boards between masonry pillars. gabion: stones in cages of wire. */
@@ -170,7 +170,8 @@ export function frontItems(front: Front): Item[] {
   } });
   for (const [e, n, what, high, wide] of front.plants) if (what !== 'pine' && what !== 'spruce' && what !== 'young') out.push({ at: [e, n], make: (buf, heightAt) => {
     const rnd = dice([e, n]), o: V3 = [e, heightAt(e, n), -n];
-    if (what === 'thuja') cone(buf, o, high, wide / 2, 0.64 + rnd() * 0.24, Math.min(0.7, 9 / (high * wide)), true, rnd);
+    if (what === 'thuja' && high > 5.5) oldThuja(buf, o, high, wide, rnd);
+    else if (what === 'thuja') cone(buf, o, high, wide / 2, 0.64 + rnd() * 0.24, Math.min(0.7, 9 / (high * wide)), true, rnd);
     else if (what === 'bush') shrub(buf, o, 0, wide / 2, high, 2, [0.85, 0.96, 0.62], 90 * wide * 0.5 * high, rnd);
     else fruitTree(buf, [e, n], o, heightAt, Math.min(1.9, high * 0.36), Math.min(2.6, wide / 2), FRUIT, rnd);
   } });

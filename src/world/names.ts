@@ -87,6 +87,17 @@ export const EMBLEMS: Record<string, Emblem> = {
   benu: { wide: 1, bg: '#ffffff', ink: '#d5202c', draw: (g, w, h) => { disc(g, w / 2, h / 2, w * 0.48, '#d5202c'); plus(g, w / 2, h / 2, w * 0.28, w * 0.1, '#ffffff'); } },
   vaistine: { wide: 1, bg: '#ffffff', ink: '#1b8a45', draw: (g, w, h) => plus(g, w / 2, h / 2, w * 0.47, w * 0.17, '#1b8a45') },
   orlen: { wide: 0.95, bg: '#ffffff', ink: '#d2121d', draw: (g, w, h) => { g.fillStyle = '#d2121d'; path(g, [[0.98, 0.3], [0.7, 0.05], [0.36, 0.08], [0.08, 0.34], [0, 0.72], [0.12, 1], [0.24, 0.72], [0.4, 0.92], [0.46, 0.66], [0.66, 0.78], [0.62, 0.55], [0.82, 0.55], [0.74, 0.42]].map(([x, y]) => [x! * w, y! * h] as const)); g.fill(); disc(g, w * 0.62, h * 0.27, w * 0.05, '#ffffff'); } },
+  regusa: { wide: 1, bg: '#1f479c', ink: '#ffffff', draw: (g, w, h) => {
+    // A white ring, open at the lower left, with an R whose leg runs on into it.
+    g.strokeStyle = '#ffffff'; g.lineCap = 'butt'; g.lineJoin = 'round'; g.lineWidth = h * 0.13; g.beginPath(); g.arc(w / 2, h / 2, h * 0.42, -2.75, 1.05); g.stroke(); g.lineWidth = h * 0.09; g.beginPath(); g.arc(w / 2, h / 2, h * 0.42, 1.9, 3.05); g.stroke();
+    g.lineWidth = h * 0.12; g.beginPath(); g.moveTo(w * 0.24, h * 0.31); g.lineTo(w * 0.5, h * 0.31); g.arc(w * 0.5, h * 0.44, h * 0.13, -1.571, 1.571); g.lineTo(w * 0.36, h * 0.57); g.stroke();
+    g.beginPath(); g.moveTo(w * 0.36, h * 0.44); g.lineTo(w * 0.36, h * 0.78); g.moveTo(w * 0.47, h * 0.57); g.lineTo(w * 0.68, h * 0.84); g.stroke();
+  } },
+  chevrons: { wide: 5, bg: '#ffffff', draw: (g, w, h) => {
+    // The red board at the end of a road: white arrows from its middle to both sides.
+    field('#d5202c')(g, w, h); g.fillStyle = '#ffffff'; const t = h * 0.44;
+    for (const side of [-1, 1]) for (const k of [0, 1, 2]) { const x = w / 2 + side * (h * 0.4 + k * h * 0.98), a = side * h * 0.44; path(g, [[x, 0], [x + side * t, 0], [x + a + side * t, h / 2], [x + side * t, h], [x, h], [x + a, h / 2]]); g.fill(); }
+  } },
   viada: { wide: 1, bg: '#ffffff', ink: '#0b4da0', draw: (g, w, h) => { g.fillStyle = '#f08a1c'; path(g, [[0, h * 0.1], [w * 0.36, h * 0.1], [w * 0.5, h * 0.62], [w * 0.64, h * 0.1], [w, h * 0.1], [w * 0.64, h * 0.95], [w * 0.36, h * 0.95]]); g.fill(); } },
   circlek: { wide: 1, bg: '#ffffff', ink: '#d5202c', draw: (g, w, h) => { disc(g, w / 2, h / 2, w * 0.48, '#d5202c'); write(g, 'K', w * 0.28, h * 0.26, w * 0.44, h * 0.48, '#ffffff', 'heavy', false); } },
   iki: word(1.7, 'IKI', '#ffffff', '#d5202c', 'heavy', 0.18), norfa: word(3.1, 'NORFA', '#ffd200', '#0c4da2'), rimi: word(2, 'Rimi', '#ffffff', '#d5202c', 'round', 0.4),
