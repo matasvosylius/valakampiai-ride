@@ -25,8 +25,9 @@
 | The three friends you can ride as | Drawn in code after photos of friends of the author: clothes, helmets, glasses, beards and bikes, the bikes without their lettering. Faces, heights, and whatever the photos don't show are made up, and nobody is named |
 | The meeting place | The real bus stop by Lizdeikos g. 14 |
 | The rider and their bike | Drawn in code after a photo of the author: green and blue MAAP jersey, white helmet, and the white Trek Madone SLR 7 Gen 8, its proportions measured from that photo and from the maker's picture of the bike, without its lettering. A likeness, not a scan |
+| The dog at 16.3 km near Kazlų Rūda | One does run out at cyclists there. This one is made up: a small mongrel, modelled in code. It runs 25 km/h at most, so whoever rides faster gets away. It changes nothing about your speed |
 | Riding in the wind shadow | Calculated. The savings are typical published values for riding close behind others, not measured on this loop |
-| Sounds | Invented in code: tyres, wind, freewheel, cars, the bus, leaves and birds. Leaves and birds are heard only on three stretches without houses: 0.68–1.06, 3.19–3.76 and 4.66–4.93 km. The birds are kinds that live in such a forest, their songs only imitated |
+| Sounds | Invented in code: tyres, wind, freewheel, cars, the bus, the dog, leaves and birds. Leaves and birds are heard only on three stretches without houses: 0.68–1.06, 3.19–3.76 and 4.66–4.93 km. The birds are kinds that live in such a forest, their songs only imitated |
 | Time of day and weather | Invented, but they fit together: the sun stands where it does in Vilnius on a July evening a little after 19:00. The colour of the air is calculated for that sun, and the clouds are made up |
 
 **Street View** was only looked at. No pictures were saved, copied or traced into the game.

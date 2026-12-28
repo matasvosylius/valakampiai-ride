@@ -29,7 +29,7 @@ export async function devStage(build: (ctx: WorldContext) => Promise<WorldPart[]
   const loader = new THREE.TextureLoader();
   const ctx: WorldContext = {
     scene, renderer, route: data.route, way: data.route, meta: data.meta, heightAt: data.heightAt, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky, paving: data.paving,
-    patch: (m) => m,
+    patch: (m, o) => { if (o?.extend) m.onBeforeCompile = o.extend; return m; },
     texture: (url, kind) => {
       const t = loader.load(url);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;

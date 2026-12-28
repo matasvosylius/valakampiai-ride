@@ -13,6 +13,8 @@ export interface Scene {
   own: { v: number; cadence: number; power: number; draft: number; brake: number; foot: number; away: Away | null; blow: number } | null;
   cars: { id: string; kind: 'car' | 'bus'; x: number; z: number; v: number; doors: number }[];
   bikes: { id: string; x: number; z: number; v: number; cadence: number; power: number; blow: number }[];
+  /** `barks` counts them, one more each time. */
+  dog?: { x: number; z: number; barks: number };
   /** 0 among houses or in the open, 1 deep in the woods. */
   woods: number;
 }
@@ -64,6 +66,7 @@ export class Soundscape {
   private walked = 0;
   private bump = 40;
   private breeze = 0;
+  private barks: number | null = null;
 
   constructor(private ctx: BaseAudioContext, to: AudioNode, private random: () => number = Math.random) {
     this.noise = { white: hiss(ctx, 'white', 3, 11), pink: hiss(ctx, 'pink', 5, 23), brown: hiss(ctx, 'brown', 6, 37) };
@@ -143,6 +146,7 @@ export class Soundscape {
     this.ride(dt, scene.own);
     this.traffic(dt, scene);
     this.company(scene);
+    this.dog(scene);
     // The wind in the trees comes and goes.
     this.breeze += dt;
     const b = this.breeze, gust = 0.55 + 0.25 * Math.sin(b * 0.23) + 0.2 * Math.sin(b * 0.61 + 1) * Math.sin(b * 0.17);
@@ -208,6 +212,28 @@ export class Soundscape {
       v.blow = c.blow;
     }
     for (const [id, v] of this.bikes) if (!v.seen) { v.road.stop(); v.ratchet.stop(); this.bikes.delete(id); }
+  }
+
+  // ---- the dog
+  private dog({ ear, dog }: Scene) {
+    if (!dog) { this.barks = null; return; }
+    const again = this.barks !== null && dog.barks > this.barks, at = heard(ear, dog.x, dog.z, 7);
+    this.barks = dog.barks;
+    if (again && at.d < 260) this.bark(0.3 * at.gain, at.pan, at.top);
+  }
+  /** One bark of a small dog: a rough voice that leaps up and falls again, through an open throat, with a cough of breath. */
+  private bark(gain: number, side: number, top: number) {
+    const { ctx, random } = this, t = this.now + 0.01, k = 0.94 + 0.14 * random(), long = 0.13 + 0.05 * random(), voice = ctx.createOscillator(), rough = ctx.createOscillator(), shake = ctx.createGain(), open = ctx.createGain(), air = ctx.createBiquadFilter(), pan = ctx.createStereoPanner(), back = ctx.createGain();
+    voice.type = 'sawtooth';
+    voice.frequency.setValueAtTime(400 * k, t); voice.frequency.exponentialRampToValueAtTime(820 * k, t + 0.03); voice.frequency.exponentialRampToValueAtTime(610 * k, t + long * 0.6); voice.frequency.exponentialRampToValueAtTime(330 * k, t + long);
+    rough.type = 'triangle'; rough.frequency.value = 74 + 22 * random(); shake.gain.value = 90 * k; rough.connect(shake).connect(voice.frequency);
+    open.gain.setValueAtTime(0, t); open.gain.linearRampToValueAtTime(gain, t + 0.009); open.gain.setValueAtTime(gain, t + long * 0.45); open.gain.exponentialRampToValueAtTime(gain * 0.01 + 1e-5, t + long); open.gain.linearRampToValueAtTime(0, t + long + 0.02);
+    air.type = 'lowpass'; air.frequency.value = Math.min(top, 7000); pan.pan.value = side; back.gain.value = 0.35;
+    for (const [hz, q, loud] of [[980, 2.2, 1], [1850, 3, 0.75], [3300, 3, 0.3]] as const) { const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.frequency.value = hz * k; f.Q.value = q; g.gain.value = loud; voice.connect(f).connect(g).connect(open); }
+    open.connect(air).connect(pan).connect(this.out); pan.connect(back).connect(this.wood);
+    this.puff({ gain: gain * 0.5, hz: 1500 * k, q: 0.8, rise: 0.006, fall: long * 0.8, pan: side });
+    for (const o of [voice, rough]) { o.start(t); o.stop(t + long + 0.03); }
+    voice.onended = () => { pan.disconnect(); back.disconnect(); };
   }
 
   // ---- birds
