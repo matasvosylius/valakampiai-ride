@@ -48,7 +48,7 @@ const servers = (): Plugin => {
     for (const [url, answer] of [['/api/board', createBoard({ send })], ['/api/friends', createFriends({ send })]] as const) middlewares.use(url, (req, res) => void (async () => {
       const parts: Buffer[] = [];
       for await (const p of req) parts.push(p as Buffer);
-      const r = await answer(new Request(`http://${req.headers.host}${url}`, { method: req.method, headers: req.headers as Record<string, string>, ...(parts.length ? { body: Buffer.concat(parts) } : {}) }));
+      const r = await answer(new Request(`http://${req.headers.host}${req.originalUrl ?? url}`, { method: req.method, headers: req.headers as Record<string, string>, ...(parts.length ? { body: Buffer.concat(parts) } : {}) }));
       res.writeHead(r.status, Object.fromEntries(r.headers));
       res.end(await r.text());
     })());

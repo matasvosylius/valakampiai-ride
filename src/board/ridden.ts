@@ -8,6 +8,8 @@ const RIDDEN = 'valakampiai-ridden', OWED = 'valakampiai-owed', UNTOLD = 'valaka
 /** Metres below which nobody has been for a ride, and the seconds between two times it is written down. */
 export const SHORTEST = 100;
 const EVERY = 5;
+/** Metres in one lap of the first loop. The list of the most kilometres counts in those, wherever they were ridden. */
+export const LAP = 5268.68;
 
 const number = (key: string) => { try { return Math.max(0, Number(localStorage.getItem(key)) || 0); } catch { return 0; } };
 const put = (key: string, value: number) => { try { localStorage.setItem(key, String(value)); } catch { /* then only what comes later counts */ } };
@@ -41,9 +43,6 @@ export class Meter {
   /** This ride is among the rider's own. */
   counted = false;
 
-  /** `length`: metres in a lap. `shared`: on the loop that everybody's laps are counted on. */
-  constructor(private readonly length: number, private readonly shared = true) {}
-
   /** A ride that goes on after the page was closed starts where it was, `counted` if it is among the rider's own already. */
   start(distance = 0, elapsed = 0, counted = false) { this.distance = distance; this.elapsed = elapsed; this.metres = this.seconds = 0; this.counted = counted; }
 
@@ -61,7 +60,8 @@ export class Meter {
     const was = ridden() ?? { rides: 0, metres: 0, seconds: 0, since: today() };
     const now: Ridden = { ...was, rides: was.rides + (this.counted ? 0 : 1), metres: was.metres + this.metres, seconds: was.seconds + this.seconds };
     try { localStorage.setItem(RIDDEN, JSON.stringify(now)); } catch { /* then there are no totals */ }
-    if (this.shared) { put(OWED, owed() + this.metres / this.length); put(UNTOLD, untold() + this.metres); }
+    put(OWED, owed() + this.metres / LAP);
+    put(UNTOLD, untold() + this.metres);
     this.metres = this.seconds = 0;
     return this.counted = true;
   }

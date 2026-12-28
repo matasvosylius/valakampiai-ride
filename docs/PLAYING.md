@@ -2,7 +2,7 @@
 
 The game opens on a tilted map of the loop. The ride starts on Lizdeikos g., 2.68 km into the loop. To start somewhere else, click the line or drag the height profile. **Start ride** flies you down to the road; click or press a key to skip the flight. **Preview** lets you travel the loop without riding, at riding pace, 4 times or 12 times faster.
 
-**Two loops.** The game always opens on **Valakampiai**, 5.3 km in Vilnius. Under **Maps** in the corner you can also choose **Kazlųrūdiešikas**, 31.8 km of country roads from Kazlų Rūda through Jūrė, Judrarūdė and Bagotoji. On the long loop there are cars and other cyclists, but no teams, no bus 15, no ghosts and no leaderboard: those belong to Valakampiai. The kilometres you ride there still count in your own total. A link to a friend brings them to the loop you are on.
+**Two loops.** The game always opens on **Valakampiai**, 5.3 km in Vilnius. Under **Maps** in the corner you can also choose **Kazlųrūdiešikas**, 31.8 km of country roads from Kazlų Rūda through Jūrė, Judrarūdė and Bagotoji. It has fastest laps of its own on the leaderboard, and the kilometres of both loops count together. The teams, bus 15 and the ghosts belong to Valakampiai. A link to a friend brings them to the loop you are on.
 
 **Settings → Ride as** chooses who you are on the road: the rider on the white bike, which is the usual one, or one of three friends of the author, in their own clothes and on their own bikes. It changes only what you look like. Your speed follows the weights you typed in.
 
@@ -85,7 +85,7 @@ The watts on the screen are the mean of the last three seconds, as on most bike 
 
 Everything you ride on a trainer counts by itself, from the first 100 metres, also when you close the page without finishing the ride. After each ride, and under **Leaderboard**, you see your own rides, kilometres and time in this browser.
 
-- **Fastest laps:** your fastest full lap, ridden clockwise and without a pause.
+- **Fastest laps:** your fastest full lap on this loop, ridden the usual way round (clockwise in Valakampiai, anticlockwise from Kazlų Rūda) and without a pause.
 - **Most km:** everything you have ridden, parts of laps too.
 
 You need not type anything. The list calls you "Rider" and a number until you give a name, after a ride or under **Leaderboard**. To stay off it, press **Keep me off the list** or, once you are on it, **Remove me**. Rides with the keyboard don't count.

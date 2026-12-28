@@ -1,9 +1,10 @@
 /** Talks to the list of the fastest laps (server/board.mjs) and remembers who this rider is on it. */
+import { inAddress, MAP } from '../maps';
 import type { Lap } from '../ui/types';
 import { heardLaps, heardMetres, owed, SHORTEST, untold } from './ridden';
 
 export interface Row { who: string; name: string; seconds: number; watts: number | null; day: string | null; parts: number[] | null }
-/** Somebody on the list of the most kilometres. Laps come with a decimal, because parts of them count too. */
+/** Somebody on the list of the most kilometres. Laps are those of the first loop, with a decimal, because parts of them count too. */
 export interface Far { who: string; name: string; laps: number; km: number }
 export interface Board { week: Row[]; all: Row[]; most: Far[]; /** How many people have ridden here, and how many laps altogether, parts of laps included. */ riders: number; laps: number }
 export interface Place { who: string; /** What the list calls them: their name, or "Rider" and a number. */ name: string; week: number; all: number; /** The time that stands, which may be from an earlier day. */ best: number; better: boolean; /** Everything they have ridden so far. */ laps: number; km: number }
@@ -13,9 +14,9 @@ export interface Place { who: string; /** What the list calls them: their name, 
  */
 interface Me { id: string; name: string; who?: string; called?: string }
 
-const KEPT = 'valakampiai-board', COUNTED = 'valakampiai-counted', WAITING = 'valakampiai-lap', OFF = 'valakampiai-off', URL = '/api/board';
-/** The server takes no more metres than this in one go. What is left goes with the next ones. */
-export const AT_ONCE = 10_000;
+const KEPT = 'valakampiai-board', COUNTED = 'valakampiai-counted', FIRST = MAP.id === 'valakampiai', /** Each loop keeps its own. */ WAITING = FIRST ? 'valakampiai-lap' : `valakampiai-lap-${MAP.id}`, OFF = 'valakampiai-off', URL = '/api/board';
+/** The server takes no more metres than this in one go: a little more than the longest lap. What is left goes with the next ones. */
+export const AT_ONCE = 35_000;
 const AWAY = 'The list can’t be reached. Check the internet connection and try again.';
 
 export function me(): Me | null {
@@ -28,17 +29,17 @@ function mine(): Me { const m = me() ?? { id: crypto.randomUUID(), name: '' }; k
 /** Whether the rider wants to stay off the list. */
 export function isOff(): boolean { try { return localStorage.getItem(OFF) === '1'; } catch { return false; } }
 
-async function ask<T>(method: 'GET' | 'POST' | 'DELETE', body?: object): Promise<T> {
+async function ask<T>(method: 'GET' | 'POST' | 'DELETE', body?: object, about = ''): Promise<T> {
   let res: Response;
-  try { res = await fetch(URL, { method, signal: AbortSignal.timeout(10_000), ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) }); } catch { throw new Error(AWAY); }
+  try { res = await fetch(URL + about, { method, signal: AbortSignal.timeout(10_000), ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) }); } catch { throw new Error(AWAY); }
   const said = await res.json().catch(() => null) as (T & { error?: string }) | null;
   if (!res.ok || !said) throw Object.assign(new Error(said?.error ?? AWAY), { status: res.status });
   return said;
 }
 
-/** Null where there is no list. */
+/** The times on this loop, and the kilometres on all of them. Null where there is no list. */
 export async function board(): Promise<Board | null> {
-  const b = await ask<Board & { on: boolean }>('GET');
+  const b = await ask<Board & { on: boolean }>('GET', undefined, FIRST ? '' : `?${inAddress(MAP.id)}`);
   return b.on ? b : null;
 }
 
@@ -58,7 +59,7 @@ function inTurn<T>(what: () => Promise<T>): Promise<T> { const now = last.then(w
 
 async function add(lap: Lap, name = me()?.name ?? ''): Promise<Place> {
   const { id } = mine(), laps = owed();
-  try { latest = await ask<Place>('POST', { ...lap, parts: lap.parts.map((p) => Math.round(p * 100) / 100), id, ...(name ? { name } : {}), laps }); } catch (e) {
+  try { latest = await ask<Place>('POST', { ...(FIRST ? {} : { map: MAP.id }), ...lap, parts: lap.parts.map((p) => Math.round(p * 100) / 100), id, ...(name ? { name } : {}), laps }); } catch (e) {
     // The list will never take this one.
     if ((e as { status?: number }).status === 422) wait(null);
     throw e;

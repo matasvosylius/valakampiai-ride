@@ -150,7 +150,7 @@ async function main() {
   let wake: WakeLockSentinel | null = null;
 
   /** Adds up what is ridden, for the rider and for everybody. */
-  const meter = new Meter(route.length, MAP.club);
+  const meter = new Meter();
   /** Writes the ride down in this browser, in case the page is closed. */
   const keeper = new Keeper(new BrowserShelf(), navigator.locks, MAP.id);
   /** A ride from before that was not finished, and the fastest lap it came with: the list has heard of that one. */
@@ -534,7 +534,7 @@ async function main() {
     session.advance(dt, rideClock);
     const real = !(trainer instanceof SimulatedTrainer), lapped = real && session.laps.length > laps;
     if (meter.move(session.distance, session.elapsed, real) || lapped || keeper.due(now / 1000)) keep();
-    if (lapped && MAP.club) void lapDone(session.laps.at(-1) === session.best?.seconds ? session.bestLap : null);
+    if (lapped) void lapDone(session.laps.at(-1) === session.best?.seconds ? session.bestLap : null);
     if (now - steerAt > 1000 || session.sprint.on !== sprinting) { steerAt = now; steer(); }
   };
   setInterval(() => { if (document.hidden || !world) tick(); }, 500);

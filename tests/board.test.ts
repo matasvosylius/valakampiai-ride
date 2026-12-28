@@ -4,17 +4,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as server from '../server/board.mjs';
 import { addLap, comeBack, isOff, lapDone, me, nameMe, rideDone, settle, takeOff, waiting, type Row } from '../src/board/client';
 import { PARTS, placeOf, standing, timeOver } from '../src/board/compare';
-import { Meter, owed, ridden, untold } from '../src/board/ridden';
+import { LAP, Meter, owed, ridden, untold } from '../src/board/ridden';
 import { DEFAULT_RIDER, riderOf } from '../src/ride/physics';
 import { Route, type RouteData } from '../src/ride/route';
 import { Session } from '../src/ride/session';
 import { nth, tenths } from '../src/ui/dom';
 
-const { PARTS: SERVER_PARTS, ROAD, cleanName, createBoard, pretend, redis, weekOf, wrongWith } = server as {
-  PARTS: number; ROAD: Record<string, number>; cleanName(s: unknown): string | null; weekOf(now: number): string; wrongWith(lap: object): string | null;
+const { LOOPS, PARTS: SERVER_PARTS, ROAD, cleanName, createBoard, pretend, redis, weekOf, wrongWith } = server as {
+  PARTS: number; ROAD: Record<string, number>; LOOPS: Record<string, { length: number }>; cleanName(s: unknown): string | null; weekOf(now: number): string; wrongWith(lap: object): string | null;
   createBoard(o: object): (r: Request) => Promise<Response>; pretend(now?: () => number): (c: unknown[][]) => Promise<unknown[]>; redis(url: string, token: string): (c: unknown[][]) => Promise<unknown[]>;
 };
-const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData);
+const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData), long = new Route(JSON.parse(readFileSync('public/data/ruda/route.json', 'utf8')) as RouteData);
 
 const even = (seconds: number) => new Array<number>(PARTS).fill(seconds / PARTS);
 /** Rides `laps` laps with these watts at each second. */
@@ -61,6 +61,7 @@ describe('the check', () => {
   it('uses the physics of the game', () => {
     expect(SERVER_PARTS).toBe(PARTS);
     expect(ROAD).toMatchObject({ length: route.length, crr: DEFAULT_RIDER.crr, rho: DEFAULT_RIDER.rho, efficiency: DEFAULT_RIDER.efficiency, cda: DEFAULT_RIDER.cda });
+    expect([LAP, LOOPS.valakampiai!.length, LOOPS.ruda!.length]).toEqual([route.length, route.length, long.length]);
     expect(ROAD.cda! * (60 / ROAD.cdaAt!) ** ROAD.cdaPower!).toBeCloseTo(riderOf(60, 9).cda, 6);
   });
   it('lets every honest lap through', () => {
@@ -69,6 +70,19 @@ describe('the check', () => {
       const s = ride((t) => kg * perKg * share(t), { kg, laps: 2, draft }), lap = s.summary().best!;
       expect(lap.watts / kg > 7 ? 'legs' : wrongWith(lap), `${kg} kg, ${perKg} W/kg ${name}, draft ${draft}`).toBe(lap.watts / kg > 7 ? 'legs' : null);
     }
+  });
+  it('lets every honest lap of the long loop through as well, and none of the short one', () => {
+    for (const kg of [50, 75, 100]) for (const perKg of [1.2, 3, 5]) for (const draft of [0, 0.4]) {
+      const s = new Session(long, riderOf(kg, 9), null, null, 0, 180);
+      s.draft = draft;
+      for (let t = 0; !s.laps.length && t < 20_000; t++) { s.reading({ power: kg * perKg * (t % 60 < 15 ? 1.9 : 0.7), cadence: 85 }, true); s.advance(1, t); }
+      const lap = s.summary().best!;
+      expect(wrongWith({ map: 'ruda', ...lap }), `${kg} kg, ${perKg} W/kg, draft ${draft}, ${lap.seconds} s`).toBeNull();
+      expect(wrongWith({ map: 'ruda', ...lap, seconds: lap.seconds * 0.65, parts: lap.parts.map((p) => p * 0.65) })).not.toBeNull();
+    }
+    const short = ride(() => 220).summary().best!;
+    expect(wrongWith({ map: 'ruda', ...short })).toBe('numbers');
+    for (const map of ['moon', 'toString', 7, null]) expect(wrongWith({ map, ...short })).toBe('numbers');
   });
   it('stops the impossible ones', () => {
     const honest = ride(() => 220).summary().best!;
@@ -91,9 +105,9 @@ describe('the list', () => {
   type Sent = { seconds?: number; parts?: number[] };
   const start = () => {
     const at = { now: NOW }, clock = () => at.now, db = pretend(clock), answer = createBoard({ send: () => db, now: clock });
-    const ask = async (method: string, given?: object, headers: Record<string, string> = {}) => {
+    const ask = async (method: string, given?: object, headers: Record<string, string> = {}, about = '') => {
       const seconds = (given as Sent | undefined)?.seconds, body = given && seconds ? { parts: even(seconds), ...given } : given;
-      const r = await answer(new Request('https://ride.test/api/board', { method, headers: { host: 'ride.test', origin: 'https://ride.test', 'content-type': 'application/json', 'x-real-ip': '1.2.3.4', ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) }));
+      const r = await answer(new Request(`https://ride.test/api/board${about}`, { method, headers: { host: 'ride.test', origin: 'https://ride.test', 'content-type': 'application/json', 'x-real-ip': '1.2.3.4', ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) }));
       return { status: r.status, cache: r.headers.get('cache-control'), body: await r.json() as Record<string, never> & { week: { name: string; seconds: number; who: string }[]; all: { name: string }[]; most: { who: string; name: string; laps: number; km: number }[]; riders: number; laps: number; error: string } };
     };
     return { at, ask, db };
@@ -113,7 +127,7 @@ describe('the list', () => {
     return { kept, net };
   };
   /** A ride of so many metres on a trainer, at 30 km/h. */
-  const rode = (metres: number) => { const m = new Meter(ROAD.length!); m.start(); m.move(metres, metres / (30 / 3.6), true); m.keep(); };
+  const rode = (metres: number) => { const m = new Meter(); m.start(); m.move(metres, metres / (30 / 3.6), true); m.keep(); };
 
   it('puts the fastest first and tells everybody their place', async () => {
     const { ask } = start();
@@ -124,6 +138,32 @@ describe('the list', () => {
     expect(body.week.map((r) => r.name)).toEqual(['Jonas', 'Ona', 'Rasa']);
     expect(body.week[0]).toMatchObject({ seconds: 580.44, watts: 230, day: '2026-12-23', parts: even(580).map(() => 29) });
     expect(cache).toContain('s-maxage');
+  });
+  it('keeps the times of each loop apart, and the rider and their kilometres together', async () => {
+    const { ask } = start(), names = async (about = '') => { const { week, all } = (await ask('GET', undefined, {}, about)).body; return [week, all].map((l) => l.map((r) => `${r.name} ${(r as { seconds?: number }).seconds}`)); };
+    await ask('POST', { ...lap, id: ID(1), name: 'Ona', seconds: 610 });
+    expect((await ask('POST', { ...lap, map: 'ruda', id: ID(2), name: 'Jonas', seconds: 3500 })).body).toMatchObject({ week: 1, all: 1 });
+    expect((await ask('POST', { ...lap, map: 'ruda', id: ID(1), seconds: 3600 })).body).toMatchObject({ name: 'Ona', week: 2, all: 2 });
+    expect([await names(), await names('?map=ruda'), await names('?map=moon')]).toEqual([[['Ona 610'], ['Ona 610']], [['Jonas 3500', 'Ona 3600'], ['Jonas 3500', 'Ona 3600']], [['Ona 610'], ['Ona 610']]]);
+    expect((await ask('POST', { ...lap, map: 'moon', id: ID(1), seconds: 3600 })).status).toBe(422);
+    await ask('POST', { rename: true, id: ID(1), name: 'Ona K.' });
+    expect([(await names())[1], (await names('?map=ruda'))[1]]).toEqual([['Ona K. 610'], ['Jonas 3500', 'Ona K. 3600']]);
+    await ask('DELETE', { id: ID(1) });
+    expect([(await names())[1], (await names('?map=ruda'))[1]]).toEqual([[], ['Jonas 3500']]);
+  });
+  it('hears from the game which loop a lap was ridden on', async () => {
+    const { at, ask } = start(), { net, kept } = browser(at, ask);
+    vi.stubGlobal('location', { search: '?map=ruda' });
+    vi.resetModules();
+    const there = await import('../src/board/client');
+    await there.lapDone({ ...lap, seconds: 3500, parts: even(3500) });
+    expect(net.sent.at(-1)).toMatchObject({ map: 'ruda', seconds: 3500 });
+    expect((await ask('GET', undefined, {}, '?map=ruda')).body.all.length).toBe(1);
+    // One that has to wait stays apart from the laps of the other loop.
+    net.works = false;
+    await there.lapDone({ ...lap, seconds: 3400, parts: even(3400) });
+    expect([kept.has('valakampiai-lap-ruda'), waiting()]).toEqual([true, null]);
+    vi.resetModules();
   });
   it('keeps the best time of each rider', async () => {
     const { ask } = start();
@@ -155,7 +195,7 @@ describe('the list', () => {
     expect(await counts()).toEqual([3, Math.round(6300 + L)]);
     expect((await ask('POST', { rode: true, metres: 500, first: true }, { origin: 'https://evil.test' })).status).toBe(403);
     expect((await ask('POST', { rode: 'yes' })).status).toBe(400);
-    for (const metres of [0, -5, 1.5, 10_001, '900', null]) expect((await ask('POST', { rode: true, metres, first: true })).status).toBe(400);
+    for (const metres of [0, -5, 1.5, 35_001, '900', null]) expect((await ask('POST', { rode: true, metres, first: true })).status).toBe(400);
     expect(await counts()).toEqual([3, Math.round(6300 + L)]);
     const codes: number[] = [];
     for (let n = 0; n < 14; n++) codes.push((await ask('POST', { rode: true, metres: 100, first: false })).status);
@@ -215,10 +255,10 @@ describe('the list', () => {
     // Always the same rider, and only the first time a new person.
     expect(net.sent.map((b) => [b.metres, b.first, b.id === me()!.id])).toEqual([[3200, true, true], [4700, true, true]]);
     // More than the site takes in one go is told bit by bit.
-    rode(14_000);
+    rode(38_000);
     for (let i = 0; i < 3; i++) await rideDone();
-    expect(await all()).toEqual([1, 18_700, [18.7]]);
-    expect(net.sent.slice(2).map((b) => b.metres)).toEqual([10_000, 4000]);
+    expect(await all()).toEqual([1, 42_700, [42.7]]);
+    expect(net.sent.slice(2).map((b) => b.metres)).toEqual([35_000, 3000]);
   });
   it('gets everybody’s fastest lap by itself, and the name when there is one', async () => {
     const { at, ask } = start(), { net } = browser(at, ask), L = ROAD.length!;
@@ -339,7 +379,7 @@ describe('the rider’s own totals', () => {
 
   it('add up every metre and second, ride after ride', () => {
     browser();
-    const meter = new Meter(L);
+    const meter = new Meter();
     expect(ridden()).toBeNull();
     const a = follow(meter, 900); meter.keep();
     const b = follow(meter, 303); meter.keep(); meter.keep();
@@ -354,13 +394,13 @@ describe('the rider’s own totals', () => {
   });
   it('have nearly all of a ride whose page was closed', () => {
     browser();
-    const s = follow(new Meter(L), 302);
+    const s = follow(new Meter(), 302);
     expect(ridden()!.seconds).toBeGreaterThan(296);
     expect(ridden()!.metres).toBeGreaterThan(s.distance - 60);
   });
   it('leave out the keyboard, breaks, and whoever only sat down for a moment', () => {
     browser();
-    const meter = new Meter(L);
+    const meter = new Meter();
     follow(meter, 300, { real: false }); meter.keep();
     follow(meter, 8); meter.keep();
     expect([ridden(), untold(), owed(), meter.counted]).toEqual([null, 0, 0, false]);
@@ -368,7 +408,7 @@ describe('the rider’s own totals', () => {
     expect(ridden()!.seconds).toBeCloseTo(300, 3);
   });
   it('begin anew where the browser kept nonsense, and do without where it keeps nothing', () => {
-    const kept = browser(), meter = new Meter(L);
+    const kept = browser(), meter = new Meter();
     kept.set('valakampiai-ridden', '{"rides":"x"}'); kept.set('valakampiai-owed', 'x');
     follow(meter, 60); meter.keep();
     expect(ridden()!.rides).toBe(1);

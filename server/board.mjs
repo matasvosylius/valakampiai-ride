@@ -8,6 +8,8 @@
  * It also counts the metres ridden on a trainer and the people who rode them. After each lap and each ride a browser says how many more there are,
  * and whether they are its first. What each rider has ridden is added up as well, for the list of the most km, which counts in laps with parts of them.
  *
+ * Each loop has its own times. The kilometres of all of them are added up together.
+ *
  * Nobody has to give a name: without one the list calls them "Rider" and a number. Whoever wants to stay off it sends no number of their own.
  */
 import { createHash } from 'node:crypto';
@@ -16,7 +18,7 @@ const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'X-Con
 /** Everybody may see the same answer for a little while, so a busy day costs the database next to nothing. */
 const SHARED = 'public, max-age=0, s-maxage=10';
 const SHOWN = 20, MAX_BYTES = 1500, TRIES = 12, TRY_SECONDS = 600, WEEK_KEPT = 15 * 86_400;
-const ALL = 'board:all', RIDERS = 'board:riders', /** Full laps, from the time when nothing else counted. The metres since then come on top. */ LAPS = 'board:laps', METRES = 'board:metres', MOST = 'board:most';
+const RIDERS = 'board:riders', /** Full laps, from the time when nothing else counted. The metres since then come on top. */ LAPS = 'board:laps', METRES = 'board:metres', MOST = 'board:most';
 
 // --- is this lap possible? ---
 
@@ -26,15 +28,21 @@ export const ROAD = { length: 5268.68, crr: 0.0045, rho: 1.19, efficiency: 0.975
 const DRAFT = 0.46;
 /** Joules a flying start can bring into a lap: about what a sprint to 60 km/h leaves over at the line. */
 const FLYING = 12_000;
-/** Watts per kilogram the best in the world hold for as long as one lap takes. */
-const BEST_LEGS = 7;
-
-/** The loop in equal parts, as in src/board/compare.ts, and the fewest seconds one of them can take: 263 m at 118 km/h. */
+/** A loop is cut into so many equal parts, as in src/board/compare.ts. */
 export const PARTS = 20;
-const QUICKEST = 8;
+/**
+ * The loops with a list. `seconds`: the least and the most one lap can take, and one part of it: nobody rides a whole part at 118 km/h.
+ * `legs`: watts per kilogram the best in the world hold for as long as a lap takes. `lists`: what the names of its lists begin with.
+ */
+export const LOOPS = {
+  valakampiai: { length: ROAD.length, seconds: [300, 3600], part: [8, 1800], legs: 7, lists: 'board' },
+  ruda: { length: 31788.5, seconds: [1800, 21_600], part: [48, 10_800], legs: 6.6, lists: 'board:ruda' },
+};
+/** The game names the loop, except for the first one. Null for one that doesn't exist. */
+const loopOf = (map = 'valakampiai') => (typeof map === 'string' && Object.hasOwn(LOOPS, map) ? LOOPS[map] : null);
 
-/** The most metres to be added in one go: nearly two laps. The game tells of each lap as it is ridden. */
-const AT_ONCE = 10_000;
+/** The most metres to be added in one go: a little more than the longest lap. The game tells of each lap as it is ridden. */
+const AT_ONCE = 35_000;
 
 const between = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
 
@@ -42,11 +50,12 @@ const between = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
  * What is wrong with a lap, or null. The loop ends as high as it begins, so its hills cancel out, and for a given time no way of riding meets less
  * air than an even pace. Whoever says they were quicker than that on their watts was not.
  */
-export function wrongWith({ seconds, watts, riderKg, bikeKg, parts }) {
-  if (!between(seconds, 300, 3600) || !between(watts, 20, 700) || !between(riderKg, 30, 200) || !between(bikeKg, 3, 40)) return 'numbers';
-  if (!Array.isArray(parts) || parts.length !== PARTS || !parts.every((p) => between(p, QUICKEST, 1800)) || Math.abs(parts.reduce((a, p) => a + p, 0) - seconds) > 1) return 'numbers';
-  if (watts / riderKg > BEST_LEGS) return 'legs';
-  const { length, crr, rho, efficiency, cda, cdaAt, cdaPower, g } = ROAD, v = length / seconds;
+export function wrongWith({ map, seconds, watts, riderKg, bikeKg, parts }) {
+  const loop = loopOf(map);
+  if (!loop || !between(seconds, ...loop.seconds) || !between(watts, 20, 700) || !between(riderKg, 30, 200) || !between(bikeKg, 3, 40)) return 'numbers';
+  if (!Array.isArray(parts) || parts.length !== PARTS || !parts.every((p) => between(p, ...loop.part)) || Math.abs(parts.reduce((a, p) => a + p, 0) - seconds) > 1) return 'numbers';
+  if (watts / riderKg > loop.legs) return 'legs';
+  const { crr, rho, efficiency, cda, cdaAt, cdaPower, g } = ROAD, { length } = loop, v = length / seconds;
   const rolling = crr * (riderKg + bikeKg) * g * length, air = 0.5 * rho * cda * (riderKg / cdaAt) ** cdaPower * (1 - DRAFT) * v * v * length;
   return watts * efficiency * seconds + FLYING < rolling + air ? 'time' : null;
 }
@@ -134,7 +143,7 @@ export async function best(send, list, n = SHOWN) {
 /** With one decimal. */
 const kmOf = (laps) => Math.round((laps * ROAD.length) / 100) / 10, tenth = (laps) => Math.round(laps * 10) / 10;
 
-/** What everybody has ridden together, in laps. */
+/** What everybody has ridden together, in laps of the first loop. */
 const together = async (send) => { const [laps, metres] = await send([['GET', LAPS], ['GET', METRES]]); return Number(laps ?? 0) + Number(metres ?? 0) / ROAD.length; };
 
 /** Who has ridden the most. */
@@ -146,8 +155,12 @@ export async function most(send, n = SHOWN) {
   return rows.map(({ who, laps }, i) => ({ who, name: nameOf(who, names[i]), laps: tenth(laps), km: kmOf(laps) }));
 }
 
+/** The times of one loop: this week's and those of all time. */
+const timesOf = ({ lists }, now) => [`${lists}:week:${weekOf(now)}`, `${lists}:all`];
+const everyTime = (now) => Object.values(LOOPS).flatMap((loop) => timesOf(loop, now));
+
 /** Takes one rider off all lists. */
-export const remove = (send, who, now) => send([ALL, MOST, `board:week:${weekOf(now)}`].flatMap((list) => [['ZREM', list, who], ['HDEL', `${list}:notes`, who]]));
+export const remove = (send, who, now) => send([MOST, ...everyTime(now)].flatMap((list) => [['ZREM', list, who], ['HDEL', `${list}:notes`, who]]));
 
 // --- requests ---
 
@@ -216,7 +229,7 @@ export function createBoard({ send = () => fromEnv(process.env), now = Date.now 
   async function rename(db, request, sent) {
     const { who } = lapOf(sent), name = chosen(sent.name);
     await knock(db, request, 'board:tries', now());
-    const lists = [ALL, `board:week:${weekOf(now())}`], notes = await db(lists.map((list) => ['HMGET', `${list}:notes`, who])), [there] = await db([['HMGET', `${MOST}:notes`, who]]);
+    const lists = everyTime(now()), notes = await db(lists.map((list) => ['HMGET', `${list}:notes`, who])), [there] = await db([['HMGET', `${MOST}:notes`, who]]);
     if (there[0] === null) throw new Refused(404, 'You are not on the list yet. Ride a little first.');
     await db([['HSET', `${MOST}:notes`, who, name], ...lists.flatMap((list, i) => {
       const note = typeof notes[i][0] === 'string' ? JSON.parse(notes[i][0]) : notes[i][0];
@@ -230,12 +243,12 @@ export function createBoard({ send = () => fromEnv(process.env), now = Date.now 
     if (wrong) throw new Refused(422, WRONG[wrong]);
     await knock(db, request, 'board:tries', now());
     const name = given ?? ((await db([['HMGET', `${MOST}:notes`, lap.who]]))[0][0] || '');
-    const week = `board:week:${weekOf(now())}`, lists = [week, ALL], ms = Math.round(lap.seconds * 1000), note = JSON.stringify({ name, watts: Math.round(lap.watts), day: new Date(now()).toISOString().slice(0, 10), parts: lap.parts.map((p) => Math.round(p * 10) / 10) });
+    const lists = timesOf(loopOf(lap.map), now()), [week, all] = lists, ms = Math.round(lap.seconds * 1000), note = JSON.stringify({ name, watts: Math.round(lap.watts), day: new Date(now()).toISOString().slice(0, 10), parts: lap.parts.map((p) => Math.round(p * 10) / 10) });
     const better = await db(lists.map((list) => ['ZADD', list, 'LT', 'CH', ms, lap.who]));
     await db([...lists.flatMap((list, i) => (better[i] ? [['HSET', `${list}:notes`, lap.who, note]] : [])), ['EXPIRE', week, WEEK_KEPT], ['EXPIRE', `${week}:notes`, WEEK_KEPT]]);
     await db([['HSET', `${MOST}:notes`, lap.who, name]]);
     await credit(db, lap.who, lap.laps);
-    const [inWeek, inAll, stands, laps] = await db([['ZRANK', week, lap.who], ['ZRANK', ALL, lap.who], ['ZSCORE', ALL, lap.who], ['ZSCORE', MOST, lap.who]]);
+    const [inWeek, inAll, stands, laps] = await db([['ZRANK', week, lap.who], ['ZRANK', all, lap.who], ['ZSCORE', all, lap.who], ['ZSCORE', MOST, lap.who]]);
     return { who: lap.who, name: nameOf(lap.who, name), week: inWeek + 1, all: inAll + 1, best: Number(stands) / 1000, better: !!better[1], laps: tenth(Number(laps ?? 0)), km: kmOf(Number(laps ?? 0)) };
   }
 
@@ -244,7 +257,7 @@ export function createBoard({ send = () => fromEnv(process.env), now = Date.now 
     try {
       if (request.method === 'GET') {
         if (!db) return json(200, { on: false });
-        const week = await best(db, `board:week:${weekOf(now())}`), all = await best(db, ALL), [riders] = await db([['GET', RIDERS]]);
+        const lists = timesOf(loopOf(new URL(request.url).searchParams.get('map') ?? undefined) ?? LOOPS.valakampiai, now()), week = await best(db, lists[0]), all = await best(db, lists[1]), [riders] = await db([['GET', RIDERS]]);
         return json(200, { on: true, week, all, most: await most(db), riders: Number(riders ?? 0), laps: await together(db) }, SHARED);
       }
       if (!db) throw new Refused(503, 'The list is not available right now.');
