@@ -96,6 +96,20 @@ describe('a ride that is taken up again', () => {
     expect(box.given).toBe(s.samples.length);
   });
 
+  it('waits on its own map, and the start page of another one knows of it', async () => {
+    const t = tab(), there = new Keeper(box, t.locks, 'ruda');
+    there.begin();
+    await on(fresh(), 200, { keeper: there });
+    const here = new Keeper(box, tab().locks);
+    expect([await here.look(), await here.elsewhere()]).toEqual([null, null]); // it still goes on in the other tab
+    t.close();
+    expect(await here.look()).toBeNull();
+    expect((await here.elsewhere())!.map).toBe('ruda');
+    const back = new Keeper(box, tab().locks, 'ruda');
+    expect((await back.look())!.samples.length).toBeGreaterThan(190);
+    expect(await back.elsewhere()).toBeNull();
+  });
+
   it('is the same the other way round, and goes on that way', async () => {
     const s = fresh({ ghost: 0 }), { again } = await cut(s, 400, (t) => { if (t === 200) s.reverse(ways[1]); }), b = again();
     expect(b.back).toBe(true);

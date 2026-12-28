@@ -1,4 +1,5 @@
 import type { Ridden } from '../board/ridden';
+import type { MapId } from '../maps';
 import type { Workout } from '../workouts/parse';
 import type { Meeting, Offer, Training } from '../ride/packs';
 import type { Who } from '../ride/road-users';
@@ -79,7 +80,8 @@ export interface Summary {
 }
 
 /** A ride from before that was not finished, for the start page: when it began (Unix milliseconds), metres, seconds on the move, and whether it was ridden with the keyboard. */
-export interface Unfinished { started: number; metres: number; seconds: number; keys: boolean }
+/** `map`: it was on another one. */
+export interface Unfinished { map?: MapId; started: number; metres: number; seconds: number; keys: boolean }
 
 /** A lap as the list of the fastest checks it. */
 export type Missed = 'pause' | 'back' | 'short' | null;

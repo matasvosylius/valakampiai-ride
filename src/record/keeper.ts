@@ -109,10 +109,13 @@ export class Keeper {
   }
 
   /** The last unfinished ride that can be read and doesn't go on in another tab, or null. */
-  async look(): Promise<Kept | null> {
+  look() { return this.newest(true); }
+  /** The same from another road, where it can be continued. */
+  elsewhere() { return this.newest(false); }
+  private async newest(here: boolean): Promise<Kept | null> {
     try {
       if (!this.locks) return null;
-      const busy = new Set((await this.locks.query()).held?.map((l) => l.name)), heads = (await this.shelf.heads()).filter(readable).filter((h) => (h.map ?? FIRST) === this.map).sort((a, b) => b.at - a.at);
+      const busy = new Set((await this.locks.query()).held?.map((l) => l.name)), heads = (await this.shelf.heads()).filter(readable).filter((h) => ((h.map ?? FIRST) === this.map) === here).sort((a, b) => b.at - a.at);
       for (const head of heads) {
         const samples = busy.has(LOCK + head.id) ? null : whole(head.count, await this.shelf.pieces(head.id) as Piece[]);
         if (samples) return { ...head, samples };
