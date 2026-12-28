@@ -22,11 +22,18 @@ describe('a message', () => {
     expect(text.length).toBeLessThan(100);
     expect(read(write(news({ riding: false, rests: true, bye: true }), stamp))!.news).toMatchObject({ riding: false, rests: true, bye: true, dir: 1 });
   });
+  it('keeps the original rider numbers and adds the woman in teal at the end', () => {
+    for (const [id, who] of (['own', 'vest', 'white', 'violet', 'teal'] as const).entries()) {
+      const text = write(news({ who }), stamp);
+      expect(JSON.parse(text)[11]).toBe(id);
+      expect(read(text)?.news.who).toBe(who);
+    }
+  });
   it('is left out if nobody on a bike could have sent it', () => {
     const good = JSON.parse(write(news(), stamp)) as unknown[], bad = (i: number, v: unknown) => JSON.stringify(good.map((q, k) => (k === i ? v : q)));
     expect(read(JSON.stringify(good))).not.toBeNull();
     // Another version, no number, a number too large, off the road, faster than anybody, nobody one can ride as, a name with a tag, no name.
-    for (const [i, v] of [[0, 2], [5, 'x'], [5, null], [5, 1e9], [6, 50], [7, 90], [9, -5], [9, 1e6], [4, 0.5], [4, 128], [11, 4], [11, -1], [11, 1.5], [11, 'vest'], [12, '<b>'], [12, ''], [12, 'www.x.lt'], [12, 7]] as const) expect(read(bad(i, v)), `${i} ${String(v)}`).toBeNull();
+    for (const [i, v] of [[0, 2], [5, 'x'], [5, null], [5, 1e9], [6, 50], [7, 90], [9, -5], [9, 1e6], [4, 0.5], [4, 128], [11, 5], [11, -1], [11, 1.5], [11, 'vest'], [12, '<b>'], [12, ''], [12, 'www.x.lt'], [12, 7]] as const) expect(read(bad(i, v)), `${i} ${String(v)}`).toBeNull();
     for (const t of ['', '{}', '[]', 'null', '[1', JSON.stringify([...good, 1]), 'x'.repeat(5000), 7, null, new ArrayBuffer(8)]) expect(read(t)).toBeNull();
   });
   it('has a name anybody may read', () => {

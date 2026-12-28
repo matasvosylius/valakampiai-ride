@@ -3,8 +3,8 @@ import { devStage } from '../src/world/devstage';
 import { isWho, WHO } from '../src/ride/road-users';
 import { costume, Rider, type RiderPose } from '../src/world/rider';
 
-// rider.html: the rider on flat asphalt; ?who=vest, white or violet shows one of the friends.
-// rider.html?pictures shows all four side by side, for the choice in Settings. Save that picture as src/ui/riders.webp.
+// Use ?who=vest, white, violet, or teal to see another rider on flat asphalt.
+// Save the image from rider.html?pictures as src/ui/riders.webp for the picker in Settings.
 const query = new URLSearchParams(location.search), who = query.get('who'), worn = await costume(isWho(who) ? who : 'own');
 
 const pose: RiderPose = { speed: 0, cadence: 0, power: 220, grade: 0, lean: 0 };

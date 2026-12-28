@@ -22,8 +22,8 @@ export const TEAMS = ['energus', 'siandien', 'colibri', 'topteam', 'kalve', 'bli
 export type Team = (typeof TEAMS)[number];
 export const TEAM_NAMES: Record<Team, string> = { energus: 'Energus Cycling', siandien: 'Šiandien lengvai', colibri: 'Colibri Cycling', topteam: 'Top Team Cycling', kalve: 'Atletų kalvė', blitz: 'BLITZ Cycling' };
 
-/** Whom somebody can ride as: the author, which is the usual one, or one of the author's three friends. */
-export const WHO = ['own', 'vest', 'white', 'violet'] as const;
+/** Add riders at the end. Friends send the index of the chosen rider. */
+export const WHO = ['own', 'vest', 'white', 'violet', 'teal'] as const;
 export type Who = (typeof WHO)[number];
 export const isWho = (w: unknown): w is Who => WHO.includes(w as Who);
 
@@ -50,8 +50,8 @@ export interface Cyclist extends Moving, Cueing {
   team: Team | null;
   /** Somebody who rides along from another computer: whom they ride as. */
   who?: Who | null;
-  /** Lies on the long bars of a time trial bike. */
-  tri: boolean;
+  /** These riders pass on their own and never offer a group ride. */
+  solo: 'tri' | 'rival' | null;
   /** 0 rides, 1 has stopped with a foot on the ground, and in which of the three ways: leaning on the bars, sitting up, or standing over the frame. */
   rest: number;
   way: 0 | 1 | 2;

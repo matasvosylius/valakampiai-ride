@@ -1,7 +1,7 @@
 /**
- * The other cyclists on the loop: two builds, road and time trial bikes, and people with their own kit, bike, helmet, skin and
- * size. The six teams wear the jerseys of real amateur teams of Vilnius (see kits.ts); those people are invented. The four
- * whom somebody can ride as are in people.ts. They are only made for friends who ride along from other computers.
+ * The other cyclists on the loop: road and time trial bikes, and people with their own kit, bike, helmet, skin and
+ * size. The six teams wear the jerseys of real amateur teams of Vilnius (see kits.ts); those people are invented. The playable
+ * riders are in people.ts. They are only made for friends who ride along from other computers.
  *
  * Each person is one draw call: bike, clothes, skin and spokes share a mesh and a material that tells them apart by `aKind`.
  */
@@ -68,6 +68,16 @@ const PEOPLE: Person[] = [
   { build: 'man', bike: 'tt', lid: 'aero', size: 1.03, girth: 0.01, skin: FAIR, flash: true,
     kit: { design: 'halves', main: '#e6e6e2', second: '#2a5bd0', trim: '#17181b', sleeve: '#2a5bd0', cuff: '#e6e6e2', shorts: '#15161a', gripper: '#2a5bd0', sock: '#15161a' },
     paint: { frame: '#b3231f', mast: '#17181a', rim: '#17181a', tan: '#161616', helmet: '#2a5bd0', lens: '#20262c', glove: '#e6e6e2', shoe: '#1c1c1e', bottle: '#e6e6e2' } },
+];
+
+// Two middle-aged rivals share one Pinarello model and wear different AliExpress kits.
+const RIVALS: Person[] = [
+  { build: 'masters', bike: 'pinarello', size: 1, girth: 0.027, skin: FAIR, flash: true,
+    kit: { design: 'express', main: '#082bb8', second: '#f42d18', trim: '#f8ff04', sleeve: '#082bb8', cuff: '#f8ff04', shorts: '#111325', gripper: '#f42d18', sock: '#f8ff04' },
+    paint: { frame: '#ec1d13', fork: WHITE, tape: WHITE, tan: BLACK, helmet: '#e83219', lens: '#263347', glove: WHITE, shoe: WHITE, bottle: '#ffe309' } },
+  { build: 'masters', bike: 'pinarello', size: 1, girth: 0.016, skin: TANNED, flash: false,
+    kit: { design: 'express', main: '#ec3023', second: '#20202b', trim: '#ffffff', sleeve: '#fff720', cuff: '#20202b', shorts: '#18181c', gripper: '#fff720', sock: WHITE },
+    paint: { frame: '#f4e3bf', fork: BLACK, tape: '#ed211a', tan: BLACK, helmet: WHITE, lens: '#8f3610', glove: BLACK, shoe: BLACK, bottle: '#f3250d' } },
 ];
 
 /** Four of each team. They share the jersey; bikes, helmets and bodies are their own. */
@@ -251,7 +261,7 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
     await breathe();
   };
   const people = onPhone() ? few() : PEOPLE;
-  for (const person of people) await make(person);
+  for (const person of [...people, ...RIVALS]) await make(person);
   forgetBodies();
   await prepareRider();
   const triangles = Object.fromEntries([...figures].map(([k, b]) => [k, b.levels.map((g) => g.index!.count / 3)]));
@@ -268,9 +278,9 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
     rider.object.scale.setScalar(person.size);
     rider.object.visible = false;
     object.add(rider.object);
-    return { person, group: person.bike === 'tt' ? 'tri' : person.who || typeof person.kit !== 'string' ? 'own' : person.kit, rider, dials, meshes, blur, slot: -1, look: -1, lean: 0, blink: 0, on: false, level: 0, down: 0, saddle: new Saddle(), blew: 0, trait: (i * 0.618) % 1 };
+    return { person, group: person.bike === 'pinarello' ? 'rival' : person.bike === 'tt' ? 'tri' : person.who || typeof person.kit !== 'string' ? 'own' : person.kit, rider, dials, meshes, blur, slot: -1, look: -1, lean: 0, blink: 0, on: false, level: 0, down: 0, saddle: new Saddle(), blew: 0, trait: (i * 0.618) % 1 };
   };
-  const crowd = (onPhone() ? Array.from({ length: DOUBLES }, () => people).flat() : people).map(hire);
+  const crowd = (onPhone() ? Array.from({ length: DOUBLES }, () => people).flat() : people).concat(RIVALS).map(hire);
   const drops = new Drops(ctx);
   object.add(drops.object);
   type Actor = (typeof crowd)[number];
@@ -283,10 +293,10 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
     if (a && (a.look !== c.look || (friend ? a !== friend : a.person.who))) { a.slot = -1; a = undefined; }
     if (a) return a;
     a = friend;
-    const want = c.tri ? 'tri' : c.team ?? 'own';
+    const want = c.solo ?? c.team ?? 'own';
     // If a whole team is out already, somebody in their own kit comes along.
     for (const group of a ? [] : [want, 'own', null]) {
-      const those = crowd.filter((q) => !q.person.who && (group === null || q.group === group)), first = Math.floor(c.look * those.length);
+      const those = crowd.filter((q) => !q.person.who && (group === null ? q.group !== 'rival' : q.group === group)), first = Math.floor(c.look * those.length);
       for (let i = 0; i < those.length && !a; i++) { const q = those[(first + i) % those.length]!; if (q.slot < 0) a = q; }
       if (a) break;
     }
@@ -312,7 +322,7 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
         // Down on the long bars unless there is a reason to sit up. The teams ride low as well, lowest when they push hard; others only when it goes fast.
         const { smoothstep: from, clamp } = THREE.MathUtils, fast = a.group === 'tri' ? 1 : a.group === 'own' ? 0.45 * from(c.v, 8, 12) : from(c.v, 3.5, 7) * (0.68 + 0.14 * a.trait + 0.3 * from(c.power, 200, 290)) * (1 - 0.55 * c.wave), low = c.rest < 0.05 ? Math.min(1, fast) : 0;
         a.down = clamp(a.down + clamp(low - a.down, -dt / 0.9, dt / 0.9), 0, 1);
-        if (dt > 0) a.saddle.step(dt, c.power / LEGS, c.cadence, ctx.way.grade(c.s) * d, c.v, !c.tri && c.rest < 0.02 && c.wave < 0.1 && !c.blow && !c.cue);
+        if (dt > 0) a.saddle.step(dt, c.power / LEGS, c.cadence, ctx.way.grade(c.s) * d, c.v, c.solo !== 'tri' && c.rest < 0.02 && c.wave < 0.1 && !c.blow && !c.cue);
         rider.update({ up: a.saddle.up, low: a.saddle.low, speed: c.v, cadence: c.cadence, power: c.power, grade: ctx.way.grade(c.s) * d, lean: a.lean, wave: c.wave, gaze: c.gaze, rest: c.rest, way: c.way, blow: c.blow, aero: a.down, ...cueShape(c) }, dt);
         if (c.blow > PUSH && a.blew <= PUSH) drops.puff(rider.object, a.person.size, c.v);
         a.blew = c.blow;
