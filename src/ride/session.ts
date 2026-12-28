@@ -66,7 +66,8 @@ export class Session {
   readonly laps: number[] = [];
   /** The fastest lap for the list: a full one on a real trainer, whichever way round, whether they paused or turned back on the way or not. */
   best: { seconds: number; watts: number; parts: number[] } | null = null;
-  /** Whether the lap before this one was ridden on a trainer from line to line. */
+  /** The lap before this one, and whether it was ridden on a trainer from line to line. */
+  last: { seconds: number; watts: number; parts: number[] } | null = null;
   lapCounted = false;
   /** Some of this lap was ridden with the keyboard, which keeps it off the list. */
   private keys = false;
@@ -218,7 +219,8 @@ export class Session {
         this.parts[part]! -= late;
         this.laps.push(seconds);
         this.lapCounted = !this.keys;
-        if (this.lapCounted && seconds < (this.best?.seconds ?? Infinity)) this.best = { seconds, watts: (this.work - over - this.workFrom) / seconds, parts: this.lapParts() };
+        this.last = { seconds, watts: (this.work - over - this.workFrom) / seconds, parts: this.lapParts() };
+        if (this.lapCounted && seconds < (this.best?.seconds ?? Infinity)) this.best = this.last;
         this.partsFrom = [...this.parts];
         this.parts[part]! += late;
         this.keys = false;

@@ -4,6 +4,7 @@
  *   &counts (after the ride: on the trainer, with a lap for the list)  &counts=short (without one)  &counts=keys (with the keyboard)
  *   &group (riding with others)  &group=lead (in front)
  *   &left (on the start page: a ride that was not finished)  &left=keys (ridden with the keyboard)  &left=ruda (on the other map)
+ *   &board (made-up riders on the leaderboard)  &board=0 (an empty one)
  *   &strava=off|unconfigured|disconnected|connected  &speed=20 (time runs 20 times faster)  &at=2000 (metres)
  */
 import { keepTalk } from '../src/friends/invite';
@@ -22,6 +23,12 @@ const json = async (url: string) => (await fetch(url)).json();
 const route = new Route((await json('/data/route.json')) as RouteData);
 const { streets } = (await json('/data/world.json')) as { streets: [number, string][] };
 
+if (q.has('board')) {
+  // Made-up riders on the list, so that a lap has somebody to be compared with. &board=0: nobody.
+  const names = ['Marius Kazlauskas', 'Rūta', 'Tomas', 'Rider 4821', 'Aistė', 'Jonas', 'Eglė'].slice(0, q.get('board') === '0' ? 0 : 7), rows = names.map((name, i) => ({ who: `r${i}`, name, seconds: 548 + i * 13, watts: 240 - i * 9, day: '2026-12-27', parts: new Array<number>(20).fill((548 + i * 13) / 20) }));
+  const real = window.fetch;
+  window.fetch = async (url, o) => (String(url).startsWith('/api/board') ? new Response(JSON.stringify({ on: true, week: rows, all: rows, most: [], riders: 7, laps: 49 })) : real(url, o));
+}
 const settings: Settings = { riderKg: 74, bikeKg: 8.2, ftp: 250, difficulty: 0.5, ghostLap: q.has('noghost') ? null : 2, quality: 'high', sound: 0.5, rideAs: 'own' };
 
 const zwo = `<workout_file><name>${q.has('long')
@@ -42,7 +49,7 @@ const talk: VoiceNow = { how: 'listen', mic: 'off', problem: null, deaf: q.has('
 if (q.get('talk') === 'none') talk.how = 'none';
 if (q.get('talk') === 'push') Object.assign(talk, { how: 'push', mic: 'ready' });
 if (q.get('talk') === 'open') Object.assign(talk, { how: 'open', mic: 'live' });
-const s = { t: 0, distance: 0, lap: 1, lapStart: 0, lastLap: null as number | null, paused: false, wt: 0, from: 0 };
+const s = { t: 0, distance: 0, lap: 1, lapStart: 0, lastLap: null as RideState['lastLap'], paused: false, wt: 0, from: 0 };
 const look = { on: false, s: 0, v: 0 };
 const started = performance.now();
 
@@ -145,13 +152,13 @@ function step(now: number, dt: number) {
     if (!s.paused) {
       s.t += dt; s.wt += dt; s.distance += speed * dt;
       const lap = 1 + Math.floor(s.distance / route.length);
-      if (lap > s.lap) { s.lastLap = s.t - s.lapStart; s.lapStart = s.t; s.lap = lap; }
+      if (lap > s.lap) { const seconds = s.t - s.lapStart; s.lastLap = { seconds, watts: 201, parts: new Array<number>(20).fill(seconds / 20) }; s.lapStart = s.t; s.lap = lap; }
     }
     const ghost = settings.ghostLap === null ? null : route.data.ghost[settings.ghostLap]!;
     const ghostAt = ghost && ghostDistance(ghost, route.length, s.t) + Number(q.get('at') ?? 0);
     const state: RideState = {
       speed, power, cadence: 88 + Math.sin(now / 900) * 2, heartRate: q.get('hr') === '0' ? null : 142 + Math.sin(now / 5000) * 6, grade,
-      elevation: route.elevation(lapS), distance: s.distance, lapS, lap: s.lap, lapTime: s.t - s.lapStart, riding: s.t + Number(q.get('ridden') ?? 0), lastLap: s.lastLap,
+      elevation: route.elevation(lapS), distance: s.distance, lapS, lap: s.lap, lapTime: s.t - s.lapStart, riding: s.t + Number(q.get('ridden') ?? 0), lastLap: s.lastLap, race: { from: s.from, metres: s.distance % route.length, back: false, counted: true }, stop: null, offer: null,
       ghostGap: ghostAt === null ? null : (s.distance - ghostAt) / 8.6, ghostLapS: ghostAt === null ? null : route.wrap(ghostAt),
       street: streets.filter(([from]) => from <= route.wrap(s.distance)).at(-1)?.[1] ?? '', mode: plan?.target != null ? 'target' : 'hills', erg: null,
       workout: plan && workout ? { workout, t: s.wt, index: plan.index, target: plan.target, left: plan.left, done: plan.done } : null, paused: s.paused,

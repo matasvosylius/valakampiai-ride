@@ -1,6 +1,7 @@
 /** The leaderboard, with the fastest laps and the most kilometres: a card on the start page, and a few lines on the screen after a ride. */
 import { addLap, board, comeBack, isOff, me, nameMe, rideDone, settle, takeOff, waiting, type Board, type Far, type Place, type Row } from '../board/client';
-import { placeOf, standing, turned } from '../board/compare';
+import { PARTS, SHOWN, near, standing, timeOver, turned, type Near } from '../board/compare';
+import { against, keepBest, ownBest, type Done } from '../board/own-best';
 import { ridden, type Ridden } from '../board/ridden';
 import { keptName } from '../friends/invite';
 import { h, message, minutes, nth, tenths } from './dom';
@@ -20,6 +21,20 @@ export const km = (n: number) => `${n.toLocaleString('en', { maximumFractionDigi
 /** 27 Dec 2026 */
 const date = (day: string) => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export const totals = (r: Ridden) => `${km(r.metres / 1000)} in ${r.rides} ${r.rides === 1 ? 'ride' : 'rides'}, ${minutes(r.seconds)}`;
+
+/** Seconds for which a lap that has just ended is shown. */
+const RESULT = 20;
+/** What the display says about the laps. */
+export interface Told {
+  /** The lap that has just ended, or null in the middle of one. */
+  done: { lap: string; time: string; watts: string } | null;
+  /** How it did against their own best. */
+  note: string; better: boolean;
+  /** The same in one line, for phones. */
+  place: string; text: string;
+  caption: string;
+  lines: (Near & { what: string })[];
+}
 
 export class FastestLaps {
   private list: List = 'week';
@@ -77,22 +92,56 @@ export class FastestLaps {
     if (this.atHome) this.home(); else this.offer(this.lap, this.short);
   }
 
-  /** What there is to say about the lap just now, or null: the place it would have so far and the gap to the next one, and at first how the last one did. */
-  tell({ race, lap, lapTime, lastLap }: RideState, length: number): { place: string; text: string; fresh: boolean } | null {
-    if (!this.rows) return null;
-    // Early in the week there may be nobody yet.
-    const week = this.rows.week.length > 0, rows = week ? this.rows.week : this.rows.all, mine = me()?.who, when = week ? 'this week' : 'of all time';
-    if (!rows.length) return null;
-    if (lastLap !== null && lap > 1 && lapTime < 12) {
-      const place = placeOf(rows, mine, lastLap);
-      return place === null ? null : { place: nth(place), text: race.counted ? `${when}, lap ${lap - 1}` : `${when}, if it counted`, fresh: true };
+  /** The lap before this one, the best one before it, and the riders around it. */
+  private result: { lap: number; done: Done; before: number | null; when: string; lines: Near[]; counted: boolean } | null = null;
+  /** The best lap with the keyboard since the page opened. It is kept apart, because it is no match for legs. */
+  private keyed: Done | null = null;
+
+  /** This week's list, or that of all time early in the week, when there may be nobody yet; and who is on it besides the rider. */
+  private rivals() {
+    const week = !!this.rows?.week.length, rows = (week ? this.rows!.week : this.rows?.all) ?? [], mine = me()?.who;
+    return { rows, mine, others: rows.filter((r) => r.who !== mine), full: rows.length >= SHOWN, when: week ? 'this week' : 'of all time' };
+  }
+  /** Their own best lap: the one kept here, or the one on the list if that is faster. */
+  private bestOf(counted: boolean): Done | null {
+    if (!counted) return this.keyed;
+    const kept = ownBest(), listed = this.rows?.all.find((r) => r.who === me()?.who);
+    return listed?.parts && listed.seconds < (kept?.seconds ?? Infinity) - 0.05 ? { seconds: listed.seconds, watts: listed.watts ?? 0, parts: listed.parts } : kept;
+  }
+
+  /** A lap has just ended. */
+  lapped({ race, lap, lastLap }: RideState) {
+    if (!lastLap) return;
+    const { counted } = race, { others, full, when } = this.rivals(), before = this.bestOf(counted)?.seconds ?? null;
+    this.result = { lap: lap - 1, done: lastLap, before, when, counted, lines: others.length ? near(others.map((r) => ({ name: r.name, at: r.seconds })), lastLap.seconds, 2, full) : [] };
+    if (counted) keepBest(lastLap); else if (lastLap.seconds < (this.keyed?.seconds ?? Infinity)) this.keyed = lastLap;
+  }
+
+  /** What there is to say about the laps just now, or null: at first how the last one did, then how this one does so far against the riders around it and their own best. */
+  tell({ race, lap, lapTime }: RideState, length: number, keyboard: boolean): Told | null {
+    const q = this.result;
+    if (q && q.lap === lap - 1 && lapTime < RESULT) {
+      const { text, better } = against(q.done.seconds, q.before), place = q.lines.find((l) => l.who === 'you')?.place;
+      return {
+        done: { lap: `Lap ${q.lap}`, time: tenths(q.done.seconds), watts: `${Math.round(q.done.watts)} W` }, note: text, better,
+        place: place ? nth(place) : '', text: place ? q.when : '', caption: q.counted ? `Fastest laps ${q.when}` : 'With the keyboard it doesn’t count',
+        lines: q.lines.map((l) => ({ ...l, what: tenths(l.at) })),
+      };
     }
     // Right after the line nobody is ahead of anybody.
     if (race.metres < 150) return null;
-    const s = standing(race.back ? rows.map(turned) : rows, mine, length, race.from, race.metres, lapTime);
-    if (!s) return null;
-    const by = Math.round(Math.abs(s.gap)), far = by < 60 ? `${by} s` : `${Math.floor(by / 60)}:${String(by % 60).padStart(2, '0')}`, who = s.rival ?? 'your best';
-    return { place: s.place === null || s.rival === null ? '' : nth(s.place), text: !by ? `level with ${who}` : s.gap > 0 ? `${far} ahead of ${who}` : `${far} behind ${who}`, fresh: false };
+    const { rows, mine, others, full, when } = this.rivals(), turn = (parts: readonly number[]) => (race.back ? [...parts].reverse() : parts), soFar = (parts: readonly number[]) => timeOver(turn(parts), length, race.from, race.metres);
+    const timed = others.flatMap((r) => (r.parts?.length === PARTS ? [{ name: r.name, at: soFar(r.parts) }] : [])), best = this.bestOf(!keyboard), mineNow = best?.parts.length === PARTS ? soFar(best.parts) : null;
+    if (!timed.length && mineNow === null) return null;
+    const by = (gap: number) => { const n = Math.round(Math.abs(gap)); return n < 60 ? `${n} s` : `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; }, level = (gap: number) => Math.abs(gap) < 0.5;
+    const far = (at: number) => (level(at - lapTime) ? 'level' : `${by(at - lapTime)} ${at < lapTime ? 'ahead' : 'behind'}`);
+    // One line where there is only room for one, or nobody else on the list.
+    const s = standing(race.back ? rows.map(turned) : rows, mine, length, race.from, race.metres, lapTime), gap = timed.length ? s!.gap : mineNow! - lapTime, who = timed.length ? s!.rival : 'your best';
+    return {
+      done: null, note: '', better: false, caption: `This lap among the fastest ${when}`,
+      place: timed.length && s!.place ? nth(s!.place) : '', text: level(gap) ? `level with ${who}` : gap > 0 ? `${by(gap)} ahead of ${who}` : `${by(gap)} behind ${who}`,
+      lines: timed.length ? near(timed, lapTime, 1, full, mineNow).map((l) => ({ ...l, what: l.who === 'you' ? '' : far(l.at) })) : [],
+    };
   }
 
   private draw() {

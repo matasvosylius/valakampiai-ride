@@ -1,3 +1,4 @@
+import type { Done } from '../board/own-best';
 import type { Ridden } from '../board/ridden';
 import type { MapId } from '../maps';
 import type { Workout } from '../workouts/parse';
@@ -33,7 +34,8 @@ export interface RideState {
   lap: number; // 1-based
   lapTime: number;
   riding: number; // seconds on the move since the start
-  lastLap: number | null; // seconds
+  /** The lap before this one, unless the ride was taken up again since. */
+  lastLap: Done | null;
   /** For the list of the fastest laps: where this lap began, how far into it they are, whether they ride the loop the other way round, and whether the last lap may go on it. */
   race: { from: number; metres: number; back: boolean; counted: boolean };
   /** Seconds ahead (+) of or behind (-) the ghost, null when there is none. */
