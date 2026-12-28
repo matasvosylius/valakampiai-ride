@@ -53,7 +53,7 @@ describe('the two lads by the flats', () => {
       const calm = still.filter((q) => q.t > there[0]!.t + 2.5);
       for (const q of calm) for (const l of q.men) {
         expect(l.mood, what).toBe('face');
-        expect(l.gap, what).toBeGreaterThan(0.85); expect(l.gap, what).toBeLessThan(3.2);
+        expect(l.gap, what).toBeGreaterThan(0.85); expect(l.gap, what).toBeLessThan(4);
         expect(l.side, what).toBeGreaterThan(0.35);
         expect(l.v, what).toBeLessThan(1.6);
       }
@@ -125,7 +125,7 @@ describe('the two lads by the flats', () => {
         for (const act of ['box', 'flex'] as const) { const own = mine.filter((l) => l.act === act); expect(own.filter((l) => !l.steps).length / own.length, `${what} ${i} ${act} stands`).toBeGreaterThan(0.75); }
         for (const act of ['dance', 'box', 'flex', 'push'] as const) expect(mine.filter((l) => l.act === act).length / 30, `${what} ${i} ${act}`).toBeGreaterThan(3);
         expect(flat.length / 30, what).toBeGreaterThan(5);
-        for (const l of flat) { expect(l.at, what).toBeGreaterThan(2); expect(l.at, what).toBeLessThan(3); expect(l.side, what).toBeGreaterThan(0.75); expect(l.side, what).toBeLessThan(1.8); expect(l.v).toBe(0); }
+        for (const l of flat) { expect(l.at, what).toBeGreaterThan(2); expect(l.at, what).toBeLessThan(3.8); expect(l.side, what).toBeGreaterThan(0.75); expect(l.side, what).toBeLessThan(1.45); expect(l.v).toBe(0); }
         for (const l of mine.slice(90).filter((q) => q.act === 'box' && q.v < 0.05)) { expect(l.at, what).toBeGreaterThan(0); expect(l.gap, what).toBeLessThan(2); }
       }
       expect(still.every((q) => q.men.filter((l) => l.down > 0).length < 2), what).toBe(true);

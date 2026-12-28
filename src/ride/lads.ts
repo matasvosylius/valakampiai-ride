@@ -16,8 +16,8 @@ export type Act = 'dance' | 'flex' | 'box' | 'push';
 export const SHOW: readonly (readonly [Act, Act, number])[] = [['dance', 'dance', 7], ['flex', 'flex', 9], ['box', 'box', 8], ['flex', 'push', 11], ['dance', 'dance', 6], ['box', 'flex', 8], ['push', 'dance', 11], ['flex', 'box', 8]];
 /** The same beside a bike, from the moment both are there. */
 export const AT_BIKE: readonly (readonly [Act, Act, number])[] = [['dance', 'dance', 2.6], ['box', 'box', 6.5], ['flex', 'flex', 6.5], ['flex', 'push', 11.5], ['dance', 'dance', 3], ['box', 'flex', 6], ['push', 'box', 11.5], ['dance', 'box', 4]];
-/** Where they do it, metres ahead of the middle of the bike and beside it, on the side of the kerb: in front of the bars and at the shoulder, and where each of them lies down. All of it is in the rider's view. */
-const STAND = [[1.5, 0.66], [0.35, 1.2]] as const, FLOOR = [[2.6, 0.95], [2.35, 1.55]] as const;
+/** Where they do it, metres ahead of the middle of the bike and beside it, on the side of the kerb: in front of the bars and at the shoulder, and where each of them lies down. All of it is in the rider's view, on a phone held upright too. */
+const STAND = [[1.5, 0.66], [0.35, 1.2]] as const, FLOOR = [[2.6, 0.95], [3.4, 1.25]] as const;
 /** Seconds to get down on the hands, to get up again, and for one push-up. Which way they lie on the pavement: along it, the head towards whoever comes. */
 export const DOWN = 1.15, UP = 0.75, PUSH = 1.15, LIES = -3.05;
 
