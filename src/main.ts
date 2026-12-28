@@ -21,6 +21,7 @@ import { FIRST, holdable } from './ride/erg';
 import { DEFAULT_RIDER, riderOf } from './ride/physics';
 import { LOST, type Training } from './ride/packs';
 import { isWho, TEAM_NAMES, type Cyclist, type Who } from './ride/road-users';
+import { Dog } from './ride/dog';
 import { Route, type RouteData } from './ride/route';
 import { PREVIEW_FROM, RIDE_FROM } from './ride/bus15';
 import { Rep, type RepChange } from './ride/rep';
@@ -53,6 +54,7 @@ import { NoPicture, firstQuality, handheld, look, usePhone } from './world/devic
 import { footing } from './world/footing';
 import { Pace } from './world/pace';
 import { buildProps } from './world/props';
+import { DogFigure } from './world/dog';
 import { Stream } from './world/stream';
 import { parked as parkedCars } from './world/streets';
 import { small, usePictures } from './world/textures';
@@ -111,7 +113,7 @@ async function main() {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** Whom the rider looks like, and whether that is what they have chosen by now. */
   let wears: Who | null = null, dressed: Promise<void> = Promise.resolve();
-  let rider: Rider | null = null, ghost: Rider | null = null, stream: Stream | null = null;
+  let rider: Rider | null = null, ghost: Rider | null = null, stream: Stream | null = null, dog: { is: Dog; figure: DogFigure } | null = null;
   let cars: CarsPart | null = null, buses: BusesPart | null = null, others: CyclistsPart | null = null, ways: Ways | null = null;
   /** The rider's own greeting: seconds the arm still stays up, how far up it is, whom they look at (slot), and how far the head has turned. */
   const palm = { left: 0, up: 0, to: null as number | null, gaze: 0 };
@@ -659,6 +661,13 @@ async function main() {
   let seen: Cyclist[] = [];
   const showTraffic = (dt: number) => { const all = ways?.traffic.shown; seen = all?.cyclists ?? []; cars?.drive(all?.cars ?? [], dt); buses?.drive(all?.cars ?? [], dt); others?.drive(all?.cyclists ?? [], dt); };
   /** The names of the friends over their heads, once the rider gets near. */
+  /** The dog minds only somebody who rides. Whoever just looks around sees it in its yard. */
+  const showDog = (dt: number) => {
+    if (!dog || !world) return;
+    const back = !!ways?.back, rides = mode === 'ride' && session && !halt.away ? { s: onMap(session.at), x: back ? -line : line, v: session.speed, dir: back ? -1 as const : 1 as const } : null;
+    dog.is.step(dt, rides, (ways?.traffic.shown.cars ?? []).map((c) => ({ s: onMap(c.s), x: back ? -c.x : c.x, v: c.v, dir: (back ? -c.dir : c.dir) as 1 | -1 })));
+    dog.figure.drive(dog.is, world.camera, dt);
+  };
   const showNames = () => { if (friends) ui.showSigns(namesInView()); };
   /** `up` and `ahead`: from the middle of the bike to where the name goes, metres. */
   const namesInView = (up = 1.95, ahead = 0): Sign[] => {
@@ -757,7 +766,7 @@ async function main() {
     const { traffic, turn } = ways, legs = mode === 'ride' && session ? session : null, woods = land;
     const own = legs && { v: legs.speed, cadence: halt.away ? 0 : legs.legs, power: legs.power, draft: legs.draft, brake: turn.busy ? 1 : halt.brake, foot: halt.foot, away: halt.away, blow: nose.at };
     const { cars: driving, cyclists: riding } = traffic.shown;
-    sound.play(() => hear(world!.camera, ways!.route, driving, riding, own, (e, n) => woods.forest(e, n), wild(legs ? onMap(legs.at) : glide, meta.wild)));
+    sound.play(() => hear(world!.camera, ways!.route, driving, riding, own, (e, n) => woods.forest(e, n), wild(legs ? onMap(legs.at) : glide, meta.wild), dog && { of: dog.is, along: route }));
   };
   /** Draws one picture. False if the last one still stands. */
   const draw = (dt: number): boolean => {
@@ -811,7 +820,7 @@ async function main() {
         }
         lastGhost = g;
       }
-      if (!session.paused) showTraffic(dt);
+      if (!session.paused) { showTraffic(dt); showDog(dt); }
       if (halt.away) cameras.watch(s, line, halt.away, ground, dt);
       else cameras.ride(s, line, v, rider?.eye ?? world.camera, dt, (ahead) => traffic?.near(ahead, v) ?? 0, turn, traffic?.mates, saddle.up * saddle.low);
       showNames();
@@ -826,6 +835,7 @@ async function main() {
         tour.jumped = false;
         ways?.traffic.update(dt, glide, tour.speed, [], true, friends?.road(false));
         showTraffic(dt);
+        showDog(dt);
         showNames();
         ui.updateExplore(glide);
       } else {
@@ -880,6 +890,7 @@ async function main() {
     ghost = new Rider(world.ctx, { ghost: true });
     world.place(ghost.object);
     stream = new Stream(world.ctx);
+    if (MAP.dog) { dog = { is: new Dog(route.length), figure: new DogFigure(ctx, !pocket) }; world.place(dog.figure.object); }
     await (dressed = dressed.then(dress));
     await World.filesReady();
     const files = await above;
@@ -932,7 +943,7 @@ async function main() {
   ui.setLoading(1, true);
   world.renderer.setAnimationLoop(loop);
   if (import.meta.env.DEV) {
-    Object.assign(window, { game: { world, cameras, overview, actions, ways, get traffic() { return ways!.traffic; }, others, greet, halt, verges, sound, listen, get session() { return session; }, get trainer() { return trainer; }, get friends() { return friends; }, draw,
+    Object.assign(window, { game: { world, cameras, overview, actions, ways, get traffic() { return ways!.traffic; }, others, greet, halt, verges, sound, listen, get session() { return session; }, get trainer() { return trainer; }, get dog() { return dog; }, get friends() { return friends; }, draw,
       /** Test helper: ride on by this many seconds at once. */
       skip(sec: number, watts: number, step = 1) {
         for (let t = 0; t < sec - 1e-6; t += step) { rideClock += step; owed += step; session!.reading({ power: watts, cadence: watts ? 88 : 0 }); rest(step); session!.advance(step, rideClock); }
