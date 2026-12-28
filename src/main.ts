@@ -71,13 +71,13 @@ import { World } from './world/world';
 
 const STORE = 'valakampiai-settings', REP = 'valakampiai-rep';
 const HILLS = 'valakampiai-hills', ERG = 'valakampiai-erg';
-const DEFAULTS: Settings = { riderKg: DEFAULT_RIDER.riderKg, bikeKg: DEFAULT_RIDER.bikeKg, ftp: 220, difficulty: 1, ghostLap: 0, quality: 'high', sound: 0.5, rideAs: 'own' };
+const DEFAULTS: Settings = { riderKg: DEFAULT_RIDER.riderKg, bikeKg: DEFAULT_RIDER.bikeKg, ftp: 220, difficulty: 0.5, ghostLap: 0, quality: 'high', sound: 0.5, rideAs: 'own' };
 
 function loadSettings(): Settings {
   let kept: Partial<Settings> = {};
   try { kept = JSON.parse(localStorage.getItem(STORE) ?? '{}') as Partial<Settings>; } catch { /* start afresh */ }
-  // Half of every hill used to be the usual setting. Now it is the whole hill; whoever chooses half after this keeps it.
-  try { if (!localStorage.getItem(HILLS)) { if (kept.difficulty === 0.5) localStorage.setItem(STORE, JSON.stringify(Object.assign(kept, { difficulty: 1 }))); localStorage.setItem(HILLS, 'whole'); } } catch { /* nothing is kept */ }
+  // The whole hill used to be the usual setting, and riders found it too much. Now it is half; whoever chooses the whole hill after this keeps it.
+  try { if (localStorage.getItem(HILLS) !== 'half') { if (kept.difficulty === 1) localStorage.setItem(STORE, JSON.stringify(Object.assign(kept, { difficulty: 0.5 }))); localStorage.setItem(HILLS, 'half'); } } catch { /* nothing is kept */ }
   if (!isWho(kept.rideAs)) delete kept.rideAs;
   // Until somebody chooses a quality, the graphics chip does.
   return { ...DEFAULTS, ...(kept.quality ? {} : { quality: firstQuality(look()) }), ...kept };
