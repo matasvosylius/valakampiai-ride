@@ -199,11 +199,11 @@ describe('the loop from Kazlų Rūda', () => {
 
 describe('what is ridden there', () => {
   beforeAll(() => { const kept = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) }); });
-  it('counts for the rider, but not as laps of the other loop', async () => {
-    const { Meter, owed, ridden, untold } = await import('../src/board/ridden'), m = new Meter(31_788, false);
+  it('counts for the rider and for everybody, in laps of the first loop', async () => {
+    const { LAP, Meter, owed, ridden, untold } = await import('../src/board/ridden'), m = new Meter();
     m.start(); m.move(12_000, 1500, true); m.keep();
     expect(ridden()).toMatchObject({ rides: 1, metres: 12_000 });
-    expect([owed(), untold()]).toEqual([0, 0]);
+    expect([owed() * LAP, untold()].map(Math.round)).toEqual([12_000, 12_000]);
   });
 });
 

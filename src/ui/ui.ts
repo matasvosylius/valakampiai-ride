@@ -11,6 +11,7 @@ import type { Workout } from '../workouts/parse';
 import { LEAST, MOST } from '../ride/erg';
 import { cancelled, clamp, clock, dayTime, describe, h, icon, lasts, message, minutes, svg, type Child } from './dom';
 import { Aim, Bunched, PlanBar, RecentWatts, ZoneBar, type Way } from './gauge';
+import { LAP } from '../board/ridden';
 import { FastestLaps, totals as ridesSoFar } from './board';
 import { FriendsCard } from './friends';
 import { LoopDrawing, Marker, workoutChart } from './loop';
@@ -85,15 +86,14 @@ export class Ui implements UiApi {
   private readonly fastest = new FastestLaps((on, riders, laps) => {
     const b = this.board?.button;
     if (!b) return;
-    b.hidden = !on || !MAP.club;
+    b.hidden = !on;
     // Both need the site's database.
     this.shared = on;
     this.renderFriends();
-    if (!MAP.club) return;
-    const km = Math.round((laps * this.route.length) / 1000);
-    this.start.where.textContent = riders ? `Loop in Vilnius · ${riders.toLocaleString('en')} ${riders === 1 ? 'person' : 'people'} rode ${km.toLocaleString('en')} km` : 'Loop in Vilnius';
+    const km = Math.round((laps * LAP) / 1000);
+    this.start.where.textContent = riders ? `${MAP.where} · ${riders.toLocaleString('en')} ${riders === 1 ? 'person' : 'people'} rode ${km.toLocaleString('en')} km` : MAP.where;
     this.fitMap();
-  }, MAP.club);
+  });
   private board: Tool | null = null;
   private friends: FriendsCard | null = null;
   private readonly figures: HTMLElement[] = [];
@@ -206,7 +206,7 @@ export class Ui implements UiApi {
   }
 
   private buildStart() {
-    const { data, length } = this.route, [low, high] = this.loop.range, where = h('p', {}, MAP.club ? 'Loop in Vilnius' : `Loop from ${MAP.place}`);
+    const { data, length } = this.route, [low, high] = this.loop.range, where = h('p', {}, MAP.where);
 
     // ---- the trainer: the one thing a rider has to do before riding
     const connect = h('button', { className: 'dark', type: 'button', onclick: () => void this.connectTrainer() }, 'Connect trainer');

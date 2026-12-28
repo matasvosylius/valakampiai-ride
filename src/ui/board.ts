@@ -3,6 +3,7 @@ import { addLap, board, comeBack, isOff, me, nameMe, rideDone, settle, takeOff, 
 import { placeOf, standing } from '../board/compare';
 import { ridden, type Ridden } from '../board/ridden';
 import { keptName } from '../friends/invite';
+import { MAP } from '../maps';
 import { h, message, minutes, nth, tenths } from './dom';
 import type { Lap, Missed, RideState } from './types';
 
@@ -10,8 +11,8 @@ type Timed = 'week' | 'all';
 type List = Timed | 'most';
 
 const NOTES = {
-  times: 'Your fastest full lap on a smart trainer goes on by itself, ridden clockwise and without a pause. A name is up to you.',
-  most: 'Everything you ride on a smart trainer counts by itself, parts of a lap too. A name is up to you.',
+  times: `Your fastest full lap on a smart trainer goes on by itself, ridden ${MAP.round} and without a pause. A name is up to you.`,
+  most: 'Everything you ride on a smart trainer counts by itself, on both loops, parts of a lap too. A name is up to you.',
 };
 const MISSED = { pause: 'No time for the list: a lap with a pause doesn’t count.', back: 'No time for the list: laps the other way round don’t count.', short: 'One full lap without a pause gives you a time for the list.' };
 const SEEN = 'Everybody can see the time, the average watts and the kilometres you ride here, and the name if you give one.';
@@ -61,8 +62,7 @@ export class FastestLaps {
   readonly after = h('div', {}, this.mine);
 
   /** `shown` hears whether there is a list at all, without which the game doesn't mention it, and how many people have ridden how many laps. */
-  /** `club`: this map is the one with the list. */
-  constructor(private readonly shown: (on: boolean, riders: number, laps: number) => void, private readonly club = true) { void rideDone(); void this.load(); }
+  constructor(private readonly shown: (on: boolean, riders: number, laps: number) => void) { void rideDone(); void this.load(); }
 
   /** Reads the list again, though not more often than it can have changed. */
   async load() {
@@ -70,10 +70,9 @@ export class FastestLaps {
     this.asked = performance.now();
     try {
       const b = await board();
-      this.on = b !== null && this.club;
+      this.on = b !== null;
       this.rows = b;
       this.shown(b !== null, b?.riders ?? 0, b?.laps ?? 0);
-      if (!this.club) return;
     } catch (e) { if (this.on) this.say.textContent = message(e, ''); return; }
     this.draw();
     if (this.atHome) this.home(); else this.offer(this.lap, this.missed);
@@ -99,7 +98,7 @@ export class FastestLaps {
 
   private draw() {
     const mine = me()?.who, line = (r: Row | Far, i: number, small: string, big: string) => h('li', { className: r.who === mine ? 'you' : '' }, h('span', {}, String(i + 1)), h('b', {}, r.name), h('small', {}, small), h('b', { className: 'when' }, big));
-    const rows = this.list === 'most' ? (this.rows?.most ?? []).map((r, i) => line(r, i, `${r.laps} ${r.laps === 1 ? 'lap' : 'laps'}`, km(r.km)))
+    const rows = this.list === 'most' ? (this.rows?.most ?? []).map((r, i) => line(r, i, '', km(r.km)))
       : (this.rows?.[this.list] ?? []).map((r, i) => line(r, i, r.watts === null ? '' : `${r.watts} W`, tenths(r.seconds)));
     this.table.replaceChildren(...rows);
     this.table.hidden = !rows.length;

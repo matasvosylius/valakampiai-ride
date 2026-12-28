@@ -12,7 +12,7 @@ import { mirrored } from '../src/ride/turning';
 import { dayTime } from '../src/ui/dom';
 import type { Workout } from '../src/workouts/parse';
 
-const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData), L = route.length;
+const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData);
 const ways = [route, mirrored(route)] as const;
 const T0 = 1_750_000_000;
 const beside: Beside = { counted: true, keys: null, won: 10, greeted: 2 };
@@ -322,7 +322,7 @@ describe('nothing counts twice', () => {
     const kept = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
     try {
-      let t = tab(), keeper = new Keeper(box, t.locks), meter = new Meter(L);
+      let t = tab(), keeper = new Keeper(box, t.locks), meter = new Meter();
       const s = fresh();
       keeper.begin();
       meter.start();
@@ -330,7 +330,7 @@ describe('nothing counts twice', () => {
       const lost = s.distance - ridden()!.metres;
       expect(lost).toBeLessThan(60);
       t.close();
-      t = tab(); keeper = new Keeper(box, t.locks); meter = new Meter(L);
+      t = tab(); keeper = new Keeper(box, t.locks); meter = new Meter();
       const back = (await keeper.take((await keeper.look())!.id))!, b = Session.again(ways, back.ride, back.samples, T0 + 5000);
       expect(b.distance).toBeCloseTo(ridden()!.metres, 6);
       meter.start(b.distance, b.elapsed, back.counted);
