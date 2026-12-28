@@ -8,7 +8,7 @@ Under **Settings → Ride as**, choose the rider on the white bike, one of the a
 
 It is a July evening with a low sun and summer clouds. You are not alone on the loop:
 
-- **Cars:** a few. In a ten-minute lap about seven come towards you and one or two overtake. On Kazlųrūdietiškas one of them is now and then a black BMW M5 (E60).
+- **Cars:** a few. In a ten-minute lap about seven come towards you and one or two overtake. On Kazlųrūdietiškas one of them is now and then a black BMW M5 (E60). It runs on diesel: it comes up beside you, the driver floors it, and you ride through the black smoke.
 - **City bus 15:** a red Solaris that stops at its real stops at its real times, starting at 19:16. The real timetable leaves long gaps, so the game sometimes adds an extra bus ahead of you. If you are faster, you steer round it and overtake as soon as the other lane is free, also while it stands at a stop.
 - **Other cyclists:** on their own, in pairs, in small groups, and now and then a triathlete on a time trial bike. Watch out for the odd Farmer's Blow.
 - **Pinarello rivals** wear bargain AliExpress kit and ride on 21c tyres with rim brakes. These middle-aged men sit on your wheel, pass you, and ease off. Pass one back and he tries again. When the game picks a cyclist or group going your way, the chance of a rival is 60% for **Woman in teal** and 15% otherwise.

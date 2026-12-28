@@ -5,13 +5,13 @@
 import type { Away } from '../ride/stop';
 import { PUSH } from '../ride/nose';
 import { HABITS, song, whichBird, type Bird } from './birds';
-import { bicycle, doppler, heard, motor, type Ear } from './levels';
+import { bicycle, diesel, doppler, heard, motor, type Ear } from './levels';
 
 export interface Scene {
   ear: Ear;
   /** The rider's own bike, or null while nobody rides. */
   own: { v: number; cadence: number; power: number; draft: number; brake: number; foot: number; away: Away | null; blow: number } | null;
-  cars: { id: string; kind: 'car' | 'bus'; x: number; z: number; v: number; doors: number }[];
+  cars: { id: string; kind: 'car' | 'bus'; x: number; z: number; v: number; doors: number; diesel?: boolean }[];
   bikes: { id: string; x: number; z: number; v: number; cadence: number; power: number; blow: number }[];
   /** `barks` counts them, one more each time. */
   dog?: { x: number; z: number; barks: number };
@@ -58,7 +58,7 @@ export class Soundscape {
   private now = 0;
   private rider: { road: Voice; wind: Voice; chain: Voice; ratchet: Voice; brake: Voice; patter: Voice };
   private leaves: Voice;
-  private cars = new Map<string, { road: Voice; engine: Voice; d: number; doors: number; v: number; seen: boolean }>();
+  private cars = new Map<string, { road: Voice; engine: Voice; d: number; doors: number; v: number; seen: boolean; old: { knock: Voice; turbo: Voice; pulls: number } | null }>();
   private bikes = new Map<string, { road: Voice; ratchet: Voice; blow: number; seen: boolean }>();
   private birds: { bird: Bird; x: number; z: number; next: number; left: number; gain: GainNode; pan: StereoPannerNode; air: BiquadFilterNode }[] = [];
   private foot = 1;
@@ -184,11 +184,18 @@ export class Soundscape {
     const near = cars.map((c) => ({ c, at: heard(ear, c.x, c.z, c.kind === 'bus' ? 6 : 5) })).filter((q) => q.at.d < FAR.car).sort((a, b) => a.at.d - b.at.d).slice(0, MOST.car);
     for (const { c, at } of near) {
       let v = this.cars.get(c.id);
-      if (!v) this.cars.set(c.id, (v = { road: this.stream('pink', 'bandpass', 600, 0.5), engine: this.drone(), d: at.d, doors: c.doors, v: c.v, seen: true }));
+      if (!v) this.cars.set(c.id, (v = { road: this.stream('pink', 'bandpass', 600, 0.5), engine: this.drone(), d: at.d, doors: c.doors, v: c.v, seen: true, old: c.diesel ? { knock: this.ticks(1500, 0.8), turbo: this.stream('white', 'bandpass', 3400, 14), pulls: 0 } : null }));
       v.seen = true;
       const shift = doppler(v.d, at.d, dt), m = motor(c.kind, c.v, dt > 0 ? (c.v - v.v) / dt : 0), side = { pan: at.pan, top: at.top };
       v.road.set({ gain: m.road.gain * at.gain, hz: m.road.hz * shift, rate: shift, ...side });
       v.engine.set({ gain: m.engine.gain * at.gain, hz: m.engine.hz * shift, ...side });
+      if (v.old) {
+        v.old.pulls += ((dt > 0 ? (c.v - v.v) / dt : 0) - v.old.pulls) * (1 - Math.exp(-dt * 6));
+        const o = diesel(c.v, v.old.pulls);
+        v.engine.set({ gain: o.engine.gain * at.gain, hz: o.engine.hz * shift });
+        v.old.knock.set({ gain: o.knock.gain * at.gain, hz: o.knock.hz * shift, pan: at.pan });
+        v.old.turbo.set({ gain: o.turbo.gain * at.gain, hz: o.turbo.hz * shift, ...side });
+      }
       if (c.kind === 'bus') {
         // Air for the doors, and when the brakes let go.
         const was = v.doors, air = (gain: number, fall: number, hz: number) => this.puff({ gain: gain * at.gain, hz, q: 0.6, rise: 0.03, fall, pan: at.pan, echo: 0.3 });
@@ -196,7 +203,7 @@ export class Soundscape {
       }
       v.d = at.d; v.v = c.v; v.doors = c.doors;
     }
-    for (const [id, v] of this.cars) if (!v.seen) { v.road.stop(); v.engine.stop(); this.cars.delete(id); }
+    for (const [id, v] of this.cars) if (!v.seen) { v.road.stop(); v.engine.stop(); v.old?.knock.stop(); v.old?.turbo.stop(); this.cars.delete(id); }
   }
 
   private company({ ear, bikes }: Scene) {

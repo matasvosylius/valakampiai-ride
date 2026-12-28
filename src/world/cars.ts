@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import type { Vehicle } from '../ride/road-users';
 import { seeded, type RGB } from './buildings';
 import { onPhone } from './device';
+import { Smoke } from './smoke';
 import { small } from './textures';
 import type { WorldContext, WorldPart } from './types';
 
@@ -699,8 +700,8 @@ const M5: Spec = {
 const SPECS = [HATCH, ESTATE, SUV, SALOON, VAN];
 /** How often each body type turns up. */
 const SHARE = [32, 21, 25, 14, 8];
-/** The M5 comes after them, only where it is asked for. It is always black, and this is its share of the cars that drive. */
-const OWN = { kind: SPECS.length, paint: PAINTS.length - 1, share: 1 / 8 };
+/** The M5 comes after them, only where it is asked for. It is always black. How often it comes is up to the traffic (ride/traffic.ts). */
+const OWN = { kind: SPECS.length, paint: PAINTS.length - 1 };
 
 export const CAR_SIZE: { length: number; width: number } = { length: 4.8, width: 1.86 };
 
@@ -1610,20 +1611,20 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0,
   const fleet = Array.from({ length: moving }, (_, k) => {
     for (const [q, id] of [[body, body.ids[0]!], [glass, glass.ids[0]!], [cast, cast.ids[0]!]] as const) { const j = q.mesh.addInstance(id); q.mesh.setMatrixAt(j, zero); q.mesh.setVisibleAt(j, false); }
     contact.setMatrixAt(n + k, zero);
-    return { on: false, look: -1, kind: 0, p: new THREE.Vector3(), brake: 0 };
+    return { on: false, look: -1, kind: 0, p: new THREE.Vector3(), brake: 0, v: 0, pull: 0 };
   });
   for (let k = 0; k < moving; k++) { const j = body.mesh.addInstance(body.ids[shape(4)]!); body.mesh.setMatrixAt(j, zero); body.mesh.setVisibleAt(j, false); }
   // Where no car is parked, nothing has a colour yet, and without one the shader for painted things can't be made.
   if (!n) for (const q of [body, glass, cast]) q.mesh.setColorAt(0, new THREE.Vector4(1, 1, 1, 0) as unknown as THREE.Color);
   const SHIRTS = ['#5b6470', '#d8d5cc', '#23262b', '#6d2b2b', '#2f4a63', '#7b7f5c'];
   /** Paint, body type and shirt of a car that has just joined. */
-  const dress = (f: (typeof fleet)[number], k: number, look: number) => {
+  const dress = (f: (typeof fleet)[number], k: number, look: number, diesel = false) => {
     const r = seeded(Math.floor(look * 2 ** 31)), draw = (weights: number[], sum: number) => { let v = r() * sum; return Math.max(0, weights.findIndex((w) => (v -= w) < 0)); };
     f.look = look;
     f.kind = draw(SHARE, many);
     let paint = PAINTS[draw(PAINTS.map((p) => p[2]), total)]!;
     const shirt = srgb(SHIRTS[Math.floor(r() * SHIRTS.length)]!);
-    if (own && r() < OWN.share) { f.kind = OWN.kind; paint = PAINTS[OWN.paint]!; }
+    if (own && diesel) { f.kind = OWN.kind; paint = PAINTS[OWN.paint]!; }
     const tone = srgb(paint[0]);
     const tint = new THREE.Vector4(...tone, paint[1]) as unknown as THREE.Color;
     for (const q of [body, glass, cast]) q.mesh.setColorAt(n + k, tint);
@@ -1633,7 +1634,8 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0,
   };
   /** A point on the road, `x` metres right of the centre line; the road falls away a little to both sides. */
   const road = (out: THREE.Vector3, s: number, x: number) => { const p = ctx.way.at(s); return out.set(p.x + p.dn * x, p.z - Math.abs(x) * 0.018, -(p.n - p.dx * x)); };
-  const F = new THREE.Vector3(), R = new THREE.Vector3(), S = new THREE.Vector3();
+  const F = new THREE.Vector3(), R = new THREE.Vector3(), S = new THREE.Vector3(), smoke = own ? new Smoke() : null, pipes = [-1, 1].map((k) => new THREE.Vector3(-2.46, 0.25, 0.52 * k)), ends = pipes.map((q) => q.clone());
+  if (smoke) group.add(smoke.object);
   const drive = (list: readonly Vehicle[], dt: number) => {
     fleet.forEach((f, k) => {
       const c = list.find((o) => o.kind === 'car' && o.slot === k);
@@ -1641,7 +1643,7 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0,
         if (f.on) { f.on = false; for (const q of [body, glass, cast]) q.mesh.setVisibleAt(n + k, false); body.mesh.setVisibleAt(all + k, false); contact.setMatrixAt(n + k, zero); contact.instanceMatrix.needsUpdate = true; }
         return;
       }
-      if (c.look !== f.look) dress(f, k, c.look);
+      if (c.look !== f.look) { dress(f, k, c.look, c.diesel); f.v = c.v; f.pull = 0; }
       f.on = true;
       const s = types[f.kind]!, [fa, ra] = s.axle, slip = c.drift / Math.max(c.v, 4), tr = s.wall[4]![2] - s.tyre / 2;
       // Both axles follow the road, so the car turns in like a real one.
@@ -1658,6 +1660,12 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0,
       body.mesh.setMatrixAt(all + k, m);
       contact.setMatrixAt(n + k, flat.makeScale(2 * s.wall[3]![0] * 1.24, 1, 2 * s.wall[4]![2] * 1.5).setPosition(0, 0.014, 0).premultiply(m));
       contact.instanceMatrix.needsUpdate = true;
+      if (smoke && c.diesel && dt > 0) {
+        // How hard it pulls, and that is how black the smoke is.
+        f.pull += (clamp((c.v - f.v) / dt, -9, 9) - f.pull) * (1 - Math.exp(-dt * 9)); f.v = c.v;
+        const load = clamp((f.pull - 1.3) / 2.2, 0, 1);
+        if (load > 0) { pipes.forEach((q, i) => ends[i]!.copy(q).applyMatrix4(m)); smoke.blow(dt, ends, X, c.v, load); }
+      }
       // The front wheels point along the road where they stand.
       const t = ctx.way.at(c.s + c.dir * (fa + 1.5)), side = (t.dx * c.dir * X.z + t.dn * c.dir * X.x) - c.dir * slip * 0.6;
       const u = move.uMove.value[k]!;
@@ -1665,6 +1673,7 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0,
       // Rolling any faster than this, the spokes would seem to jump about from picture to picture.
       u.set((u.x + Math.min(c.v / s.wheel, 15) * dt) % (Math.PI * 2), clamp(Math.asin(clamp(side, -1, 1)) * 1.4, -0.5, 0.5), f.brake, 1);
     });
+    smoke?.step(dt);
   };
   const show = (camera: THREE.Vector3) => {
     let close = near;

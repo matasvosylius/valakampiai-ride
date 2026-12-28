@@ -52,5 +52,12 @@ export function motor(kind: 'car' | 'bus', v: number, pulls: number) {
   };
 }
 
+/** The old diesel in the black BMW: a deep growl, the knocking of its six cylinders, and a turbo that whistles when the driver floors it. `pulls`: how it picks up speed, m/s². */
+export function diesel(v: number, pulls: number) {
+  const steps = [0, 5.5, 10.5, 16, 34], i = Math.max(0, steps.findIndex((s) => s > v) - 1), share = clamp((v - steps[i]!) / (steps[i + 1]! - steps[i]!), 0, 1);
+  const push = clamp(pulls / 3, 0, 1), turns = v < 0.5 ? 720 : 1300 + 900 * share + 900 * push, hz = (turns / 60) * 3;
+  return { engine: { hz, gain: 0.05 + 0.085 * push }, knock: { hz, gain: 0.03 + 0.055 * push }, turbo: { hz: 3400 + 2600 * push + 400 * share, gain: 0.05 * push * push } };
+}
+
 /** What the slider says, as loudness: half way sounds like half. */
 export const loudness = (slider: number) => Math.pow(clamp(slider, 0, 1), 2);

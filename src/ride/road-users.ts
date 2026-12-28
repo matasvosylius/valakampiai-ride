@@ -30,6 +30,8 @@ export const isWho = (w: unknown): w is Who => WHO.includes(w as Who);
 export interface Vehicle extends Moving {
   kind: 'car' | 'bus';
   braking: boolean;
+  /** The black BMW: an old diesel in the hands of somebody in a hurry. */
+  diesel?: boolean;
   /** Buses: 0 shut, 1 wide open. */
   doors: number;
   /** Which indicator blinks, seen from the driver's seat: -1 left, 1 right. */
