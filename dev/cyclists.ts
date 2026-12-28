@@ -43,7 +43,7 @@ const row = (gap = 1.1, change: (c: Cyclist, i: number) => void = () => {}, sec 
 const who = (kind: Cyclist['team'] | Cyclist['solo']) => {
   const solo = kind === 'tri' || kind === 'rival' ? kind : null;
   some = solo === 'rival' ? 2 : solo ? 3 : kind ? 4 : 7;
-  list.forEach((c, i) => Object.assign(c, { solo, team: solo ? null : kind, who: null, look: ((i + 0.5) / some) % 1 + ['energus', 'siandien', 'colibri', 'topteam', 'kalve', 'tri', 'rival'].indexOf(kind ?? '') * 1e-4 }));
+  list.forEach((c, i) => Object.assign(c, { solo, team: solo ? null : kind, who: null, look: ((i + 0.5) / some) % 1 + ['energus', 'siandien', 'colibri', 'topteam', 'kalve', 'blitz', 'tri', 'rival'].indexOf(kind ?? '') * 1e-4 }));
   row();
 };
 const friends = async () => { await cyclists.prepare(WHO); who(null); some = WHO.length; list.forEach((c, i) => { c.who = WHO[i] ?? null; }); row(); };
