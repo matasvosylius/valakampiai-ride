@@ -56,7 +56,8 @@ export function motor(kind: 'car' | 'bus', v: number, pulls: number) {
 export function diesel(v: number, pulls: number) {
   const steps = [0, 5.5, 10.5, 16, 34], i = Math.max(0, steps.findIndex((s) => s > v) - 1), share = clamp((v - steps[i]!) / (steps[i + 1]! - steps[i]!), 0, 1);
   const push = clamp(pulls / 3, 0, 1), turns = v < 0.5 ? 720 : 1300 + 900 * share + 900 * push, hz = (turns / 60) * 3;
-  return { engine: { hz, gain: 0.05 + 0.085 * push }, knock: { hz, gain: 0.03 + 0.055 * push }, turbo: { hz: 3400 + 2600 * push + 400 * share, gain: 0.05 * push * push } };
+  // Under load it opens up: louder, and with all its harsh overtones.
+  return { engine: { hz, gain: 0.05 + 0.2 * push, top: 420 + 1900 * push }, knock: { hz, gain: 0.05 + 0.2 * push }, turbo: { hz: 3400 + 2600 * push + 400 * share, gain: 0.16 * push * push } };
 }
 
 /** What the slider says, as loudness: half way sounds like half. */
