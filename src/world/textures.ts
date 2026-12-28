@@ -10,6 +10,8 @@ let set: Quality = 'high';
 export const usePictures = (quality: Quality) => { set = quality; };
 /** On phones and weak computers everything baked by the game itself is made smaller too. */
 export const small = () => set === 'low';
+/** Everywhere but on the strongest computers the page keeps nothing twice that the graphics card has as well. */
+export const lean = () => set !== 'high';
 /** Phones have smaller copies of the largest pictures, and otherwise those of the low set. */
 export const address = (url: string, kind: string = set) => (onPhone() && kind === set ? __FILES__[`phone:${url}`] : undefined) ?? __FILES__[`${kind}:${url}`] ?? __FILES__[url] ?? url;
 THREE.DefaultLoadingManager.setURLModifier((url) => address(url));

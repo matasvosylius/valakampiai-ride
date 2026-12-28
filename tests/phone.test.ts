@@ -7,7 +7,7 @@ import { closedBefore, closedNow } from '../src/world/crash';
 import { handheld } from '../src/world/device';
 import * as THREE from 'three';
 import { usePictures } from '../src/world/textures';
-import { bytes, counts, decimals, slim } from '../src/world/thrift';
+import { bytes, counts, decimals, halves, shorts, slim } from '../src/world/thrift';
 
 describe('riding with a finger', () => {
   it('tells a tap from the swipes', () => {
@@ -61,6 +61,18 @@ describe('the lists the shapes are made of', () => {
 });
 
 describe('a shape the page forgets once it is on the graphics card', () => {
+  it('is kept only on the strongest computers', () => {
+    try {
+      for (const set of ['high', 'medium', 'low'] as const) {
+        usePictures(set);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)), at = m.geometry.attributes.position as THREE.BufferAttribute;
+        slim(m);
+        at.onUploadCallback.call(at);
+        expect(at.array === null, set).toBe(set !== 'high');
+        expect((m.geometry.attributes.normal as THREE.InterleavedBufferAttribute).data.array.BYTES_PER_ELEMENT, set).toBe(set === 'low' ? 1 : 2);
+      }
+    } finally { usePictures('high'); }
+  });
   it('knows how big it is, with bones or without', () => {
     usePictures('low');
     try {
@@ -110,5 +122,13 @@ describe('the game for phones', () => {
     expect(a.getX(2)).toBeCloseTo(-1, 2);
     expect(c.getY(0)).toBeCloseTo(0.5, 2);
     expect(bytes([0.2, 1.3, 0.4], false)).toBeNull();
+  });
+  it('keeps them so exactly elsewhere that the picture stays the same', () => {
+    const way = [0.6, -0.8, 0, 0.267261, 0.534522, 0.801784], paint = [0.0312, 0.5, 1, 1.86, 0.2145, 0.004], d = shorts(way), c = halves(paint);
+    const read = (a: THREE.InterleavedBufferAttribute, decode: (v: number) => number) => [0, 1].flatMap((i) => [0, 1, 2].map((k) => decode(a.data.array[i * 4 + k]!)));
+    read(d, (v) => v / 32767).forEach((v, i) => expect(Math.abs(v - way[i]!)).toBeLessThan(0.00002));
+    read(c, THREE.DataUtils.fromHalfFloat).forEach((v, i) => expect(Math.abs(v / paint[i]! - 1)).toBeLessThan(0.0006));
+    expect(d.normalized).toBe(true);
+    expect((c.data as unknown as { isFloat16BufferAttribute: boolean }).isFloat16BufferAttribute).toBe(true); // or three.js would take them for whole numbers
   });
 });

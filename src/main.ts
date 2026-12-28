@@ -230,7 +230,7 @@ async function main() {
     mode = 'ride';
     emptyRoad(RIDE_FROM + s.elapsed, s.back);
     cameras?.jump();
-    if (small()) overview?.release();
+    overview?.release();
     ui.showRide();
     void keepAwake();
   };
@@ -247,7 +247,9 @@ async function main() {
     const sum = s.summary();
     // A lap from before the page was closed is on the list already, unless it still waits for that.
     if (sum.best?.seconds === heard && !waiting()) sum.best = null;
-    ui.showSummary({ ...sum, pictures: develop(), rep: { won: rep.won, points: rep.points, greeted: rep.greeted }, ridden: meter.counted ? ridden() : keys ? 'keyboard' : null });
+    const pictures = develop();
+    if (!small()) void Promise.allSettled(pictures.map((p) => p.picture)).then(() => { if (mode === 'summary') return overview?.prepare(); });
+    ui.showSummary({ ...sum, pictures, rep: { won: rep.won, points: rep.points, greeted: rep.greeted }, ridden: meter.counted ? ridden() : keys ? 'keyboard' : null });
     void wake?.release();
     void stravaStatus().then((status) => ui.setStrava(status));
   };
@@ -297,7 +299,7 @@ async function main() {
         Object.assign(rep, { won: kept.won, greeted: kept.greeted });
         if (!finished) { setOff(s); return; }
         overview?.close();
-        if (small()) overview?.release();
+        overview?.release();
         album.reset();
         emptyRoad(undefined, s.back);
         end(session = s, kept.keys !== null);

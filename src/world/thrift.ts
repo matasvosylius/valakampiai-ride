@@ -1,11 +1,12 @@
 /**
  * Phones give a page far less memory than a laptop does, and close it without a word when it takes more. So with the low set of pictures the
- * world is made one part at a time, each part goes to the graphics card as soon as it is there, and the page lets go of its own copy.
+ * world is made one part at a time, each part goes to the graphics card as soon as it is there, and the page lets go of its own copy. With the
+ * medium set it lets go of each shape once that has been drawn for the first time: whatever nobody comes past never goes to the card.
  * The price: once the card is lost, that world can't be drawn again, only made anew (see World.gone).
  */
 import * as THREE from 'three';
 import { onPhone } from './device';
-import { halved, small } from './textures';
+import { halved, lean, small } from './textures';
 
 /** A moment for the browser to clear away what the last step left behind. */
 export const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -63,9 +64,22 @@ export function bytes(numbers: ArrayLike<number>, signed: boolean): THREE.Interl
   return new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(out, 4), 3, 0, true);
 }
 
-/** Where memory is short: makes a finished shape smaller, and has the page forget its numbers as soon as they are on the graphics card. */
+/** Directions in two bytes a number, so exact that even a window mirrors the same. */
+export function shorts(numbers: ArrayLike<number>): THREE.InterleavedBufferAttribute {
+  const n = numbers.length / 3, out = new Int16Array(n * 4);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) out[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, numbers[i * 3 + k]!)) * 32767);
+  return new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(out, 4), 3, 0, true);
+}
+
+/** Colours in two bytes a number, exact to a two-thousandth of themselves, however bright or dark. */
+export function halves(numbers: ArrayLike<number>): THREE.InterleavedBufferAttribute {
+  const n = numbers.length / 3, out = new Uint16Array(n * 4), half = THREE.DataUtils.toHalfFloat;
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) out[i * 4 + k] = half(numbers[i * 3 + k]!);
+  return new THREE.InterleavedBufferAttribute(Object.assign(new THREE.InterleavedBuffer(out, 4), { isFloat16BufferAttribute: true }), 3, 0);
+}
+
+/** Makes a finished shape smaller without a difference anybody could see, and where memory is short has the page forget its numbers as soon as they are on the graphics card. */
 export function slim(m: THREE.Mesh) {
-  if (!small()) return;
   const g = m.geometry;
   // three.js works these out later, from numbers that are gone by then. A figure with bones has a ball of its own, which it asks for right after the upload.
   if (!g.boundingSphere) g.computeBoundingSphere();
@@ -74,10 +88,10 @@ export function slim(m: THREE.Mesh) {
   for (const [name, signed] of [['normal', true], ['color', false]] as const) {
     const a = g.attributes[name] as THREE.BufferAttribute | undefined;
     if (!a?.isBufferAttribute || !(a.array instanceof Float32Array) || a.itemSize !== 3 || a.usage !== THREE.StaticDrawUsage) continue;
-    const b = slimmer.get(a) ?? bytes(a.array, signed);
-    if (b) { slimmer.set(a, b); g.setAttribute(name, b); }
+    const b = slimmer.get(a) ?? (small() ? bytes(a.array, signed) : null) ?? (signed ? shorts : halves)(a.array);
+    slimmer.set(a, b); g.setAttribute(name, b);
   }
-  for (const a of [...Object.values(g.attributes), g.index]) {
+  if (lean()) for (const a of [...Object.values(g.attributes), g.index]) {
     const from = a && ('data' in a ? a.data : a);
     if (from && from.usage === THREE.StaticDrawUsage) from.onUpload(letGo);
   }
@@ -101,9 +115,15 @@ export function fit(t: unknown) {
   t.source.data = less;
 }
 
-/** Draws `object`, a child of the scene, once by itself, which sends all of it to the card, and then empties what the page keeps of it. */
+const alone = (m: THREE.Mesh) => m.isMesh && !(m as unknown as THREE.BatchedMesh).isBatchedMesh && !(m as THREE.InstancedMesh).isInstancedMesh;
+
+/** Makes what is in `object`, a child of the scene, smaller. With the low set it is also drawn once by itself, which sends all of it to the card, and then what the page keeps of it is emptied. */
 export function handOver(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, object: THREE.Object3D) {
-  if (!small()) return;
+  const smaller = (m: THREE.Mesh) => {
+    const batch = m as unknown as THREE.BatchedMesh;
+    if (batch.isBatchedMesh) { if (lean()) forget(batch); } else if (alone(m)) slim(m); // the others are filled anew while riding
+  };
+  if (!small()) { object.traverse((o) => smaller(o as THREE.Mesh)); return; }
   const was = new Map<THREE.Object3D, [visible: boolean, culled: boolean]>(), note = (o: THREE.Object3D) => { was.set(o, [o.visible, o.frustumCulled]); };
   for (const o of scene.children) if (o !== object && !(o as THREE.Light).isLight) { note(o); o.visible = false; }
   object.traverse((o) => { note(o); o.visible = true; o.frustumCulled = false; });
@@ -112,8 +132,7 @@ export function handOver(renderer: THREE.WebGLRenderer, scene: THREE.Scene, came
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     for (const k of [m.material].flat()) if (!materials.has(k)) { materials.add(k); Object.values(k).forEach(fit); }
-    const batch = m as unknown as THREE.BatchedMesh;
-    if (batch.isBatchedMesh) forget(batch); else if (!(m as THREE.InstancedMesh).isInstancedMesh) slim(m); // those are filled anew while riding
+    smaller(m);
   });
   renderer.render(scene, camera);
   for (const [o, [visible, culled]] of was) { o.visible = visible; o.frustumCulled = culled; }

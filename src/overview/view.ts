@@ -201,19 +201,39 @@ export class Overview {
     return true;
   }
 
+  /** The map's own pictures. The sky's are the ride's too, and stay. */
+  private get pictures(): THREE.Texture[] {
+    const sky = new Set(Object.values(this.relief.air).map((u) => (u as THREE.IUniform | undefined)?.value as unknown)), out = new Set<THREE.Texture>();
+    this.relief.scene.traverse((o) => {
+      for (const k of [(o as THREE.Mesh).material].flat()) for (const u of Object.values((k as THREE.ShaderMaterial | undefined)?.uniforms ?? {})) if (u.value instanceof THREE.Texture && !sky.has(u.value)) out.add(u.value);
+    });
+    return [...out];
+  }
+
   /** While riding, the graphics card doesn't need the map. All of it goes back there by itself the next time it is drawn. */
   release() {
+    for (const t of this.pictures) (t.renderTarget ?? t).dispose();
     this.relief.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.geometry) return;
       if ([...Object.values(m.geometry.attributes), m.geometry.index].every((a) => !a || a.array)) m.geometry.dispose();
       if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).dispose();
-      for (const k of [m.material].flat()) for (const u of Object.values((k as THREE.ShaderMaterial).uniforms ?? {})) if (u.value instanceof THREE.Texture) { if (u.value.renderTarget) u.value.renderTarget.dispose(); else u.value.dispose(); }
     });
     this.away = true;
   }
   private away = false;
   private bringBack() { if (this.away) { this.away = false; this.relief.redraw(); } }
+  /** Puts it back piece by piece, while the rider reads how the ride went, so that the flight up to the map does not begin with a halt. */
+  async prepare() {
+    if (!this.away) return;
+    this.bringBack();
+    for (const t of this.pictures) {
+      if (t.renderTarget) continue;
+      await (t.image as HTMLImageElement).decode?.().catch(() => { /* then it is unpacked on the way to the card */ });
+      if (this.away) return; // on the road again
+      this.renderer.initTexture(t);
+    }
+  }
 
   /** The graphics card was lost and is back: draw everything anew. */
   restored() { this.relief.redraw(); this.dirty = true; }

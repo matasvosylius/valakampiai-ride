@@ -28,13 +28,13 @@ function coverMap(squares: boolean) {
 
 let streetPlaces: THREE.DataTexture | undefined;
 /** The picture of the streets as shaders see it: GLSL for `vec4 street(vec2 p)`, three distances from 0 to 1 and whether the picture knows this place, and what it needs. */
-export function streetMap(data: WorldData, anisotropy = 1): { glsl: string; uniforms: Record<string, THREE.IUniform> } {
+export function streetMap(data: WorldData): { glsl: string; uniforms: Record<string, THREE.IUniform> } {
   const { info, image } = data.paving, t = new THREE.Texture(image);
   t.flipY = false;
   t.colorSpace = THREE.NoColorSpace;
   t.needsUpdate = true;
   if (!info.tiles) {
-    t.anisotropy = anisotropy;
+    t.anisotropy = 8; // for all who ask, or the card would keep this large picture twice
     return {
       uniforms: { uStreets: { value: t }, uBox: { value: new THREE.Vector4(info.x0, info.n1, 1 / (info.w * info.step), 1 / (info.h * info.step)) } },
       glsl: /* glsl */ `uniform sampler2D uStreets; uniform vec4 uBox;
@@ -76,7 +76,7 @@ const fieldGlsl = (half: number) => /* glsl */ `
   }`;
 
 export function groundMaterial(env: Environment, data: WorldData, verge: boolean): THREE.MeshStandardMaterial {
-  const { info } = data.paving, { tiles, half } = data.meta, streets = streetMap(data, 8);
+  const { info } = data.paving, { tiles, half } = data.meta, streets = streetMap(data);
   const u = {
     ...streets.uniforms,
     ...(tiles && { uCrops: { value: CROPS.map((c) => new THREE.Vector3(...c.colour)) } }),
