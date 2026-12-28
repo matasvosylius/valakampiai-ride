@@ -4,7 +4,7 @@ import { WORDS, type Word } from '../src/ride/lads';
 import { MAPS } from '../src/maps';
 import { shout } from '../src/sound/shout';
 import { BEATS, BPM, LONG, tune } from '../src/sound/tune';
-import { figure, LADS, reach, strap } from '../src/world/party';
+import { boxes, dance, Figure, figure, flexes, floor, LADS, reach, strap, type Pose } from '../src/world/party';
 
 const RATE = 32000, most = (a: Float32Array) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0), loud = (a: Float32Array) => Math.sqrt(a.reduce((m, v) => m + v * v, 0) / a.length);
 
@@ -53,6 +53,19 @@ describe('the two of them', () => {
   it('never stretch an arm longer than it is', () => {
     const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), from = v(0, 1.4, 0);
     for (const far of [0.2, 0.5, 0.9]) { const { mid, end } = reach(from, v(far, 1.4, 0.1), 0.3, 0.27, v(0, -1, 0)); expect(from.distanceTo(mid)).toBeCloseTo(0.3, 3); expect(mid.distanceTo(end)).toBeCloseTo(0.27, 3); }
+  });
+  it('keep their limbs and the speaker above the ground, whatever they do', () => {
+    const plain = new THREE.MeshBasicMaterial(), at = new THREE.Vector3();
+    LADS.forEach((lad, i) => {
+      const me = i as 0 | 1, f = new Figure(lad, 0.05, plain, plain, null), low = (p: Pose) => { f.strike(p); f.object.updateMatrixWorld(true); return Object.fromEntries([...Object.entries(f.bones), ['bag', f.bag] as const].map(([k, b]) => [k, b.getWorldPosition(at).y])); };
+      const fine = (p: Pose, what: string) => { const y = low(p); for (const [k, v] of Object.entries(y)) { expect(Number.isFinite(v), `${what} ${k}`).toBe(true); expect(v, `${what} ${k}`).toBeGreaterThan(k === 'bag' ? 0.085 : /shank/.test(k) ? 0.05 : 0.08); } return y; };
+      for (let b = 0; b < 24; b += 0.13) { fine(flexes(me, b, 0.4), `flex ${b}`); fine(boxes(me, b, -0.4), `box ${b}`); }
+      for (let d = 0; d <= 1; d += 0.05) fine(floor(me, dance(me, 0.4, 0, 0), d, 0, 0), `down ${d}`);
+      // Straight as a board, and the chest just off the slabs.
+      const up = fine(floor(me, dance(me, 0, 0, 0), 1, 0, 0), 'up'), down = fine(floor(me, dance(me, 0, 0, 0), 1, 1, 0), 'low');
+      expect(up.armR! - down.armR!).toBeGreaterThan(0.25); expect(down.chest).toBeGreaterThan(0.2); expect(up.hips).toBeLessThan(up.chest!); expect(up.hips).toBeGreaterThan(up.footR!);
+      for (const y of [up, down]) { expect(y.handR).toBeCloseTo(0.1, 1); expect(y.handL).toBeCloseTo(y.handR!, 3); if (!i) expect(y.bag).toBeLessThan(0.1); }
+    });
   });
   it('are only by the road in Kazlų Rūda', () => { expect(MAPS.ruda.party).toBe(true); expect(MAPS.valakampiai.party).toBe(false); });
 });

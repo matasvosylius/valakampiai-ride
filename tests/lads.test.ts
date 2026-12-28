@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Runner } from '../src/ride/dog';
-import { HOMES, Lads, SPOT, TOP, WORDS, type Mood, type Word } from '../src/ride/lads';
+import { DOWN, HOMES, Lads, LIES, SHOW, SPOT, TOP, UP, WORDS, type Act, type Mood, type Word } from '../src/ride/lads';
 
 const L = 31788.5, seeded = (a: number) => () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
 const along = (a: number, b: number) => { const d = (((b - a) % L) + L) % L; return d > L / 2 ? d - L : d; };
@@ -93,5 +93,36 @@ describe('the two lads by the flats', () => {
     const r: Runner = { s: SPOT.s - 20, x: 1.25, v: 0, dir: 1 };
     for (let t = 0; t < 12; t += 1 / 30) lads.step(1 / 30, r);
     expect(lads.mood).toBe('face');
+  });
+  it('dance, flex, box and do push-ups by turns, one of them on the ground at most', () => {
+    const all = SHOW.reduce((a, [, , t]) => a + t, 0);
+    for (const seed of [1, 2, 3, 4]) {
+      const lads = new Lads(L, seeded(seed)), done = [new Set<Act>(), new Set<Act>()], most = [0, 0];
+      for (let t = 0; t < all + 12; t += 1 / 30) {
+        const was = lads.both.map((l) => [l.down, l.heading, l.s] as const); lads.step(1 / 30, null);
+        expect(lads.mood).toBe('dance'); expect(lads.both.filter((l) => l.down > 0).length).toBeLessThan(2);
+        lads.both.forEach((l, i) => {
+          done[i]!.add(l.act); most[i] = Math.max(most[i]!, l.pushed);
+          expect(Math.abs(l.down - was[i]![0])).toBeLessThan(1 / 30 / Math.min(UP, DOWN) + 1e-6);
+          if (was[i]![0] > 0 && l.down > 0) { expect(l.s).toBe(was[i]![2]); expect(l.heading).toBe(was[i]![1]); expect(Math.cos(l.heading - LIES)).toBeGreaterThan(0.99); }
+          expect(Math.hypot(l.s - HOMES[i]!.s, l.x - HOMES[i]!.x)).toBeLessThan(0.15);
+        });
+      }
+      for (const d of done) expect([...d].sort()).toEqual(['box', 'dance', 'flex', 'push']);
+      for (const n of most) expect(n).toBeGreaterThan(4);
+    }
+  });
+  it('get up from the ground before they run', () => {
+    let tried = 0;
+    for (let seed = 0; seed < 12; seed++) {
+      const lads = new Lads(L, seeded(seed)), r: Runner = { s: SPOT.s - 20, x: 1.25, v: 3, dir: 1 };
+      for (let t = 0; t < 90 && !lads.both.some((l) => l.down === 1); t += 1 / 30) lads.step(1 / 30, null);
+      const i = lads.both.findIndex((l) => l.down === 1), l = lads.both[i]!, from = l.s; let t = 0; tried++;
+      for (; l.down > 0 && t < 3; t += 1 / 30) { lads.step(1 / 30, r); if (l.down > 0) expect(l.s).toBe(from); }
+      expect(lads.mood).toBe('run'); expect(l.mood).toBe('run'); expect(t).toBeLessThan(UP + 0.1);
+      for (let u = 0; u < 4; u += 1 / 30) { r.s += r.v / 30; lads.step(1 / 30, r); }
+      expect(l.act).toBe('dance'); expect(Math.abs(along(from, l.s))).toBeGreaterThan(2);
+    }
+    expect(tried).toBe(12);
   });
 });

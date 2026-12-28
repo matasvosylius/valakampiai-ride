@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Lads } from '../src/ride/lads';
 import { devStage } from '../src/world/devstage';
-import { asks, dance, Party, runs, type Pose } from '../src/world/party';
+import { asks, boxes, dance, flexes, floor, Party, runs, type Pose } from '../src/world/party';
 
 const { look, scene, camera, renderer, controls } = await devStage((ctx) => {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6d7a4c, roughness: 0.95 }));
@@ -15,5 +15,5 @@ const { look, scene, camera, renderer, controls } = await devStage((ctx) => {
 });
 look(0, 1, 0, [0, 0.6, 5]);
 interface Inside { men: { figure: { strike(p: Pose): void } }[] }
-Object.assign(window, { look, scene, camera, renderer, controls, dance, runs, asks, set: (i: number, p: Pose) => (window as unknown as { party: Inside }).party.men[i]!.figure.strike(p), ready: true });
+Object.assign(window, { look, scene, camera, renderer, controls, dance, runs, asks, boxes, flexes, floor, set: (i: number, p: Pose) => (window as unknown as { party: Inside }).party.men[i]!.figure.strike(p), ready: true });
 document.title = 'ready';

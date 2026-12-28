@@ -248,19 +248,22 @@ export function strap(lad: Looks): THREE.BufferGeometry {
     for (const s of [-1, 1]) { p.push(...q.clone().addScaledVector(wide, s).addScaledVector(off, 0.004).toArray()); n.push(...off.toArray()); }
     if (k) { const a = k * 2; i.push(a - 2, a - 1, a, a - 1, a + 1, a); }
   });
-  const hips = [{ k: NAMES.indexOf('hips'), w: 1 }], black = new THREE.Color('#1a1b1e');
-  return sewn([{ mesh: { p, i, n }, bones: (q) => (q.x > 0.2 && q.y < 1.05 ? hips : pulled(q)), tint: () => black }]);
+  const bag = [{ k: NAMES.length, w: 1 }], black = new THREE.Color('#1a1b1e');
+  return sewn([{ mesh: { p, i, n }, bones: (q) => (q.x > 0.2 && q.y < 1.05 ? bag : pulled(q)), tint: () => black }]);
 }
 
 /**
  * Where hips, hands and feet are, in metres, and how trunk and head turn. Hands are given in the frame of the chest at rest, or of the hips where one `holds` the speaker.
  * `lean`: to the side, `stoop`: forward, both at the hips.
  */
-export interface Pose { hips: V3; turn: number; lean: number; stoop: number; chest: [pitch: number, yaw: number, roll: number]; head: [pitch: number, yaw: number]; hands: [V3, V3]; elbows: [V3, V3]; feet: [V3, V3]; toes: [number, number]; holds: number }
+export interface Pose { hips: V3; turn: number; lean: number; stoop: number; chest: [pitch: number, yaw: number, roll: number]; head: [pitch: number, yaw: number]; hands: [V3, V3]; elbows: [V3, V3]; feet: [V3, V3]; toes: [number, number]; holds: number;
+  /** On the ground: how much the hands belong to `ground`, places like those of the feet, how far the knees point down instead of forward, and whether the speaker lies beside him, all 0 to 1. */
+  planted?: number; ground?: [V3, V3]; prone?: number; laid?: number }
 const blend = (a: Pose, b: Pose, t: number): Pose => {
   if (t <= 0) return a; if (t >= 1) return b;
   const v = (p: V3, q: V3) => p.clone().lerp(q, t), n = <T extends number[]>(p: T, q: T) => p.map((x, i) => lerp(x, q[i]!, t)) as T, two = (p: [V3, V3], q: [V3, V3]): [V3, V3] => [v(p[0], q[0]), v(p[1], q[1])];
-  return { hips: v(a.hips, b.hips), turn: lerp(a.turn, b.turn, t), lean: lerp(a.lean, b.lean, t), stoop: lerp(a.stoop, b.stoop, t), chest: n(a.chest, b.chest), head: n(a.head, b.head), hands: two(a.hands, b.hands), elbows: two(a.elbows, b.elbows), feet: two(a.feet, b.feet), toes: n(a.toes, b.toes), holds: lerp(a.holds, b.holds, t) };
+  return { hips: v(a.hips, b.hips), turn: lerp(a.turn, b.turn, t), lean: lerp(a.lean, b.lean, t), stoop: lerp(a.stoop, b.stoop, t), chest: n(a.chest, b.chest), head: n(a.head, b.head), hands: two(a.hands, b.hands), elbows: two(a.elbows, b.elbows), feet: two(a.feet, b.feet), toes: n(a.toes, b.toes), holds: lerp(a.holds, b.holds, t),
+    planted: lerp(a.planted ?? 0, b.planted ?? 0, t), ground: a.ground && b.ground ? two(a.ground, b.ground) : a.ground ?? b.ground, prone: lerp(a.prone ?? 0, b.prone ?? 0, t), laid: lerp(a.laid ?? 0, b.laid ?? 0, t) };
 };
 /** On top of the speaker, as a place beside the hips. */
 const ON_TOP = F(0.02, 1.075, 0.262), BACK = (k: number) => F(-0.6, -0.6, 0.5 * k);
@@ -280,6 +283,58 @@ export function dance(me: 0 | 1, beat: number, cheer: number, gaze: number): Pos
     chest: [-0.05 - 0.05 * on + 0.08 * cheer, -(me ? 0.2 : 0.12) * half + look * 0.25, 0.03 * half], head: [-0.05 - 0.15 * on * (1 - 0.5 * cheer) + 0.05 * cheer, look * 0.7],
     hands: [me ? fist(1) : ON_TOP.clone(), fist(-1)], elbows: [me ? bow(1) : BACK(1), bow(-1)], feet: [foot(1), foot(-1)], toes: [lift(1) * 3, lift(-1) * 3], holds: me ? 0 : 1,
   };
+}
+
+/** Showing what he has: both arms up, everything at once, and one arm with a good look at it. */
+export function flexes(me: 0 | 1, beat: number, gaze: number): Pose {
+  const long = 5, at = beat / long + me * 1.35, n = Math.floor(at), look = clamp(gaze, -1.15, 1.15), press = Math.exp(-(beat % 1) * 2.6), breath = Math.sin(beat * 0.7);
+  const feet: [V3, V3] = [F(0, 0.092, 0.2), F(0, 0.092, -0.2)], fists = (r: V3, l: V3): [V3, V3] => [r, l], out = (k: number) => F(0.02, -0.35, k);
+  const one = (i: number): Pose => {
+    const base: Pose = { hips: F(0, 0.948 - 0.006 * press, 0), turn: 0, lean: 0, stoop: -0.02, chest: [0.1 + 0.02 * press, look * 0.3, 0], head: [-0.02, look * 0.7], hands: fists(F(0, 0, 0), F(0, 0, 0)), elbows: [out(1), out(-1)], feet, toes: [0, 0], holds: 0 };
+    if (i === 0) { const up = (k: number) => F(0.03 + 0.012 * breath, 1.7 + 0.018 * press, (0.345 - 0.022 * press) * k); return { ...base, hands: fists(up(1), up(-1)) }; }
+    if (i === 1) { const low = (k: number) => F(0.33, 1.27 - 0.025 * press, (0.075 - 0.02 * press) * k); return { ...base, hips: F(-0.05, 0.93, 0), stoop: 0.24 + 0.04 * press, chest: [-0.2 - 0.06 * press, look * 0.3, 0], head: [0.16, look * 0.7], hands: fists(low(1), low(-1)), elbows: [F(-0.1, 0.15, 1), F(-0.1, 0.15, -1)], feet: [F(0.08, 0.092, 0.17), F(-0.1, 0.092, -0.17)] }; }
+    // The one with the speaker shows the arm on the free side.
+    const k = me ? 1 : -1, up = F(0.05, 1.69 + 0.02 * press, (0.35 - 0.025 * press) * k), hip = me ? F(0.02, 1.02, -0.215) : ON_TOP.clone();
+    return { ...base, turn: -0.1 * k, chest: [0.08, look * 0.3 - 0.12 * k, 0.05 * k], head: [0.06, 0.95 * k], hands: k > 0 ? fists(up, hip) : fists(hip, up), elbows: k > 0 ? [out(1), F(-0.35, 0, -1)] : [BACK(1), out(-1)], holds: me ? 0 : 1 };
+  };
+  return blend(one(n % 3), one((n + 1) % 3), smooth(0.84, 1, at - n));
+}
+
+/** Against nobody, on the beat: left, left, right, a hook and an uppercut, and then out of the way of what comes back. `hand` 0 is the right one. */
+const BOUT = [[0, 1, 'straight'], [1, 1, 'straight'], [1.5, 0, 'straight'], [2.5, 1, 'hook'], [3.25, 0, 'upper'], [6, 1, 'straight'], [6.5, 0, 'straight'], [7, 1, 'hook']] as const;
+export function boxes(me: 0 | 1, beat: number, gaze: number): Pose {
+  const at = (beat + me * 3.5) % 8, look = clamp(gaze, -1.15, 1.15) * 0.8, hop = Math.abs(Math.sin(PI * beat)), duck = smooth(3.9, 4.4, at) * smooth(5.9, 5.4, at), sway = duck * Math.sin((at - 3.9) * PI);
+  const hands: [V3, V3] = [F(0.2, 1.5 - 0.015 * hop, 0.1), F(0.27, 1.49 - 0.015 * hop, -0.105)], elbows: [V3, V3] = [F(-0.25, -1, 0.35), F(-0.25, -1, -0.35)];
+  let yaw = 0, drop = 0;
+  for (const [t, i, kind] of BOUT) {
+    const u = (at - t + 8) % 8, hit = smooth(0, 0.24, u) * smooth(0.85, 0.3, u); if (!hit) continue;
+    const k = i ? -1 : 1, by = 0.5 * -k * hit; yaw += by;
+    // The trunk turns behind the blow, the fist still goes straight ahead.
+    const to = kind === 'straight' ? F(0.56, 1.5, 0.1 * k - 0.24 * -k) : kind === 'hook' ? F(0.4, 1.5, 0.16 * k) : F(0.4, 1.56, 0.12 * k);
+    if (kind === 'upper') to.y -= 0.42 * smooth(0.24, 0.05, u);
+    hands[i].lerp(to, hit); elbows[i].lerp(kind === 'hook' ? F(-0.3, 0.25, 1.2 * k) : F(-0.2, -1, 0.5 * k), hit); drop += (kind === 'upper' ? 0.05 : 0.02) * hit;
+  }
+  return {
+    hips: F(0.01, 0.905 + 0.022 * hop - drop - 0.14 * duck, 0.07 * sway), turn: 0.22 + yaw * 0.45, lean: 0.12 * sway, stoop: 0.1 + 0.2 * duck,
+    chest: [-0.16 - 0.24 * duck, 0.3 + yaw + look * 0.3, 0.16 * sway], head: [0.06 + 0.12 * duck, look * 0.7 - (0.3 + yaw) * 0.8],
+    hands, elbows, feet: [F(-0.2, 0.105 + 0.02 * hop, 0.17), F(0.16, 0.095 + 0.012 * hop, -0.13)], toes: [0.3, 0.06 * hop], holds: 0,
+  };
+}
+
+/** The foot he rests on while he does push-ups, how long he is from there to the shoulder and to the hip, and where the fists stand. */
+const TIP = F(-0.93, 0.205), TALL = 1.356, HIP = 0.876, FISTS: [V3, V3] = [F(0.33, 0.098, 0.25), F(0.33, 0.098, -0.25)];
+/** From standing, `p`, down to the ground: hands to the pavement, feet back, and up and down on the fists. `down`: 0 to 1, `low`: 0 with straight arms, 1 with the chest just over the slabs. */
+export function floor(me: 0 | 1, p: Pose, down: number, low: number, gaze: number): Pose {
+  if (down <= 0) return p;
+  const a = smooth(0, 0.5, down), b = smooth(0.42, 1, down), look = clamp(gaze, -0.8, 0.8), tilt = Math.asin(lerp(0.44, 0.115, low) / TALL), ground: [V3, V3] = [FISTS[0].clone(), FISTS[1].clone()], out = (k: number) => F(-0.5, -0.6, 0.75 * k);
+  const hands: [V3, V3] = [F(0.3, 1.0, 0.24), F(0.3, 1.0, -0.24)], flat = { hands, ground, planted: 1, holds: 0, turn: 0, lean: 0, laid: me ? 0 : 1 };
+  const squat: Pose = { ...flat, hips: F(-0.2, 0.4, 0), stoop: 1, chest: [-0.55, 0, 0], head: [0.05, look * 0.6], elbows: [F(-0.6, 0, 0.6), F(-0.6, 0, -0.6)], feet: [F(-0.13, 0.15, 0.15), F(-0.16, 0.15, -0.15)], toes: [0.6, 0.6], prone: 0 };
+  const plank: Pose = { ...flat, hips: TIP.clone().add(F(HIP * Math.cos(tilt), HIP * Math.sin(tilt) - 0.012)), stoop: PI / 2 - tilt, chest: [-(PI / 2 - tilt) * 0.4 + 0.03, 0, 0], head: [-0.12, look * 0.6], elbows: [out(1), out(-1)], feet: [TIP.clone().add(F(0, 0, 0.1)), TIP.clone().add(F(0, 0, -0.1))], toes: [1.02, 1.02], prone: 1 };
+  const q = blend(blend(p, squat, a), plank, b);
+  // Both feet jump back at once.
+  const jump = Math.sin(PI * b); for (const f of q.feet) f.y += 0.05 * jump;
+  q.hips.y += 0.085 * jump;
+  return q;
 }
 
 /** Walking and running: `at` counts strides, `v` is the speed. The foot on the ground stays where it is. */
@@ -331,9 +386,12 @@ const SEEN = 190, NEAR = 30;
 export class Figure {
   readonly object = new THREE.Group();
   readonly bones = {} as Record<Joint, THREE.Bone>;
+  /** What hangs at the right hip: the speaker, and the ends of its strap. */
+  readonly bag = new THREE.Bone();
   constructor(readonly lad: Looks, h: number, skin: THREE.Material, gloss: THREE.Material, strapped: THREE.Material | null) {
     const rest = new THREE.Group(), all: THREE.Bone[] = [];
     for (const [name, parent, f, y, x] of JOINTS) { const b = new THREE.Bone(); b.position.copy(F(f, y, x)); if (parent) { b.position.sub(joint[parent]); this.bones[parent].add(b); } else rest.add(b); this.bones[name] = b; all.push(b); }
+    this.bag.position.copy(HANGS).sub(joint.hips); this.bones.hips.add(this.bag); all.push(this.bag);
     rest.updateMatrixWorld(true);
     const bones = new THREE.Skeleton(all), wear = (g: THREE.BufferGeometry, mat: THREE.Material) => { const s = new THREE.SkinnedMesh(g, mat); s.bind(bones, new THREE.Matrix4()); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; rest.add(s); };
     wear(figure(lad, h), skin);
@@ -350,13 +408,17 @@ export class Figure {
     const hips = new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.stoop, -p.turn, -p.lean, 'YXZ')), chest = new THREE.Quaternion().setFromEuler(new THREE.Euler(p.chest[0] - p.stoop * 0.6, -p.chest[1], -p.chest[2], 'YXZ')), belly = hips.clone().slerp(chest, 0.45);
     bones.hips.position.copy(p.hips); bones.hips.quaternion.copy(hips); turn('belly', belly, hips); turn('chest', chest, belly);
     const at = (name: Joint, from: Joint, base: V3, q: THREE.Quaternion) => joint[name].clone().sub(joint[from]).applyQuaternion(q).add(base), waist = at('belly', 'hips', p.hips, hips), ribs = at('chest', 'belly', waist, belly);
-    const hand = (i: 0 | 1) => { const free = p.hands[i].clone().sub(joint.chest).applyQuaternion(chest).add(ribs); return i || !p.holds ? free : free.lerp(p.hands[0].clone().sub(joint.hips).applyQuaternion(hips).add(p.hips), p.holds); };
-    for (const [i, k] of (['R', 'L'] as const).entries()) for (const [a, b, c, root, from, to, bend] of [[`arm${k}`, `fore${k}`, `hand${k}`, at(`arm${k}`, 'chest', ribs, chest), chest, hand(i as 0 | 1), p.elbows[i]!.clone().applyQuaternion(chest)], [`thigh${k}`, `shank${k}`, `foot${k}`, at(`thigh${k}`, 'hips', p.hips, hips), hips, p.feet[i]!, F(1, 0.1, i ? -0.18 : 0.18)]] as [Joint, Joint, Joint, V3, THREE.Quaternion, V3, V3][]) {
+    const hand = (i: 0 | 1) => { const free = p.hands[i].clone().sub(joint.chest).applyQuaternion(chest).add(ribs); if (!i && p.holds) free.lerp(p.hands[0].clone().sub(joint.hips).applyQuaternion(hips).add(p.hips), p.holds); return p.planted && p.ground ? free.lerp(p.ground[i], p.planted) : free; };
+    const knee = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.45 * (p.prone ?? 0), 0, 0));
+    for (const [i, k] of (['R', 'L'] as const).entries()) for (const [a, b, c, root, from, to, bend] of [[`arm${k}`, `fore${k}`, `hand${k}`, at(`arm${k}`, 'chest', ribs, chest), chest, hand(i as 0 | 1), p.elbows[i]!.clone().applyQuaternion(chest)], [`thigh${k}`, `shank${k}`, `foot${k}`, at(`thigh${k}`, 'hips', p.hips, hips), hips, p.feet[i]!, F(1, 0.1, i ? -0.18 : 0.18).applyQuaternion(knee)]] as [Joint, Joint, Joint, V3, THREE.Quaternion, V3, V3][]) {
       const arm = reach(root, to, joint[a].distanceTo(joint[b]), joint[b].distanceTo(joint[c]), bend), upper = frame(arm.mid.clone().sub(root), arm.bend).multiply(RESTED[a]!), lower = frame(arm.end.clone().sub(arm.mid), arm.bend).multiply(RESTED[b]!);
       turn(a, upper, from); turn(b, lower, upper);
       // Toes a little out.
       if (c.startsWith('foot')) turn(c, new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.toes[i]!, i ? 0.2 : -0.2, 0, 'YXZ')), lower);
     }
+    // The speaker hangs, or lies on the slabs next to him.
+    const back = hips.clone().invert(), laid = p.laid ?? 0;
+    this.bag.position.copy(HANGS).sub(joint.hips).lerp(F(-0.02, 0.092, 0.42).sub(p.hips).applyQuaternion(back), laid); this.bag.quaternion.identity().slerp(back, laid);
     bones.neck.quaternion.setFromEuler(new THREE.Euler(p.head[0] * 0.4, -p.head[1] * 0.4, 0, 'YXZ')); bones.head.quaternion.setFromEuler(new THREE.Euler(p.head[0] * 0.6 + p.stoop * 0.5, -p.head[1] * 0.6, 0, 'YXZ'));
   }
 }
@@ -390,15 +452,15 @@ export class Party {
   get route() { return this.ctx.route; }
   private t = 0;
   private cheer = 0;
-  private men: { figure: Figure; runs: number; asks: number; v: number; gaze: number; up: number }[];
+  private men: { figure: Figure; flex: number; box: number; runs: number; asks: number; v: number; gaze: number; up: number }[];
   private box: ReturnType<typeof speaker>;
   private sways = 0;
 
   /** `fine`: for devices that can afford it. */
   constructor(private ctx: WorldContext, readonly lads: Lads, fine = true) {
     const skin = ctx.patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58 }), { key: 'party skin' }), gloss = ctx.patch(new THREE.MeshPhysicalMaterial({ color: '#101114', roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 }), { key: 'party glasses' }), web = ctx.patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), { key: 'party strap' });
-    this.men = LADS.map((lad, i) => { const f = new Figure(lad, fine ? 0.012 : 0.0185, skin, gloss, i ? null : web); this.object.add(f.object); return { figure: f, runs: 0, asks: 0, v: 0, gaze: 0, up: NaN }; });
-    this.box = speaker(ctx); this.box.object.position.copy(HANGS).sub(joint.hips); this.men[0]!.figure.bones.hips.add(this.box.object);
+    this.men = LADS.map((lad, i) => { const f = new Figure(lad, fine ? 0.012 : 0.0185, skin, gloss, i ? null : web); this.object.add(f.object); return { figure: f, flex: 0, box: 0, runs: 0, asks: 0, v: 0, gaze: 0, up: NaN }; });
+    this.box = speaker(ctx); this.men[0]!.figure.bag.add(this.box.object);
     this.show(null, 0);
     this.object.visible = false;
   }
@@ -423,14 +485,15 @@ export class Party {
       const free = eye && far < 70 ? Math.atan2(-(eye.x - e), -(eye.z + n)) : object.rotation.y, off = Math.atan2(Math.sin(object.rotation.y - free), Math.cos(object.rotation.y - free));
       q.gaze = ease(q.gaze, clamp(lad.gaze ?? off, -1.2, 1.2), dt * 6); q.v = ease(q.v, lad.v, dt * 10);
       const to = (now: number, yes: boolean, pace: number) => clamp(now + (yes ? 1 : -1) * dt * pace, 0, 1);
-      q.runs = to(q.runs, lad.v > 0.25 || (lad.mood === 'face' && lad.stride % 0.5 > 0.06 && lad.stride % 0.5 < 0.44), 5); q.asks = to(q.asks, lad.mood !== 'dance', 3);
-      const still = blend(dance(i as 0 | 1, this.beat, smooth(i * 0.12, 0.88 + i * 0.12, this.cheer), q.gaze), asks(i as 0 | 1, this.t, lad.word, lad.since, q.gaze), smooth(0, 1, q.asks));
-      q.figure.strike(blend(still, runs(i as 0 | 1, lad.stride, q.v, q.gaze), smooth(0, 1, q.runs)));
+      q.runs = to(q.runs, lad.v > 0.25 || (lad.mood === 'face' && lad.stride % 0.5 > 0.06 && lad.stride % 0.5 < 0.44), 5); q.asks = to(q.asks, lad.mood !== 'dance', 3); q.flex = to(q.flex, lad.act === 'flex', 2.6); q.box = to(q.box, lad.act === 'box', 2.6);
+      const me = i as 0 | 1, fun = blend(blend(dance(me, this.beat, smooth(i * 0.12, 0.88 + i * 0.12, this.cheer), q.gaze), flexes(me, this.beat, q.gaze), smooth(0, 1, q.flex)), boxes(me, this.beat, q.gaze), smooth(0, 1, q.box));
+      const still = blend(fun, asks(i as 0 | 1, this.t, lad.word, lad.since, q.gaze), smooth(0, 1, q.asks));
+      q.figure.strike(floor(me, blend(still, runs(me, lad.stride, q.v, q.gaze), smooth(0, 1, q.runs)), lad.down, (0.5 - 0.5 * Math.cos(2 * PI * lad.pushed)) * smooth(0.6, 1, lad.down), q.gaze));
     });
     // The speaker swings on its strap, and shakes with the bass.
     const { box } = this, run = this.men[0]!.runs, swing = run * 0.16 * Math.sin(this.lads.both[0].stride * 4 * PI) + 0.03 * Math.sin(this.beat * PI);
     this.sways = ease(this.sways, swing, dt * 12);
-    box.object.rotation.set(this.sways, 0, 0.04); box.light.emissiveIntensity = 0.4 + 3.4 * bass;
+    box.object.rotation.set(this.sways * (1 - this.lads.both[0].down), 0, 0.04); box.light.emissiveIntensity = 0.4 + 3.4 * bass;
     for (const q of box.ends) q.o.position.z = q.z + q.k * 0.004 * bass;
     this.object.updateMatrixWorld(true); box.object.getWorldPosition(this.at);
   }
