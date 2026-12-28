@@ -55,6 +55,7 @@ import { footing } from './world/footing';
 import { Pace } from './world/pace';
 import { buildProps } from './world/props';
 import { DogFigure } from './world/dog';
+import { LapLine } from './world/lap-line';
 import { Stream } from './world/stream';
 import { parked as parkedCars } from './world/streets';
 import { small, usePictures } from './world/textures';
@@ -113,7 +114,7 @@ async function main() {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** Whom the rider looks like, and whether that is what they have chosen by now. */
   let wears: Who | null = null, dressed: Promise<void> = Promise.resolve();
-  let rider: Rider | null = null, ghost: Rider | null = null, stream: Stream | null = null, dog: { is: Dog; figure: DogFigure } | null = null;
+  let rider: Rider | null = null, ghost: Rider | null = null, stream: Stream | null = null, dog: { is: Dog; figure: DogFigure } | null = null, lapLine: LapLine | null = null;
   let cars: CarsPart | null = null, buses: BusesPart | null = null, others: CyclistsPart | null = null, ways: Ways | null = null;
   /** The rider's own greeting: seconds the arm still stays up, how far up it is, whom they look at (slot), and how far the head has turned. */
   const palm = { left: 0, up: 0, to: null as number | null, gaze: 0 };
@@ -265,7 +266,7 @@ async function main() {
       if (mode === 'flight' || taking) return;
       // Friends ride on while the camera flies down, so it goes to where they will be by then.
       const among = (later: number) => (beside ? friends?.beside(later)?.s : undefined) ?? from;
-      if (mode === 'menu') { from = among(overview && !reduced ? FLIGHT : 0); await fly(from, false, () => standAt(from)); }
+      if (mode === 'menu') { from = among(overview && !reduced ? FLIGHT : 0); await fly(from, false, () => { standAt(from); lapLine?.put(from); }); }
       from = among(0);
       const g = settings.ghostLap === null ? null : route.data.ghost[settings.ghostLap] ?? null, s = new Session(route, riderOf(settings.riderKg, settings.bikeKg), g, workout, Date.now() / 1000, from);
       if (steady !== null) {
@@ -775,6 +776,7 @@ async function main() {
     if (!world || !cameras) return false;
     friends?.step(dt);
     if (friends) void others?.prepare(friends.figures);
+    if (mode === 'menu' || mode === 'explore') lapLine?.put(null); else if (mode !== 'flight' && session && !ways?.turn.busy) lapLine?.put(onMap(session.lapBegan));
     if (mode === 'menu' && overview) return overview.frame(dt);
     if (mode === 'flight' && flight) {
       const f = flight;
@@ -892,6 +894,7 @@ async function main() {
     ghost = new Rider(world.ctx, { ghost: true });
     world.place(ghost.object);
     stream = new Stream(world.ctx);
+    world.add(lapLine = new LapLine(ctx));
     if (MAP.dog) { dog = { is: new Dog(route.length), figure: new DogFigure(ctx, !pocket) }; world.place(dog.figure.object); }
     await (dressed = dressed.then(dress));
     await World.filesReady();

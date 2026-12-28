@@ -7,7 +7,7 @@ import { asked, chosen, inAddress, MAPS } from '../src/maps';
 import { Route, type RouteData } from '../src/ride/route';
 import { PACKED } from '../src/world/pack';
 import type { StreetData } from '../src/world/paving';
-import { inRows } from '../src/ui/loop';
+import { inRows, lapNews } from '../src/ui/loop';
 import type { WorldData } from '../src/world/data';
 import { RoadIndex, Surface } from '../src/world/ground';
 import { coarser, places, type Tiles } from '../src/world/tiles';
@@ -212,6 +212,16 @@ describe('street names under the profile', () => {
     expect(inRows([{ from: 0, to: 50 }, { from: 40, to: 90 }, { from: 60, to: 100 }])).toEqual([0, 1, 0]);
     expect(inRows([{ from: 20, to: 70 }, { from: 0, to: 50 }, { from: 40, to: 90 }])).toEqual([1, 0, null]);
   });
+});
+
+describe('the line where a lap begins', () => {
+  const news = (lap: number, seconds: number, metres: number) => lapNews(lap, seconds, metres, 5268);
+  it('is announced at the start and before the end of a lap, and not in between', () => {
+    expect([news(1, 2, 5), news(2, 2, 20)]).toEqual(['Lap 1 starts here', 'Lap 2 starts']);
+    expect([news(1, 30, 200), news(1, 400, 3000), news(1, 560, 4760)]).toEqual(['', '', '']);
+    expect([news(1, 570, 4770), news(3, 600, 5205), news(3, 610, 5267)]).toEqual(['Lap 1 ends in 500 m', 'Lap 3 ends in 70 m', 'Lap 3 ends in 10 m']);
+  });
+  it('says nothing about the end to somebody who is already past it', () => { expect(news(1, 700, 5268)).toBe(''); });
 });
 
 describe('the ground beside the road', () => {

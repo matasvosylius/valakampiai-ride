@@ -14,7 +14,7 @@ import { Aim, Bunched, PlanBar, RecentWatts, ZoneBar, type Way } from './gauge';
 import { LAP } from '../board/ridden';
 import { FastestLaps, totals as ridesSoFar } from './board';
 import { FriendsCard } from './friends';
-import { LoopDrawing, Marker, workoutChart } from './loop';
+import { LoopDrawing, Marker, lapNews, workoutChart } from './loop';
 import { Panels, type Tool } from './panels';
 import { Pins, type Place } from './pins';
 import type { MapPlace, MapView, RideState, Settings, Sign, StravaStatus, Summary, Talk, Together, UiActions, UiApi, Unfinished } from './types';
@@ -796,9 +796,10 @@ export class Ui implements UiApi {
     const lastLapCell = cell('last', r.lastLap, 'last lap');
     const repCell = cell('rep', r.rep, 'rep');
     const rivalPlace = h('b'), rivalText = document.createTextNode(''), rival = h('p', { className: 'rival', hidden: true, title: 'This lap against the fastest laps' }, rivalPlace, h('span', {}, rivalText));
+    const lapLine = h('p', { className: 'lap-line', hidden: true, attrs: { role: 'status' } });
     const place = h('section', { className: 'plate place', attrs: { 'aria-label': 'Map and lap' } }, map.box,
       h('div', { className: 'laps-now' }, cell('', r.lapTime, r.lap.el), gapCell, lastLapCell, h('div', { className: 'far' }, cell('total', r.riding, 'total'), cell('', r.distance, 'km'), repCell),
-        TOUCH ? h('button', { type: 'button', className: 'hold', title: 'Pause', attrs: { 'aria-label': 'Pause the ride' }, onclick: () => this.setPaused(true) }) : ''), rival);
+        TOUCH ? h('button', { type: 'button', className: 'hold', title: 'Pause', attrs: { 'aria-label': 'Pause the ride' }, onclick: () => this.setPaused(true) }) : ''), rival, lapLine);
 
     // ---- bottom right: the road
     const street = h('p', { className: 'street' });
@@ -842,7 +843,7 @@ export class Ui implements UiApi {
     const notice = h('p', { className: 'notice', hidden: true, attrs: { role: 'alert' } });
     const el = h('div', { className: 'hud', hidden: true }, effort, h('div', { className: 'middle' }, notice, training, stop, offer), place, road, TOUCH ? how : keys);
 
-    return { el, place, r, map, profile, dots, zones, way, wind, rival, rivalPlace, rivalText, gapCell, gapLabel, heartCell, lastLapCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
+    return { el, place, lapLine, r, map, profile, dots, zones, way, wind, rival, rivalPlace, rivalText, gapCell, gapLabel, heartCell, lastLapCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
       training, task, state, hint, plan, bunched, offer, offerWho, offerWhat, offerWhere, join, joinText, stop, stopHead, stopState, rows, pull, pullText, alone, power, erg, ergWhose, ergKey, ergText, keys, how, chart: null as ReturnType<typeof workoutChart> | null };
   }
 
@@ -886,6 +887,8 @@ export class Ui implements UiApi {
     }
 
     r.lapTime.set(Math.floor(state.lapTime));
+    const news = lapNews(state.lap, state.lapTime, state.race.metres, this.route.length);
+    if (this.hud.lapLine.textContent !== news) { this.hud.lapLine.textContent = news; this.hud.lapLine.hidden = !news; }
     r.lap.set(state.lap);
     r.riding.set(Math.floor(state.riding));
     r.distance.set(Math.floor(state.distance / 10));
