@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { MAP } from '../maps';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
+import { CARRIED, kerbed, wearGlsl } from './asphalt';
 import { NOISE } from './noise.glsl';
 import { streetMap } from './ground';
 import { Pieces } from './pieces';
@@ -36,11 +37,20 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
   centre.needsUpdate = true;
   // How old and how worn the asphalt is, one point for every 8 metres, evened out in between.
   const aged = !!info.asphalt?.length, EVERY = 8, long = Math.ceil(metres / EVERY), down = Math.ceil(long / 2048), state = new Uint8Array(2048 * down * 4);
-  if (aged) for (let k = 0; k < 2048 * down; k++) { const s = (k % long) * EVERY, at = info.asphalt!.filter((q) => q[0] <= s).at(-1) ?? info.asphalt![0]!; state.set([at[1] * 255, at[2] * 85, Math.min(255, at[3] * 100), 255], k * 4); }
+  const held = aged ? kerbed(route, info.kerbs, (s) => data.roadHalfAt(s), EVERY) : new Uint8Array(0);
+  if (aged) for (let k = 0; k < 2048 * down; k++) { const s = (k % long) * EVERY, at = info.asphalt!.filter((q) => q[0] <= s).at(-1) ?? info.asphalt![0]!; state.set([at[1] * 255, at[2] * 85, Math.min(255, at[3] * 100), held[k % long] ? 0 : 255], k * 4); }
+  // Where unpaved tracks join, by side: left in red, right in green. Looked for a little way out, or every bare shoulder would count as one.
+  const joins = new Uint8Array(state.length);
+  if (aged) for (let k = 0; k < long; k++) {
+    const p = route.at(k * EVERY);
+    [1, -1].forEach((side, c) => { const d = data.roadHalfAt(k * EVERY, side) + 3.2; if ([-3, 0, 3].some((a) => data.paving.dirtGap(p.x - p.dn * side * d + p.dx * a, p.n + p.dx * side * d + p.dn * a) < -0.4)) joins[k * 4 + c] = 255; });
+  }
+  const tracks = new THREE.DataTexture(joins, 2048, Math.max(1, down), THREE.RGBAFormat, THREE.UnsignedByteType);
+  tracks.needsUpdate = true;
   const ages = new THREE.DataTexture(state, 2048, Math.max(1, down), THREE.RGBAFormat, THREE.UnsignedByteType);
   ages.needsUpdate = true;
   const streets = streetMap(data), humps = info.humps.length ? info.humps : [[-1e6, 0]] as const; // a list in a shader can't be empty
-  Object.assign(u, streets.uniforms, { uCentre: { value: centre }, uHump: { value: humps.map(([s, h]) => new THREE.Vector2(s, h)) }, ...(aged && { uAges: { value: ages } }) });
+  Object.assign(u, streets.uniforms, { uCentre: { value: centre }, uHump: { value: humps.map(([s, h]) => new THREE.Vector2(s, h)) }, ...(aged && { uAges: { value: ages }, uTracks: { value: tracks } }) });
   const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
   env.patch(m, {
     key: 'road',
@@ -50,7 +60,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}
         uniform sampler2D tA, tN, tLitter; uniform vec2 uCross[${count}]; uniform sampler2D uCentre; ${streets.glsl} uniform vec2 uHump[${humps.length}]; varying vec3 vRoad; vec2 rBump; float rRough;${aged ? `
-        uniform sampler2D uAges; vec4 age(float s) { float k = s / ${EVERY}.0, i = floor(k); vec4 a = texelFetch(uAges, ivec2(int(mod(i, 2048.0)), int(i / 2048.0)), 0), b = texelFetch(uAges, ivec2(int(mod(i + 1.0, 2048.0)), int((i + 1.0) / 2048.0)), 0); return mix(a, b, k - i); }` : ''}
+        uniform sampler2D uAges, uTracks; vec4 along8(sampler2D t, float s) { float k = s / ${EVERY}.0, i = floor(k); vec4 a = texelFetch(t, ivec2(int(mod(i, 2048.0)), int(i / 2048.0)), 0), b = texelFetch(t, ivec2(int(mod(i + 1.0, 2048.0)), int((i + 1.0) / 2048.0)), 0); return mix(a, b, k - i); }` : ''}
         float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }`)
         .replace('#include <map_fragment>', /* glsl */ `
           float x = vRoad.x, s = vRoad.y, hw = vRoad.z; // metres right of centre, metres along, metres from the centre to the edge on this side
@@ -58,7 +68,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
           float n1 = fbm(vec2(x * 0.9, s * 0.16)), n2 = fbm(p * 0.05), n3 = vnoise(p * 6.0);
           vec2 q = p / 1.9;
           vec3 a = mix(texture2D(tA, q).rgb, texture2D(tA, mat2(0.6, 0.8, -0.8, 0.6) * q * 0.63 + 0.3).rgb, 0.45);
-${aged ? `          vec4 aged = age(s); float wear = aged.y * 3.0, shoulder = aged.z * 2.55;
+${aged ? `          vec4 aged = along8(uAges, s); float wear = aged.y * 3.0, shoulder = aged.z * 2.55, torn = smoothstep(0.8, 3.0, wear), loose = aged.w;
           vec3 c = a * mix(vec3(0.80, 0.81, 0.83), vec3(2.70, 2.62, 2.48), clamp(aged.x + 0.16 * (vnoise(vec2(s * 0.012, 21.0)) - 0.5), 0.0, 1.0));` : `          vec3 c = a * mix(vec3(1.06, 1.07, 1.08), vec3(1.30, 1.27, 1.22), smoothstep(0.35, 0.65, vnoise(vec2(s * 0.004, 21.0))));`}
           c *= 0.86 + 0.3 * n2;
           rRough = 0.88;
@@ -77,12 +87,13 @@ ${aged ? `          vec4 aged = age(s); float wear = aged.y * 3.0, shoulder = ag
           c *= 1.0 - 0.45 * band(cd, 0.012, fwidth(s) + 0.006) * step(${aged ? 'mix(0.98, 0.30, wear / 3.0)' : '0.80'}, cr) * smoothstep(0.35, 0.6, vnoise(vec2(x * 1.3, cell))) * 0.5;
 ${aged ? /* glsl */ `
           // Old asphalt cracks lengthwise under the wheels, and where it is worst into small scales.
-          float torn = smoothstep(0.8, 3.0, wear), where_ = smoothstep(0.62 - 0.30 * torn, 0.80 - 0.22 * torn, vnoise(vec2(s * 0.05, x * 0.5 + 40.0)));
+          float where_ = smoothstep(0.62 - 0.30 * torn, 0.80 - 0.22 * torn, vnoise(vec2(s * 0.05, x * 0.5 + 40.0)));
           float lengthwise = abs(lane - 0.75 + (fbm(vec2(s * 0.35, floor(x / hw + 2.0) * 7.0)) - 0.5) * 1.1);
           c *= 1.0 - 0.42 * band(lengthwise, 0.010, fwidth(lengthwise) + 0.006) * where_ * smoothstep(0.4, 1.4, wear);
           float web = min(abs(vnoise(p * 3.4) - 0.5), abs(vnoise(p * 2.6 + 17.0) - 0.5));
           c *= 1.0 - 0.38 * band(web, 0.014, fwidth(web) + 0.008) * where_ * smoothstep(1.6, 2.8, wear);
           c *= 1.0 + 0.10 * torn * (n3 - 0.5);` : ''}
+${aged ? wearGlsl() : ''}
           // Dark repair patches, laid along the lanes as in the aerial photos.
           float pc = floor(s / 26.0), ps = s - pc * 26.0, h1 = hash12(vec2(pc, 1.0)), h2 = hash12(vec2(pc, 2.0)), h3 = hash12(vec2(pc, 3.0));
           float px = (h2 > 0.5 ? 1.0 : -1.0) * hw * (0.45 + 0.25 * h3);
@@ -117,17 +128,19 @@ ${aged ? /* glsl */ `
           ${lined ? /* glsl */ `
           float mine = x < 0.0 ? mod(marks, 4.0) : floor(marks / 4.0);
           line = max(line, mine < 0.5 ? 0.0 : mine < 1.5 ? band(abs(hw - abs(x) - 0.3), 0.06, aax) : band(abs(hw - abs(x) - 0.14), 0.12, aax) * band(abs(mod(s, 2.0) - 1.0), 0.5, aas));` : ''}
-          float worn = 0.62 + 0.38 * smoothstep(0.25, 0.6, n3 * 0.6 + n1 * 0.5);
-          float mark = max(line, cross_) * worn * (1.0 - patched * step(0.3, abs(x)) * 0.6);
+          float worn = 0.62 + 0.38 * smoothstep(0.25, 0.6, n3 * 0.6 + n1 * 0.5);${aged ? '\n          worn *= 1.0 - (0.25 + 0.5 * old) * smoothstep(1.25, 0.70, grain + 0.5 * (vnoise(p * 2.3) - 0.4)); // paint goes first from the stones that stand out\n          worn *= 1.0 - gone_;' : ''}
+          float mark = max(line, cross_) * worn * (1.0 - patched * step(0.3, abs(x)) * 0.6);${aged ? '\n          mark *= 1.0 - 0.75 * filled;' : ''}
           c = mix(c, vec3(0.60, 0.59, 0.55) * (0.75 + 1.6 * a.r), mark);
           rRough = mix(rRough, 0.62, mark);
           // Needles and dust gather at the edges.
-          float ed = hw - abs(x);
+${aged ? '' : '          float ed = hw - abs(x);'}
           // Open mouths of side streets are swept clean by turning cars.
           float mouth = smoothstep(0.25, 0.8, (street(p).r - 0.5) * ${(2 * info.range).toFixed(1)} - ed);
           float litter = (1.0 - mouth) * smoothstep(0.34${aged ? ' + 0.22 * min(shoulder, 1.5)' : ''}, 0.0, ed + (n1 - 0.5) * 0.5 + (n3 - 0.5) * 0.2);
           vec3 lc = texture2D(tLitter, p / 1.7).rgb; lc = dot(lc, vec3(0.33)) * ${aged ? 'mix(vec3(0.62, 0.53, 0.40), vec3(1.28, 1.10, 0.84), min(shoulder, 1.0))' : 'vec3(0.62, 0.53, 0.40)'};
           c = mix(c, lc, litter * 0.7);
+${aged ? `          vec4 joins = along8(uTracks, s); float dirt = x < 0.0 ? joins.r : joins.g;
+${CARRIED}` : ''}
           diffuseColor.rgb = c;
           rBump = (texture2D(tN, q).xy * 2.0 - 1.0) * (1.0 - 0.6 * mark);`)
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>

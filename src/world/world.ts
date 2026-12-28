@@ -76,11 +76,13 @@ export class World {
     const garden = yardMask(ctx), seen = await data.seen; // nothing wild grows in a garden
     const forest = new Forest(env, data, roads, renderer, { near: q.near, mid: q.mid, garden, seen });
     const plants = await buildPlants(env, data, roads, q.grass, garden, lawnMask(ctx));
-    const world = new World(renderer, scene, data, env, ctx, forest, plants.setDensity, brightness(data, env), quality);
+    const scatter = data.long && await (await import('./scatter')).buildScatter(env, data, q.grass, garden);
+    const life = data.long && await (await import('./life')).buildLife(env, data, garden);
+    const world = new World(renderer, scene, data, env, ctx, forest, (d) => { plants.setDensity(d); if (scatter) scatter.setDensity(d); }, brightness(data, env), quality);
     world.add(buildGround(env, data, surface));
     world.add(await buildStreets(env, data, surface));
     world.add(buildRoad(env, data));
-    for (const p of [forest, plants]) { world.parts.push(p); scene.add(p.object); }
+    for (const p of [forest, plants, ...(scatter ? [scatter] : []), ...(life ? [life] : [])]) { world.parts.push(p); scene.add(p.object); }
     await forest.ready;
     if (renderer.getContext().isContextLost()) throw new NoPicture('The graphics memory of this device is not enough for the ride. Close other tabs and apps, then reload the page.');
     world.develop(false);

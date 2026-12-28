@@ -75,6 +75,23 @@ const fieldGlsl = (half: number) => /* glsl */ `
     return c;
   }`;
 
+/** GLSL: loose stones on bare ground, from grit to the size of a fist, each a single one with a lit and a dark side. Seen only from close by. */
+const stonesGlsl = () => /* glsl */ `
+          vec3 stones(vec3 c, vec2 p, float aa) {
+            for (int i = ${onPhone() ? 1 : 0}; i < 3; i++) {
+              float size = i == 0 ? 0.045 : i == 1 ? 0.10 : 0.26, seen_ = 1.0 - smoothstep(size * 0.18, size * 0.55, aa);
+              if (seen_ <= 0.0) continue;
+              vec2 g = p / size + float(i) * 17.3, b = floor(g), f = g - b; float h = hash12(b + 3.0), k = hash12(b + 11.0), often = i == 0 ? 0.55 : i == 1 ? 0.34 : 0.13;
+              if (h > often) continue;
+              vec2 d = f - 0.5 - 0.22 * (vec2(k, hash12(b + 23.0)) - 0.5); float turn_ = k * 6.28; d = mat2(cos(turn_), sin(turn_), -sin(turn_), cos(turn_)) * d; d.x *= 1.0 + 0.6 * h / often;
+              float r = 0.20 + 0.14 * k + 0.05 * sin(atan(d.y, d.x) * 3.0 + k * 20.0), l = length(d), w = aa / size * 0.6 + 0.03;
+              c *= 1.0 - 0.45 * seen_ * (1.0 - smoothstep(r, r + 0.16, l)); // its shade on the ground
+              vec3 tone = mix(vec3(0.24, 0.225, 0.20), mix(vec3(0.44, 0.41, 0.37), vec3(0.40, 0.29, 0.22), step(0.72, hash12(b + 31.0))), hash12(b + 41.0));
+              c = mix(c, tone * (0.92 + 0.9 * dot(d, vec2(-0.75, -0.55)) / max(r, 0.05) * 0.5), seen_ * (1.0 - smoothstep(r - w, r + w, l)));
+            }
+            return c;
+          }`;
+
 export function groundMaterial(env: Environment, data: WorldData, verge: boolean): THREE.MeshStandardMaterial {
   const { info } = data.paving, { tiles, half } = data.meta, streets = streetMap(data);
   const u = {
@@ -101,7 +118,7 @@ export function groundMaterial(env: Environment, data: WorldData, verge: boolean
           uniform sampler2D uCover, tForest, tForestN, tGrass, tGrassN, tRoad; ${streets.glsl}
           ${verge ? 'varying float vEdge;' : ''}
           vec2 gBump; float gRough, gHard;
-          float line(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }`)
+          float line(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }${tiles ? stonesGlsl() : ''}`)
         // Fields are read from the pictures of the shared light, so this comes after them.
         .replace('vec3 airLight(', `${tiles ? fieldGlsl(half) : ''}\nvec3 airLight(`)
         .replace('#include <map_fragment>', /* glsl */ `
@@ -139,11 +156,25 @@ export function groundMaterial(env: Environment, data: WorldData, verge: boolean
           float path = smoothstep(-aa, aa, sd.g) * (1.0 - hard);
           sandy = max(sandy * (1.0 - smoothstep(-3.0, -1.0, max(sd.r, sd.g))), smoothstep(-0.35, 0.25, sd.b + (n1 - 0.5) * 0.9 + (n3 - 0.5) * 0.3) * 0.92);
           vec3 trodden = mix(sand, fl * vec3(0.80, 0.60, 0.42), wood * 0.75);
-          ${data.long ? 'trodden = mix(trodden * vec3(0.84, 0.79, 0.71), c, 0.62 * smoothstep(0.46, 0.62, n2 * 0.65 + n1 * 0.35)); // pale sand and grit there, half grown over' : ''}
+          ${data.long ? /* glsl */ `
+          // Pale sand and grit there, half grown over: worn into tracks by wheels, with stones of all sizes in it and grass in ragged islands.
+          if (sandy > 0.01) {
+          trodden *= vec3(0.80, 0.755, 0.68) * (0.80 + 0.40 * vnoise(p * 5.3)) * (0.88 + 0.24 * vnoise(p * 21.0));
+          vec3 gravel = stones(trodden, p, aa);
+          ${verge ? 'float roll_ = min(abs(vEdge - 1.15 + 0.5 * (n1 - 0.5)), abs(vEdge - 2.75 + 0.5 * (n1 - 0.5))); trodden = mix(gravel, trodden * 0.80, 0.8 * smoothstep(0.24, 0.10, roll_) * smoothstep(0.25, 0.55, n2));' : 'trodden = gravel;'}
+          float tufted = smoothstep(0.500, 0.575, n2 * 0.50 + n1 * 0.32 + n3 * 0.09 + vnoise(p * 6.5) * 0.09);
+          trodden = mix(trodden, c * 0.95, 0.88 * tufted);
+          }` : ''}
           // Beside any paving: a strip of dust and grit, then short worn grass.
           float beside = max(sd.r, sd.g) + (n3 - 0.5) * 0.25 + (n1 - 0.5) * 0.35;
           vec3 gritty = mix(fl * vec3(0.66, 0.56, 0.42), vec3(0.32, 0.30, 0.25) * (0.6 + 0.8 * texture2D(tRoad, p / 1.3).r * 3.0), 0.55);
           vec3 verge_ = mix(0.222, gl, 0.6) * mix(vec3(0.70, 1.20, 0.32), vec3(0.88, 1.24, 0.42), n1);
+${data.long ? /* glsl */ `
+          // Short grass is never of one colour: clover in darker cushions, blades lit and unlit, dry cuttings on top.
+          float cushion = smoothstep(0.54, 0.62, vnoise(p * 0.9 + 33.0) * 0.65 + vnoise(p * 4.3) * 0.35), blades = 1.0 - smoothstep(0.03, 0.12, aa);
+          verge_ *= 0.86 + 0.28 * vnoise(p * 3.1) + (vnoise(p * 17.0) - 0.5) * 0.5 * blades;
+          verge_ = mix(verge_, verge_ * vec3(0.66, 0.86, 0.84), 0.75 * cushion);
+          verge_ = mix(verge_, vec3(0.36, 0.31, 0.17), 0.42 * smoothstep(0.70, 0.86, vnoise(mat2(0.8, 0.6, -0.6, 0.8) * p * vec2(46.0, 13.0))) * blades * (1.0 - cushion) * smoothstep(0.35, 0.65, vnoise(p * 0.6 + 71.0)));` : ''}
           float kept = smoothstep(-4.2, -1.6, beside + (n1 - 0.5) * 1.6);
           c = mix(c, mix(verge_, c, 0.12 * wood), kept);
           ${verge ? /* glsl */ `
@@ -153,7 +184,7 @@ export function groundMaterial(env: Environment, data: WorldData, verge: boolean
           c = mix(near, c, smoothstep(1.0, 2.8, e));
           sandy *= ${data.long ? 'mix(1.0, smoothstep(0.7, 1.6, e), smoothstep(0.1, -0.3, sd.b))' : 'smoothstep(0.7, 1.6, e)'}; // bare shoulders reach the asphalt
           kept = max(kept, 1.0 - smoothstep(1.4, 3.2, e));
-          c = mix(c, gritty, 1.0 - smoothstep(0.02, 0.42, e));
+${data.long ? '          if (e < 0.42) gritty = stones(gritty, p, aa);\n' : ''}          c = mix(c, gritty, 1.0 - smoothstep(0.02, 0.42, e));
           hard *= smoothstep(-0.02, 0.03, vEdge) * smoothstep(0.05, 0.14, sd.r + vEdge);` : ''}
           ${data.long ? 'c *= mix(vec3(1.0), vec3(0.86, 1.0, 0.50), kept * (1.0 - 0.8 * wood)) * mix(vec3(1.0), vec3(0.78, 1.0, 0.68), kept * (1.0 - 0.8 * wood) * smoothstep(0.75, 0.35, n3 * 0.4 + n2 * 0.6)); // rain enough there: the verge is green, only here and there dry' : ''}
           c = mix(c, trodden, sandy);
