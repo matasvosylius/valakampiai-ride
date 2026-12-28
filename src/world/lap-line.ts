@@ -1,55 +1,45 @@
-/** Where the lap begins and ends: a chequered line across the asphalt, as at a race, and a flag on each side that can be seen from afar. */
+/** Where the lap begins and ends: a line of light across the road that nobody painted there, with a low veil of light over it that can be seen from afar. */
 import * as THREE from 'three';
-import { Buf, canvas, canvasTexture, hex, tube } from './buildings';
+import { Buf } from './buildings';
 import { footing } from './footing';
 import type { WorldContext, WorldPart } from './types';
 
 type V3 = [number, number, number];
 
-/** Metres: one square of the line, how high the poles are and how far from the asphalt, and the size of the cloth. */
-const SQUARE = 0.42, POLE = 3.5, OUT = 1.1, CLOTH = [1.25, 0.84] as const;
-const STEEL = hex('#c9cccd'), BLACK = '#17181a', WHITE = '#eceae4';
+/** Metres: how far the light reaches along the road to each side of the line, how high the veil is, how often the ground is measured across the road, and how far above it the light lies: the asphalt as drawn is up to a few centimetres higher. */
+const REACH = 1.5, HIGH = 2.4, STEP = 0.6, CLEAR = 0.07;
 
-/** Black and white squares, `worn` by tyres where they lie on the road. */
-function squares(across: number, down: number, size: number, worn: boolean): THREE.CanvasTexture {
-  const [c, g] = canvas(across * size, down * size);
-  for (let i = 0; i < across; i++) for (let j = 0; j < down; j++) { g.fillStyle = (i + j) % 2 ? BLACK : WHITE; g.fillRect(i * size, j * size, size, size); }
-  if (worn) {
-    // Bits of asphalt look through. Always the same ones, so that the line doesn't change when it is laid anew.
-    let q = 7;
-    const r = () => (q = (q * 16807) % 2147483647) / 2147483647;
-    g.globalCompositeOperation = 'destination-out';
-    for (let k = 0; k < 2600; k++) { g.globalAlpha = 0.25 + 0.6 * r(); const w = 0.6 + 2.4 * r() * r(); g.fillRect(r() * c.width, r() * c.height, w, w); }
-  }
-  const t = canvasTexture(c, true);
-  t.wrapS = THREE.RepeatWrapping;
-  return t;
+/** Light on the road, or the veil that stands on it. It is not part of the scenery, so its colour isn't toned down with the sunlight. */
+function light(veil: boolean, time: { value: number }): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    name: veil ? 'lap-veil' : 'lap-light', uniforms: { uTime: time }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    ...(veil ? {} : { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }),
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+      uniform float uTime; varying vec2 vUv;
+      void main() {
+        float beat = 0.9 + 0.1 * sin(uTime * 2.4), ends = smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x);
+        vec3 glow = vec3(1.0, 0.17, 0.01);
+        ${veil ? /* glsl */ `
+        float a = (0.62 * pow(1.0 - vUv.y, 2.0) + 0.3 * pow(1.0 - vUv.y, 14.0)) * beat;
+        vec3 c = glow;` : /* glsl */ `
+        float d = abs(vUv.y * 2.0 - 1.0), core = 1.0 - smoothstep(0.12, 0.16, d);
+        float a = max(core, 0.75 * pow(1.0 - d, 2.2) * beat);
+        vec3 c = mix(glow, vec3(1.0, 0.62, 0.28), core);`}
+        gl_FragColor = vec4(c, a * ends);
+        #include <colorspace_fragment>
+      }`,
+  });
 }
 
 export class LapLine implements WorldPart {
   readonly object = new THREE.Group();
   private readonly time = { value: 0 };
-  private readonly paint: THREE.Material;
-  private readonly cloth: THREE.Material;
-  private readonly pole: THREE.Material;
+  private readonly road = light(false, this.time);
+  private readonly veil = light(true, this.time);
   private at: number | null = null;
 
-  constructor(private readonly ctx: WorldContext) {
-    this.object.name = 'lap line';
-    this.paint = ctx.patch(new THREE.MeshStandardMaterial({ map: squares(8, 2, 64, true), roughness: 0.7, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), { key: 'lap-line' });
-    this.pole = ctx.patch(new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.4, vertexColors: true }), { key: 'lap-pole' });
-    this.cloth = ctx.patch(new THREE.MeshStandardMaterial({ map: squares(6, 4, 32, false), roughness: 0.85, side: THREE.DoubleSide }), {
-      key: 'lap-flag',
-      extend: (s) => {
-        s.uniforms.uTime = this.time;
-        // The cloth hangs from the pole on its left edge, and the far end moves the most.
-        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
-          float loose = uv.x, wind = sin(uTime * 5.2 - loose * 6.5 + position.x) + 0.45 * sin(uTime * 8.7 - loose * 11.0 + uv.y * 1.7);
-          transformed += normal * wind * 0.085 * loose;
-          transformed.y -= 0.16 * loose * loose + 0.02 * wind * loose;`);
-      },
-    });
-  }
+  constructor(private readonly ctx: WorldContext) { this.object.name = 'lap line'; }
 
   /** `s`: metres along the loop the usual way round, or null for no line at all. */
   put(s: number | null) {
@@ -62,24 +52,18 @@ export class LapLine implements WorldPart {
 
   private lay(s: number): THREE.Mesh[] {
     const ctx = { ...this.ctx, way: this.ctx.route }, p = ctx.route.at(s), right = ctx.roadHalfAt(s, -1), left = ctx.roadHalfAt(s, 1);
-    /** `x`: metres right of the centre line, `f`: metres on along the road. */
-    const at = (x: number, f: number, y: number): V3 => [p.x + p.dn * x + p.dx * f, y, -(p.n - p.dx * x + p.dn * f)];
-    const line = new Buf(), poles = new Buf(), cloth = new Buf(), n = Math.max(2, Math.round((left + right) / SQUARE)), up: V3 = [0, 1, 0], none = hex('#ffffff');
-    const x = (i: number) => -left + ((left + right) * i) / n, road = (i: number, f: number) => at(x(i), f, footing(ctx, s + f, x(i) * 0.999) + 0.004);
-    for (let i = 0; i < n; i++) line.poly([road(i, -SQUARE), road(i + 1, -SQUARE), road(i + 1, SQUARE), road(i, SQUARE)], up, [[i / 8, 0], [(i + 1) / 8, 0], [(i + 1) / 8, 1], [i / 8, 1]], none);
-    for (const [edge, out] of [[right, 1], [-left, -1]] as const) {
-      const foot = edge + out * OUT, y = footing(ctx, s, foot), [w, h] = CLOTH, U = 12, V = 4, face: V3 = [-p.dx, 0, p.dn];
-      tube(poles, [at(foot, 0, y - 0.3), at(foot, 0, y + POLE)], [0.024, 0.017], 8, STEEL, true);
-      for (let i = 0; i <= U; i++) for (let j = 0; j <= V; j++) cloth.vert(at(foot + out * (0.02 + (w * i) / U), 0, y + POLE - 0.06 - h + (h * j) / V), face, i / U, j / V, none);
-      const base = cloth.pos.length / 3 - (U + 1) * (V + 1);
-      for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) { const a = base + i * (V + 1) + j, b = a + V + 1; cloth.idx.push(a, b, b + 1, a, b + 1, a + 1); }
+    const n = Math.max(2, Math.round((left + right) / STEP)), up: V3 = [0, 1, 0], none: V3 = [1, 1, 1], flat = new Buf(), veil = new Buf();
+    /** Point i of n across the road, `f` metres on along it and `y` above it. */
+    const at = (i: number, f: number, y: number): V3 => {
+      const x = -left + ((left + right) * i) / n;
+      return [p.x + p.dn * x + p.dx * f, footing(ctx, s + f, x * 0.999) + y, -(p.n - p.dx * x + p.dn * f)];
+    };
+    for (let i = 0; i < n; i++) {
+      const a = i / n, b = (i + 1) / n;
+      for (const [f, g] of [[-1, 0], [0, 1]] as const) flat.poly([at(i, f * REACH, CLEAR), at(i + 1, f * REACH, CLEAR), at(i + 1, g * REACH, CLEAR), at(i, g * REACH, CLEAR)], up, [[a, (f + 1) / 2], [b, (f + 1) / 2], [b, (g + 1) / 2], [a, (g + 1) / 2]], none);
+      veil.poly([at(i, 0, 0), at(i + 1, 0, 0), at(i + 1, 0, HIGH), at(i, 0, HIGH)], up, [[a, 0], [b, 0], [b, 1], [a, 1]], none);
     }
-    return ([[line, this.paint], [poles, this.pole], [cloth, this.cloth]] as const).map(([b, m], i) => {
-      const mesh = new THREE.Mesh(b.geometry(), m);
-      mesh.castShadow = i > 0;
-      mesh.receiveShadow = true;
-      return mesh;
-    });
+    return [new THREE.Mesh(flat.geometry(), this.road), new THREE.Mesh(veil.geometry(), this.veil)];
   }
 
   update(_camera: THREE.PerspectiveCamera, dt: number) { this.time.value += dt; }
