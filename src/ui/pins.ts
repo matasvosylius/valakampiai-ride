@@ -4,7 +4,7 @@ import { h } from './dom';
 import type { MapView } from './types';
 
 interface Pin { el: HTMLElement; e: number; n: number; stem: number; shift: number; w: number; tall: number; shown: boolean }
-export interface Place { name: string; e: number; n: number; kind: 'street' | 'beach' | 'bridge'; go?: () => void; hint?: string }
+export interface Place { name: string; e: number; n: number; kind: 'street' | 'beach' | 'bridge' | 'village'; go?: () => void; hint?: string }
 
 /** Length of the shortest stem, pixels. A label that would cover a neighbour goes one or two storeys higher. */
 const STEM = 30, POLE = 46, STOREYS = [0, 1, 2];
@@ -82,7 +82,7 @@ export class Pins {
           if (first || (shift !== null && !taken.some((t) => meet(t, box)))) { spot = { stem, shift: shift ?? 0, box }; break; }
         }
       }
-      if (p.shown !== !!spot) { p.shown = !!spot; p.el.classList.toggle('away', !spot); }
+      if (p.shown !== !!spot) { p.shown = !!spot; p.el.classList.toggle('away', !spot); if (first) this.dot.classList.toggle('away', !spot); }
       if (!spot) continue;
       const { box, stem, shift } = spot;
       taken.push([box[0] - 4, box[1] - 3, box[2] + 4, box[3] + 3]);

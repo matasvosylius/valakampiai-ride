@@ -26,7 +26,7 @@ DATA = [f"assets/tex/{n}.jpg" for n in ("asphalt_clean_nor_gl", "clay_roof_tiles
 CUTOUT = ["assets/tex/branches.png", "assets/tex/grass_tufts.png"]
 MAPS = ["data/streets.png", "data/ground.png", "data/sun.png"] + [f"data/ruda/{n}.png" for n in ("streets", "ground", "land", "sun", "wood", "wide")]  # read as numbers: the same pixels, except HALF
 HALF = ["data/streets.png", "data/ruda/streets.png"]  # low only: the average of every four points
-WIDE = {"assets/clouds.webp": 4096, "assets/overview/ground.webp": 2048, "assets/overview/far.webp": 1024}  # low only: width there
+WIDE = {"assets/clouds.webp": 4096, "assets/overview/ground.webp": 2048, "assets/overview/far.webp": 1024, "assets/overview/ruda/ground.webp": 2048, "assets/overview/ruda/far.webp": 1280}  # low only: width there
 POCKET = {"data/streets.png": 1336, "data/ground.png": 1024, "assets/clouds.webp": 2048, "assets/models/fern_02/alpha.png": 512,
           "data/ruda/ground.png": 975, "data/ruda/sun.png": 975, "data/ruda/land.png": 975, "data/ruda/wide.png": 672}  # phone: width there
 NAMES = {"data/ruda/sun.png": 2, "data/ruda/wide.png": 0}  # the channel that numbers the crops: there is nothing between two of them

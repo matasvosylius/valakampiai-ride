@@ -101,7 +101,7 @@ async function main() {
   const [routeData, meta] = await Promise.all([json<RouteData>(mapFile('route.json')), json<WorldMeta>(mapFile('world.json'))]);
   const route = new Route(routeData);
   // The game rides without its map, so a missing picture is only noted.
-  const above = pocket || !MAP.overview ? Promise.resolve(null) : fetchOverview().catch((e: unknown) => { console.error(e); return null; });
+  const above = pocket ? Promise.resolve(null) : fetchOverview().catch((e: unknown) => { console.error(e); return null; });
 
   let mode: 'menu' | 'flight' | 'explore' | 'ride' | 'summary' = 'menu';
   let session: Session | null = null;

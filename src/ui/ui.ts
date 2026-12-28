@@ -132,7 +132,7 @@ export class Ui implements UiApi {
     this.settings = { ...settings };
     if (this.settings.ghostLap !== null && route.data.ghost.length && !route.data.ghost[this.settings.ghostLap]) this.settings.ghostLap = null;
     this.loop = new LoopDrawing(route, streets);
-    this.pins = new Pins(route, [...places.map((p): Place => ({ name: p.name, e: p.at[0], n: p.at[1], kind: p.kind })), ...this.streetPlaces()], (s) => this.setStart(s));
+    this.pins = new Pins(route, [...places.map((p): Place => ({ name: p.name, e: p.at[0], n: p.at[1], kind: p.kind })), ...(places.some((p) => p.kind === 'village') ? [] : this.streetPlaces())], (s) => this.setStart(s)); // where whole villages have room, streets would only crowd them
     this.start = this.buildStart();
     this.look = this.buildLook();
     this.hud = this.buildHud();
@@ -323,7 +323,10 @@ export class Ui implements UiApi {
   private fitMap() {
     if (!this.map || this.screen !== 'start' || !this.start.card.offsetParent) return;
     const card = this.start.card.getBoundingClientRect(), bar = this.panels.bar.getBoundingClientRect(), tools = this.start.tools.getBoundingClientRect(), wide = innerWidth > 760;
-    this.map.setFree(wide ? { left: card.right, top: bar.bottom, right: tools.left, bottom: this.start.foot.getBoundingClientRect().top || innerHeight - 24 } : { left: 0, top: bar.bottom, right: tools.left, bottom: card.top });
+    const beside = { left: card.right, top: bar.bottom, right: tools.left, bottom: this.start.foot.getBoundingClientRect().top || innerHeight - 24 }, above = { left: 0, top: bar.bottom, right: tools.left, bottom: card.top };
+    // Seen from half-way up, a loop is about a third wider than it is high. In a tall window it has more room above the card than beside it.
+    const room = (f: typeof above) => Math.min(f.right - f.left, (f.bottom - f.top) * 1.35);
+    this.map.setFree(wide && room(beside) >= room(above) ? beside : above);
     this.pins.avoid([this.start.card, this.panels.bar, this.start.foot, ...this.start.tools.children].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0));
   }
 

@@ -75,18 +75,18 @@ async function photograph(renderer: THREE.WebGLRenderer): Promise<{ color: THREE
   return { color: color.texture, face: face.texture, draw };
 }
 
-/** `file` is overview-trees.bin; `half` is half the width of the square it covers. */
-export async function plantCrowns(renderer: THREE.WebGLRenderer, file: ArrayBuffer, half: number, heightAt: (e: number, n: number) => number, air: Air): Promise<{ group: THREE.Group; draw(): void }> {
+/** `half` is half the width of the square that `file` covers. With `grow` the trees shrink into the painted ground between these two distances from the camera. */
+export async function plantCrowns(renderer: THREE.WebGLRenderer, file: ArrayBuffer, half: number, heightAt: (e: number, n: number) => number, air: Air, grow?: [number, number]): Promise<{ group: THREE.Group; draw(): void; near(eye: THREE.Vector3): void }> {
   const { color, face, draw } = await photograph(renderer), group = new THREE.Group(), count = file.byteLength / 8, u16 = new Uint16Array(file), u8 = new Uint8Array(file);
   const mat = new THREE.ShaderMaterial({
-    alphaToCoverage: true, uniforms: { ...air, uColor: { value: color }, uFace: { value: face } },
+    alphaToCoverage: true, uniforms: { ...air, uColor: { value: color }, uFace: { value: face }, uGrow: { value: new THREE.Vector2(...(grow ?? [1e6, 2e6])) } },
     vertexShader: /* glsl */ `
       ${AIR}
-      attribute vec3 aAt; attribute vec4 aLook;
+      attribute vec3 aAt; attribute vec4 aLook; uniform vec2 uGrow;
       varying vec2 vCell, vQuad; varying vec3 vTint, vRight, vUp, vOut, vWorld; varying float vShade;
       void main() {
         vec3 at = (modelMatrix * vec4(aAt, 1.0)).xyz; at.y = raise(at.y);
-        float h = aLook.x * 38.25, s = h / ${TREE_H.toFixed(1)}, kind = floor(aLook.y * 255.0 + 0.5), tone = aLook.w;
+        float h = aLook.x * 38.25 * (1.0 - smoothstep(uGrow.x, uGrow.y, distance(cameraPosition, at))), s = h / ${TREE_H.toFixed(1)}, kind = floor(aLook.y * 255.0 + 0.5), tone = aLook.w;
         vec3 mid = at + vec3(0.0, h * 0.5, 0.0), V = normalize(cameraPosition - mid);
         vRight = normalize(vec3(V.z, 0.0, -V.x)); vUp = cross(V, vRight); vOut = V;
         // The nearest of the pictures, with a little chance in it so that a whole forest never changes at once.
@@ -157,5 +157,6 @@ export async function plantCrowns(renderer: THREE.WebGLRenderer, file: ArrayBuff
     group.add(mesh);
     from = to;
   }
-  return { group, draw };
+  const near = (eye: THREE.Vector3) => { if (grow) for (const m of group.children) m.visible = Math.hypot(m.position.x - eye.x, eye.y - 60, m.position.z - eye.z) < grow[1] + SQUARE; };
+  return { group, draw, near };
 }

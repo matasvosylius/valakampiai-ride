@@ -203,5 +203,13 @@
  "/assets/overview/far.webp": {
   "of": "fe595e9478",
   "low": "/assets/low/overview/far.webp"
+ },
+ "/assets/overview/ruda/ground.webp": {
+  "of": "0238575068",
+  "low": "/assets/low/overview/ruda/ground.webp"
+ },
+ "/assets/overview/ruda/far.webp": {
+  "of": "7ae623c5b1",
+  "low": "/assets/low/overview/ruda/far.webp"
  }
 }
