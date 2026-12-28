@@ -1,0 +1,61 @@
+/**
+ * The roads one can ride. Each has its own folder of baked files and its own few facts that no map file knows.
+ * A page shows one of them; choosing another one loads the page anew, so that a phone never holds two worlds at once.
+ */
+export type MapId = 'valakampiai' | 'ruda';
+
+export interface RideMap {
+  id: MapId;
+  /** What the loop is called, and where it is. */
+  name: string;
+  place: string;
+  /** The same in the middle of a sentence, and at the front of the names of saved files. */
+  short: string;
+  file: string;
+  /** How long one lap is, as people say it. */
+  km: string;
+  /** Where its files are: public/data for the first one, tools/ruda/… for the second. */
+  folder: string;
+  /** Metres along the lap: where a ride starts, and where the view drifts along behind the start page. */
+  home: number;
+  glide: number;
+  /** Where the pictures of the view from above are. */
+  overview: string;
+  /** Teams, their stop, the bus timetable and the shared list of laps belong to Valakampiai. */
+  club: boolean;
+  /** Its shape for the loading screen and the badge, in the frame of the drawing in index.html, which is the one of Valakampiai. */
+  outline: string | null;
+}
+
+const RUDA = 'M367.0 252.7C365.6 242.7 364.3 232.8 362.9 222.8C358.8 217.3 354.8 211.7 350.7 206.1C349.9 203.9 349.1 201.6 348.3 199.4C346.7 197.2 345.1 194.9 343.4 192.7C342.7 190.2 342.0 187.7 341.2 185.2C341.8 182.8 342.4 180.3 343.0 177.9C344.9 175.6 346.8 173.3 348.7 171.0C349.0 168.2 349.3 165.5 349.6 162.7C351.2 160.2 352.7 157.7 354.3 155.2C356.8 148.9 359.4 142.6 361.9 136.2C362.3 131.4 362.7 126.5 363.0 121.6C362.3 117.2 361.5 112.7 360.8 108.3C359.3 105.7 357.8 103.2 356.3 100.6C352.8 97.2 349.4 93.8 346.0 90.3C341.4 83.2 336.8 76.2 332.2 69.1C329.2 66.5 326.2 63.8 323.3 61.2C319.1 59.7 314.9 58.2 310.6 56.7C307.8 57.1 304.9 57.5 302.1 57.9C300.6 57.5 299.2 57.1 297.7 56.8C287.0 51.7 276.3 46.7 265.5 41.6C260.7 41.0 255.8 40.4 251.0 39.8C245.1 38.3 239.3 36.7 233.5 35.1C232.8 37.0 232.2 38.9 231.5 40.8C226.7 47.9 221.8 55.0 217.0 62.1C197.8 78.2 178.6 94.2 159.4 110.3C147.7 116.1 135.9 122.0 124.2 127.9C118.5 133.3 112.9 138.7 107.2 144.1C93.8 152.0 80.4 159.9 67.0 167.7C64.9 169.3 62.8 170.9 60.7 172.5C61.7 192.7 62.7 213.0 63.7 233.2C58.2 240.5 52.8 247.9 47.4 255.3C47.1 262.7 46.9 270.1 46.6 277.5C44.2 283.0 41.7 288.6 39.3 294.1C40.0 301.2 40.7 308.3 41.4 315.3C38.7 320.5 36.0 325.7 33.3 330.9C37.7 330.5 42.1 330.1 46.5 329.7C50.4 330.0 54.3 330.2 58.1 330.5C61.5 329.9 64.9 329.4 68.2 328.8C80.2 324.0 92.1 319.1 104.0 314.2C117.8 310.7 131.6 307.1 145.5 303.6C150.4 301.4 155.4 299.2 160.4 297.0C167.9 297.3 175.5 297.6 183.1 297.9C206.2 291.1 229.4 284.4 252.5 277.6C261.0 274.3 269.4 270.9 277.9 267.6C282.0 268.3 286.1 269.0 290.2 269.8C305.6 269.2 320.9 268.5 336.3 267.9C345.3 264.7 354.3 261.6 363.4 258.4C363.5 256.4 363.6 254.3 363.6 252.3C364.8 252.4 365.9 252.6 367.0 252.7Z';
+
+export const MAPS: Record<MapId, RideMap> = {
+  valakampiai: { id: 'valakampiai', name: 'Valakampių žiedas', place: 'Vilnius', short: 'Valakampiai', file: 'valakampiu-ziedas', km: '5.27', folder: '/data/', home: 2680, glide: 420, overview: '/assets/overview/', club: true, outline: null },
+  ruda: { id: 'ruda', name: 'Kazlų Rūdos žiedas', place: 'Kazlų Rūda', short: 'Kazlų Rūda', file: 'kazlu-rudos-ziedas', km: '31.8', folder: '/data/ruda/', home: 40, glide: 3300, overview: '/assets/overview/ruda/', club: false, outline: RUDA },
+};
+
+export const isMap = (id: unknown): id is MapId => typeof id === 'string' && Object.hasOwn(MAPS, id);
+
+/** The map the address asks for. An invitation that names none is to the first one. */
+export function asked(search: string): MapId | null {
+  const all = new URLSearchParams(search), map = all.get('map');
+  return isMap(map) ? map : all.has('ride') ? 'valakampiai' : null;
+}
+/** The game always opens on the first map; the others are chosen under Maps. Only the address says so, nothing is remembered. */
+export const chosen = (search: string): MapId => asked(search) ?? 'valakampiai';
+export const MAP: RideMap = MAPS[typeof location === 'undefined' ? 'valakampiai' : chosen(location.search)];
+
+/** What the address has to say about a map: nothing for the first one. */
+export const inAddress = (id: MapId) => (id === 'valakampiai' ? '' : `map=${id}`);
+
+/** Go to another map. The address says it too, so that the page can be kept or passed on. */
+export function changeMap(id: MapId) {
+  if (id === MAP.id) return;
+  location.assign(`${location.pathname}?${inAddress(id)}`.replace(/\?$/, ''));
+}
+
+/** Notes taken along the loop in Valakampiai mean nothing on another one. */
+export const inValakampiai = <T>(notes: T, otherwise: T): T => (MAP.id === 'valakampiai' ? notes : otherwise);
+
+/** The address of one of this map's files. */
+export const mapFile = (name: string) => MAP.folder + name;

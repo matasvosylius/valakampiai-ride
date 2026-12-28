@@ -4,6 +4,8 @@
  * Houses that are not listed were hidden by trees, blurred at someone's request, or built after the last visit;
  * buildings.ts invents those from the same local mix.
  */
+import { inValakampiai } from '../maps';
+
 export type RoofKind = 'gable' | 'halfhip' | 'hip' | 'mansard' | 'flat' | 'slab';
 export type Look = 'villa' | 'eighties' | 'modern' | 'cottage' | 'shed' | 'institution' | 'block';
 /**
@@ -32,16 +34,22 @@ export interface HouseFact {
   /** Boards laid level instead of upright. */
   level?: boolean;
   frames?: string;
-  /** Second material: the top storey, the ground floor, the gables, or brick fields between pale piers. */
-  accent?: { on: 'top' | 'base' | 'attic' | 'piers' | 'bands'; wall: 'plaster' | 'brick' | 'timber'; colour: string };
+  /** Second material: the top storey, the ground floor, the gables, brick fields between pale piers, or upright stripes over the whole height (between the `boxes`, if there are any). */
+  accent?: { on: 'top' | 'base' | 'attic' | 'piers' | 'bands' | 'columns'; wall: 'plaster' | 'brick' | 'timber'; colour: string; /** The stripes themselves, on the wall with the `boxes`: from and to in metres from its left end. */ at?: [number, number][] };
+  /** Glazed balconies that stand out from a block like boxes, one above the other: at every how many windows, from which storey (0 the ground floor), and their colour. On walls that face the way `on` says (compass), or on all long ones. */
+  boxes?: { every?: number; from?: number; colour?: string; on?: number; /** Instead of `every`: their middles in metres from the left end of that wall, for who stands before it, and how wide they are. */ at?: number[]; wide?: number };
+  /** Single walls that differ from the rest, each named by its middle [east, north]: another material (on all of it, or `from` one place to another), no windows but those listed, its own stacks of `boxes`. Metres count from the wall's left end, for who stands before it, and up from the floor. */
+  faces?: { at: [number, number]; wall?: 'plaster' | 'brick' | 'timber'; colour?: string; from?: [number, number]; blind?: boolean; windows?: [middle: number, sill: number, width: number, height: number][]; boxes?: number[] }[];
   /** Pale fields around and below the windows. */
   panels?: string;
   windows?: 'tall' | 'ribbon' | 'wide';
-  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'loggias' | 'garage')[];
+  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | 'church' | 'panels' | 'hall' | 'docks')[];
   /** Compass directions that a wall without windows faces; a short one keeps a single window at its left end. */
   blind?: number[];
   parapet?: number;
   fence?: FenceKind;
+  /** The ridge runs along the shorter side. */
+  turn?: boolean;
   /** What grows along the front. */
   front?: 'thuja' | 'hedge' | 'pines' | 'lawn' | 'wood';
 }
@@ -79,14 +87,47 @@ export const HOUSE_FACTS: HouseFact[] = [
   { at: [785, -704], seen: 'partly', look: 'modern', storeys: 2, storeyHeight: 2.9, roof: 'gable', cover: 'sheet', roofColour: '#3a3d41', pitch: 38, wall: 'plaster', colour: '#54585c', frames: '#26282a', fence: 'slats', front: 'wood' },
 ];
 
-const byPlace = new Map(HOUSE_FACTS.map((f) => [`${f.at[0]},${f.at[1]}`, f]));
+/** The same along the loop from Kazlų Rūda, for the few buildings everybody remembers. */
+const LANDMARKS: HouseFact[] = [
+  // The wooden church of Bagotoji, see church.ts.
+  { at: [-4553, -2069], seen: 'clear', look: 'institution', extras: ['church'], fence: 'none', front: 'lawn' },
+  // The furniture factory: long dark walls of sheet metal.
+  ...([[4238, -2725], [4018, -2718], [3989, -2782], [3671, -2715]] as const).map(([e, n]): HouseFact => ({ at: [e, n], seen: 'clear', look: 'shed', storeys: 1, storeyHeight: 9.5, roof: 'flat', parapet: 0.4, wall: 'timber', colour: '#2b313b', blind: [0, 60, 120, 180, 240, 300], fence: 'none', front: 'lawn' })),
+];
+const byPlace = new Map(inValakampiai(HOUSE_FACTS, LANDMARKS).map((f) => [`${f.at[0]},${f.at[1]}`, f]));
 
 /** Facts for a footprint, found by the rounded average of its corners. */
-export function factFor(p: readonly (readonly [number, number])[]): HouseFact | undefined {
+const ROUND = [0, 60, 120, 180, 240, 300];
+/**
+ * What the map says a building is for tells most of its looks: blocks of flats, halls of sheet metal, the long white-brick barns of the old
+ * farms. `n`: any number that belongs to the building, so that not all of a kind look the same.
+ */
+export function byUse(use: string, area: number, n: number): Omit<HouseFact, 'at' | 'seen'> | undefined {
+  const one = <T>(list: readonly T[]) => list[n % list.length]!, open = { fence: 'none', front: 'lawn' } as const;
+  switch (use) {
+    case 'apartments': return n % 3
+      ? { look: 'block', roof: 'flat', wall: 'brick', colour: one(['#d6cfbd', '#cbbd9f', '#d9d4c6']), frames: '#eceae4', ...(n % 2 ? { extras: ['loggias'] } : {}), ...open }
+      : { look: 'block', roof: 'flat', wall: 'plaster', colour: one(['#ddd3bd', '#cfc9bb', '#d8c4a0']), frames: '#eceae4', ...open };
+    case 'industrial': return { look: 'shed', storeys: 1, storeyHeight: area > 5000 ? 9.5 : area > 1500 ? 7 : 5, roof: 'flat', parapet: 0.3, cover: 'sheet', wall: 'timber', colour: one(['#a9aeb0', '#b9bbb8', '#9aa3a8']), blind: ROUND, ...open };
+    case 'hall': return { look: 'institution', storeys: area > 900 ? 2 : 1, storeyHeight: 3.4, roof: 'flat', wall: n % 4 ? 'brick' : 'plaster', colour: one(['#d3ccba', '#c9bb9f', '#d8d2c4']), frames: '#e9e7e0', ...open };
+    case 'garages': return { look: 'shed', storeys: 1, storeyHeight: 2.5, roof: 'flat', wall: 'brick', colour: '#cfc8b6', blind: ROUND, ...open };
+    case 'barn': return { look: 'shed', storeys: 1, storeyHeight: 3.3, roof: 'gable', cover: 'slate', roofColour: one(['#8d8a84', '#97938b', '#84827d']), pitch: 22, wall: 'brick', colour: one(['#d5cfbf', '#cdc4b0', '#d9d3c6']), ...open };
+    case 'greenhouse': return { look: 'shed', storeys: 1, storeyHeight: 1.9, roof: 'gable', cover: 'sheet', roofColour: '#cfd8d6', pitch: 26, wall: 'plaster', colour: '#d3dcd9', blind: ROUND, ...open };
+    case 'school': return { look: 'institution', storeyHeight: 3.3, roof: 'flat', wall: n % 2 ? 'plaster' : 'brick', colour: one(['#dcd3bf', '#d2cab8']), frames: '#eceae4', windows: 'tall', ...open };
+    case 'commercial': return area < 200 ? undefined : { look: 'institution', storeys: 1, storeyHeight: 5.2, roof: 'flat', parapet: 0.7, wall: 'plaster', colour: '#c3c5c4', frames: '#33373a', windows: 'ribbon', ...open };
+    case 'church': return { look: 'institution', storeys: 1, storeyHeight: 7, roof: 'gable', cover: 'sheet', roofColour: '#6b6f70', pitch: 44, wall: 'plaster', colour: '#e4dfd2', frames: '#d9d5c9', windows: 'tall', extras: ['towers'], ...open };
+    default: return undefined;
+  }
+}
+
+/** `noted`: what world.json says about this very house, on the long loop. */
+export function factFor(p: readonly (readonly [number, number])[], use?: string, area = 0, noted?: Partial<HouseFact>): HouseFact | undefined {
   const e = p.reduce((s, q) => s + q[0], 0) / p.length, n = p.reduce((s, q) => s + q[1], 0) / p.length;
   for (const de of [0, -1, 1]) for (const dn of [0, -1, 1]) {
     const f = byPlace.get(`${Math.round(e) + de},${Math.round(n) + dn}`);
-    if (f) return f;
+    if (f) return noted ? { ...f, ...noted } : f;
   }
-  return undefined;
+  const at: [number, number] = [Math.round(e), Math.round(n)], kind = use && byUse(use, area, Math.abs(at[0] * 7 + at[1]));
+  // A fence of its own is not drawn there: what stands along the road is noted apart from the houses.
+  return kind || noted ? { at, seen: 'partly', ...kind, ...noted } : undefined;
 }

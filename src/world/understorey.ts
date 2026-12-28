@@ -3,8 +3,11 @@
  * Also what all foliage shares: leaf shading, soft level changes, distant pictures and maps of the open and wooded land.
  */
 import * as THREE from 'three';
+import { inValakampiai } from '../maps';
 import type { WorldData } from './data';
+import { onPhone } from './device';
 import { SHADOW_BOTTOM, SHADOW_RADIUS, SHADOW_TOP, type Environment } from './environment';
+import { seedlings, sprouts, type Sprout } from './hedges';
 import { NOISE } from './noise.glsl';
 import { squareOf, type Seen } from './seen';
 import { texture } from './textures';
@@ -81,13 +84,17 @@ function soft(s: THREE.WebGLProgramParametersWithUniforms) {
 }
 
 /** Leaves and needles in a wood swallow most of the light that falls on them. */
-const LEAF: { bounce: number; sun: [number, number, number] } = { bounce: 1.25, sun: [0.60, 0.62, 0.44] };
+const LONG = inValakampiai(false, true);
+const LEAF: { bounce: number; sun: [number, number, number] } = inValakampiai({ bounce: 1.25, sun: [0.60, 0.62, 0.44] }, { bounce: 1.7, sun: [0.92, 0.96, 0.56] });
+
+/** How leaves of branches.png look, wherever they grow. */
+export const leafy = (s: THREE.WebGLProgramParametersWithUniforms) => { soft(s); leafLight(s, { cards: true, wrap: 0.12, bounce: LEAF.bounce, sun: LEAF.sun }); };
 
 export function leafMaterial(env: Environment, uFade: THREE.IUniform, tall: number, lift: string, key: string): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({
-    map: texture('/assets/tex/branches.png', 'color'), alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.75, vertexColors: true,
+    map: texture('/assets/tex/branches.png', 'color'), alphaTest: 0.42, alphaToCoverage: !onPhone(), side: THREE.DoubleSide, roughness: 0.75, vertexColors: true,
   });
-  return env.patch(m, { key, lift, translucent: 0.2, extend: (s) => { fade(s, uFade, tall); soft(s); leafLight(s, { cards: true, wrap: 0.12, bounce: LEAF.bounce, sun: LEAF.sun }); } });
+  return env.patch(m, { key, lift, translucent: 0.2, extend: (s) => { fade(s, uFade, tall); leafy(s); } });
 }
 
 /* ------------------------------------------------------------------ distant pictures */
@@ -133,12 +140,17 @@ export const arrived = (t: THREE.Texture) => new Promise<void>((done) => {
 /** `flip` mirrors the picture, so neighbours of one kind don't look alike. `far`: metres from which on nobody can see it, see seen.ts. */
 export interface Stand { x: number; y: number; z: number; w: number; h: number; cell: number; tint: THREE.Color; flip?: boolean; far: number }
 /** Distant plants. `update` chooses those that can be seen from here, looking along `look` with `wide` as in Patches.around; from `above`, in the air, that is every one. */
-export interface Distant { object: THREE.Group; drawn: { count: number; wanted: number }; update(camera: THREE.Vector3, look: THREE.Vector3, wide: number, above: boolean, seen?: ((square: number) => boolean) | null): void }
+export interface Distant {
+  object: THREE.Group; drawn: { count: number; wanted: number };
+  /** On the long loop plants come and go square by square. */
+  add(stands: Stand[]): void; drop(square: number): void;
+  update(camera: THREE.Vector3, look: THREE.Vector3, wide: number, above: boolean, seen?: ((square: number) => boolean) | null): void;
+}
 
 /** Upright cards that turn to face you, listed by the squares of seen.ts so only those in view are drawn. `unit` is the height of a plant of size 1, if small ones turn into pictures sooner. */
-export function distant(env: Environment, picture: THREE.Texture, cells: number, stands: Stand[], uFade: THREE.IUniform, lift: string, key: string, unit = 0): Distant {
+export function distant(env: Environment, picture: THREE.Texture, cells: number, stands: Stand[], uFade: THREE.IUniform, lift: string, key: string, unit = 0, squareAt: (x: number, z: number) => number = squareOf): Distant {
   const quad = new THREE.PlaneGeometry(1, 1, 2, 1).translate(0, 0.5, 0), group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ map: picture, alphaTest: 0.4, alphaToCoverage: true, roughness: 0.85, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ map: picture, alphaTest: 0.4, alphaToCoverage: !onPhone(), roughness: 0.85, side: THREE.DoubleSide });
   env.patch(mat, {
     key, translucent: 0.17, lift,
     extend: (s) => {
@@ -165,37 +177,48 @@ export function distant(env: Environment, picture: THREE.Texture, cells: number,
       leafLight(s, { wrap: 0.10, bounce: LEAF.bounce, sun: LEAF.sun });
     },
   });
-  const groups = new Map<number, Stand[]>();
-  for (const t of stands) {
-    const k = squareOf(t.x, t.z), g = groups.get(k);
-    if (g) g.push(t); else groups.set(k, [t]);
-  }
   // All of them in one list, square after square, and in each square those seen from farthest away first, so that one can simply stop early.
-  const n = stands.length, all = plants(quad, mat, n), some = plants(quad, mat, Math.min(n, MOST)), squares: { square: number; from: number; far: Float32Array; x: number; z: number; r: number }[] = [];
+  const n = stands.length, all = plants(quad, mat, n), some = plants(quad, mat, Math.min(n || Infinity, onPhone() ? MOST_POCKET : MOST));
+  interface Square { square: number; lists: [Float32Array, Float32Array, Float32Array]; far: Float32Array; x: number; z: number; r: number }
+  const squares = new Map<number, Square>();
   let o = 0;
-  for (const [square, list] of groups) {
-    list.sort((a, b) => b.far - a.far);
-    const from = o, box = new THREE.Box2(), p = new THREE.Vector2(), [m, cell, tint] = all.lists;
-    for (const t of list) {
-      m[o * 16] = t.w; m[o * 16 + 5] = t.h; m[o * 16 + 10] = t.w; m[o * 16 + 12] = t.x; m[o * 16 + 13] = t.y; m[o * 16 + 14] = t.z; m[o * 16 + 15] = 1;
-      cell[o] = t.cell + (t.flip ? 0.5 : 0); t.tint.toArray(tint, o * 3);
-      box.expandByPoint(p.set(t.x, t.z));
-      o++;
+  /** `room`: where in the list of all of them the numbers go, or none if they stay with the square. */
+  const add = (more: Stand[], room: typeof all.lists | null) => {
+    const groups = new Map<number, Stand[]>();
+    for (const t of more) {
+      const k = squareAt(t.x, t.z), g = groups.get(k);
+      if (g) g.push(t); else groups.set(k, [t]);
     }
-    box.getCenter(p);
-    squares.push({ square, from, far: Float32Array.from(list, (t) => t.far), x: p.x, z: p.y, r: box.getSize(new THREE.Vector2()).length() / 2 + 6 });
-  }
+    for (const [square, list] of groups) {
+      list.sort((a, b) => b.far - a.far);
+      const box = new THREE.Box2(), p = new THREE.Vector2(), c = list.length;
+      const lists: Square['lists'] = room ? [room[0].subarray(o * 16, (o + c) * 16), room[1].subarray(o, o + c), room[2].subarray(o * 3, (o + c) * 3)] : [new Float32Array(c * 16), new Float32Array(c), new Float32Array(c * 3)];
+      const [m, cell, tint] = lists;
+      list.forEach((t, i) => {
+        m[i * 16] = t.w; m[i * 16 + 5] = t.h; m[i * 16 + 10] = t.w; m[i * 16 + 12] = t.x; m[i * 16 + 13] = t.y; m[i * 16 + 14] = t.z; m[i * 16 + 15] = 1;
+        cell[i] = t.cell + (t.flip ? 0.5 : 0); t.tint.toArray(tint, i * 3);
+        box.expandByPoint(p.set(t.x, t.z));
+      });
+      o += c;
+      box.getCenter(p);
+      squares.set(square, { square, lists, far: Float32Array.from(list, (t) => t.far), x: p.x, z: p.y, r: box.getSize(new THREE.Vector2()).length() / 2 + 6 });
+    }
+  };
+  add(stands, all.lists);
   all.mesh.count = n;
   all.mesh.visible = false;
-  group.add(all.mesh, some.mesh);
+  if (onPhone()) group.add(some.mesh); else group.add(all.mesh, some.mesh);
   const drawn = { count: 0, wanted: 0 };
   return {
     object: group, drawn,
+    add(more) { add(more, null); },
+    drop(square) { squares.delete(square); },
     update(camera, look, wide, above, seen) {
+      above &&= n > 0;
       all.mesh.visible = above; some.mesh.visible = !above;
       if (above) return;
-      const near: { q: (typeof squares)[number]; d: number; count: number }[] = [];
-      for (const q of squares) {
+      const near: { q: Square; d: number; count: number }[] = [];
+      for (const q of squares.values()) {
         const dx = q.x - camera.x, dz = q.z - camera.z, d = Math.hypot(dx, dz), least = Math.max(0, d - q.r);
         if (d > q.r + 10 && (dx * look.x + dz * look.z) / d < Math.cos(Math.min(Math.PI, Math.acos(wide) + Math.asin(Math.min(1, q.r / d))))) continue;
         if (seen && !seen(q.square)) continue;
@@ -208,7 +231,7 @@ export function distant(env: Environment, picture: THREE.Texture, cells: number,
       let to = 0;
       for (const { q, count } of near) {
         const c = Math.min(count, some.most - to);
-        all.lists.forEach((list, k) => { const w = all.widths[k]!; some.lists[k]!.set(list.subarray(q.from * w, (q.from + c) * w), to * w); });
+        q.lists.forEach((list, k) => { const w = all.widths[k]!; some.lists[k]!.set(c < count ? list.subarray(0, c * w) : list.subarray(0, count * w), to * w); });
         to += c;
       }
       some.show(to);
@@ -219,7 +242,7 @@ export function distant(env: Environment, picture: THREE.Texture, cells: number,
 }
 
 /** Far plants drawn at once. From the road 16,000 are the most; away from it, where nobody knows what is hidden, those farthest off are left out. */
-const MOST = 60_000;
+const MOST = 60_000, MOST_POCKET = 16_000;
 /** One mesh of cards and the lists that say where each stands, which picture it shows, and its colour. */
 function plants(quad: THREE.BufferGeometry, mat: THREE.Material, most: number) {
   const mesh = new THREE.InstancedMesh(quad.clone(), mat, most), cell = new THREE.InstancedBufferAttribute(new Float32Array(most), 1), tint = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3);
@@ -238,6 +261,13 @@ function plants(quad: THREE.BufferGeometry, mat: THREE.Material, most: number) {
 }
 
 /* ------------------------------------------------------------------ the land */
+
+/** A sheet of numbers. A phone keeps them in half the room, rounded to `step`. */
+class Field {
+  private constructor(private list: ArrayLike<number>, private step: number) {}
+  static of(f: Float32Array, step: number) { return onPhone() ? new Field(Uint16Array.from(f, (v) => Math.min(65535, Math.round(v / step))), step) : new Field(f, 1); }
+  at(o: number) { return this.list[o]! * this.step; }
+}
 
 /** Smooth random hills, 0..1. */
 export function noise(x: number, y: number): number {
@@ -259,10 +289,37 @@ function spread(seed: Uint8Array): Float32Array {
   return d;
 }
 
+/** What the baked maps say about a place. cover: trees overhead, sand: bare soil, both 0..255; wide: share of woods around; depth, road and house: metres into the woods, to the middle of the loop and to a house; airy and broad as in Land. */
+type Layers = Record<'cover' | 'sand' | 'wide' | 'depth' | 'road' | 'house' | 'airy' | 'broad', (e: number, n: number) => number>;
+
+/** Metres to the middle of the road, for a loop too long for a map of it: every square of ground knows the few points of the road that can be the nearest. */
+function toRoad({ route }: WorldData): Layers['road'] {
+  const SIDE = 64, cells = new Map<number, Float32Array>(), { x, n: rn } = route.data;
+  return (e, n) => {
+    const a = Math.floor(e / SIDE), b = Math.floor(n / SIDE), k = (a + 1024) * 4096 + b + 1024;
+    let c = cells.get(k);
+    if (!c) {
+      const ce = (a + 0.5) * SIDE, cn = (b + 0.5) * SIDE, near: number[] = [];
+      let least = Infinity;
+      for (let i = 0; i < x.length; i++) least = Math.min(least, (x[i]! - ce) ** 2 + (rn[i]! - cn) ** 2);
+      const most = (Math.sqrt(least) + SIDE * Math.SQRT2) ** 2;
+      for (let i = 0; i < x.length; i++) if ((x[i]! - ce) ** 2 + (rn[i]! - cn) ** 2 <= most) near.push(x[i]!, rn[i]!);
+      cells.set(k, (c = Float32Array.from(near)));
+    }
+    let d = Infinity;
+    for (let i = 0; i < c.length; i += 2) d = Math.min(d, (c[i]! - e) ** 2 + (c[i + 1]! - n) ** 2);
+    return Math.sqrt(d);
+  };
+}
+
 /** What grows where, read from the baked maps. Every lookup takes east and north. */
 export class Land {
-  private constructor(private data: WorldData, private woods: Uint8Array, private wide: Float32Array, private sandy: Uint8Array, private open: Float32Array, private loop: Float32Array, private house: Float32Array, private airs: Float32Array, private broads: Float32Array, private mask: Garden | undefined, private mouths: { e: number; n: number }[],
-    private stops: { x: number; n: number; dx: number; dn: number; side: number }[]) {}
+  /** Mouths of side streets by squares of 16 m. */
+  private corners = new Map<number, { e: number; n: number }[]>();
+  private constructor(private map: Layers, private mask: Garden | undefined, mouths: { e: number; n: number }[], private stops: { x: number; n: number; dx: number; dn: number; side: number }[]) {
+    for (const m of mouths) { const k = Land.corner(m.e, m.n), c = this.corners.get(k); if (c) c.push(m); else this.corners.set(k, [m]); }
+  }
+  private static corner(e: number, n: number, a = 0, b = 0) { return (Math.floor(e / 16) + a + 4096) * 16384 + Math.floor(n / 16) + b + 4096; }
 
   private static cache = new WeakMap<WorldData, Promise<Land>>();
   /** Read once per world; the first caller brings the outlines of the gardens. */
@@ -273,6 +330,27 @@ export class Land {
   }
 
   private static async load(data: WorldData, garden?: Garden): Promise<Land> {
+    // Where side streets meet the loop: drivers need to see round these corners, and nothing tall grows there.
+    const mouths: { e: number; n: number }[] = [];
+    for (let s = 0; s < data.route.length; s += 1.5) for (const side of [1, -1]) {
+      const p = data.route.at(s), d = data.roadHalfAt(s, side) + 4.2, e = p.x - p.dn * side * d, n = p.n + p.dx * side * d;
+      if (data.paving.asphaltGap(e, n) < -0.4) mouths.push({ e, n });
+    }
+    const stops = data.meta.stops.map(([s, side]) => { const p = data.route.at(s); return { x: p.x, n: p.n, dx: p.dx, dn: p.dn, side }; });
+    return new Land(data.long ? Land.squares(data, data.long) : await Land.whole(data), garden, mouths, stops);
+  }
+
+  /** The long loop: everything was worked out by tools/ruda/world.py. */
+  private static squares(data: WorldData, { ground, land, wood }: NonNullable<WorldData['long']>): Layers {
+    return {
+      cover: (e, n) => ground.most(e, n, 1, 0), sand: (e, n) => ground.at(e, n, 2, 0),
+      depth: (e, n) => land.at(e, n, 0, 200) / 4, wide: (e, n) => land.at(e, n, 1, 230) / 255, house: (e, n) => { const v = land.at(e, n, 2, 255); return v === 255 ? 1000 : v / 2; },
+      road: toRoad(data), airy: (e, n) => wood.at(e, n, 0, 0) / 255, broad: (e, n) => wood.at(e, n, 1, 0) / 255,
+    };
+  }
+
+  /** The short loop: one picture of all of it, and the rest from that. */
+  private static async whole(data: WorldData): Promise<Layers> {
     const img = await new THREE.ImageLoader().loadAsync('/data/ground.png'), inner = data.meta.inner;
     const sheet = () => { const cv = document.createElement('canvas'); cv.width = cv.height = N; return cv.getContext('2d', { willReadFrequently: true })!; };
     const g = sheet();
@@ -298,13 +376,6 @@ export class Land {
     const hp = h.getImageData(0, 0, N, N).data;
     for (let i = 0; i < seed.length; i++) seed[i] = hp[i * 4 + 3]! > 20 ? 1 : 0;
     const house = spread(seed);
-    // Where side streets meet the loop: drivers need to see round these corners, and nothing tall grows there.
-    const mouths: { e: number; n: number }[] = [];
-    for (let s = 0; s < data.route.length; s += 1.5) for (const side of [1, -1]) {
-      const p = data.route.at(s), d = data.roadHalfAt(s, side) + 4.2, e = p.x - p.dn * side * d, n = p.n + p.dx * side * d;
-      if (data.paving.asphaltGap(e, n) < -0.4) mouths.push({ e, n });
-    }
-    const stops = data.meta.stops.map(([s, side]) => { const p = data.route.at(s); return { x: p.x, n: p.n, dx: p.dx, dn: p.dn, side }; });
     // What kind of wood it is, on an 8 m grid: tall pines let you look in between their trunks, young growth shuts the view.
     const G = 256, all = new Float32Array(G * G), tall = new Float32Array(G * G), broad = new Float32Array(G * G), airs = new Float32Array(G * G), broads = new Float32Array(G * G), t = data.trees;
     for (let i = 0; i < t.length; i += 6) {
@@ -324,17 +395,21 @@ export class Land {
       const p = data.route.at(s), a = Math.floor((p.x + inner) / 8), b = Math.floor((inner - p.n) / 8);
       for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const o = (b + y) * G + a + x; if (!seen[o]) { seen[o] = 1; airs[o] = Math.min(1, airs[o]! * 2.5); } }
     }
-    return new Land(data, woods, wide, sandy, open, loop, house, airs, broads, garden, mouths, stops);
+    const at = (f: Field | Uint8Array, outside: number) => (e: number, n: number) => {
+      const i = Math.floor((e + inner) / 2), j = Math.floor((inner - n) / 2);
+      return i < 0 || j < 0 || i >= N || j >= N ? outside : f instanceof Field ? f.at(j * N + i) : f[j * N + i]!;
+    };
+    const coarse = (f: Float32Array) => (e: number, n: number) => {
+      const i = Math.floor((e + inner) / 8), j = Math.floor((inner - n) / 8);
+      return i < 0 || j < 0 || i > 255 || j > 255 ? 0 : f[j * 256 + i]!;
+    };
+    return { cover: at(woods, 230), sand: at(sandy, 0), wide: at(Field.of(wide, 1 / 4096), 0.9), depth: at(Field.of(open, 0.2), 50), road: at(Field.of(loop, 0.2), 2000), house: at(Field.of(house, 0.2), 1000), airy: coarse(airs), broad: coarse(broads) };
   }
 
-  private coarse(f: Float32Array, e: number, n: number): number {
-    const i = Math.floor((e + this.data.meta.inner) / 8), j = Math.floor((this.data.meta.inner - n) / 8);
-    return i < 0 || j < 0 || i > 255 || j > 255 ? 0 : f[j * 256 + i]!;
-  }
   /** 1 among tall pines with little beneath them, 0 where young trees and bushes fill the edge. */
-  airy(e: number, n: number) { return this.coarse(this.airs, e, n); }
+  airy(e: number, n: number) { return this.map.airy(e, n); }
   /** Share of broadleaf trees overhead: their litter lets little grow. */
-  broad(e: number, n: number) { return this.coarse(this.broads, e, n); }
+  broad(e: number, n: number) { return this.map.broad(e, n); }
   /** Does anything within `r` metres of here lie in a garden? */
   garden(e: number, n: number, r = 0): boolean {
     if (!this.mask || this.toHouse(e, n) > 60) return false;
@@ -343,22 +418,22 @@ export class Land {
     return false;
   }
 
-  private at(f: ArrayLike<number>, e: number, n: number, outside: number): number {
-    const i = Math.floor((e + this.data.meta.inner) / 2), j = Math.floor((this.data.meta.inner - n) / 2);
-    return i < 0 || j < 0 || i >= N || j >= N ? outside : f[j * N + i]!;
-  }
   /** Tree cover overhead, 0..1. */
-  cover(e: number, n: number) { return this.at(this.woods, e, n, 230) / 255; }
+  cover(e: number, n: number) { return this.map.cover(e, n) / 255; }
   /** 0 in the open or under a lone tree, 1 where the map shows real woodland. */
-  forest(e: number, n: number) { return this.cover(e, n) > 0.38 ? smoothstep(this.at(this.wide, e, n, 0.9), 0.26, 0.46) : 0; }
-  sand(e: number, n: number) { return this.at(this.sandy, e, n, 0) / 255; }
+  forest(e: number, n: number) { return this.cover(e, n) > 0.38 ? smoothstep(this.map.wide(e, n), 0.26, 0.46) : 0; }
+  sand(e: number, n: number) { return this.map.sand(e, n) / 255; }
   /** Metres into the woods from the nearest street, clearing or meadow. */
-  depth(e: number, n: number) { return this.at(this.open, e, n, 50); }
+  depth(e: number, n: number) { return this.map.depth(e, n); }
   /** Metres to the middle of the loop, within a metre or two. */
-  road(e: number, n: number) { return this.at(this.loop, e, n, 2000); }
-  toHouse(e: number, n: number) { return this.at(this.house, e, n, 1000); }
-  /** Metres to the mouth of a side street. */
-  mouth(e: number, n: number) { let b = 1e9; for (const m of this.mouths) b = Math.min(b, (m.e - e) ** 2 + (m.n - n) ** 2); return Math.sqrt(b); }
+  road(e: number, n: number) { return this.map.road(e, n); }
+  toHouse(e: number, n: number) { return this.map.house(e, n); }
+  /** Metres to the mouth of a side street, if there is one within 16 m. */
+  mouth(e: number, n: number) {
+    let b = Infinity;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const m of this.corners.get(Land.corner(e, n, i, j)) ?? []) b = Math.min(b, (m.e - e) ** 2 + (m.n - n) ** 2);
+    return Math.sqrt(b);
+  }
   /** On the waiting strip of a bus stop, which reaches `deep` metres back from the road's middle. */
   atStop(e: number, n: number, deep: number) {
     return this.stops.some((p) => { const dx = e - p.x, dn = n - p.n, off = (dn * p.dx - dx * p.dn) * p.side; return Math.abs(dx * p.dx + dn * p.dn) < 13 && off > 0 && off < deep; });
@@ -387,6 +462,8 @@ export class Patches {
     }
   }
   drop(key: number) { this.cells.delete(key); }
+  /** Everything in a square `side` metres wide whose western and northern edge this is. */
+  clear(x: number, z: number, side: number) { for (let a = 0; a < side / this.size; a++) for (let b = 0; b < side / this.size; b++) this.cells.delete(Patches.key(x / this.size + a, z / this.size + b)); }
   /** Everything that stands within `reach` of a place: where, what, and how much it is scaled across and upward. */
   within(x: number, z: number, reach: number): { x: number; z: number; kind: number; wide: number; tall: number }[] {
     const out: ReturnType<Patches['within']> = [], k = (v: number) => Math.floor(v / this.size);
@@ -493,9 +570,11 @@ export function shades(env: Environment, f: THREE.Vector3, x: number, y: number,
 const KINDS: { kind: Bush; seed: number }[] = [
   { kind: 'hazel', seed: 3 }, { kind: 'maples', seed: 14 }, { kind: 'rowan', seed: 25 }, { kind: 'cherry', seed: 36 }, { kind: 'dark', seed: 47 },
   { kind: 'birch', seed: 58 }, { kind: 'linden', seed: 69 }, { kind: 'pine', seed: 70 }, { kind: 'bramble', seed: 81 }, { kind: 'spruce', seed: 92 },
+  ...inValakampiai([], [{ kind: 'willow' as const, seed: 104 }, { kind: 'lilac' as const, seed: 115 }, { kind: 'garden' as const, seed: 126 }, { kind: 'conifer' as const, seed: 137 }, { kind: 'fir' as const, seed: 148 }]),
 ];
 const [HAZEL, MAPLES, ROWAN, CHERRY, DARK, BIRCH, LINDEN, PINE, BRAMBLE, SPRUCE] = KINDS.map((_, i) => i) as [number, number, number, number, number, number, number, number, number, number];
 const REACH = 150; // metres from the loop; nothing farther is ever seen up close
+const UP = new THREE.Vector3(0, 1, 0);
 const LIFT = 'smoothstep(1.5, 13.0, position.y * instanceMatrix[1][1]) * 0.7';
 
 export class Understorey {
@@ -511,6 +590,9 @@ export class Understorey {
   private near = 0;
   private mid = 0;
   far: Distant | null = null;
+  private land: Land | null = null;
+  /** The bushes of hedges, by squares of ground. */
+  private sown = new Map<number, Sprout[]>();
 
   constructor(private env: Environment, private data: WorldData, renderer: THREE.WebGLRenderer, near: number, mid: number, private seen: Seen | null = null) {
     this.fades = [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()];
@@ -528,8 +610,10 @@ export class Understorey {
   }
 
   private async build(renderer: THREE.WebGLRenderer) {
-    const land = await Land.of(this.data);
-    const { stands, items } = this.plant(land);
+    const land = this.land = await Land.of(this.data), { inner } = this.data.meta;
+    const { long, paving } = this.data;
+    if (long) for (const t of [...sprouts(paving.info.front?.hedges ?? []), ...seedlings(paving.info.front?.plants ?? [])]) { const k = long.stock.square(t.e, -t.n), l = this.sown.get(k); if (l) l.push(t); else this.sown.set(k, [t]); }
+    const { stands, items } = this.data.long ? { stands: [], items: [] } : this.plant(land, -inner, inner, N, rng(2024));
     this.patches.add(items);
     for (const [level, cap] of [[0, 170], [1, 420]] as const) {
       const mat = leafMaterial(this.env, { value: this.fades[level]! }, 5, LIFT, 'bush');
@@ -551,17 +635,44 @@ export class Understorey {
       parts: [new THREE.Mesh(growBush(k.kind, k.seed, 0), new THREE.MeshBasicMaterial({ map, alphaTest: 0.35, vertexColors: true, side: THREE.DoubleSide }))],
       half: this.radius[i]!, top: BUSHES[k.kind].H * 1.08,
     })), 192, 256);
-    this.far = distant(this.env, photo.texture, KINDS.length, stands, { value: this.fades[2]! }, 'smoothstep(1.5, 13.0, position.y * instanceMatrix[1][1]) * 0.7', 'far-bush');
+    this.far = distant(this.env, photo.texture, KINDS.length, stands, { value: this.fades[2]! }, 'smoothstep(1.5, 13.0, position.y * instanceMatrix[1][1]) * 0.7', 'far-bush', 0, this.seen?.square);
     this.object.add(this.far.object);
     await arrived(map);
     photo.draw();
   }
 
-  private plant(land: Land) {
-    const { data, radius } = this, inner = data.meta.inner, r = rng(2024), items: Parameters<Patches['add']>[0] = [], stands: Stand[] = [];
+  /** On the long loop: the bushes of one square of ground, `side` metres wide. */
+  grow(square: number, x: number, z: number, side: number) {
+    if (!this.land || !this.far) return;
+    const { stands, items } = this.plant(this.land, x, -z, side / 2, rng(square + 2024));
+    this.sow(square, stands, items);
+    this.patches.add(items);
+    this.far.add(stands);
+  }
+  /** The hedges in a square. Beside paving there is room only for smaller bushes. */
+  private sow(square: number, stands: Stand[], items: Parameters<Patches['add']>[0]) {
+    const { data, radius } = this;
+    for (const { e: east, n: north, kind: what, wide, high, pick, far } of this.sown.get(square) ?? []) {
+      let e = east, n = north, room = data.paving.gap(e, n) - 0.1;
+      if (LONG && room < wide / 2) { // it steps back from the footpath rather than growing as thin as a pole
+        const back = Math.min(wide / 2 - room, 1.2);
+        for (let a = 0; a < 6.2; a += 0.785) { const x = east + Math.cos(a) * back, y = north + Math.sin(a) * back, free = data.paving.gap(x, y) - 0.1; if (free > room + 0.05) { e = x; n = y; room = free; } }
+      }
+      const kind = KINDS.findIndex((k) => k.kind === what), b = BUSHES[what], half = Math.min(wide / 2, room), y = data.heightAt(e, n) - 0.05;
+      if (half < 0.25) continue;
+      const s = half / radius[kind]!, sh = high / b.H, turn = pick * 40, l = lerp(0.88, 1.2, (pick * 7.3) % 1), hue = (((pick * 31) % 1) - 0.5) * 0.2, c = new THREE.Color(l * (1 + hue) * 0.93, l, l * (1 - hue) * 0.62);
+      items.push({ x: e, y, z: -n, kind, front: true, m: new THREE.Matrix4().compose(new THREE.Vector3(e, y, -n), new THREE.Quaternion().setFromAxisAngle(UP, turn), new THREE.Vector3(s, sh, s)), c });
+      stands.push({ x: e, y, z: -n, w: 2 * half, h: b.H * 1.08 * sh, cell: kind, tint: c, flip: pick > 0.5, far });
+    }
+  }
+  clear(square: number, x: number, z: number, side: number) { this.patches.clear(x, z, side); this.far?.drop(square); }
+
+  /** Goes over `cells` by `cells` squares of 2 m from the north-western corner `west`, `north`. */
+  private plant(land: Land, west: number, north: number, cells: number, r: () => number) {
+    const { data, radius } = this, items: Parameters<Patches['add']>[0] = [], stands: Stand[] = [];
     const q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3(), river = data.meta.river.level;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const e = i * 2 - inner + r() * 2, n = inner - j * 2 - r() * 2, roll = r(), pick = r(), size = r(), tone = r(), turn = r() * 6.28;
+    for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
+      const e = i * 2 + west + r() * 2, n = north - j * 2 - r() * 2, roll = r(), pick = r(), size = r(), tone = r(), turn = r() * 6.28;
       const road = land.road(e, n);
       if (road > REACH || road < 5) continue;
       const forest = land.forest(e, n);
@@ -569,13 +680,16 @@ export class Understorey {
       const depth = land.depth(e, n), airy = land.airy(e, n), lush = noise(e / 9 + 40, n / 9), group = noise(e / 23, n / 23 + 70);
       // Thin and broken: drifts of young growth at the edge with gaps between them, where trunks and the dark of the wood show.
       let p = lerp(road < 45 ? 0.24 : 0.05, 0.62, 1 - smoothstep(depth, 7, 15)) * forest * lerp(0.12, 1.35, smoothstep(lush * 0.6 + group * 0.4, 0.28, 0.68));
-      p *= 1 - 0.62 * airy;
+      p *= 1 - (data.long ? 0.95 : 0.62) * airy;
+      // Around Kazlų Rūda somebody noted how thick it grows. Where that is more than thin, young trees and bushes shut the edge of the wood.
+      const shut = data.long ? smoothstep(1 - airy, 0.38, 0.65) * (1 - smoothstep(depth, 5, 10)) * forest : 0;
+      p = Math.max(p, 0.6 * shut);
       const house = land.toHouse(e, n);
       if (house < 22) p *= house < 9 ? 0.06 : 0.35;
       if (roll > p) continue;
       const y = data.heightAt(e, n), low = y - river < 5;
       let kind: number;
-      if (pick < lerp(0.34, 0.12, smoothstep(depth, 1, 7))) kind = BRAMBLE;
+      if (pick < lerp(0.34 - 0.2 * shut, 0.12, smoothstep(depth, 1, 7))) kind = BRAMBLE;
       else {
         const t = (pick * 7.13) % 1, wood = group + (tone - 0.5) * 0.35;
         if (low) kind = t < 0.35 ? CHERRY : t < 0.6 ? DARK : t < 0.78 ? BIRCH : t < 0.9 ? ROWAN : LINDEN;
@@ -584,7 +698,7 @@ export class Understorey {
         else kind = t < 0.24 ? ROWAN : t < 0.38 ? CHERRY : t < 0.54 ? LINDEN : t < 0.66 ? BIRCH : t < 0.78 ? PINE : t < 0.90 ? SPRUCE : MAPLES;
       }
       const b = BUSHES[KINDS[kind]!.kind], young = depth > 14 ? 0.8 : 1;
-      let s = lerp(0.68, 1.28, size) * young * (1 - 0.22 * airy);
+      let s = lerp(0.68 + 0.14 * shut, 1.28, size) * young * (1 - 0.22 * airy);
       if (kind === BRAMBLE) s *= 0.9;
       // Every branch stays off the paving; where there is little room a smaller bush grows. The map sees no farther than 4 m.
       const gap = data.paving.gap(e, n), fits = (gap - 0.12) / radius[kind]!;
@@ -598,10 +712,12 @@ export class Understorey {
       if (house < 4 + wide || land.garden(e, n, radius[kind]! * s * 1.05)) continue;
       const sh = s * lerp(0.88, 1.16, (size * 3.7) % 1), m = new THREE.Matrix4().compose(pos.set(e, y - 0.05, -n), q.setFromAxisAngle(Y, turn), sc.set(s, sh, s));
       const l = lerp(0.80, 1.20, tone), hue = ((tone * 5.3) % 1 - 0.5) * 0.22, c = new THREE.Color(l * (1 + hue), l, l * (1 - hue * 1.2));
+      if (data.long && kind !== SPRUCE && kind !== PINE) { c.r *= 0.93; c.b *= 0.62; }
       items.push({ x: e, y, z: -n, kind, front: depth < 5.5, m, c });
-      stands.push({ x: e, y: y - 0.05, z: -n, w: radius[kind]! * 2 * s, h: b.H * 1.08 * sh, cell: kind, tint: c, flip: tone > 0.5, far: this.seen?.far('bush', e, -n) ?? Infinity });
+      const far = this.seen?.far('bush', e, -n) ?? Infinity;
+      if (far || !onPhone()) stands.push({ x: e, y: y - 0.05, z: -n, w: radius[kind]! * 2 * s, h: b.H * 1.08 * sh, cell: kind, tint: c, flip: tone > 0.5, far });
     }
-    this.drawn.all = items.length;
+    this.drawn.all += items.length;
     return { stands, items };
   }
 

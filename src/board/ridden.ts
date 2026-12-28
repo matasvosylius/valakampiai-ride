@@ -41,8 +41,8 @@ export class Meter {
   /** This ride is among the rider's own. */
   counted = false;
 
-  /** `length`: metres in a lap. */
-  constructor(private readonly length: number) {}
+  /** `length`: metres in a lap. `shared`: on the loop that everybody's laps are counted on. */
+  constructor(private readonly length: number, private readonly shared = true) {}
 
   /** A ride that goes on after the page was closed starts where it was, `counted` if it is among the rider's own already. */
   start(distance = 0, elapsed = 0, counted = false) { this.distance = distance; this.elapsed = elapsed; this.metres = this.seconds = 0; this.counted = counted; }
@@ -61,8 +61,7 @@ export class Meter {
     const was = ridden() ?? { rides: 0, metres: 0, seconds: 0, since: today() };
     const now: Ridden = { ...was, rides: was.rides + (this.counted ? 0 : 1), metres: was.metres + this.metres, seconds: was.seconds + this.seconds };
     try { localStorage.setItem(RIDDEN, JSON.stringify(now)); } catch { /* then there are no totals */ }
-    put(OWED, owed() + this.metres / this.length);
-    put(UNTOLD, untold() + this.metres);
+    if (this.shared) { put(OWED, owed() + this.metres / this.length); put(UNTOLD, untold() + this.metres); }
     this.metres = this.seconds = 0;
     return this.counted = true;
   }

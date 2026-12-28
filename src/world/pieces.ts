@@ -85,7 +85,12 @@ export class Pieces implements WorldPart {
     this.shapes.push({ pieces, meshes, reach, on: new Uint8Array(pieces.length) });
   }
 
+  /** Something that is drawn as a whole or not at all: only from within `reach` metres of the ball around it. */
+  whole(mesh: THREE.InstancedMesh, reach = Infinity): void { this.object.add(mesh); if (reach < Infinity) this.wholes.push({ mesh, reach }); }
+  private wholes: { mesh: THREE.InstancedMesh; reach: number }[] = [];
+
   update(camera: THREE.PerspectiveCamera): void {
+    for (const { mesh, reach } of this.wholes) mesh.visible = mesh.boundingSphere!.distanceToPoint(camera.position) < reach;
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const { pieces, meshes, reach, on } of this.shapes) {
       const cast = meshes[0]!.castShadow;

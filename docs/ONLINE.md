@@ -2,7 +2,7 @@
 
 The game runs on [Vercel](https://vercel.com) as it is: import the repository there and it builds itself. Any other host that serves the `dist` folder from `npm run build` works too, without the leaderboard and the direct Strava upload.
 
-Vercel only sends the files, 10 to 29 MB on the first visit; everything is drawn on the visitor's own device. Phones and weak laptops get smaller pictures and a lighter forest. A phone that closes the page for want of memory gets a lighter version still the next time, for a week.
+Vercel only sends the files, 10 to 29 MB on the first visit; everything is drawn on the visitor's own device. Weak laptops get smaller pictures and a lighter forest. Phones and tablets close a page that takes much memory, so they get a smaller game: without the view from above, bus 15 and the choice of graphics, and with fewer bushes and different cyclists ([src/world/device.ts](../src/world/device.ts)). If a phone closes it all the same, the game says so and asks before it loads again.
 
 ## Versions
 
@@ -69,7 +69,7 @@ The part of the game that does this is about 7 kB, and is only loaded by those w
 
 ## Links opened inside another app
 
-LinkedIn, Instagram, Facebook and others open links in a small browser of their own, which can close a page as big as this one. There the game first shows a button that opens it in the phone's own browser, and a lighter version for whoever stays ([src/loading/inside.ts](../src/loading/inside.ts)).
+LinkedIn, Instagram, Facebook and others open links in a small browser of their own, which can close a page as big as this one. There the game first shows a button that opens it in the phone's own browser, and a way to ride there all the same ([src/loading/inside.ts](../src/loading/inside.ts)).
 
 ## Visitors
 

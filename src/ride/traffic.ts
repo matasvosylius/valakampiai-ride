@@ -48,6 +48,12 @@ export interface RoadFacts {
   right?: number[];
   /** The loop ridden the other way. */
   mirrored?: boolean;
+  /** [from, km/h], where the loop has signs of its own; without them it is the one in Valakampiai. */
+  limits?: [number, number][];
+  /** False on a loop without teams at a bus stop and without bus 15. */
+  club?: boolean;
+  /** Whether bus 15 comes along. Not on a phone. */
+  buses?: boolean;
 }
 
 /** One bus at a time is enough: with more of them, groups and buses only get in each other's way. */
@@ -102,13 +108,16 @@ export class Traffic {
   /** Fastest sensible speed at each route point, driving with and against the lap. */
   private readonly pace: [Float32Array, Float32Array];
   private readonly solid: Uint8Array;
-  /** These two places, as this way round counts them. */
-  private readonly fast: [number, number];
-  private readonly bridge: [number, number];
+  /** The speed limit at every route point, m/s. */
+  private readonly limits: Float32Array;
+  /** That place, as this way round counts it, if the loop has one. */
+  private readonly bridge: [number, number] | null;
 
-  constructor(private route: Route, private facts: RoadFacts, private random: () => number = Math.random, private lines: readonly Line[] = LINES) {
+  constructor(private route: Route, private facts: RoadFacts, private random: () => number = Math.random, private lines: readonly Line[] = facts.club === false || facts.buses === false ? [] : LINES) {
     const here = ([a, b]: [number, number]): [number, number] => (facts.mirrored ? [route.length - b, route.length - a] : [a, b]);
-    this.fast = here(FAST); this.bridge = here(BRIDGE);
+    const fast = here(FAST), own = facts.limits;
+    this.bridge = own ? null : here(BRIDGE);
+    this.limits = Float32Array.from({ length: route.count }, (_, i) => { const s = i * route.ds; return (own ? (own[own.findIndex(([from]) => from > s) - 1] ?? own.at(-1)!)[1] : s >= fast[0] && s < fast[1] ? 50 : 30) / 3.6; });
     const n = route.count, ds = route.ds, free = new Float32Array(n).fill(30);
     this.solid = new Uint8Array(n);
     const span = Math.round(8 / ds);
@@ -123,7 +132,7 @@ export class Traffic {
     for (const c of facts.crossings) mark(c - 15, c + 15);
     // Short gaps in the centre line announce a junction, and across the junction itself the line stops.
     facts.centre.forEach(([from, kind], i) => { const to = facts.centre[i + 1]?.[0] ?? route.length; if (kind === 1 || kind === 2 || (kind === 3 && to - from < 60)) mark(from, to); });
-    mark(...this.bridge);
+    if (this.bridge) mark(...this.bridge);
     // Braking starts in time for whatever comes next.
     const brakingFor = (sign: 1 | -1) => {
       const v = free.slice();
@@ -133,7 +142,7 @@ export class Traffic {
     this.pace = [brakingFor(1), brakingFor(-1)];
     this.bunch = new Bunch(route, random, (s) => this.unseen(s));
     const { right } = facts;
-    if (right) this.bunch.packs.edge = (s) => right[this.index(s)]!;
+    if (right && facts.club !== false) this.bunch.packs.edge = (s) => right[this.index(s)]!;
     if (facts.mirrored) this.bunch.packs.yard = yardBack(route.length);
   }
 
@@ -177,10 +186,12 @@ export class Traffic {
   greet(slot: number | null = null) { return this.bunch.greet(this.me, slot); }
 
   private index(s: number) { return this.route.wrapIndex(Math.floor(this.route.wrap(s) / this.route.ds)); }
-  private limit(s: number) { const w = this.route.wrap(s); return (w >= this.fast[0] && w < this.fast[1] ? 50 : 30) / 3.6; }
-  private wish(c: Driven) { return Math.min(this.limit(c.s) * c.mood, this.pace[c.dir > 0 ? 0 : 1][this.index(c.s)]! * (c.kind === 'bus' ? 0.85 : 1)); }
+  private limit(s: number) { return this.limits[this.index(s)]!; }
+  /** What somebody in that mood drives there. On an open road nobody goes much beyond the limit. */
+  private likes(s: number, mood: number) { const v = this.limit(s); return v > 17 ? Math.min(v * mood, v + 1.7) : v * mood; }
+  private wish(c: Driven) { return Math.min(this.likes(c.s, c.mood), this.pace[c.dir > 0 ? 0 : 1][this.index(c.s)]! * (c.kind === 'bus' ? 0.85 : 1)); }
   /** Middle of the lane, wider on the bridge. */
-  private lane(s: number) { const w = this.route.wrap(s); return 1.58 + 0.3 * clamp(Math.min(w - this.bridge[0] - 40, this.bridge[1] - 15 - w) / 25, 0, 1); }
+  private lane(s: number) { const w = this.route.wrap(s); return 1.58 + (this.bridge ? 0.3 * clamp(Math.min(w - this.bridge[0] - 40, this.bridge[1] - 15 - w) / 25, 0, 1) : 0); }
 
   /** Nobody at all; they come back by themselves. Used at every start, `clock` being the time of day. */
   clear(clock = RIDE_FROM) { this.cars.length = 0; this.bunch.clear(); this.company.clear(); this.draft = 0; this.fresh = true; this.left = 0; this.clock = clock; this.offRoad = this.tame = false; this.swing = null; this.rider.reset(); this.ghost.reset(); }
@@ -760,7 +771,7 @@ export class Traffic {
   /** Will it be back in its lane before the next one comes the other way, with `spare` metres left? */
   private roomFor(c: Driven, last: Seen, slow: number, spare: number, meeting: Seen[]): boolean {
     const d = c.dir, me = d * c.s, fast = Math.max(this.wish(c), slow + 3.6), time = this.timeFor(c, last, fast, slow), end = me + fast * time + 10, clear = (from: number, v: number) => from < me - 10 || from - v * time > end + spare;
-    return this.cars.every((o) => o.dir === d || clear(d * o.s - sizeOf(o).len / 2 + 2.3, Math.max(o.v, this.limit(o.s) * o.mood, this.limit(d * end) * o.mood)))
+    return this.cars.every((o) => o.dir === d || clear(d * o.s - sizeOf(o).len / 2 + 2.3, Math.max(o.v, this.likes(o.s, o.mood), this.likes(d * end, o.mood))))
       && meeting.every((b) => clear(d * b.s, b.blind ? Math.max(b.v + 3, 8) : b.v + 1));
   }
 

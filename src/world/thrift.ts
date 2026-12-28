@@ -4,7 +4,8 @@
  * The price: once the card is lost, that world can't be drawn again, only made anew (see World.gone).
  */
 import * as THREE from 'three';
-import { small } from './textures';
+import { onPhone } from './device';
+import { halved, small } from './textures';
 
 /** A moment for the browser to clear away what the last step left behind. */
 export const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -29,7 +30,9 @@ export class Numbers<T extends Float32Array | Uint32Array = Float32Array> {
     if (f !== undefined) q[n++] = f;
     this.length = n;
   }
-  /** All of them, just as long as it has to be. */
+  /** Changes one that is already there. */
+  put(i: number, v: number) { this.list[i] = v; }
+  /** All of them, just as long as it has to be: a copy, so ask once and don't write into it. */
   get all(): T { return this.list.slice(0, this.length) as T; }
 }
 export const decimals = () => new Numbers(new Float32Array(256));
@@ -46,7 +49,54 @@ export async function makeAll<T extends readonly (() => Promise<unknown>)[]>(mak
 
 /** Smaller pictures than this are not worth the trouble, bytes. */
 const WORTH = 500_000;
-function letGo(this: THREE.BufferAttribute) { (this as { array: unknown }).array = null; }
+function letGo(this: { array: unknown }) { this.array = null; }
+
+const slimmer = new WeakMap<object, THREE.InterleavedBufferAttribute>();
+/** Directions and colours in one byte a number instead of four, each point still starting at a multiple of four, which graphics cards want. Null if there are brighter ones than a byte can hold. */
+export function bytes(numbers: ArrayLike<number>, signed: boolean): THREE.InterleavedBufferAttribute | null {
+  const n = numbers.length / 3, out = signed ? new Int8Array(n * 4) : new Uint8Array(n * 4), most = signed ? 127 : 255;
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) {
+    const v = numbers[i * 3 + k]!;
+    if (v > 1.01 || v < (signed ? -1.01 : -0.01)) return null;
+    out[i * 4 + k] = Math.round(Math.min(1, v) * most);
+  }
+  return new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(out, 4), 3, 0, true);
+}
+
+/** Where memory is short: makes a finished shape smaller, and has the page forget its numbers as soon as they are on the graphics card. */
+export function slim(m: THREE.Mesh) {
+  if (!small()) return;
+  const g = m.geometry;
+  if (!g.boundingSphere) g.computeBoundingSphere(); // three.js works it out later, from numbers that are gone by then
+  for (const [name, signed] of [['normal', true], ['color', false]] as const) {
+    const a = g.attributes[name] as THREE.BufferAttribute | undefined;
+    if (!a?.isBufferAttribute || !(a.array instanceof Float32Array) || a.itemSize !== 3 || a.usage !== THREE.StaticDrawUsage) continue;
+    const b = slimmer.get(a) ?? bytes(a.array, signed);
+    if (b) { slimmer.set(a, b); g.setAttribute(name, b); }
+  }
+  for (const a of [...Object.values(g.attributes), g.index]) {
+    const from = a && ('data' in a ? a.data : a);
+    if (from && from.usage === THREE.StaticDrawUsage) from.onUpload(letGo);
+  }
+}
+
+/** The same for many shapes in one mesh, whose list of corners three.js goes on asking for. */
+function forget(m: THREE.BatchedMesh) {
+  const ids = (m as unknown as { _geometryInfo: unknown[] })._geometryInfo, ball = new THREE.Sphere(), box = new THREE.Box3();
+  ids.forEach((_, id) => { m.getBoundingSphereAt(id, ball); m.getBoundingBoxAt(id, box); }); // worked out once from the numbers, then kept
+  for (const a of Object.values(m.geometry.attributes)) (a as THREE.BufferAttribute).onUpload(letGo);
+}
+
+const painted = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+/** On the small screen of a phone the pictures the game has painted look the same with half as many points each way, and take a quarter of the room. `userData.live`: painted again and again. */
+export function fit(t: unknown) {
+  if (!onPhone() || !(t instanceof THREE.Texture) || t.userData.live) return;
+  const from = t.source.data as unknown;
+  if (!(from instanceof HTMLCanvasElement) || from.width * from.height <= 512 * 512) return;
+  const less = painted.get(from) ?? halved(from);
+  painted.set(from, less);
+  t.source.data = less;
+}
 
 /** Draws `object`, a child of the scene, once by itself, which sends all of it to the card, and then empties what the page keeps of it. */
 export function handOver(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, object: THREE.Object3D) {
@@ -58,17 +108,25 @@ export function handOver(renderer: THREE.WebGLRenderer, scene: THREE.Scene, came
   object.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    for (const k of [m.material].flat()) materials.add(k);
-    // These are filled anew while riding.
-    if ((m as THREE.InstancedMesh).isInstancedMesh || (m as unknown as THREE.BatchedMesh).isBatchedMesh) return;
-    const g = m.geometry;
-    if (!g.boundingSphere) g.computeBoundingSphere(); // three.js works it out later, from numbers that are gone by then
-    for (const a of [...Object.values(g.attributes), g.index]) if (a instanceof THREE.BufferAttribute && a.usage === THREE.StaticDrawUsage) a.onUpload(letGo);
+    for (const k of [m.material].flat()) if (!materials.has(k)) { materials.add(k); Object.values(k).forEach(fit); }
+    const batch = m as unknown as THREE.BatchedMesh;
+    if (batch.isBatchedMesh) forget(batch); else if (!(m as THREE.InstancedMesh).isInstancedMesh) slim(m); // those are filled anew while riding
   });
   renderer.render(scene, camera);
   for (const [o, [visible, culled]] of was) { o.visible = visible; o.frustumCulled = culled; }
   for (const m of materials) for (const u of Object.values((renderer.properties.get(m) as { uniforms?: Record<string, THREE.IUniform> }).uniforms ?? {}))
     for (const t of [u.value as unknown].flat()) if (t instanceof THREE.Texture) empty(renderer, t);
+}
+
+/** The largest pictures that came as files are on the card too. The browser would keep them unpacked for as long as anybody holds on to them. */
+export function forgetPictures(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
+  scene.traverse((o) => {
+    for (const m of [(o as THREE.Mesh).material].flat()) if (m) for (const t of [...Object.values(m), ...Object.values((renderer.properties.get(m) as { uniforms?: Record<string, THREE.IUniform> }).uniforms ?? {}).map((u) => u.value as unknown)]) {
+      if (!(t instanceof THREE.Texture) || (renderer.properties.get(t) as { __version?: number }).__version !== t.version) continue;
+      const from = t.source.data as unknown;
+      if (from instanceof HTMLImageElement && from.width * from.height * 4 > WORTH * 4) t.source.data = { width: from.width, height: from.height };
+    }
+  });
 }
 
 /** A picture the game has painted itself is on the card now, so the sheet it was painted on can go. `userData.live`: it is painted again and again. */

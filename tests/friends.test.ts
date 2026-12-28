@@ -12,7 +12,7 @@ import { FakeStudio } from './studio';
 import { gapText, nameClear } from '../src/ui/friends';
 
 const L = 5268.7;
-const news = (n: Partial<News> = {}): News => ({ name: 'Jonas', riding: true, s: 100, x: 1.25, v: 9, dir: 1, turn: 0, power: 200, cadence: 88, rests: false, waves: false, blows: false, bye: false, who: 'own', ...n });
+const news = (n: Partial<News> = {}): News => ({ name: 'Jonas', riding: true, s: 100, x: 1.25, v: 9, dir: 1, turn: 0, power: 200, cadence: 88, rests: false, waves: false, blows: false, bye: false, map: 'valakampiai', who: 'own', ...n });
 const stamp = { t: 5000, echo: 4000, held: 20 };
 
 describe('a message', () => {
@@ -26,7 +26,7 @@ describe('a message', () => {
     const good = JSON.parse(write(news(), stamp)) as unknown[], bad = (i: number, v: unknown) => JSON.stringify(good.map((q, k) => (k === i ? v : q)));
     expect(read(JSON.stringify(good))).not.toBeNull();
     // Another version, no number, a number too large, off the road, faster than anybody, nobody one can ride as, a name with a tag, no name.
-    for (const [i, v] of [[0, 2], [5, 'x'], [5, null], [5, 1e9], [6, 50], [7, 90], [9, -5], [9, 1e6], [4, 0.5], [4, 64], [11, 4], [11, -1], [11, 1.5], [11, 'vest'], [12, '<b>'], [12, ''], [12, 'www.x.lt'], [12, 7]] as const) expect(read(bad(i, v)), `${i} ${String(v)}`).toBeNull();
+    for (const [i, v] of [[0, 2], [5, 'x'], [5, null], [5, 1e9], [6, 50], [7, 90], [9, -5], [9, 1e6], [4, 0.5], [4, 128], [11, 4], [11, -1], [11, 1.5], [11, 'vest'], [12, '<b>'], [12, ''], [12, 'www.x.lt'], [12, 7]] as const) expect(read(bad(i, v)), `${i} ${String(v)}`).toBeNull();
     for (const t of ['', '{}', '[]', 'null', '[1', JSON.stringify([...good, 1]), 'x'.repeat(5000), 7, null, new ArrayBuffer(8)]) expect(read(t)).toBeNull();
   });
   it('has a name anybody may read', () => {

@@ -8,14 +8,26 @@ import { KERB_H, KERB_W, slabs } from './footing';
 import { groundMaterial, type Surface } from './ground';
 import { NOISE } from './noise.glsl';
 import { Pieces } from './pieces';
+import { woodenPole } from './poles';
 import { texture } from './textures';
 import type { WorldPart } from './types';
 
 type P2 = [number, number]; // east, north
 type V3 = [number, number, number];
 
+/** How much of its height a kerb keeps at a place: 1 nearly everywhere, less where it is let into the ground for people and drives to cross. */
+export function kerbHeight(drops: [number, number, number][] = []): (e: number, n: number) => number {
+  const by = new Map<number, [number, number, number][]>(), key = (e: number, n: number) => Math.floor(e / 8) * 100003 + Math.floor(n / 8);
+  for (const d of drops) for (const x of [-8, 0, 8]) for (const y of [-8, 0, 8]) { const k = key(d[0] + x, d[1] + y), list = by.get(k); if (list) list.push(d); else by.set(k, [d]); }
+  return (e, n) => {
+    let least = 1;
+    for (const [a, b, half] of by.get(key(e, n)) ?? []) { const t = Math.min(1, Math.max(0, (Math.hypot(a - e, b - n) - half) / 1.1)); least = Math.min(least, 0.12 + 0.88 * t * t * (3 - 2 * t)); }
+    return least;
+  };
+}
+
 /** Points along a line no further apart than `step`. */
-function resample(p: P2[], step: number): P2[] {
+export function resample(p: P2[], step: number): P2[] {
   const out: P2[] = [];
   for (let i = 0; i + 1 < p.length; i++) {
     const a = p[i]!, b = p[i + 1]!, n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
@@ -25,12 +37,13 @@ function resample(p: P2[], step: number): P2[] {
   return out;
 }
 
-export function buildStreets(env: Environment, data: WorldData, surface: Surface): WorldPart {
+export async function buildStreets(env: Environment, data: WorldData, surface: Surface): Promise<WorldPart> {
   const { info } = data.paving, { route } = data, pieces = new Pieces('streets', data.route), { object } = pieces, rnd = seeded(41);
   object.name = 'streets';
 
   // ---------------------------------------------------------------- kerb stones
   const kerbs = new Buf(), bank = new Buf(); // the bank is the earth heaped against the back of the stones
+  const high = kerbHeight(info.drops);
   for (const line of info.kerbs) {
     const pts = resample(line, 1);
     if (pts.length < 2) continue;
@@ -45,8 +58,8 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
     const side = vote >= 0 ? 1 : -1;
     const prof = [[-0.01, -0.22], [0, KERB_H - 0.02], [0.02, KERB_H], [KERB_W, KERB_H], [KERB_W + 0.01, -0.25]] as const;
     const rows = pts.map((p, i) => {
-      const n = normal[i]!, y = surface.at(p[0] - n[0] * side * 0.12, p[1] - n[1] * side * 0.12);
-      return prof.map(([o, h]): V3 => [p[0] + n[0] * side * o, y + h, -(p[1] + n[1] * side * o)]);
+      const n = normal[i]!, y = surface.at(p[0] - n[0] * side * 0.12, p[1] - n[1] * side * 0.12), low = KERB_H * (1 - high(p[0], p[1]));
+      return prof.map(([o, h]): V3 => [p[0] + n[0] * side * o, y + h - low, -(p[1] + n[1] * side * o)]);
     });
     const slope = pts.map((p, i) => {
       const n = normal[i]!, top = rows[i]![3]![1];
@@ -78,8 +91,10 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
   }
 
   // ---------------------------------------------------------------- raised pavements beside the loop
-  const walk = new Buf();
-  for (const [s0, s1, side, w0, w1 = w0] of info.pavements) {
+  const walk = new Buf(), tarred = new Buf();
+  for (const [s0, s1, side, w0, w1 = w0, soft] of info.pavements) {
+    if (soft === 2) continue;
+    const into = soft ? tarred : walk;
     const row = (s: number) => {
       const w = w0 + ((w1 - w0) * (s - s0)) / (s1 - s0), cols = slabs(w);
       const p = route.at(s), hw = data.roadHalfAt(s, side), y = p.z - hw * 0.018 + KERB_H;
@@ -92,7 +107,7 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
       if (!a.open && !b.open) for (let k = 0; k < a.cols.length; k++) {
         const quad: V3[] = [a.v[k]!, b.v[k]!, b.v[k + 1]!, a.v[k + 1]!], u0 = a.cols[k]!, u1 = a.cols[k + 1] ?? u0 + 0.4, uv: P2[] = [[u0, s], [u0, s + 1], [u1, s + 1], [u1, s]];
         if (side > 0) { /* already anticlockwise from above */ } else { quad.reverse(); uv.reverse(); }
-        walk.poly(quad, k < a.cols.length - 1 ? [0, 1, 0] : [a.out[0], 0, -a.out[1]], uv, [1, 1, 1]);
+        into.poly(quad, k < a.cols.length - 1 ? [0, 1, 0] : [a.out[0], 0, -a.out[1]], uv, [1, 1, 1]);
       }
       a = b;
     }
@@ -137,7 +152,7 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
   }
 
   // ---------------------------------------------------------------- paint
-  const paint = new Buf(), white: RGB = [1, 1, 1], yellow: RGB = [0.62, 0.45, 0.1], tyre: RGB = [0.1, 0.1, 0.2];
+  const paint = new Buf(), white: RGB = [1, 1, 1], yellow: RGB = [0.62, 0.45, 0.1], bright: RGB = [0.98, 0.76, 0.2], tyre: RGB = [0.1, 0.1, 0.2];
   /** A strip of paint from a to b, cut into short lengths so it follows the ground. */
   const strip = (a: P2, b: P2, w: number, height: (e: number, n: number) => number, tint = white) => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -150,7 +165,7 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
     }
   };
   const lay = (e: number, n: number) => surface.at(e, n) + 0.012;
-  for (const [e0, n0, e1, n1, w, tone] of info.lines) strip([e0, n0], [e1, n1], w, lay, tone === 2 ? tyre : tone ? yellow : white);
+  for (const [e0, n0, e1, n1, w, tone] of info.lines) strip([e0, n0], [e1, n1], w, lay, tone === 2 ? tyre : tone === 3 ? bright : tone ? yellow : white);
   for (const [e, n, x, y] of info.teeth) {
     const at = (t: number, o: number): V3 => { const a = e + x * t - y * o, b = n + y * t + x * o; return [a, lay(a, b), -b]; };
     paint.poly([at(0, -0.25), at(0.65, 0), at(0, 0.25)].reverse(), [0, 1, 0], [[0, 0], [1, 0], [0, 1]], white);
@@ -206,21 +221,30 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
       posts.poly([[-0.1, 1], [0.1, 1], [0.1, 0], [-0.1, 0]].map(([w, t]): V3 => f.p(k * (t ? 2.0 : 1.5), 9.066, w!)), [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], hex('#d9d6c4'));
     }
   }
-  const heads: V3[][] = info.poles.map(({ p: [e, n], strut }, i) => {
-    const y = surface.at(e, n), to = info.poles[Math.min(info.poles.length - 1, i + 1)]!.p, from = info.poles[Math.max(0, i - 1)]!.p;
+  const heads: V3[][] = info.poles.map(({ p: [e, n], strut, legs, kind, high = 9.2, wires: count = 4, lamp }, i) => {
+    const y = surface.at(e, n), to = info.poles[Math.min(info.poles.length - 1, i + 1)]!.p, from = info.poles[Math.max(0, i - 1)]!.p, wooden = kind === 'wood' || kind === 'stub';
     const f = Frame.facing(e, n, y, to[0] - from[0], to[1] - from[1]);
-    tube(posts, [f.p(0, -0.4, 0), f.p(0, 4.4, 0), f.p(0, 9.2, 0)], [0.17, 0.135, 0.1], 8, concrete, true);
-    box(posts, f, -0.75, 0.75, 8.72, 8.8, -0.14, -0.06, steel);
-    if (strut) { const q = surface.at(strut[0], strut[1]); tube(posts, [[strut[0], q - 0.3, -strut[1]], f.p(0, 7.4, 0)], [0.14, 0.1], 8, concrete); }
-    return [-0.68, -0.25, 0.25, 0.68].map((u) => { tube(posts, [f.p(u, 8.8, -0.1), f.p(u, 8.96, -0.1)], [0.045, 0.03], 7, glaze, true); return f.p(u, 8.96, -0.1); });
+    if (wooden) return woodenPole(posts, f, { stub: kind === 'stub', high, count, seed: Math.round(e * 3 + n), ...(strut && { strut: [strut[0], surface.at(strut[0], strut[1]), -strut[1]] }), ...(legs && { legs }), ...(lamp !== undefined && { lamp }) });
+    tube(posts, [f.p(0, -0.4, 0), f.p(0, high * 0.48, 0), f.p(0, high, 0)], [0.17, 0.135, 0.1], 8, concrete, true);
+    if (legs) tube(posts, [f.p(0, -0.3, 2.2), f.p(0, high * 0.86, 0.08)], [0.14, 0.1], 8, concrete);
+    else if (strut) { const q = surface.at(strut[0], strut[1]); tube(posts, [[strut[0], q - 0.3, -strut[1]], f.p(0, high * 0.8, 0)], [0.14, 0.1], 8, concrete); }
+    if (lamp !== undefined) {
+      const a = (lamp * Math.PI) / 180, g = Frame.facing(e, n, y, Math.sin(a), Math.cos(a)), v = high - 0.75;
+      tube(posts, [g.p(0, v - 0.5, 0.08), g.p(0, v, 0.32), g.p(0, v + 0.12, 1.45)], 0.026, 6, steel);
+      box(posts, g, -0.12, 0.12, v + 0.07, v + 0.17, 1.4, 1.98, hex('#8a8d8c'));
+    }
+    // Four bare wires on a crossbar, or the newer kind, all of them twisted into one.
+    if (count < 2) return [f.p(0, high - 0.32, -0.12)];
+    box(posts, f, -0.75, 0.75, high - 0.48, high - 0.4, -0.14, -0.06, steel);
+    return (count === 2 ? [-0.55, 0.55] : count === 3 ? [-0.68, 0, 0.68] : [-0.68, -0.25, 0.25, 0.68]).map((u) => { tube(posts, [f.p(u, high - 0.4, -0.1), f.p(u, high - 0.24, -0.1)], [0.045, 0.03], 7, glaze, true); return f.p(u, high - 0.24, -0.1); });
   });
   const wires = new Buf();
-  for (const [a, b] of info.wires) heads[a]!.forEach((A, k) => {
-    const B = heads[b]![k]!, l = Math.hypot(B[0] - A[0], B[2] - A[2]);
-    tube(wires, Array.from({ length: 13 }, (_, i): V3 => { const t = i / 12; return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - l * 0.1 * t * (1 - t), A[2] + (B[2] - A[2]) * t]; }), 0.011, 3, black);
+  for (const [a, b] of info.wires) heads[a]!.forEach((A, k, all) => {
+    const B = heads[b]![Math.min(k, heads[b]!.length - 1)]!, l = Math.hypot(B[0] - A[0], B[2] - A[2]);
+    tube(wires, Array.from({ length: 13 }, (_, i): V3 => { const t = i / 12; return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - l * 0.1 * t * (1 - t), A[2] + (B[2] - A[2]) * t]; }), all.length > 1 ? 0.011 : 0.022, 3, black);
   });
 
-  const deck = raiseBridge(info.bridge, { walk, posts, strip }, (e, n) => surface.at(e, n));
+  const deck = info.bridge ? raiseBridge(info.bridge, { walk, posts, strip }, (e, n) => surface.at(e, n)) : new Buf();
 
   // ---------------------------------------------------------------- materials
   const add = (b: Buf, m: THREE.Material, name: string, cast: boolean, reach = 900) => {
@@ -231,7 +255,8 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
     mesh.receiveShadow = true;
     pieces.add(mesh, reach);
   };
-  add(kerbs, env.patch(new THREE.MeshStandardMaterial({ map: kerbTexture(), color: 0xd0cdc3, roughness: 0.93, vertexColors: true }), { key: 'kerb' }), 'kerbs', false, 400);
+  add(kerbs, env.patch(new THREE.MeshStandardMaterial({ map: kerbTexture(), color: data.long ? 0x9d978b : 0xd0cdc3, // old and worn out there
+      roughness: 0.93, vertexColors: true }), { key: 'kerb' }), 'kerbs', false, 400);
   add(bank, groundMaterial(env, data, false), 'kerb banks', false, 400);
   add(walk, env.patch(new THREE.MeshStandardMaterial({ map: slabTexture(), roughness: 0.92, vertexColors: true }), { key: 'pavement' }), 'pavements', false, 500);
   const white_ = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
@@ -242,15 +267,17 @@ export function buildStreets(env: Environment, data: WorldData, surface: Surface
         vec2 p = vWorld.xz;
         float n1 = fbm(p * 0.9), n3 = vnoise(p * 7.0), n4 = vnoise(p * 31.0);
         diffuseColor.rgb = vec3(0.62, 0.61, 0.57) * vColor * (0.82 + 0.25 * n4);
-        diffuseColor.a = (0.55 + 0.45 * smoothstep(0.22, 0.6, n3 * 0.5 + n1 * 0.6)) * (0.8 + 0.2 * n4) * (vColor.r < 0.3 ? 0.17 : vColor.b < 0.5 ? 0.45 : 1.0); // yellow paint is old and faint, tyre marks fainter still`);
+        diffuseColor.a = (0.55 + 0.45 * smoothstep(0.22, 0.6, n3 * 0.5 + n1 * 0.6)) * (0.8 + 0.2 * n4) * (vColor.r < 0.3 ? 0.17 : vColor.b < 0.5 ? (vColor.r > 0.7 ? 0.8 : 0.45) : 1.0); // yellow paint is old and faint, tyre marks fainter still`);
     },
   });
   const tar = texture('/assets/tex/asphalt_clean_diffuse.jpg', 'color'), bumps = texture('/assets/tex/asphalt_clean_nor_gl.jpg', 'data');
   add(deck, env.patch(new THREE.MeshStandardMaterial({ map: tar, normalMap: bumps, color: 0xf0efec, roughness: 0.9, vertexColors: true }), { key: 'deck' }), 'bridge deck', true);
+  add(tarred, env.patch(new THREE.MeshStandardMaterial({ map: tar, normalMap: bumps, color: 0xf6f3ee, roughness: 0.9, vertexColors: true }), { key: 'deck' }), 'paths', false, 600);
   add(paint, white_, 'street paint', false, 500);
   const solid = env.patch(new THREE.MeshStandardMaterial({ roughness: 0.75, vertexColors: true }), { key: 'posts' });
   add(posts, solid, 'posts', true);
   add(wires, solid, 'wires', false);
+  if (info.paved) for (const [b, m, name, reach] of (await import('./crossroads')).crossroads(env, data, surface, high)) add(b, m, name, false, reach);
   object.userData.stats = { kerbs: kerbs.triangles, walk: walk.triangles, paint: paint.triangles };
   return pieces;
 }
@@ -273,7 +300,7 @@ function kerbTexture(): THREE.Texture {
 }
 
 /** Old concrete slabs, half a metre square in offset rows, 2 m to a tile: worn, a few cracked, moss in the joints. */
-function slabTexture(): THREE.Texture {
+export function slabTexture(): THREE.Texture {
   const N = 1024, S = N / 4, [c, g] = canvas(N, N), rnd = seeded(29);
   g.fillStyle = '#413e35';
   g.fillRect(0, 0, N, N);

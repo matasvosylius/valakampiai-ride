@@ -23,15 +23,15 @@ function addresses(build: boolean): Record<string, string> {
     for (const [set, copy] of Object.entries(sets)) out[`${set}:${url}`] = marked(copy);
   }
   if (!build) return out;
-  for (const dir of ['/data', '/assets', '/assets/tex', '/assets/overview', '/assets/models/fern_02', '/assets/models/fern_02/textures'])
+  for (const dir of ['/data', '/data/ruda', '/assets', '/assets/tex', '/assets/overview', '/assets/overview/ruda', '/assets/models/fern_02', '/assets/models/fern_02/textures'])
     for (const f of readdirSync(PUBLIC + dir, { withFileTypes: true })) if (f.isFile() && !f.name.startsWith('.') && f.name !== 'variants.json') out[`${dir}/${f.name}`] = marked(`${dir}/${f.name}`);
   for (const url of Object.keys(PACKED)) out[`pack:${url}`] = marked(`${url}.pack`, url);
   return out;
 }
 
-/** The trees of the map lie in squares, 18 each way (`squareOf` in src/overview/crowns.ts). In order from west to east within each square they pack a third smaller. */
-function sorted(trees: Uint8Array): Uint8Array {
-  const n = trees.length / 8, u = new Uint16Array(trees.slice().buffer), out = new Uint8Array(trees.length), side = (v: number) => Math.floor((v / 65535) * 18), square = (i: number) => side(65535 - u[i * 4 + 1]!) * 19 + side(u[i * 4]!);
+/** The trees of the map lie in squares of 300 m (`squareOf` in src/overview/crowns.ts); `half` is half the width of the land they stand on. In order from west to east within each square they pack a third smaller. */
+function sorted(trees: Uint8Array, half: number): Uint8Array {
+  const n = trees.length / 8, u = new Uint16Array(trees.slice().buffer), out = new Uint8Array(trees.length), side = (v: number) => Math.floor(((v / 65535) * 2 * half) / 300), square = (i: number) => side(65535 - u[i * 4 + 1]!) * 64 + side(u[i * 4]!);
   Array.from({ length: n }, (_, i) => i).sort((a, b) => square(a) - square(b) || u[a * 4]! - u[b * 4]!).forEach((from, to) => out.set(trees.subarray(from * 8, from * 8 + 8), to * 8));
   return out;
 }
@@ -70,7 +70,7 @@ const site = (): Plugin => ({
   generateBundle() {
     for (const [url, columns] of Object.entries(PACKED)) {
       const raw = new Uint8Array(read(url));
-      this.emitFile({ type: 'asset', fileName: `${url.slice(1)}.pack`, source: gzipSync(pack(url.includes('overview') ? sorted(raw) : raw, columns), { level: 9 }) });
+      this.emitFile({ type: 'asset', fileName: `${url.slice(1)}.pack`, source: gzipSync(pack(url.includes('overview') ? sorted(raw, (JSON.parse(readFileSync(PUBLIC + url.replace('trees.bin', 'overview.json'), 'utf8')) as { woods: number }).woods) : raw, columns), { level: 9 }) });
     }
   },
   // Link previews want a whole address. Vercel tells the build which one the site has.

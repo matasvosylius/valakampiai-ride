@@ -4,6 +4,8 @@
  */
 import * as THREE from 'three';
 import { Buf, Frame, box, canvas, canvasTexture, hex, procedural, rect, seeded, tube, type RGB } from './buildings';
+import { countrySigns, sizeOfPlate } from './country-signs';
+import { inValakampiai } from '../maps';
 import { LAMPS_BLACK, LAMPS_LEFT, LAMPS_SEEN, PYLONS, RAILINGS, SEEN, SIGNS_SEEN, type Thing } from './roadside';
 import { mappedTrees } from './data';
 import { Pieces } from './pieces';
@@ -14,23 +16,23 @@ type P2 = [number, number]; // east, north
 
 // From the same OpenStreetMap extract as world.json, which does not carry these details.
 /** Named streets joining the loop: distance, side (+1 left), direction in degrees anticlockwise from travel, name. */
-const SIDE_STREETS: [number, 1 | -1, number, string][] = [
+const SIDE_STREETS: [number, 1 | -1, number, string][] = inValakampiai([
   [338, 1, 82, 'Meškeriotojų g.'], [430, -1, -90, 'Rukeliškių g.'], [742, -1, -127, 'Maudyklos g.'], [1136, -1, -90, 'Elniakampio g.'],
   [2080, 1, 88, 'Lakštingalų g.'], [2534, 1, 100, 'Žuvėdrų g.'], [2906, -1, -95, 'Rukeliškių g.'], [4611, -1, -87, 'Maudyklos g.'],
-];
+], []);
 /** Stops tagged with a shelter, a bench, or a bin. */
-const SHELTER = [458, 4385], BENCH = [3152, 4043, 3870], NO_BIN = [398, 1092, 1324, 2048, 2122, 2736, 2778];
+const SHELTER = inValakampiai([458, 4385], []), BENCH = inValakampiai([3152, 4043, 3870], []), NO_BIN = [398, 1092, 1324, 2048, 2122, 2736, 2778];
 /** Stops that stand elsewhere than the map says, and one that is on the turning loop by the beach, see tools/places.json. */
-const MOVED: Record<number, number> = { 5033: 5003 }, ELSEWHERE = [5067];
+const MOVED: Record<number, number> = inValakampiai<Record<number, number>>({ 5033: 5003 }, {}), ELSEWHERE = inValakampiai([5067], []);
 /** Stops beside a raised pavement: no waiting strip of their own. The sign stands at [distance, metres from the asphalt]. */
-const ON_PAVEMENT: Record<number, [number, number]> = { 2736: [2721.3, 2.65], 2778: [2777, 2.35], 398: [408, 4.4] };
+const ON_PAVEMENT: Record<number, [number, number]> = inValakampiai<Record<number, [number, number]>>({ 2736: [2721.3, 2.65], 2778: [2777, 2.35], 398: [408, 4.4] }, {});
 /** Raised crossing seen on the aerial photo; road.ts paints it. */
-const RAISED = 1128;
+const RAISED = inValakampiai([1128], []);
 /** Speed limits are 30, and 50 between Žuvėdrų g. and Antakalnio g. [distance, side, limit]; side -1 faces the rider. */
-const LIMITS: [number, 1 | -1, 30 | 50][] = [
+const LIMITS: [number, 1 | -1, 30 | 50][] = inValakampiai([
   [60, -1, 30], [770, -1, 30], [1282, -1, 30], [2104, -1, 30], [2548, -1, 50], [3204, -1, 30], [4074, -1, 30], [5150, -1, 30],
   [5092, 1, 30], [3158, 1, 30], [2640, 1, 50], [2520, 1, 30], [1226, 1, 30], [320, 1, 30],
-];
+], []);
 
 const mulled = (c: RGB): RGB => [c[0] * 1.25, c[1] * 1.25, c[2] * 1.25];
 const lampSide = (s: number) => (LAMPS_LEFT.some(([a, b]) => s >= a && s <= b) ? 1 : -1);
@@ -41,11 +43,12 @@ const GALV = hex('#a3a7a8'), GREY = hex('#6f7375'), BLACK = hex('#141414'), WHIT
 interface Cell { x: number; y: number; w: number; h: number }
 const SIZE = 2048;
 
-function signAtlas(names: string[], stopNames: string[]): { map: THREE.Texture; cell: (key: string) => Cell } {
-  const [c, g] = canvas(SIZE, SIZE), cells = new Map<string, Cell>();
+/** `country`: signs that only a country road has; they need a picture twice as high. */
+function signAtlas(names: string[], stopNames: string[], country: string[]): { map: THREE.Texture; high: number; cell: (key: string) => Cell } {
+  const high = country.length ? 2 * SIZE : SIZE, [c, g] = canvas(SIZE, high), cells = new Map<string, Cell>();
   const BLUE = '#06367a', RED = '#a30f15'; // darker than the paint, since low sun washes them out
   g.fillStyle = '#888';
-  g.fillRect(0, 0, SIZE, SIZE);
+  g.fillRect(0, 0, SIZE, high);
   const slot = (key: string, x: number, y: number, w: number, h: number, draw: () => void) => {
     cells.set(key, { x, y, w, h });
     g.save();
@@ -201,7 +204,9 @@ function signAtlas(names: string[], stopNames: string[]): { map: THREE.Texture; 
     g.fillStyle = '#333'; g.font = '13px Arial';
     for (let r = 0; r < 24; r++) { g.fillText(`${String((r + 5) % 24).padStart(2, '0')}`, 20, 90 + r * 17); for (let k = 0; k < 6; k++) g.fillText(String((r * 7 + k * 11) % 60).padStart(2, '0'), 62 + k * 46, 90 + r * 17); }
   });
-  const plate = (key: string, i: number, text: string, bg: string, fg: string) => slot(key, (i % 4) * 512, 1024 + Math.floor(i / 4) * 102, 512, 102, () => {
+  const below = country.length ? countrySigns(g, slot, country, SIZE) : 0;
+  // Five rows of names fit above the lanes; more of them go to the very end.
+  const plate = (key: string, i: number, text: string, bg: string, fg: string) => slot(key, (i % 4) * 512, i < 20 ? 1024 + Math.floor(i / 4) * 102 : below + Math.floor((i - 20) / 4) * 102, 512, 102, () => {
     g.fillStyle = fg; g.fillRect(0, 0, 512, 102);
     g.fillStyle = bg; round(5, 5, 502, 92, 9); g.fill();
     g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -213,8 +218,8 @@ function signAtlas(names: string[], stopNames: string[]): { map: THREE.Texture; 
   stopNames.forEach((n, i) => plate(`stop ${n}`, i + names.length, n.replace(/ st\.$/, ''), '#dcdcd8', '#1b1b1b'));
   // a little weathering
   const rnd = seeded(8);
-  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${rnd() > 0.5 ? '60,55,45' : '235,235,230'},${rnd() * 0.05})`; g.beginPath(); g.ellipse(rnd() * SIZE, rnd() * SIZE, 3 + rnd() * 26, 2 + rnd() * 10, rnd() * 3, 0, 7); g.fill(); }
-  return { map: canvasTexture(phone() ? halved(c) : c, true), cell: (k) => cells.get(k)! };
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${rnd() > 0.5 ? '60,55,45' : '235,235,230'},${rnd() * 0.05})`; g.beginPath(); g.ellipse(rnd() * SIZE, rnd() * high, 3 + rnd() * 26, 2 + rnd() * 10, rnd() * 3, 0, 7); g.fill(); }
+  return { map: canvasTexture(phone() ? halved(c) : c, true), high, cell: (k) => cells.get(k)! };
 }
 
 const OUTLINE = {
@@ -223,6 +228,8 @@ const OUTLINE = {
   diamond: rounded([[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]], 0.05),
   octagon: Array.from({ length: 8 }, (_, i): P2 => [0.5 + Math.cos(((i + 0.5) / 8) * Math.PI * 2) * 0.54, 0.5 + Math.sin(((i + 0.5) / 8) * Math.PI * 2) * 0.54]),
   disc: Array.from({ length: 28 }, (_, i): P2 => [0.5 + Math.cos((i / 28) * Math.PI * 2) * 0.5, 0.5 + Math.sin((i / 28) * Math.PI * 2) * 0.5]),
+  left: [[0, 0.5], [0.125, 0], [1, 0], [1, 1], [0.125, 1]] as P2[],
+  right: [[1, 0.5], [0.875, 1], [0, 1], [0, 0], [0.875, 0]] as P2[],
   yield: rounded([[0.5, 0.03], [0.985, 0.87], [0.015, 0.87]], 0.06),
   warning: rounded([[0.5, 0.97], [0.015, 0.13], [0.985, 0.13]], 0.06),
 };
@@ -324,16 +331,18 @@ class Site {
 // ---------------------------------------------------------------- the builder
 
 export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
-  const { meta, route, heightAt } = ctx, site = await Site.create(ctx), rnd = seeded(77);
-  const streets = [...new Set([...meta.streets.map((s) => s[1]), ...SIDE_STREETS.map((s) => s[3])])];
-  const atlas = signAtlas(streets, [...new Set(meta.stops.map((s) => s[2]))]);
-  const metal = new Buf(), paint = new Buf(), faces = new Buf(), wood = new Buf(), glass = new Buf(), pavers = new Buf(), mesh = new Buf(), hedge = new Buf(), walls = new Buf(), cable = new Buf();
+  const { meta, route, heightAt } = ctx, site = await Site.create(ctx), rnd = seeded(77), { info } = ctx.paving;
+  const [farm, country] = meta.tiles ? await Promise.all([import('./farmyard'), import('./country')]) : []; // what stands along a country road, only one map has it
+  const made = meta.tiles ? await import('./extras').then((m) => m.extras(ctx)) : null;
+  const streets = [...new Set(info.corners ? info.corners.flatMap((c) => c[2].map((b) => b[2])) : [...meta.streets.map((s) => s[1]), ...SIDE_STREETS.map((s) => s[3])])];
+  const atlas = signAtlas(streets, [...new Set(meta.stops.map((s) => s[2]))].filter(Boolean), info.corners ? info.signs.flatMap((s) => s[4]) : []);
+  const metal = new Buf(), paint = new Buf(), faces = new Buf(), wood = new Buf(), glass = new Buf(), pavers = new Buf(), mesh = new Buf(), hedge = new Buf(), walls = new Buf(), cable = new Buf(), tall = new Buf();
 
   // ================================================================ signs
   /** A printed plate with a grey back and a thin rim, centred on the frame. */
   const plate = (f: Frame, outline: P2[], w: number, h: number, key: string) => {
     const c = atlas.cell(key), at = (q: P2, d: number) => f.p((q[0] - 0.5) * w, (q[1] - 0.5) * h, d), m = 3;
-    const uv = (q: P2): P2 => [(c.x + m + q[0] * (c.w - 2 * m)) / SIZE, 1 - (c.y + m + (1 - q[1]) * (c.h - 2 * m)) / SIZE];
+    const uv = (q: P2): P2 => [(c.x + m + q[0] * (c.w - 2 * m)) / SIZE, 1 - (c.y + m + (1 - q[1]) * (c.h - 2 * m)) / atlas.high];
     faces.poly(outline.map((q) => at(q, 0.012)), f.w, outline.map(uv), [1, 1, 1]);
     const back = [...outline].reverse();
     paint.poly(back.map((q) => at(q, -0.008)), [-f.w[0], -f.w[1], -f.w[2]], back, GREY);
@@ -347,7 +356,8 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   const signPost = (e: number, n: number, outE: number, outN: number, height: number, plates: Plate[]) => {
     const y = heightAt(e, n), f = Frame.facing(e, n, y, outE, outN), lean = (rnd() - 0.5) * 0.02, lean2 = (rnd() - 0.5) * 0.02;
     const up = new Frame(f.o, f.u, [lean, 1, lean2]);
-    tube(metal, [up.p(0, -0.3, 0), up.p(0, height, 0)], 0.03, 9, GALV, true);
+    const wide = Math.max(...plates.map((p) => p.w)) > 1.2 ? [-0.45, 0.45] : [0]; // a big one stands on two legs
+    for (const u of wide) tube(metal, [up.p(u, -0.3, 0), up.p(u, height, 0)], 0.03, 9, GALV, true);
     for (const p of plates) {
       const flag = p.flag ?? 0;
       plate(up.at(flag, p.y, 0.045), OUTLINE[p.shape], p.w, p.h, p.key);
@@ -366,20 +376,21 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     const q = site.beside(s, side, off);
     let y = height;
     // The first plate hangs at the top, the next ones below it.
-    const plates = keys.map((key): Plate => { const [shape, w, h] = SIZES[key]!, p = { shape, w, h, key, y: y - h / 2 }; y -= h + 0.03; return p; });
+    const plates = keys.map((key): Plate => { const [shape, w, h] = SIZES[key] ?? sizeOfPlate(key), p = { shape, w, h, key, y: y - h / 2 }; y -= h + 0.03; return p; });
     signPost(q.e, q.n, -q.dx * face, -q.dn * face, height, plates);
     site.take(q.e, q.n, 0.3);
   }
   for (const [e, n, deg, height, keys] of ctx.paving.info.signs) {
     let y = height;
     const a = (deg * Math.PI) / 180;
-    signPost(e, n, Math.sin(a), Math.cos(a), height, keys.map((key): Plate => { const [shape, w, h] = SIZES[key]!, p = { shape, w, h, key, y: y - h / 2 }; y -= h + 0.03; return p; }));
+    signPost(e, n, Math.sin(a), Math.cos(a), height, keys.map((key): Plate => { const [shape, w, h] = SIZES[key] ?? sizeOfPlate(key), p = { shape, w, h, key, y: y - h / 2 }; y -= h + 0.03; return p; }));
     site.take(e, n, 0.3);
   }
-  const drawn = [...meta.crossings, RAISED];
+  const drawn = [...meta.crossings, ...RAISED];
   for (const s of drawn) for (const side of [-1, 1]) {
     if (side < 0 && Math.abs(s - 2662) < 3) continue; // that one hangs on the post by the bend, see SIGNS_SEEN
     // One on each side, just before the stripes for the traffic on that side, printed on both faces.
+    if (meta.tiles && info.signs.some((p) => p[4].includes('crossing') && Math.hypot(p[0] - route.at(s).x, p[1] - route.at(s).n) < 13)) continue;
     const q = site.find(s + side * 3.4, side, 0.85, 5);
     if (q) signPost(q.e, q.n, q.dx * side, q.dn * side, 2.95, [{ shape: 'square', w: 0.6, h: 0.6, key: 'crossing', y: 2.6, both: true }]);
   }
@@ -388,12 +399,12 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     if (q) signPost(q.e, q.n, q.dx * side - q.dn * 0.06, q.dn * side + q.dx * 0.06, 2.85, [{ shape: 'disc', w: 0.6, h: 0.6, key: String(v), y: 2.5 }]);
   }
   // At the tip of the grass island before the Lizdeikos g. junction.
-  {
+  if (inValakampiai(true, false)) {
     const q = site.beside(2602, 1, 0.9);
     signPost(q.e, q.n, -q.dx, -q.dn, 1.9, [{ shape: 'disc', w: 0.6, h: 0.6, key: 'keep right', y: 1.5 }]);
     site.take(q.e, q.n, 0.4);
   }
-  {
+  if (inValakampiai(true, false)) {
     const q = site.beside(4949, 1, 1.8);
     signPost(q.e, q.n, -q.dx, -q.dn, 2.6, [{ shape: 'disc', w: 0.6, h: 0.6, key: 'no stopping', y: 2.2 }]);
   }
@@ -431,7 +442,8 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     const g = firstClear([3.6, 4.3, 5.2].flatMap((k) => [0, 1.5, 3].map((o) => place(-k * side, back + o))));
     if (g) { site.take(g[0], g[1], 0.3); signPost(g[0], g[1], v[0], v[1], 2.85, [{ shape: 'yield', w: 0.8, h: 0.8, key: 'yield', y: 2.42 }]); }
   }
-  for (const [s, name] of meta.streets) {
+  for (const [e, n, blades] of info.corners ?? []) cornerPost(e, n, blades.map(([a, b, name]) => ({ dir: [a, b], name })));
+  if (!info.corners) for (const [s, name] of meta.streets) {
     if (s < 5 || name === 'Lizdeikos g.') continue; // the lap starts midway along Svajonių g.; the other corner has no such post
     const from = route.at(s - 14), to = route.at(s + 14);
     const q = [-1, 1].flatMap((side) => [6, 10, 14, 3].map((d) => ({ side, d }))).map(({ side, d }) => site.beside(s + d, side, 1.3)).find((p) => site.cost(p.e, p.n, 0.3, 0.7) < 4);
@@ -449,17 +461,18 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     tube(paint, [[e, y - 0.05, -n], [e, y + 0.72, -n], [e, y + 0.74, -n]], [0.17, 0.19, 0.2], 12, hex('#33443a'), true);
     tube(paint, [[e, y + 0.745, -n], [e, y + 0.76, -n]], 0.15, 12, BLACK, true);
   };
+  const sheltered = meta.shelters ?? SHELTER, seated = meta.benches ?? BENCH;
   for (const [s, side, name] of meta.stops) {
     if (ELSEWHERE.includes(s)) continue;
     const known = ON_PAVEMENT[s], q = known ? { ...site.beside(known[0], side, known[1]), s: known[0] } : site.find(MOVED[s] ?? s, side, 1.05, 8);
     if (!q) continue;
     signPost(q.e, q.n, q.dx * side, q.dn * side, 3, [
       { shape: 'square', w: 0.45, h: 0.64, key: 'bus', y: 2.62, both: true },
-      { shape: 'plate', w: 0.7, h: 0.14, key: `stop ${name}`, y: 2.18, both: true },
+      ...(name ? [{ shape: 'plate' as const, w: 0.7, h: 0.14, key: `stop ${name}`, y: 2.18, both: true }] : []),
       { shape: 'plate', w: 0.28, h: 0.4, key: 'times', y: 1.5 },
     ]);
     // Paved waiting strip, laid over the ground in short lengths so it follows the slope.
-    const L = SHELTER.includes(s) ? 12 : 8, w0 = 0.6, w1 = 2.5;
+    const L = sheltered.includes(s) ? 12 : 8, w0 = 0.6, w1 = 2.5;
     const row = (k: number) => [w0, w1].map((o) => { const p = site.beside(q.s - side * (L / 2 - 1.5) + k, side, o); return { ...p, gap: site.gap(p.e, p.n) }; }) as [ReturnType<Site['beside']> & { gap: number }, ReturnType<Site['beside']> & { gap: number }];
     if (!known) for (let k = -L / 2; k < L / 2; k++) {
       const [a, b] = row(k), [c, d] = row(k + 1);
@@ -484,7 +497,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
       if (k + 1 >= L / 2) quad([v(c, -0.1), v(c, T), v(d, T), v(d, -0.1)], [q.dx, 0, -q.dn], [[0, 0], [0.17, 0], [0.17, 2], [0, 2]]);
     }
     const toRoad: P2 = [q.dn * side, -q.dx * side];
-    if (SHELTER.includes(s)) {
+    if (sheltered.includes(s)) {
       // Steel and glass, 3.8 x 1.45 m, open to the road. Slide along until no trunk is inside it.
       let best = Infinity, at = site.beside(q.s, side, 2);
       for (let k = 0; k <= 16; k++) for (const o of [2.05, 2.5, 3]) {
@@ -512,14 +525,14 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
         for (const u of [-W, W]) rect(glass, new Frame(f.p(u, 0, 0), f.w, f.v), -D + 0.04, D - 0.4, 0.2, H - 0.08, 0, [1, 1, 1]);
         seat(f.at(0.3, 0, -D + 0.34), 2.2);
         plate(f.at(-W + 0.5, 1.5, -D + 0.03), OUTLINE.plate, 0.55, 0.8, 'times');
-        plate(f.at(0, H + 0.065, D + 0.3), OUTLINE.plate, 0.9, 0.12, `stop ${name}`);
+        if (name) plate(f.at(0, H + 0.065, D + 0.3), OUTLINE.plate, 0.9, 0.12, `stop ${name}`);
         site.take(at.e, at.n, 2);
       }
-    } else if (BENCH.includes(s)) {
+    } else if (seated.includes(s)) {
       const p = site.beside(q.s - side * 2.4, side, 2.1), y = heightAt(p.e, p.n) + 0.07;
       if (site.cost(p.e, p.n, 0.5, 0.8) < 8) seat(Frame.facing(p.e, p.n, y, toRoad[0], toRoad[1]), 1.6);
     }
-    if (!NO_BIN.includes(s)) {
+    if (meta.bins ? meta.bins.includes(s) : !NO_BIN.includes(s)) {
       const p = site.beside(q.s - side * 1.1, side, 1.95);
       if (site.cost(p.e, p.n, 0.2, 0.7) < 8) bin(p.e, p.n);
     }
@@ -557,16 +570,21 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   }
 
   // ================================================================ things noted at the roadside
-  type Spot = { s: number; side: 1 | -1; q: { e: number; n: number; dx: number; dn: number }; what: Thing; own?: boolean };
+  type Spot = { s: number; side: 1 | -1; q: { e: number; n: number; dx: number; dn: number }; what: Thing; own?: boolean; colour?: string };
   const spots: Spot[] = [...SEEN.map(([s, side, off, what]): Spot => ({ s, side, q: site.beside(s, side, off), what })),
-    ...ctx.paving.info.things.map(([e, n, deg, what]): Spot => { const a = (deg * Math.PI) / 180; return { s: e, side: 1, q: { e, n, dx: -Math.cos(a), dn: Math.sin(a) }, what: what as Thing, own: true }; })];
-  for (const { s, side, q, what, own } of spots) {
+    ...info.things.map(([e, n, deg, what, side = 1, colour]): Spot => { const a = (deg * Math.PI) / 180, k = side > 0 ? 1 : -1; return { s: e, side: k, q: { e, n, dx: -Math.cos(a) * k, dn: Math.sin(a) * k }, what: what as Thing, own: true, ...(colour && { colour }) }; }),
+    ...(info.lamps ?? []).filter((l) => l[3] !== 'steel').map(([e, n, deg, kind]): Spot => { const a = (deg * Math.PI) / 180; return { s: e, side: 1, q: { e, n, dx: -Math.cos(a), dn: Math.sin(a) }, what: kind === 'wood' ? 'wood lamp pole' : 'lamp pole', own: true }; })];
+  for (const { s, side, q, what, own, colour } of spots) {
     const y = heightAt(q.e, q.n), toRoad: P2 = [q.dn * side, -q.dx * side], f = Frame.facing(q.e, q.n, y, toRoad[0], toRoad[1]);
     if (!own && (site.gap(q.e, q.n) < 0.3 || ctx.paving.gap(q.e, q.n) < 0.12)) continue;
     site.take(q.e, q.n, what === 'boulder' ? 0.8 : 0.3);
     const post = (h: number, r0: number, r1: number, col: RGB, buf = paint) => tube(buf, [[q.e, y - 0.3, -q.n], [q.e, y + h, -q.n]], [r0, r1], 10, col, true);
     if (what === 'marker') marker(q, side);
+    else if (own && (made?.plant(f, what, colour, { paint, tall, walls }) || farm?.farmThing({ paint, wood, metal, glass, walls, tall }, f, what, colour))) { /* drawn */ }
     else if (what === 'bench') seat(f, 1.8);
+    else if (what === 'carving' || what === 'cross') country?.carving(wood, f, what === 'cross', Math.round(q.e), colour);
+    else if (what === 'water tower') country?.waterTower(tall, f);
+    else if (what === 'mast') country?.mast(tall, tall, f);
     else if (what === 'bin') bin(q.e, q.n);
     else if (what === 'big bin') {
       const b = f.at(0, 0, 0), dark = hex('#1c2320');
@@ -609,7 +627,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
       for (let k = 0; k < 6; k++) box(paint, f, -0.48, 0.1 + ((k * 37) % 5) * 0.08, 1.4 - k * 0.08, 1.43 - k * 0.08, 0.021, 0.023, hex('#6a6d6c'), 'b');
       box(wood, f, -0.78, 0.78, 2.15, 2.2, -0.2, 0.2, WOOD);
     } else if (what === 'container' || what === 'recycling') {
-      const col = what === 'container' ? hex('#2f5a3a') : hex('#26282a'), lid = what === 'container' ? hex('#27492f') : hex('#23508a');
+      const col = colour ? hex(colour) : what === 'container' ? hex('#2f5a3a') : hex('#26282a'), lid = colour ? mulled(col) : what === 'container' ? hex('#27492f') : hex('#23508a');
       box(paint, f, -0.62, 0.62, 0.16, 1.12, -0.4, 0.42, col);
       box(paint, f, -0.66, 0.66, 1.12, 1.24, -0.46, 0.48, lid);
       for (const u of [-0.5, 0.5]) for (const w of [-0.32, 0.32]) box(paint, f, u - 0.07, u + 0.07, 0, 0.16, w - 0.04, w + 0.04, BLACK);
@@ -668,7 +686,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
       tube(paint, [[q.e, y + 0.04, -q.n], [q.e, y + 0.82, -q.n]], [0.04, 0.036], 10, hex('#e0531a', 1.2), true);
       for (const h of [0.45, 0.64]) tube(paint, [[q.e, y + h, -q.n], [q.e, y + h + 0.09, -q.n]], [0.042, 0.042], 10, WHITE);
     } else if (what === 'wheelie bin') {
-      const col = hex('#23452e');
+      const col = hex(colour ?? '#23452e');
       box(paint, f, -0.27, 0.27, 0.08, 1, -0.32, 0.34, col); box(paint, f, -0.3, 0.3, 1, 1.09, -0.36, 0.39, mulled(col));
       for (const u of [-0.24, 0.24]) box(paint, f, u - 0.03, u + 0.03, 0, 0.2, -0.36, -0.16, BLACK);
     } else if (what === 'apples') { // the fruit on a tree that stands here
@@ -703,8 +721,11 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     }
   }
 
-  // ================================================================ the high-voltage line
-  {
+  // ================================================================ guard rails, and the high-voltage lines
+  for (const line of info.rails ?? []) country?.guardRail(ctx, metal, line);
+  for (const line of info.barriers ?? []) country?.barrier(ctx, metal, line);
+  for (const line of info.pylons ?? []) country?.powerLine(ctx, tall, tall, cable, line);
+  if (PYLONS.length) {
     const at = PYLONS.map(([s, side, off]) => { const q = site.beside(s, side, off); return [q.e, q.n] as P2; }), [a, b] = at as [P2, P2];
     const d: P2 = [b[0] - a[0], b[1] - a[1]], span = Math.hypot(d[0], d[1]), t: P2 = [d[0] / span, d[1] / span];
     // One more on either end, a span further, so that the wires lead somewhere.
@@ -763,6 +784,10 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     lampTint.push(s >= LAMPS_BLACK[0] && s <= LAMPS_BLACK[1] ? new THREE.Color(0.05, 0.05, 0.053) : new THREE.Color(1, 1, 1));
     lampAt.push(new THREE.Matrix4().compose(new THREE.Vector3(q.e, heightAt(q.e, q.n), -q.n), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(1, 1, 1)));
   }
+  for (const [e, n, deg, kind] of info.lamps ?? []) if (kind === 'steel') {
+    lampTint.push(new THREE.Color(1, 1, 1));
+    lampAt.push(new THREE.Matrix4().compose(new THREE.Vector3(e, heightAt(e, n), -n), new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.018, Math.PI - (deg * Math.PI) / 180, (rnd() - 0.5) * 0.018, 'YXZ')), new THREE.Vector3(1, 1, 1)));
+  }
 
   // ================================================================ tube railings
   for (const [i, line] of RAILINGS.entries()) {
@@ -800,6 +825,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
 
   // ================================================================ fences, hedges and walls
   meta.fences.forEach((fence, index) => {
+    if (fence.k === 'hedge' && info.front) return; // yards.ts draws those along with the noted ones
     // Only the kind is mapped. Fences close to the road get timber pickets, the others welded green mesh.
     const near = fence.p.some((q) => site.gap(q[0], q[1]) < 18);
     for (let i = 0; i + 1 < fence.p.length; i++) {
@@ -826,7 +852,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
             mesh.poly([f.p(0, 0.05, 0), f.p(w, at(w) + 0.05, 0), f.p(w, at(w) + 1.75, 0), f.p(0, 1.75, 0)], f.w, [[0, 0], [w, 0], [w, 1.7], [0, 1.7]], [1, 1, 1]);
           }
         } else if (k < n && fence.k === 'wall') {
-          const top = Math.max(y0, y0 + rise * w) - y0 + 1.7;
+          const top = Math.max(y0, y0 + rise * w) - y0 + (fence.h ?? 1.7);
           box(walls, f, 0, w, -Math.abs(rise) * w - 0.4, top, -0.11, 0.11, hex('#cfc9bd'), 'td' + (k ? 'l' : '') + (k < n - 1 ? 'r' : ''));
           box(paint, f, -0.02, w + 0.02, top, top + 0.06, -0.16, 0.16, GREY);
         } else if (k < n) {
@@ -850,6 +876,8 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     }
   });
 
+  made?.raise({ paint, metal, walls, wood, glass, mesh });
+
   // ================================================================ materials and meshes
   const std = (o: THREE.MeshStandardMaterialParameters, name: string) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); m.name = `prop-${name}`; return ctx.patch(m); };
   const steel = std({ metalness: 0.7, roughness: 0.42 }, 'metal');
@@ -871,17 +899,21 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   add(pavers, std({ map: paverTexture(), roughness: 0.92 }, 'pavers'), false, 300);
   add(walls, std({ roughness: 0.92 }, 'walls'));
   if (hedge.idx.length) add(hedge, std({ map: leafTexture(), roughness: 0.9 }, 'hedge'));
-  add(cable, std({ roughness: 0.7 }, 'cable'), false);
+  add(cable, std({ roughness: 0.7 }, 'cable'), false, info.pylons ? 1600 : 700);
+  add(tall, std({ roughness: 0.6, metalness: 0.2 }, 'tall'), true, 2600);
+  for (const [b, m, name, cast, reach] of made?.skins() ?? []) add(b, std(m, name), cast, reach);
   add(glass, std({ color: 0x9fb0ac, transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }, 'glass'), false, 400);
   add(mesh, std({ map: wireTexture(), transparent: true, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false }, 'wire'), false, 400);
-  if (lampAt.length) {
-    const lamps = new THREE.InstancedMesh(lamp.geometry(), steel, lampAt.length);
-    lampAt.forEach((m, i) => { lamps.setMatrixAt(i, m); lamps.setColorAt(i, lampTint[i]!); });
+  // A long row of lamps goes in lengths of its own, so that those far away cost nothing.
+  const each = info.lamps ? 24 : lampAt.length, column = lamp.geometry();
+  for (let k = 0; k < lampAt.length; k += each) {
+    const some = lampAt.slice(k, k + each), lamps = new THREE.InstancedMesh(column, steel, some.length);
+    some.forEach((m, i) => { lamps.setMatrixAt(i, m); lamps.setColorAt(i, lampTint[k + i]!); });
     lamps.name = 'prop-lamps';
     lamps.castShadow = lamps.receiveShadow = true;
     lamps.computeBoundingSphere();
-    triangles += lamp.triangles * lampAt.length;
-    object.add(lamps);
+    triangles += lamp.triangles * some.length;
+    pieces.whole(lamps, info.lamps ? 900 : Infinity);
   }
   object.userData.stats = { triangles, draws: object.children.length, lamps: lampAt.length };
   return pieces;

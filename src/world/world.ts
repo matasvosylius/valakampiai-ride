@@ -1,7 +1,7 @@
 /** Puts the landscape together and renders it. */
 import * as THREE from 'three';
-import { loadWorldData, type WorldData } from './data';
-import { NoPicture } from './device';
+import { forgetTrees, loadWorldData, type WorldData } from './data';
+import { NoPicture, onPhone } from './device';
 import { Environment } from './environment';
 import { Forest } from './forest';
 import { RoadIndex, Surface, buildGround } from './ground';
@@ -9,9 +9,9 @@ import { buildPlants } from './plants';
 import { buildRoad } from './road';
 import { buildStreets } from './streets';
 import { STEPS, budget, down, firstStep, type Level, type Quality } from './pace';
-import { loadSeen } from './seen';
-import { finished, setAnisotropy, small, spare, texture, usePictures } from './textures';
-import { handOver } from './thrift';
+import { finished, setAnisotropy, small, texture, usePictures } from './textures';
+import { forgetPictures, handOver } from './thrift';
+import { pixels } from './tiles';
 import type { WorldContext, WorldPart } from './types';
 import { lawnMask, yardMask } from './yards';
 
@@ -49,7 +49,7 @@ export class World {
     const q = LEVELS[quality];
     usePictures(quality);
     let renderer: THREE.WebGLRenderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: !spare(), powerPreference: 'high-performance' }); } catch (e) {
+    try { renderer = new THREE.WebGLRenderer({ antialias: !onPhone(), powerPreference: 'high-performance' }); } catch (e) {
       console.error(e);
       throw new NoPicture('This browser can’t show 3D pictures (WebGL 2). Update it, or turn on hardware acceleration in its settings, then reload the page.');
     }
@@ -71,14 +71,14 @@ export class World {
     data.heightAt = (e, n) => surface.at(e, n); // from here on, everything stands on the ground as it is drawn
     const ctx: WorldContext = {
       scene, renderer, route: data.route, way: data.route, meta: data.meta, heightAt: data.heightAt, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky: env.air, paving: data.paving,
-      patch: (m) => env.patch(m), texture, detail: { value: q.riders },
+      patch: (m, o) => env.patch(m, o), texture, detail: { value: q.riders },
     };
-    const garden = yardMask(ctx), seen = await loadSeen(data.meta.half, data.route); // nothing wild grows in a garden
+    const garden = yardMask(ctx), seen = await data.seen; // nothing wild grows in a garden
     const forest = new Forest(env, data, roads, renderer, { near: q.near, mid: q.mid, garden, seen });
     const plants = await buildPlants(env, data, roads, q.grass, garden, lawnMask(ctx));
     const world = new World(renderer, scene, data, env, ctx, forest, plants.setDensity, brightness(data, env), quality);
     world.add(buildGround(env, data, surface));
-    world.add(buildStreets(env, data, surface));
+    world.add(await buildStreets(env, data, surface));
     world.add(buildRoad(env, data));
     for (const p of [forest, plants]) { world.parts.push(p); scene.add(p.object); }
     await forest.ready;
@@ -120,6 +120,13 @@ export class World {
 
   /** Gets everything ready that is out of view just now, so that nothing has to be prepared while riding. */
   warm() { this.renderer.compile(this.scene, this.camera); }
+
+  /** On a phone, once everything stands and has been drawn: lets go of what was only needed to make it. */
+  tidy() {
+    if (!onPhone()) return;
+    forgetPictures(this.renderer, this.scene);
+    forgetTrees(this.data);
+  }
 
   add(part: WorldPart) {
     this.parts.push(part);
@@ -174,7 +181,7 @@ export class World {
   /** Open up in the shade and close down in the sun, as an eye or a camera does. */
   expose(s: number, dt: number) {
     const i = Math.floor(this.data.route.wrap(s + 12) / this.data.route.ds) % this.bright.length;
-    const want = THREE.MathUtils.lerp(1.85, 0.92, Math.pow(this.bright[i]!, 0.6));
+    const want = THREE.MathUtils.lerp(1.85, 0.92, Math.pow(this.bright[i]!, 0.6)) * (this.data.long ? 1.2 : 1); // wide fields, high sun
     const now = this.renderer.toneMappingExposure;
     this.renderer.toneMappingExposure = dt > 1 ? want : now + (want - now) * (1 - Math.exp(-dt / 1.4));
     // An eye takes in dark woods and bright sky at once, so the sky is held back where the picture opens up.
@@ -202,20 +209,17 @@ export class World {
 
 /** How sunny each stretch of road is, 0..1, averaged over the view ahead. */
 function brightness(data: WorldData, env: Environment): Float32Array {
-  const img = (env.uniforms.uSunMap!.value as THREE.Texture).image as HTMLImageElement;
-  const cv = document.createElement('canvas');
-  cv.width = img.width; cv.height = img.height;
-  const cx = cv.getContext('2d', { willReadFrequently: true })!;
-  cx.drawImage(img, 0, 0);
-  const px = cx.getImageData(0, 0, cv.width, cv.height).data, n = data.route.count, raw = new Float32Array(n), out = new Float32Array(n);
-  const inner = data.meta.inner;
+  const n = data.route.count, raw = new Float32Array(n), out = new Float32Array(n), sun = data.long ? null : (env.uniforms.uSunMap!.value as THREE.Texture).image as HTMLImageElement;
+  const px = sun && pixels(sun), inner = data.meta.inner;
+  /** Sunlight at a place, 0 to 255. */
+  const light = (e: number, u: number) => {
+    if (!sun || !px) return data.long!.sun.at(e, u, 0, 255);
+    return px[(Math.floor((0.5 - u / (2 * inner)) * sun.height) * sun.width + Math.floor((e / (2 * inner) + 0.5) * sun.width)) * 4]!;
+  };
   for (let i = 0; i < n; i++) {
     const p = data.route.at(i * data.route.ds);
     let sum = 0;
-    for (const d of [-9, -4, 0, 4, 9]) {
-      const u = Math.floor(((p.x + p.dn * d) / (2 * inner) + 0.5) * img.width), v = Math.floor((0.5 - (p.n - p.dx * d) / (2 * inner)) * img.height);
-      sum += px[(v * img.width + u) * 4]! / 255 / 5;
-    }
+    for (const d of [-9, -4, 0, 4, 9]) sum += light(p.x + p.dn * d, p.n - p.dx * d) / 255 / 5;
     raw[i] = sum;
   }
   const w = Math.round(28 / data.route.ds);

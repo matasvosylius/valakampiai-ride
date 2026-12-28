@@ -12,7 +12,7 @@ export const FORMAT = 1;
 export const WORTH = 60;
 /** Seconds between two times it is written down, and at most, if the shelf is full or out of order. */
 const EVERY = 5, LONGEST = 300;
-const LOCK = 'valakampiai-ride:';
+const LOCK = 'valakampiai-ride:', FIRST = 'valakampiai';
 
 /** What else belongs to the ride. */
 export interface Beside {
@@ -30,6 +30,8 @@ export interface Head extends Beside {
   /** So many samples belong to it. */
   count: number;
   ride: Written;
+  /** Which road it was on, unless it was the first map. */
+  map?: string;
 }
 /** Samples from number `from` on. */
 export interface Piece { id: string; from: number; samples: Sample[] }
@@ -77,7 +79,8 @@ export class Keeper {
   private free = () => {};
 
   /** Without locks nobody could tell whether a ride still goes on in another tab, so then nothing is kept. */
-  constructor(private readonly shelf: Shelf, private readonly locks: Locks | undefined) {}
+  /** `map`: rides from another road wait there. */
+  constructor(private readonly shelf: Shelf, private readonly locks: Locks | undefined, private readonly map = FIRST) {}
 
   /** A new ride begins. */
   begin() {
@@ -100,16 +103,19 @@ export class Keeper {
     this.last = now;
     if (!id || session.riding < WORTH || (count === safe && distance === this.far)) return;
     this.at = Date.now();
-    this.shelf.write({ ...beside, format: FORMAT, id, at: this.at, count, ride: session.written() }, { id, from: safe, samples: samples.slice(safe) }).then(
+    this.shelf.write({ ...beside, format: FORMAT, id, at: this.at, count, ride: session.written(), ...(this.map === FIRST ? {} : { map: this.map }) }, { id, from: safe, samples: samples.slice(safe) }).then(
       () => { if (this.id === id) { this.safe = Math.max(this.safe, count); this.far = distance; this.wait = EVERY; } },
       () => { if (this.id === id) this.wait = Math.min(LONGEST, this.wait * 2); });
   }
 
   /** The last unfinished ride that can be read and doesn't go on in another tab, or null. */
-  async look(): Promise<Kept | null> {
+  look() { return this.newest(true); }
+  /** The same from another road, where it can be continued. */
+  elsewhere() { return this.newest(false); }
+  private async newest(here: boolean): Promise<Kept | null> {
     try {
       if (!this.locks) return null;
-      const busy = new Set((await this.locks.query()).held?.map((l) => l.name)), heads = (await this.shelf.heads()).filter(readable).sort((a, b) => b.at - a.at);
+      const busy = new Set((await this.locks.query()).held?.map((l) => l.name)), heads = (await this.shelf.heads()).filter(readable).filter((h) => ((h.map ?? FIRST) === this.map) === here).sort((a, b) => b.at - a.at);
       for (const head of heads) {
         const samples = busy.has(LOCK + head.id) ? null : whole(head.count, await this.shelf.pieces(head.id) as Piece[]);
         if (samples) return { ...head, samples };

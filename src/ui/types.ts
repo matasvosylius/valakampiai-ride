@@ -1,4 +1,5 @@
 import type { Ridden } from '../board/ridden';
+import type { MapId } from '../maps';
 import type { Workout } from '../workouts/parse';
 import type { Meeting, Offer, Training } from '../ride/packs';
 import type { Who } from '../ride/road-users';
@@ -79,7 +80,8 @@ export interface Summary {
 }
 
 /** A ride from before that was not finished, for the start page: when it began (Unix milliseconds), metres, seconds on the move, and whether it was ridden with the keyboard. */
-export interface Unfinished { started: number; metres: number; seconds: number; keys: boolean }
+/** `map`: it was on another one. */
+export interface Unfinished { map?: MapId; started: number; metres: number; seconds: number; keys: boolean }
 
 /** A lap as the list of the fastest checks it. */
 export type Missed = 'pause' | 'back' | 'short' | null;
@@ -91,7 +93,7 @@ export interface FriendRow {
   name: string;
   power: number;
   /** On the road, standing there, not riding just now, or nothing is heard of them. */
-  state: 'rides' | 'rests' | 'waits' | 'silent';
+  state: 'rides' | 'rests' | 'waits' | 'silent' | 'elsewhere';
   /** Metres ahead of the rider here (+) or behind (-), the way the rider goes. Null if one of the two is not on the road. */
   gap: number | null;
   /** They come the other way round the loop. */
@@ -215,7 +217,7 @@ export interface MapView {
   setFree(area: { left: number; top: number; right: number; bottom: number }): void;
 }
 /** A place with its name on the map. */
-export interface MapPlace { name: string; at: [number, number]; kind: 'beach' | 'bridge' }
+export interface MapPlace { name: string; at: [number, number]; kind: 'beach' | 'bridge' | 'village' }
 
 export interface StravaStatus { running: boolean; configured: boolean; connected: boolean; athlete?: string; /** On the internet, not on the owner's Mac. */ online?: boolean; /** The only address where uploads work, when it is not this one. */ site?: string }
 

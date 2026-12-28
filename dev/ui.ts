@@ -3,7 +3,7 @@
  *   ?screen=start|ride|summary  &workout  &long  &nobt  &fail  &noghost  &hr=0  &bg=bright
  *   &counts (after the ride: on the trainer, with a lap for the list)  &counts=short (without one)  &counts=keys (with the keyboard)
  *   &group (riding with others)  &group=lead (in front)
- *   &left (on the start page: a ride that was not finished)  &left=keys (ridden with the keyboard)
+ *   &left (on the start page: a ride that was not finished)  &left=keys (ridden with the keyboard)  &left=ruda (on the other map)
  *   &strava=off|unconfigured|disconnected|connected  &speed=20 (time runs 20 times faster)  &at=2000 (metres)
  */
 import { keepTalk } from '../src/friends/invite';
@@ -212,7 +212,7 @@ if (q.has('workout') || q.has('long')) {
   await wait(50);
 }
 const screen = q.get('screen') ?? 'start';
-if (q.has('left')) ui.showUnfinished({ started: Date.now() - 52 * 60_000, metres: 21_340, seconds: 2495, keys: q.get('left') === 'keys' });
+if (q.has('left')) ui.showUnfinished({ ...(q.get('left') === 'ruda' ? { map: 'ruda' } : {}), started: Date.now() - 52 * 60_000, metres: 21_340, seconds: 2495, keys: q.get('left') === 'keys' });
 if (screen === 'start') {
   const load = () => {
     const f = Math.min(1, (performance.now() - started) / 2500);

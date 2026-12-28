@@ -2,6 +2,7 @@
  * Somebody who rides along from another computer. A few messages a second are enough: in between they roll on at the speed they had, and when the
  * next message says that they are a little farther on or behind, they get there gently instead of jumping. No drawing here.
  */
+import { MAP } from '../maps';
 import type { News } from './wire';
 
 /** Seconds after which the last news is too old: whoever it was about is no longer shown. */
@@ -35,7 +36,9 @@ export class Friend {
   }
 
   /** Are they on the road, as far as anybody knows? */
-  rides(now: number) { return !!this.news?.riding && now - this.at < SILENT; }
+  rides(now: number) { return !!this.news?.riding && !this.elsewhere && now - this.at < SILENT; }
+  /** They are on another map. */
+  get elsewhere() { return !!this.news && this.news.map !== MAP.id; }
   /** Nothing has been heard of them for a while. */
   silent(now: number) { return now - this.at >= SILENT; }
 
@@ -62,7 +65,7 @@ export class Friend {
 export function worthTelling(last: { news: News; at: number } | null, n: News, now: number): boolean {
   if (!last) return true;
   const { news: l } = last, t = now - last.at;
-  if (l.riding !== n.riding || l.rests !== n.rests || l.waves !== n.waves || l.blows !== n.blows || l.dir !== n.dir || l.name !== n.name || l.who !== n.who || l.bye !== n.bye) return true;
+  if (l.riding !== n.riding || l.rests !== n.rests || l.waves !== n.waves || l.blows !== n.blows || l.dir !== n.dir || l.name !== n.name || l.who !== n.who || l.bye !== n.bye || l.map !== n.map) return true;
   if (!n.riding) return t >= 4;
   if (t >= 1 || n.turn !== l.turn) return true;
   return Math.abs(l.s + l.dir * l.v * t - n.s) > 0.12 || Math.abs(l.x - n.x) > 0.1 || Math.abs(l.power - n.power) > 40;

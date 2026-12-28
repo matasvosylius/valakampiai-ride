@@ -61,7 +61,8 @@ export class FastestLaps {
   readonly after = h('div', {}, this.mine);
 
   /** `shown` hears whether there is a list at all, without which the game doesn't mention it, and how many people have ridden how many laps. */
-  constructor(private readonly shown: (on: boolean, riders: number, laps: number) => void) { void rideDone(); void this.load(); }
+  /** `club`: this map is the one with the list. */
+  constructor(private readonly shown: (on: boolean, riders: number, laps: number) => void, private readonly club = true) { void rideDone(); void this.load(); }
 
   /** Reads the list again, though not more often than it can have changed. */
   async load() {
@@ -69,9 +70,10 @@ export class FastestLaps {
     this.asked = performance.now();
     try {
       const b = await board();
-      this.on = b !== null;
+      this.on = b !== null && this.club;
       this.rows = b;
-      this.shown(this.on, b?.riders ?? 0, b?.laps ?? 0);
+      this.shown(b !== null, b?.riders ?? 0, b?.laps ?? 0);
+      if (!this.club) return;
     } catch (e) { if (this.on) this.say.textContent = message(e, ''); return; }
     this.draw();
     if (this.atHome) this.home(); else this.offer(this.lap, this.missed);

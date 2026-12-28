@@ -15,8 +15,6 @@ const HOME = { bearing: 186, tilt: 39 }, FOV = 36;
 /** Seconds between the map and the road. */
 export const FLIGHT = 2.7;
 const TILTS = [39, 78, 24];
-/** Hills drawn a little steeper than they are. */
-const STRETCH = 1.4;
 const { clamp, degToRad, radToDeg, lerp, smoothstep } = THREE.MathUtils;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 /** The short way round from one bearing to another. */
@@ -25,7 +23,7 @@ const turn = (a: number, b: number, k: number) => a + ((((b - a) % 360) + 540) %
 interface Aim { target: THREE.Vector3; bearing: number; tilt: number; distance: number }
 
 export class Overview {
-  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 5, 16000);
+  readonly camera: THREE.PerspectiveCamera;
   /** Called after every change of the picture. */
   onMove = () => {};
   /** Called when the loop is clicked, with the distance along it. */
@@ -44,18 +42,19 @@ export class Overview {
   private readonly v = new THREE.Vector3();
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly relief: Relief, private readonly route: Route, private readonly calm: boolean) {
-    const { x, n } = route.data, mid = (a: number[]) => (Math.min(...a) + Math.max(...a)) / 2;
-    relief.stretch = STRETCH;
+    const { x, n } = route.data, mid = (a: number[]) => (Math.min(...a) + Math.max(...a)) / 2, { reach, stretch } = relief.meta;
+    this.camera = new THREE.PerspectiveCamera(FOV, 1, 5, 16000 * reach);
+    relief.stretch = stretch;
     this.middle = relief.point(mid(x), mid(n));
     const el = renderer.domElement;
     this.controls = Object.assign(new OrbitControls(this.camera, el), {
       enabled: false, enableDamping: !calm, dampingFactor: 0.09, rotateSpeed: 0.55, zoomSpeed: 0.9, panSpeed: 0.9, screenSpacePanning: false,
-      minDistance: 320, maxDistance: 4600, minPolarAngle: degToRad(6), maxPolarAngle: degToRad(68),
+      minDistance: 320 * Math.sqrt(reach), maxDistance: 4600 * reach, minPolarAngle: degToRad(6), maxPolarAngle: degToRad(68),
     });
     this.controls.target.copy(this.middle);
     this.controls.addEventListener('change', () => { this.dirty = true; });
     this.controls.addEventListener('start', () => { this.untouched = false; this.move = null; });
-    for (let s = 0; s < route.length; s += 8) this.points.push({ s, at: new THREE.Vector3() });
+    for (let s = 0; s < route.length; s += 8 * Math.sqrt(reach)) this.points.push({ s, at: new THREE.Vector3() });
     this.placePoints();
     this.listen(el);
   }
@@ -102,8 +101,11 @@ export class Overview {
     this.controls.target.copy(a.target);
     this.camera.position.set(a.target.x + Math.sin(b) * flat, a.target.y + Math.sin(t) * a.distance, a.target.z - Math.cos(b) * flat);
     this.camera.lookAt(a.target);
+    this.clear(a.distance);
     this.dirty = true;
   }
+  /** Nothing comes nearer to the camera than this. The more is left out, the finer the graphics card can tell what lies before what. */
+  private clear(distance: number) { const near = clamp(distance / 50, 5, 150); if (Math.abs(near / this.camera.near - 1) > 0.05) { this.camera.near = near; this.camera.updateProjectionMatrix(); } }
   private go(to: Partial<Aim>, time = 0.7) {
     const from = this.now, want = { ...(this.move?.to ?? from), ...to };
     if (this.calm) { this.move = null; this.set(want); } else this.move = { from, to: want, t: 0, time };
@@ -137,7 +139,7 @@ export class Overview {
 
   /** The nearest position from which the whole loop, with room for its labels, fits into the free part. */
   private fitted(bearing: number, tilt: number): Aim {
-    const el = this.renderer.domElement, f = this.free ?? { left: 0, top: 0, right: el.clientWidth, bottom: el.clientHeight }, was = this.now, aim: Aim = { target: this.middle.clone(), bearing, tilt, distance: 2600 };
+    const el = this.renderer.domElement, f = this.free ?? { left: 0, top: 0, right: el.clientWidth, bottom: el.clientHeight }, was = this.now, aim: Aim = { target: this.middle.clone(), bearing, tilt, distance: 2600 * this.relief.meta.reach };
     const box = () => {
       this.set(aim); this.camera.updateMatrixWorld();
       let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
@@ -163,7 +165,7 @@ export class Overview {
     this.live = true;
     this.controls.enabled = true;
     this.renderer.domElement.style.cursor = 'grab';
-    this.relief.stretch = STRETCH;
+    this.relief.stretch = this.relief.meta.stretch;
     this.placePoints();
     this.offset();
     const to = this.untouched ? this.fitted(HOME.bearing, HOME.tilt) : this.now;
@@ -186,10 +188,10 @@ export class Overview {
       this.set({ target: m.from.target.clone().lerp(m.to.target, k), bearing: turn(m.from.bearing, m.to.bearing, k), tilt: lerp(m.from.tilt, m.to.tilt, k), distance: Math.exp(lerp(Math.log(m.from.distance), Math.log(m.to.distance), k)) });
       if (m.t >= 1) this.move = null;
     } else if (this.live) {
-      this.controls.update();
+      if (this.controls.update()) this.clear(this.controls.getDistance());
       // Panning ends where the drawn land does.
-      const t = this.controls.target, dx = t.x - this.middle.x, dz = t.z - this.middle.z, d = Math.hypot(dx, dz), y = this.middle.y - t.y;
-      if (d > 1500) { const k = 1500 / d - 1; t.x += dx * k; t.z += dz * k; this.camera.position.x += dx * k; this.camera.position.z += dz * k; }
+      const t = this.controls.target, dx = t.x - this.middle.x, dz = t.z - this.middle.z, d = Math.hypot(dx, dz), y = this.middle.y - t.y, most = 1500 * this.relief.meta.reach;
+      if (d > most) { const k = most / d - 1; t.x += dx * k; t.z += dz * k; this.camera.position.x += dx * k; this.camera.position.z += dz * k; }
       if (Math.abs(y) > 0.01) { t.y += y; this.camera.position.y += y; }
     }
     if (!this.dirty) return false;
@@ -219,7 +221,7 @@ export class Overview {
   /** How wide the route is drawn: thicker from close by. */
   private draw() {
     this.bringBack();
-    const near = clamp(2400 / this.controls.getDistance(), 0.75, 1.5);
+    const near = clamp((2400 * this.relief.meta.reach) / this.controls.getDistance(), 0.75, 1.5);
     this.relief.setRoute(this.routeWidth * near);
     this.camera.updateMatrixWorld();
     this.renderer.setRenderTarget(null);
@@ -284,8 +286,9 @@ export class Overview {
       cam.fov = lerp(this.lens, land.fov, smoothstep(u, 0.35, 1));
       // The picture slides back to the middle of the window, and the hills to their real height.
       if (offset) { const w = 1 - smoothstep(u, 0.05, 0.6); cam.setViewOffset(offset.fullWidth, offset.fullHeight, offset.offsetX * w, offset.offsetY * w, offset.width, offset.height); }
+      cam.near = clamp(distance / 50, 5, 150);
       cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-      const stretch = lerp(STRETCH, 1, smoothstep(u, 0.1, 0.55));
+      const stretch = lerp(this.relief.meta.stretch, 1, smoothstep(u, 0.1, 0.55));
       if (Math.abs(stretch - this.relief.stretch) > 0.004) this.relief.stretch = stretch;
       this.relief.setRoute(width * (1 - smoothstep(u, 0.12, 0.55)));
       // Between these heights the painted land melts into the real one.

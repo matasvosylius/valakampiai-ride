@@ -1,4 +1,5 @@
 /** Riding with friends: the card on the start page, the list beside the map while riding, their dots, and their names over their heads. */
+import { MAP } from '../maps';
 import { codeIn, invite, keepInvite, keptName, keptTalk, lastRide, linkTo } from '../friends/invite';
 import { me } from '../board/client';
 import { h, icon, message, svg, type Child } from './dom';
@@ -21,9 +22,9 @@ export function nameClear(far: number, towards: boolean) {
 
 /** How far ahead (+) or behind (-) somebody is. */
 export const gapText = (gap: number) => (Math.abs(gap) < NEAR ? 'with you' : `${gap > 0 ? '+' : '−'}${Math.abs(gap) < 1000 ? `${Math.round(Math.abs(gap))} m` : `${(Math.abs(gap) / 1000).toFixed(1)} km`}`);
-const doing = (f: FriendRow) => (f.state === 'waits' ? 'on the start page' : f.state === 'silent' ? 'connection lost' : f.state === 'rests' ? 'standing' : `riding at ${f.power} W${f.towards ? ', the other way round' : ''}`);
+const doing = (f: FriendRow) => (f.state === 'elsewhere' ? 'on another map' : f.state === 'waits' ? 'on the start page' : f.state === 'silent' ? 'connection lost' : f.state === 'rests' ? 'standing' : `riding at ${f.power} W${f.towards ? ', the other way round' : ''}`);
 /** What to say in the narrow list while riding. */
-const short = (f: FriendRow) => (f.state === 'waits' ? 'not riding' : f.state === 'silent' ? 'no signal' : f.gap === null ? '' : gapText(f.gap));
+const short = (f: FriendRow) => (f.state === 'elsewhere' ? 'other map' : f.state === 'waits' ? 'not riding' : f.state === 'silent' ? 'no signal' : f.gap === null ? '' : gapText(f.gap));
 /** What the note below the choice says. */
 function aboutTalk({ how, mic, deaf }: VoiceNow, friends: FriendRow[], joined: boolean): string {
   const names = (why: FriendRow['voice']) => friends.filter((f) => f.voice === why).map((f) => f.name).join(', '), far = names('far'), old = names('old');
@@ -224,7 +225,7 @@ export class FriendsCard {
   private copied = 0;
   private async pass() {
     const url = this.link.value;
-    if (TOUCH && 'share' in navigator) { navigator.share({ title: 'Valakampių žiedas', text: 'Ride the Valakampiai loop with me', url }).catch(() => { /* they changed their mind */ }); return; }
+    if (TOUCH && 'share' in navigator) { navigator.share({ title: MAP.name, text: `Ride the ${MAP.short} loop with me`, url }).catch(() => { /* they changed their mind */ }); return; }
     try { await navigator.clipboard.writeText(url); } catch { this.link.focus(); this.link.select(); return; }
     put(this.share, 'Copied');
     clearTimeout(this.copied);

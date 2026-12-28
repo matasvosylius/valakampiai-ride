@@ -3,24 +3,42 @@
  * asphalt, footway and dirt track, so edges stay sharp and anything can ask how close it is to a street.
  */
 import * as THREE from 'three';
+import { mapFile } from '../maps';
+import type { Front } from './front';
+import type { Mound, Stack } from './heaps';
+import type { Made } from './made';
+import type { NameSign } from './names';
+import type { Sculpture } from './sculptures';
+import { Sheet, coarser, pixels, type Tiles } from './tiles';
 
 /** Red-and-white posts, power poles, bays and so on: see tools/streets.py. Positions are [east, north]. */
 export interface StreetData {
   x0: number; n1: number; step: number; w: number; h: number; range: number;
   kerbs: [number, number][][];
-  /** Raised pavements beside the loop: [from, to, side (+1 left), width, width at the far end]. */
-  pavements: [number, number, number, number, number?][];
+  /** Raised pavements beside the loop: [from, to, side (+1 left), width, width at the far end, 1 if it is asphalt, 2 if crossroads.ts lays it]. */
+  pavements: [number, number, number, number, number?, number?][];
   /** Raised pavement elsewhere, cut into pieces: corners as [east, north, east and north of the nearest asphalt], the slabs turned by `turn` degrees. */
   aprons: { turn: number; m: [number, number, number, number][][]; rim: [number, number, number, number][][] }[];
   /** A row or two of slabs that follows the kerb round a corner: points on the edge of the asphalt with the way out from it. */
   bands: { w: number; p: [number, number, number, number][] }[];
+  /** Only in Kazlų Rūda, see crossroads.ts. Paving cut into small pieces: kind, angle of its pattern in degrees, a corner [east, north], and outlines in centimetres from there. */
+  paved?: { k: number; a: number; o: [number, number]; p: number[][] }[];
+  /** Thin concrete borders of pavements. */
+  edging?: [number, number][][];
+  /** Where a kerb is let into the ground: [east, north, half length]. */
+  drops?: [number, number, number][];
+  /** Manholes [east, north, radius] and drains [east, north, compass heading of the street]. */
+  covers?: [number, number, number][];
+  drains?: [number, number, number][];
   /** Grass kept short, as polygons. */
   lawns: [number, number][][];
   /** Signs at a place of their own: [east, north, compass heading they face, height, plates from the top]. */
   signs: [number, number, number, number, string[]][];
-  /** Other things there: [east, north, compass heading they face, what]. */
-  things: [number, number, number, string][];
-  /** Painted lines away from the loop's own centre line: [e0, n0, e1, n1, width, 1 for yellow or 2 for a tyre mark]. */
+  /** Other things there: [east, north, compass heading they face, what, side of the road, colour]. */
+  things: [number, number, number, string, number?, string?][];
+  /** Only on the long loop: one-off things, put together from simple parts. */
+  made?: Made[];
+  /** Painted lines away from the loop's own centre line: [e0, n0, e1, n1, width, 1 for yellow, 2 for a tyre mark or 3 for fresher yellow]. */
   lines: [number, number, number, number, number, number?][];
   /** Give-way triangles: [east, north, way the tip points]. */
   teeth: [number, number, number, number][];
@@ -41,38 +59,52 @@ export interface StreetData {
   posts: [number, number][];
   /** Tall lamps with an arm to each side. */
   twins: [number, number][];
-  poles: { p: [number, number]; strut?: [number, number] }[];
+  poles: { p: [number, number]; strut?: [number, number]; /** An A of two legs. */ legs?: 2; /** stub: of wood, bolted to a short foot of concrete. */ kind?: 'wood' | 'concrete' | 'stub'; /** Height and number of wires, if not 9.2 m and 4. */ high?: number; wires?: number; /** Compass heading its lamp faces. */ lamp?: number }[];
   wires: [number, number][];
+  /** Only on the long loop: name posts at corners as [east, north, [way the blade points, name][]], lamps as [east, north, compass heading they face, kind], guard rails, and high-voltage lines as [thousands of volts, cables, pylons]. */
+  corners?: [number, number, [number, number, string][]][];
+  lamps?: [number, number, number, 'steel' | 'concrete' | 'wood'][];
+  rails?: [number, number][][];
+  /** Lower rails between the road and the path beside it. */
+  barriers?: [number, number][][];
+  /** White lines along the edge of the road: [from, to, side, 1 solid or 2 dashed, where a bus pulls out]. */
+  edges?: [number, number, number, number][];
+  pylons?: [number, number, [number, number][]][];
   /** The road bridge at 2.67 km: start, direction, length, height of the asphalt, metres its middle lies right of that line. */
   /** Verges that are cut short: [from, to, side, metres from the asphalt]. */
   mown?: [number, number, number, number][];
-  bridge: { a: [number, number]; dir: [number, number]; len: number; top: number; shift: number };
+  bridge?: { a: [number, number]; dir: [number, number]; len: number; top: number; shift: number };
+  /** Only on the long loop: fences, hedges, drives and garden trees along the front of the yards. */
+  front?: Front;
+  /** Also only there: writing on shops and boards, carved figures, heaps, and stacks of wood. */
+  names?: NameSign[];
+  sculptures?: Sculpture[];
+  mounds?: Mound[];
+  stacks?: Stack[];
+  /** State of the asphalt from this distance on: [distance, 0 fresh and dark to 1 old and pale, 0 perfect to 3 cracked and patched, metres of bare earth at its edges]. */
+  asphalt?: [number, number, number, number][];
+  /** Set where the picture is kept in squares. */
+  tiles?: Tiles;
 }
 
 export class Paving {
-  private constructor(readonly info: StreetData, readonly image: HTMLImageElement, private px: Uint8ClampedArray) {}
+  private sheet: Sheet | null = null;
+  private px: Uint8ClampedArray = new Uint8ClampedArray(0);
+  private constructor(readonly info: StreetData, readonly image: HTMLImageElement) { if (info.tiles) this.sheet = new Sheet(info.tiles, image, [0, 1, 2]); else this.px = pixels(image); }
 
   static async load(): Promise<Paving> {
     const [info, image] = await Promise.all([
-      fetch('/data/streets.json').then((r) => { if (!r.ok) throw new Error(`Could not load the street map (${r.status})`); return r.json() as Promise<StreetData>; }),
-      new THREE.ImageLoader().loadAsync('/data/streets.png'),
+      fetch(mapFile('streets.json')).then((r) => { if (!r.ok) throw new Error(`Could not load the street map (${r.status})`); return r.json() as Promise<StreetData>; }),
+      new THREE.ImageLoader().loadAsync(mapFile('streets.png')),
     ]);
-    // Older iPhones refuse a canvas of more than 4096 x 4096 pixels, so the picture is read in strips.
     const { width, height } = image, fewer = info.w / width; // phones get a smaller copy
-    Object.assign(info, { step: info.step * fewer, w: width, h: height });
-    const px = new Uint8ClampedArray(width * height * 4), cv = document.createElement('canvas'), strip = 512;
-    cv.width = width; cv.height = strip;
-    const cx = cv.getContext('2d', { willReadFrequently: true })!;
-    for (let y = 0; y < height; y += strip) {
-      const rows = Math.min(strip, height - y);
-      cx.drawImage(image, 0, y, width, rows, 0, 0, width, rows);
-      px.set(cx.getImageData(0, 0, width, rows).data, y * width * 4);
-    }
-    return new Paving(info, image, px);
+    Object.assign(info, { step: info.step * fewer, w: width, h: height, ...(info.tiles && { tiles: coarser(info.tiles, fewer) }) });
+    return new Paving(info, image);
   }
 
   private read(e: number, n: number, ch: number): number {
     const { x0, n1, step, w, h, range } = this.info;
+    if (this.sheet) return (this.sheet.smooth(e, n, ch, 0) / 255 - 0.5) * 2 * range;
     const u = (e - x0) / step - 0.5, v = (n1 - n) / step - 0.5, i = Math.floor(u), j = Math.floor(v);
     if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) return -range;
     const o = (j * w + i) * 4 + ch, fu = u - i, fv = v - j, p = this.px;

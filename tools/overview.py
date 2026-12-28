@@ -199,7 +199,7 @@ for r in rel:
         q = rel_poly(r).centroid; places.append({'name': name.replace('Valakampių ', '').replace('II-asis', '2-asis').replace('I-asis', '1-asis'), 'at': [round(q.x), round(q.y)], 'kind': 'beach'})
 places.append({'name': 'Antakalnio g. bridge', 'at': ((DECK_A + DECK_B) / 2).round().tolist(), 'kind': 'bridge'})
 spans = [LineString(geo(e['geometry'])) for e in ways if e['tags'].get('bridge') == 'yes' and e['tags']['highway'] == 'primary' and river.distance(LineString(geo(e['geometry']))) < 40]
-json.dump({'half': HALF, 'woods': WOODS, 'far': {'half': FAR, 'step': FAR_STEP, 'low': 80, 'scale': .01}, 'sun': [round(math.degrees(AZ), 2), round(math.degrees(SUN_EL), 2)], 'places': places,
+json.dump({'half': HALF, 'ground': HALF, 'woods': WOODS, 'reach': 1, 'stretch': 1.4, 'far': {'half': FAR, 'step': FAR_STEP, 'low': 80, 'scale': .01}, 'sun': [round(math.degrees(AZ), 2), round(math.degrees(SUN_EL), 2)], 'places': places,
            'bridges': [[[round(x_, 1), round(y_, 1)] for x_, y_ in q.coords] for q in spans]}, open('public/assets/overview/overview.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 log('done', places, len(spans), 'river bridge parts')
 if len(sys.argv) > 1:

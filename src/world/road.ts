@@ -1,14 +1,19 @@
 /** The asphalt: surface, wear, repairs and markings, all in one shader. */
 import * as THREE from 'three';
+import { MAP } from '../maps';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
 import { NOISE } from './noise.glsl';
+import { streetMap } from './ground';
 import { Pieces } from './pieces';
 import { texture } from './textures';
 import type { WorldPart } from './types';
 
 /** Raised crossing on Svajonių g., read off the aerial photo. */
-export const RAISED = [1128];
+export const RAISED = MAP.id === 'valakampiai' ? [1128] : [];
+
+/** Metres of road in one row of the picture that holds the centre line: no graphics card takes a picture as wide as the long loop. */
+const WIDE = 8192;
 
 export function buildRoad(env: Environment, data: WorldData): WorldPart {
   const { route, meta } = data;
@@ -21,18 +26,21 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
   };
   const count = u.uCross.value.length;
   // Centre line pattern for every metre of the lap.
-  const { info } = data.paving, metres = Math.ceil(route.length), modes = new Uint8Array(metres);
+  const { info } = data.paving, metres = Math.ceil(route.length), rows = Math.ceil(metres / WIDE), wide = rows > 1 ? WIDE : metres, modes = new Uint8Array(wide * rows);
   info.centre.forEach(([from, mode], i) => modes.fill(mode, from, info.centre[i + 1]?.[0] ?? metres));
-  const centre = new THREE.DataTexture(modes, metres, 1, THREE.RedFormat, THREE.UnsignedByteType);
+  // And the lines along the edges, 2 bits for each side.
+  const lined = !!info.edges?.length;
+  for (const [from, to, side, style] of info.edges ?? []) for (let s = Math.ceil(from); s < to; s++) modes[Math.floor(route.wrap(s))]! |= style << (side > 0 ? 2 : 4);
+  const centre = new THREE.DataTexture(modes, wide, rows, THREE.RedFormat, THREE.UnsignedByteType);
+  centre.unpackAlignment = 1;
   centre.needsUpdate = true;
-  const streets = new THREE.Texture(data.paving.image);
-  streets.flipY = false;
-  streets.needsUpdate = true;
-  Object.assign(u, {
-    uCentre: { value: centre }, uStreets: { value: streets },
-    uBox: { value: new THREE.Vector4(info.x0, info.n1, 1 / (info.w * info.step), 1 / (info.h * info.step)) },
-    uHump: { value: info.humps.map(([s, h]) => new THREE.Vector2(s, h)) },
-  });
+  // How old and how worn the asphalt is, one point for every 8 metres, evened out in between.
+  const aged = !!info.asphalt?.length, EVERY = 8, long = Math.ceil(metres / EVERY), down = Math.ceil(long / 2048), state = new Uint8Array(2048 * down * 4);
+  if (aged) for (let k = 0; k < 2048 * down; k++) { const s = (k % long) * EVERY, at = info.asphalt!.filter((q) => q[0] <= s).at(-1) ?? info.asphalt![0]!; state.set([at[1] * 255, at[2] * 85, Math.min(255, at[3] * 100), 255], k * 4); }
+  const ages = new THREE.DataTexture(state, 2048, Math.max(1, down), THREE.RGBAFormat, THREE.UnsignedByteType);
+  ages.needsUpdate = true;
+  const streets = streetMap(data), humps = info.humps.length ? info.humps : [[-1e6, 0]] as const; // a list in a shader can't be empty
+  Object.assign(u, streets.uniforms, { uCentre: { value: centre }, uHump: { value: humps.map(([s, h]) => new THREE.Vector2(s, h)) }, ...(aged && { uAges: { value: ages } }) });
   const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
   env.patch(m, {
     key: 'road',
@@ -41,7 +49,8 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}
-        uniform sampler2D tA, tN, tLitter; uniform vec2 uCross[${count}]; uniform sampler2D uCentre, uStreets; uniform vec4 uBox; uniform vec2 uHump[${info.humps.length}]; varying vec3 vRoad; vec2 rBump; float rRough;
+        uniform sampler2D tA, tN, tLitter; uniform vec2 uCross[${count}]; uniform sampler2D uCentre; ${streets.glsl} uniform vec2 uHump[${humps.length}]; varying vec3 vRoad; vec2 rBump; float rRough;${aged ? `
+        uniform sampler2D uAges; vec4 age(float s) { float k = s / ${EVERY}.0, i = floor(k); vec4 a = texelFetch(uAges, ivec2(int(mod(i, 2048.0)), int(i / 2048.0)), 0), b = texelFetch(uAges, ivec2(int(mod(i + 1.0, 2048.0)), int((i + 1.0) / 2048.0)), 0); return mix(a, b, k - i); }` : ''}
         float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }`)
         .replace('#include <map_fragment>', /* glsl */ `
           float x = vRoad.x, s = vRoad.y, hw = vRoad.z; // metres right of centre, metres along, metres from the centre to the edge on this side
@@ -49,7 +58,8 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
           float n1 = fbm(vec2(x * 0.9, s * 0.16)), n2 = fbm(p * 0.05), n3 = vnoise(p * 6.0);
           vec2 q = p / 1.9;
           vec3 a = mix(texture2D(tA, q).rgb, texture2D(tA, mat2(0.6, 0.8, -0.8, 0.6) * q * 0.63 + 0.3).rgb, 0.45);
-          vec3 c = a * mix(vec3(1.06, 1.07, 1.08), vec3(1.30, 1.27, 1.22), smoothstep(0.35, 0.65, vnoise(vec2(s * 0.004, 21.0))));
+${aged ? `          vec4 aged = age(s); float wear = aged.y * 3.0, shoulder = aged.z * 2.55;
+          vec3 c = a * mix(vec3(0.80, 0.81, 0.83), vec3(2.70, 2.62, 2.48), clamp(aged.x + 0.16 * (vnoise(vec2(s * 0.012, 21.0)) - 0.5), 0.0, 1.0));` : `          vec3 c = a * mix(vec3(1.06, 1.07, 1.08), vec3(1.30, 1.27, 1.22), smoothstep(0.35, 0.65, vnoise(vec2(s * 0.004, 21.0))));`}
           c *= 0.86 + 0.3 * n2;
           rRough = 0.88;
           // Tyres polish two tracks in each lane.
@@ -64,18 +74,26 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
           float cell = floor(s / 9.0); float along = s - cell * 9.0;
           float cr = hash12(vec2(cell, 4.0));
           float cd = abs(along - 4.5 - (fbm(vec2(x * 1.3, cell * 9.1)) - 0.5) * 0.9 - (vnoise(vec2(x * 11.0, cell)) - 0.5) * 0.10);
-          c *= 1.0 - 0.45 * band(cd, 0.012, fwidth(s) + 0.006) * step(0.80, cr) * smoothstep(0.35, 0.6, vnoise(vec2(x * 1.3, cell))) * 0.5;
+          c *= 1.0 - 0.45 * band(cd, 0.012, fwidth(s) + 0.006) * step(${aged ? 'mix(0.98, 0.30, wear / 3.0)' : '0.80'}, cr) * smoothstep(0.35, 0.6, vnoise(vec2(x * 1.3, cell))) * 0.5;
+${aged ? /* glsl */ `
+          // Old asphalt cracks lengthwise under the wheels, and where it is worst into small scales.
+          float torn = smoothstep(0.8, 3.0, wear), where_ = smoothstep(0.62 - 0.30 * torn, 0.80 - 0.22 * torn, vnoise(vec2(s * 0.05, x * 0.5 + 40.0)));
+          float lengthwise = abs(lane - 0.75 + (fbm(vec2(s * 0.35, floor(x / hw + 2.0) * 7.0)) - 0.5) * 1.1);
+          c *= 1.0 - 0.42 * band(lengthwise, 0.010, fwidth(lengthwise) + 0.006) * where_ * smoothstep(0.4, 1.4, wear);
+          float web = min(abs(vnoise(p * 3.4) - 0.5), abs(vnoise(p * 2.6 + 17.0) - 0.5));
+          c *= 1.0 - 0.38 * band(web, 0.014, fwidth(web) + 0.008) * where_ * smoothstep(1.6, 2.8, wear);
+          c *= 1.0 + 0.10 * torn * (n3 - 0.5);` : ''}
           // Dark repair patches, laid along the lanes as in the aerial photos.
           float pc = floor(s / 26.0), ps = s - pc * 26.0, h1 = hash12(vec2(pc, 1.0)), h2 = hash12(vec2(pc, 2.0)), h3 = hash12(vec2(pc, 3.0));
           float px = (h2 > 0.5 ? 1.0 : -1.0) * hw * (0.45 + 0.25 * h3);
           vec2 pd = vec2(abs(x - px) - (0.45 + 0.35 * h3), abs(ps - 13.0) - (1.2 + 3.4 * h2));
           float pin = max(pd.x, pd.y) + (vnoise(p * 3.0) - 0.5) * 0.10 + (n3 - 0.5) * 0.04, paa = fwidth(pin) + 0.01;
-          float patched = (1.0 - smoothstep(-paa, paa, pin)) * step(h1, 0.36);
+          float often = ${aged ? 'mix(0.03, 0.80, wear / 3.0)' : '0.36'}, patched = (1.0 - smoothstep(-paa, paa, pin)) * step(h1, often);
           c = mix(c, a * vec3(0.80, 0.80, 0.81), patched * 0.8);
-          c *= 1.0 - 0.25 * band(abs(pin), 0.02, paa) * step(h1, 0.36);
+          c *= 1.0 - 0.25 * band(abs(pin), 0.02, paa) * step(h1, often);
           // Centre line: 2 m dash and 6 m gap in the open, 3 and 1 before junctions, solid before a crossing.
           float aax = fwidth(x) + 0.003, aas = fwidth(s) + 0.004;
-          float mode = floor(texture2D(uCentre, vec2(s / ${metres}.0, 0.5)).r * 255.0 + 0.5);
+          float mode = floor(${rows > 1 ? `texelFetch(uCentre, ivec2(int(mod(s, ${wide}.0)), int(s / ${wide}.0)), 0).r` : `texture2D(uCentre, vec2(s / ${metres}.0, 0.5)).r`} * 255.0 + 0.5);${lined ? ' float marks = floor(mode / 4.0); mode -= marks * 4.0;' : ''}
           float dash = mode < 0.5 ? band(abs(mod(s, 8.0) - 4.0), 1.0, aas) : mode < 1.5 ? band(abs(mod(s, 4.0) - 1.5), 1.5, aas) : mode < 2.5 ? 1.0 : 0.0;
           float cross_ = 0.0, clear_ = 1.0;
           for (int i = 0; i < ${count}; i++) {
@@ -89,13 +107,16 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
             }
           }
           // Checkered paint on the ramps of a speed hump.
-          for (int i = 0; i < ${info.humps.length}; i++) {
+          for (int i = 0; i < ${humps.length}; i++) {
             float hd = abs(s - uHump[i].x) - uHump[i].y, row = floor(hd / 0.5);
             float on = step(0.0, hd) * step(hd, 1.5) * step(0.5, fract((floor((x + 20.0) / 0.5) + row) * 0.5 + 0.25));
             cross_ = max(cross_, on * band(abs(x), hw - 0.15, aax));
             clear_ *= smoothstep(1.7, 2.2, hd);
           }
           float line = band(abs(x), 0.06, aax) * dash * clear_;
+          ${lined ? /* glsl */ `
+          float mine = x < 0.0 ? mod(marks, 4.0) : floor(marks / 4.0);
+          line = max(line, mine < 0.5 ? 0.0 : mine < 1.5 ? band(abs(hw - abs(x) - 0.3), 0.06, aax) : band(abs(hw - abs(x) - 0.14), 0.12, aax) * band(abs(mod(s, 2.0) - 1.0), 0.5, aas));` : ''}
           float worn = 0.62 + 0.38 * smoothstep(0.25, 0.6, n3 * 0.6 + n1 * 0.5);
           float mark = max(line, cross_) * worn * (1.0 - patched * step(0.3, abs(x)) * 0.6);
           c = mix(c, vec3(0.60, 0.59, 0.55) * (0.75 + 1.6 * a.r), mark);
@@ -103,10 +124,9 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
           // Needles and dust gather at the edges.
           float ed = hw - abs(x);
           // Open mouths of side streets are swept clean by turning cars.
-          vec2 st = vec2(p.x - uBox.x, uBox.y + p.y) * uBox.zw;
-          float mouth = smoothstep(0.25, 0.8, (texture2D(uStreets, st).r - 0.5) * ${(2 * info.range).toFixed(1)} - ed);
-          float litter = (1.0 - mouth) * smoothstep(0.34, 0.0, ed + (n1 - 0.5) * 0.5 + (n3 - 0.5) * 0.2);
-          vec3 lc = texture2D(tLitter, p / 1.7).rgb; lc = dot(lc, vec3(0.33)) * vec3(0.62, 0.53, 0.40);
+          float mouth = smoothstep(0.25, 0.8, (street(p).r - 0.5) * ${(2 * info.range).toFixed(1)} - ed);
+          float litter = (1.0 - mouth) * smoothstep(0.34${aged ? ' + 0.22 * min(shoulder, 1.5)' : ''}, 0.0, ed + (n1 - 0.5) * 0.5 + (n3 - 0.5) * 0.2);
+          vec3 lc = texture2D(tLitter, p / 1.7).rgb; lc = dot(lc, vec3(0.33)) * ${aged ? 'mix(vec3(0.62, 0.53, 0.40), vec3(1.28, 1.10, 0.84), min(shoulder, 1.0))' : 'vec3(0.62, 0.53, 0.40)'};
           c = mix(c, lc, litter * 0.7);
           diffuseColor.rgb = c;
           rBump = (texture2D(tN, q).xy * 2.0 - 1.0) * (1.0 - 0.6 * mark);`)

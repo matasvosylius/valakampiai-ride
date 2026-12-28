@@ -137,23 +137,45 @@ export class LoopDrawing {
     return { box, setStreet: set };
   }
 
-  /** Street names under the profile, at their real distances. Names that would collide drop to a second row. */
+  /**
+   * Street names under the profile, at their real distances. Names that would collide drop to a second row.
+   * Where even two rows are too few, as on a phone, the longer streets keep their names.
+   */
   streetNames(): HTMLElement {
     const el = h('div', { className: 'streets', attrs: { 'aria-hidden': 'true' } });
-    const ends = [-1, -1];
-    const seen = new Set<string>();
-    for (const s of this.sections) {
-      if (seen.has(s.name)) continue;
-      seen.add(s.name);
-      const at = (s.from / this.route.length) * 100;
-      const row = at >= ends[0]! ? 0 : 1;
-      ends[row] = at + s.name.length * 1.75;
-      const label = h('span', { className: row ? 'low' : '' }, s.name);
-      label.style.left = `${at}%`;
+    const names = this.sections.filter((s, i, all) => all.findIndex((o) => o.name === s.name) === i).map((s) => {
+      const label = h('span', {}, s.name), at = s.from / this.route.length;
       el.append(label);
-    }
+      return { label, at, metres: s.to - s.from, wide: 0 };
+    });
+    const longest = [...names].sort((a, b) => b.metres - a.metres);
+    new ResizeObserver(() => {
+      const width = el.clientWidth;
+      if (!width) return;
+      for (const s of names) { s.label.hidden = false; s.label.style.left = '0'; s.wide = s.label.offsetWidth; }
+      // A street at the very end of the lap has its name end with it.
+      const spots = longest.map((s) => { const from = Math.min(s.at * width, width - s.wide); return { from, to: from + s.wide + 10 }; });
+      const rows = inRows(spots);
+      longest.forEach((s, i) => { s.label.hidden = rows[i] === null; s.label.className = rows[i] ? 'low' : ''; s.label.style.left = `${spots[i]!.from.toFixed(1)}px`; });
+    }).observe(el);
     return el;
   }
+}
+
+/** Which of two rows each name goes to, or null where there is no room for it. The names that matter most come first. */
+export function inRows(names: { from: number; to: number }[]): (0 | 1 | null)[] {
+  let rows: (0 | 1 | null)[] = names.map(() => null);
+  names.forEach((_, i) => {
+    const next: typeof rows = names.map(() => null), ends = [-1, -1];
+    for (const k of names.map((__, j) => j).filter((j) => j === i || rows[j] !== null).sort((a, b) => names[a]!.from - names[b]!.from)) {
+      const row = ([0, 1] as const).find((r) => names[k]!.from >= ends[r]!);
+      if (row === undefined) return;
+      next[k] = row;
+      ends[row] = names[k]!.to;
+    }
+    rows = next;
+  });
+  return rows;
 }
 
 /** Workout bars. Width is time, height is watts, a flat outline is free riding. */

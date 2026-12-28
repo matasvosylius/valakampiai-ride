@@ -1,11 +1,12 @@
 /** Finds a place beside the loop where somebody can lay down the bike and walk to a tree: on natural ground, away from houses. */
 import { FACES, lying, walk, type Verge } from '../ride/stop';
+import { inValakampiai } from '../maps';
 import type { Plant } from './understorey';
 import type { WorldContext } from './types';
 import { yardMask } from './yards';
 
 /** Metres to keep from walls, and along the loop from stops, crossings and the bridge with its junction. */
-const HOUSE = 13, STOP = 18, CROSSING = 9, BRIDGE: [number, number] = [2625, 2840];
+const HOUSE = 13, STOP = 18, CROSSING = 9, BRIDGE = inValakampiai<[number, number]>([2625, 2840], [-1, -1]);
 
 export class Verges {
   private garden: (e: number, n: number) => boolean;

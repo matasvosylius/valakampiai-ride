@@ -40,7 +40,7 @@ export function offerWayOut(app: string): Promise<void> {
     // Once it has been closed here, trying again would only end the same way.
     let tried = true;
     try { tried = closedBefore(localStorage, Date.now()); } catch { /* nothing is kept here, so nothing is known */ tried = false; }
-    const stay = tried ? null : add('button', 'stay', 'Ride a lighter version here');
+    const stay = tried ? null : add('button', 'stay', 'Ride here all the same');
     stay?.addEventListener('click', () => { for (const e of [out, stay, help]) e.remove(); box.classList.remove('inside'); note.textContent = was; go(); });
     box.append(help);
   });

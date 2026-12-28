@@ -43,20 +43,22 @@ import type { MapPlace, RideState, Settings, Sign, Summary, UiActions } from './
 import { nameClear } from './ui/friends';
 import { Ui } from './ui/ui';
 import { parseWorkout, type Workout } from './workouts/parse';
+import { isMap, MAP, mapFile } from './maps';
 import { buildBuildings } from './world/buildings';
 import { buildBuses, type BusesPart } from './world/buses';
 import type { WorldMeta } from './world/types';
 import { buildCars, type CarsPart } from './world/cars';
 import { buildCyclists, type CyclistsPart } from './world/cyclists';
-import { NoPicture, firstQuality, look } from './world/device';
+import { NoPicture, firstQuality, handheld, look, usePhone } from './world/device';
 import { footing } from './world/footing';
 import { Pace } from './world/pace';
 import { buildProps } from './world/props';
 import { Stream } from './world/stream';
 import { parked as parkedCars } from './world/streets';
-import { small, useLight, usePictures } from './world/textures';
-import { keepNote, startLight } from './world/crash';
+import { small, usePictures } from './world/textures';
+import { closedNow, keepNote } from './world/crash';
 import { around } from './loading/inside';
+import { again } from './loading/loader';
 import { TOUCH, gesture } from './ui/gestures';
 import { makeAll } from './world/thrift';
 import { buildYards } from './world/yards';
@@ -87,15 +89,19 @@ const json = async <T>(url: string): Promise<T> => {
 
 async function main() {
   let settings = loadSettings();
-  // A phone that has already closed the page for want of memory gets less of everything, and so does the small browser inside another app.
-  const inside = around() !== null, light = (TOUCH && startLight(localStorage, Date.now())) || inside;
-  if (TOUCH) keepNote(localStorage);
-  if (light) { settings.quality = 'low'; useLight(); }
+  // Phones and tablets have a game of their own, whatever quality somebody has chosen before.
+  const pocket = TOUCH || handheld() || around() !== null;
+  if (pocket) {
+    settings.quality = 'low';
+    usePhone();
+    if (closedNow(localStorage, Date.now())) await again('Your phone closed the game. It probably ran out of memory. Close other tabs and apps, then try again.');
+    keepNote(localStorage);
+  }
   usePictures(settings.quality); // before anything is loaded
-  const [routeData, meta] = await Promise.all([json<RouteData>('/data/route.json'), json<WorldMeta>('/data/world.json')]);
+  const [routeData, meta] = await Promise.all([json<RouteData>(mapFile('route.json')), json<WorldMeta>(mapFile('world.json'))]);
   const route = new Route(routeData);
   // The game rides without its map, so a missing picture is only noted.
-  const above = light ? Promise.resolve(null) : fetchOverview().catch((e: unknown) => { console.error(e); return null; });
+  const above = pocket ? Promise.resolve(null) : fetchOverview().catch((e: unknown) => { console.error(e); return null; });
 
   let mode: 'menu' | 'flight' | 'explore' | 'ride' | 'summary' = 'menu';
   let session: Session | null = null;
@@ -131,7 +137,7 @@ async function main() {
   const sound = new Sound(settings.sound);
   // Browsers let a page make a sound only after somebody has clicked it.
   for (const kind of ['pointerup', 'keyup'] as const) addEventListener(kind, () => { sound.wake(); friends?.voice.wake(); });
-  let glide = 420;
+  let glide = MAP.glide;
   /** Looking around the loop before a ride: how fast, which way, and whether the view just jumped. */
   const tour = { speed: 0, yaw: 0, pitch: 0, jumped: false };
   let lean = 0;
@@ -142,9 +148,9 @@ async function main() {
   let wake: WakeLockSentinel | null = null;
 
   /** Adds up what is ridden, for the rider and for everybody. */
-  const meter = new Meter(route.length);
+  const meter = new Meter(route.length, MAP.club);
   /** Writes the ride down in this browser, in case the page is closed. */
-  const keeper = new Keeper(new BrowserShelf(), navigator.locks);
+  const keeper = new Keeper(new BrowserShelf(), navigator.locks, MAP.id);
   /** A ride from before that was not finished, and the fastest lap it came with: the list has heard of that one. */
   let unfinished: Kept | null = null, heard: number | null = null;
   /** What the ride has counted is written down first: so nothing counts twice when it goes on from there. */
@@ -153,12 +159,12 @@ async function main() {
     meter.keep();
     keeper.write(session, { counted: meter.counted, keys: trainer instanceof SimulatedTrainer ? trainer.watts : null, won: rep.won, greeted: rep.greeted }, performance.now() / 1000);
   };
-  /** Offers the last unfinished ride on the start page, if there is one. */
+  /** Offers the last unfinished ride on the start page, if there is one. One from another map can only be continued there. */
   const offer = async () => {
-    const found = await keeper.look();
+    const here = await keeper.look(), away = here ? null : await keeper.elsewhere(), there = away?.map ?? 'valakampiai', found = here ?? (isMap(there) ? away : null);
     if (mode !== 'menu') return;
-    unfinished = found;
-    ui.showUnfinished(found && { started: found.samples[0]!.time * 1000, metres: found.ride.distance, seconds: found.ride.riding, keys: found.keys !== null });
+    unfinished = here;
+    ui.showUnfinished(found && { ...(here || !isMap(there) ? {} : { map: there }), started: found.samples[0]!.time * 1000, metres: found.ride.distance, seconds: found.ride.riding, keys: found.keys !== null });
   };
 
   const attach = async (t: Trainer) => {
@@ -182,7 +188,7 @@ async function main() {
   /** Hands the rider a file, named after the day and the minute. */
   const save = (file: Blob, kind: 'fit' | 'jpg') => {
     const d = new Date(), two = (n: number) => String(n).padStart(2, '0'), a = document.createElement('a');
-    const name = `valakampiu-ziedas-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.${kind}`;
+    const name = `${MAP.file}-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.${kind}`;
     // On a phone a picture belongs with the other photos, and the phone's own menu can put it there.
     const files = [new File([file], name, { type: file.type })];
     if (kind === 'jpg' && TOUCH && navigator.canShare?.({ files })) { navigator.share({ files }).catch(() => { /* they changed their mind */ }); return; }
@@ -365,6 +371,7 @@ async function main() {
     pullIn() {
       if (mode !== 'ride' || !ways || !session || session.paused || halt.away) return;
       const { pull, traffic, turn } = ways, meet = traffic.meeting;
+      if (!MAP.club) return; // no team waits anywhere
       if (pull.holds || pull.phase === 'in' || pull.phase === 'out') return;
       if (pull.phase === 'asked') { pull.ask(); ui.toast('You stay on the road'); return; }
       if (traffic.training) { ui.toast('You are riding with a group. Leave it first, then pull in.'); return; }
@@ -525,7 +532,7 @@ async function main() {
     session.advance(dt, rideClock);
     const real = !(trainer instanceof SimulatedTrainer), lapped = real && session.laps.length > laps;
     if (meter.move(session.distance, session.elapsed, real) || lapped || keeper.due(now / 1000)) keep();
-    if (lapped) void lapDone(session.laps.at(-1) === session.best?.seconds ? session.bestLap : null);
+    if (lapped && MAP.club) void lapDone(session.laps.at(-1) === session.best?.seconds ? session.bestLap : null);
     if (now - steerAt > 1000 || session.sprint.on !== sprinting) { steerAt = now; steer(); }
   };
   setInterval(() => { if (document.hidden || !world) tick(); }, 500);
@@ -610,7 +617,7 @@ async function main() {
     } catch (e) { console.error(e); }
   };
   /** The rider, and the ghost if there is one `beside` them, waiting at `s`, with the camera behind them. */
-  const standAt = (s: number, beside = settings.ghostLap !== null) => {
+  const standAt = (s: number, beside = settings.ghostLap !== null && !!route.data.ghost[settings.ghostLap]) => {
     if (!cameras || !world) return;
     for (const [r, right, on] of [[rider, LINE, true], [ghost, GHOST_LINE, beside]] as const) {
       if (!r) continue;
@@ -750,7 +757,7 @@ async function main() {
     const { traffic, turn } = ways, legs = mode === 'ride' && session ? session : null, woods = land;
     const own = legs && { v: legs.speed, cadence: halt.away ? 0 : legs.legs, power: legs.power, draft: legs.draft, brake: turn.busy ? 1 : halt.brake, foot: halt.foot, away: halt.away, blow: nose.at };
     const { cars: driving, cyclists: riding } = traffic.shown;
-    sound.play(() => hear(world!.camera, ways!.route, driving, riding, own, (e, n) => woods.forest(e, n), wild(legs ? onMap(legs.at) : glide)));
+    sound.play(() => hear(world!.camera, ways!.route, driving, riding, own, (e, n) => woods.forest(e, n), wild(legs ? onMap(legs.at) : glide, meta.wild)));
   };
   /** Draws one picture. False if the last one still stands. */
   const draw = (dt: number): boolean => {
@@ -863,11 +870,11 @@ async function main() {
     };
     const { ctx } = world;
     ui.setLoading(0, false, 'Building the houses…');
-    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, BUSES), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
+    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
       (part) => world!.add(part));
     [cars, buses, others] = made;
     const { humps, centre } = ctx.paving.info;
-    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight });
+    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, club: MAP.club, buses: !pocket });
     land = await Land.of(world.data);
     verges = new Verges(ctx, (e, n, reach) => world!.forest.around(e, n, reach));
     ghost = new Rider(world.ctx, { ghost: true });
@@ -911,18 +918,18 @@ async function main() {
     ui.setLoading(0.97, false);
     ui.attachMap(overview);
     overview.open(false);
-    plan(2680, false, () => standAt(2680))(1e3);
+    plan(MAP.home, false, () => standAt(MAP.home))(1e3);
     overview.open(true);
   }
   world.warm();
   // How fast is this computer? Better to know now than to stutter through the first minute.
-  standAt(2680);
-  world.expose(2680, 99);
+  standAt(MAP.home);
+  world.expose(MAP.home, 99);
   focus.copy(world.camera.position).addScaledVector(world.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), 30);
   world.settle(focus);
   draw(overview ? 0 : 99);
+  world.tidy();
   ui.setLoading(1, true);
-  if (light) ui.toast(inside ? 'This is a lighter version. The full one opens in your phone’s own browser.' : 'This is a lighter version: the full one was too much for this phone.');
   world.renderer.setAnimationLoop(loop);
   if (import.meta.env.DEV) {
     Object.assign(window, { game: { world, cameras, overview, actions, ways, get traffic() { return ways!.traffic; }, others, greet, halt, verges, sound, listen, get session() { return session; }, get trainer() { return trainer; }, get friends() { return friends; }, draw,

@@ -1,8 +1,18 @@
 /** The loading screen as the page sees it: tell it how far things are, and it does the rest. */
+import { MAP } from '../maps';
 import { Laying, Picture, type Order } from './lap';
 
 const box = document.getElementById('loader');
 const bar = box?.querySelector<HTMLElement>('[role=progressbar]') ?? null;
+/** index.html shows the first map. Another one takes its place before anything moves. */
+if (box && bar && MAP.outline) {
+  const [x, y] = MAP.outline.slice(1).split(/[ C]/), set = (what: string, to: Record<string, string>) => { for (const e of box.querySelectorAll(what)) for (const k in to) e.setAttribute(k, to[k]!); };
+  document.title = MAP.name;
+  box.querySelector('h1')!.textContent = MAP.name;
+  box.querySelector('.l-of')!.textContent = `of ${MAP.km} km`;
+  bar.dataset.km = MAP.km;
+  set('path', { d: MAP.outline }); set('circle', { cx: x!, cy: y! });
+}
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const path = bar?.querySelector('path')?.getAttribute('d') ?? '', km = Number(bar?.dataset.km ?? 0);
 let share = 0, done = false, send: (o: { share: number; done: boolean }) => void = () => {}, arrived: () => void = () => {};
@@ -64,6 +74,17 @@ export async function loaded() {
   await Promise.race([there, new Promise((r) => setTimeout(r, 2500))]);
   box.classList.add('gone');
   setTimeout(() => box.remove(), 1200);
+}
+
+/** Says why nothing loads yet, and waits until the rider wants it to. */
+export function again(text: string): Promise<void> {
+  if (!box) return Promise.resolve();
+  const note = box.querySelector('.note')!, was = note.textContent, go = document.createElement('button');
+  box.classList.add('failed');
+  note.textContent = text;
+  go.textContent = 'Try again';
+  box.append(go);
+  return new Promise((r) => go.addEventListener('click', () => { go.remove(); box.classList.remove('failed'); note.textContent = was; r(); }));
 }
 
 /** Loading can't go on: says so where the rider is looking. Returns whether the loading screen was still there. */

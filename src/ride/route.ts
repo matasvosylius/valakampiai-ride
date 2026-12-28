@@ -89,6 +89,14 @@ export class Route {
     };
   }
 
+  /** Metres along the lap of the point on it nearest to a place. */
+  nearest(x: number, n: number): number {
+    const { x: rx, n: rn } = this.data;
+    let best = 0, least = Infinity;
+    for (let i = 0; i < rx.length; i += 4) { const d = (rx[i]! - x) ** 2 + (rn[i]! - n) ** 2; if (d < least) { least = d; best = i; } }
+    return best * this.ds;
+  }
+
   /** Latitude and longitude, for the recorded file. */
   latLon(s: number): [number, number] {
     const [la0, lo0] = this.data.origin;

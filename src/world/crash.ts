@@ -1,29 +1,29 @@
 /**
  * A phone closes a page that takes too much memory, without a word, and starts it once more. The page can only tell afterwards: it leaves a note
- * for as long as it is open and in front. A note from before that is still there means that it was closed from outside, and then the next
- * tries are lighter ones, for a week.
+ * for as long as it is open and in front. A note from before that is still there means that it was closed from outside. Then the game asks before
+ * it loads again, or the two would go on like that for ever.
  */
-const OPEN = 'valakampiai-open', SPARE = 'valakampiai-spare', WEEK = 7 * 86_400_000;
+const OPEN = 'valakampiai-running', CLOSED = 'valakampiai-closed', WEEK = 7 * 86_400_000;
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** Whether the page was closed from outside within the last week. */
-export function closedBefore(store: Store, now: number): boolean {
+/** Whether the page was closed from outside just now. Takes the note away, and remembers the day. */
+export function closedNow(store: Store, now: number): boolean {
   try {
-    if (store.getItem(OPEN)) { store.setItem(SPARE, String(now)); store.removeItem(OPEN); }
-    return now - Number(store.getItem(SPARE) ?? -Infinity) < WEEK;
+    if (!store.getItem(OPEN)) return false;
+    store.setItem(CLOSED, String(now)); store.removeItem(OPEN);
+    return true;
   } catch { return false; } // private windows may keep nothing
 }
 
-/** Whether this start should be a light one. Leaves the note. */
-export function startLight(store: Store, now: number): boolean {
-  const light = closedBefore(store, now);
-  try { store.setItem(OPEN, '1'); } catch { /* as above */ }
-  return light;
+/** Whether that has happened within the last week. */
+export function closedBefore(store: Store, now: number): boolean {
+  try { return closedNow(store, now) || now - Number(store.getItem(CLOSED) ?? -Infinity) < WEEK; } catch { return false; } // as above
 }
 
-/** Takes the note away whenever the page leaves the screen: what happens then says nothing about memory. */
+/** Leaves the note, and takes it away whenever the page leaves the screen: what happens then says nothing about memory. */
 export function keepNote(store: Store) {
   const note = (open: boolean) => { try { if (open) store.setItem(OPEN, '1'); else store.removeItem(OPEN); } catch { /* as above */ } };
+  note(!document.hidden);
   addEventListener('pagehide', () => note(false));
   addEventListener('pageshow', () => note(true));
   document.addEventListener('visibilitychange', () => note(!document.hidden));

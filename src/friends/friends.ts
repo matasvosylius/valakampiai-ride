@@ -2,6 +2,7 @@
  * A ride with friends as the game sees it: who is there, where they are just now, and what they hear about the rider here. Loaded only by those who
  * ride with friends (`import()` in src/main.ts), so that nobody else has to wait for it.
  */
+import { MAP } from '../maps';
 import type { Companion } from '../ride/company';
 import type { Who } from '../ride/road-users';
 import type { FriendRow, VoiceNow } from '../ui/types';
@@ -64,7 +65,7 @@ export class Friends {
   wake() { this.meeting.wake(); }
 
   private get now() { return this.world.now() / 1000; }
-  private news(): News { return { ...this.self(), name: this.name, bye: false }; }
+  private news(): News { return { ...this.self(), name: this.name, bye: false, map: MAP.id }; }
 
   private hear(id: string, news: News, age: number) {
     let f = this.all.get(id);
@@ -76,7 +77,7 @@ export class Friends {
     }
     f.hear(news, age, now);
     if (!before && !this.before.has(id)) this.onNews('came', news.name);
-    if (!before || before.name !== news.name || before.riding !== news.riding) this.onChange();
+    if (!before || before.name !== news.name || before.riding !== news.riding || before.map !== news.map) this.onChange();
   }
 
   /** Tells the others where the rider is, if they need to know. */
@@ -116,7 +117,7 @@ export class Friends {
       const n = f.news!, rides = f.rides(now), way = me?.back ? -1 : 1;
       return {
         id: f.id, name: f.name, power: n.power, gap: me && rides ? apart(me.s, f.s, this.length) * way : null,
-        state: !n.riding ? 'waits' : !rides ? 'silent' : n.rests ? 'rests' : 'rides', towards: rides && n.dir !== way, s: rides ? f.s : null,
+        state: f.elsewhere ? 'elsewhere' : !n.riding ? 'waits' : !rides ? 'silent' : n.rests ? 'rests' : 'rides', towards: rides && n.dir !== way, s: rides ? f.s : null,
         talks: this.voice.talks(f.id), voice: this.meeting.voice(f.id),
       };
     });
