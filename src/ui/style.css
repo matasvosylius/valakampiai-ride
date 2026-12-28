@@ -209,6 +209,10 @@
 .map .line { stroke: var(--light); stroke-width: calc(.2 * var(--u)); }
 .laps-now { display: grid; gap: calc(.6 * var(--u)); }
 .gap .ring { align-self: center; flex: none; }
+/* The line where the lap begins and ends, with the squares it has on the road. */
+.hud .lap-line { grid-column: 1 / -1; display: flex; align-items: center; gap: .5em; font-weight: 600; white-space: nowrap; color: var(--light); }
+.hud .lap-line[hidden] { display: none; }
+.lap-line::before { content: ''; flex: none; width: 1.2em; height: .8em; background: repeating-conic-gradient(var(--light) 0 25%, #17181a 0 50%) 0 0 / .4em .4em; border-radius: 1px; }
 /* This lap against the fastest ones. However long the name, the plate stays as wide as it is. */
 .hud .rival { grid-column: 1 / -1; display: flex; align-items: baseline; gap: .45em; width: 0; min-width: 100%; white-space: nowrap; color: var(--bark); }
 .hud .rival[hidden] { display: none; }

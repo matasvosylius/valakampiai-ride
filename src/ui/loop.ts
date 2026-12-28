@@ -162,6 +162,15 @@ export class LoopDrawing {
   }
 }
 
+/** Metres before the end of a lap from which it is announced, and the seconds for which its beginning is. */
+const NEAR = 500, FRESH = 8;
+/** What there is to say about the line across the road: that a lap has begun there, or how far it is to its end. Else nothing. */
+export function lapNews(lap: number, seconds: number, metres: number, length: number): string {
+  const left = length - metres;
+  if (seconds < FRESH && metres < length / 2) return lap === 1 ? 'Lap 1 starts here' : `Lap ${lap} starts`;
+  return left > 0 && left <= NEAR ? `Lap ${lap} ends in ${Math.max(10, Math.ceil(left / 10) * 10)} m` : '';
+}
+
 /** Which of two rows each name goes to, or null where there is no room for it. The names that matter most come first. */
 export function inRows(names: { from: number; to: number }[]): (0 | 1 | null)[] {
   let rows: (0 | 1 | null)[] = names.map(() => null);

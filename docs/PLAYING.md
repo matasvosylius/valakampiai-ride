@@ -86,6 +86,7 @@ The watts on the screen are the mean of the last three seconds, as on most bike 
 
 Everything you ride on a trainer counts by itself, from the first 100 metres, also when you close the page without finishing the ride. After each ride, and under **Leaderboard**, you see your own rides, kilometres and time in this browser.
 
+- **Where a lap starts:** where you start riding. There is a chequered line across the road with a flag on each side, and from 500 m before it the display counts down to it.
 - **Fastest laps:** your fastest full lap on this loop, whichever way round. A pause is fine: the clock stands still meanwhile. If you turn round and soon turn back, your lap goes on, with the detour in its time.
 - **Most km:** everything you have ridden, parts of laps too.
 
