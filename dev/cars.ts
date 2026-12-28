@@ -40,12 +40,12 @@ async function onStage() {
   ground.position.set(e0, y0, -n0);
   ground.receiveShadow = true;
   scene.add(ground);
-  // Five types in the front row, nose to the south-west so the low sun rakes along them; a mixed row far behind.
+  // All types in the front row, nose to the south-west so the low sun rakes along them; a mixed row far behind.
   const spots: CarSpot[] = [], at = (i: number): [number, number] => [e0 + (i - 2) * 7, n0];
-  const colours = [5, 1, 6, 4, 0];
-  for (let i = 0; i < 5; i++) spots.push({ e: at(i)[0], n: at(i)[1], dirE: 0, dirN: -1, kind: i, paint: colours[i]! });
+  const colours = [5, 1, 6, 4, 0, 10];
+  for (let i = 0; i < colours.length; i++) spots.push({ e: at(i)[0], n: at(i)[1], dirE: 0, dirN: -1, kind: i, paint: colours[i]! });
   for (let i = 0; i < 30; i++) spots.push({ e: e0 - 36 + i * 2.6, n: n0 + 24, dirE: 0, dirN: i % 3 ? -1 : 1 });
-  const t0 = performance.now(), cars = await buildCars(ctx, spots), built = Math.round(performance.now() - t0);
+  const t0 = performance.now(), cars = await buildCars(ctx, spots, 0, true), built = Math.round(performance.now() - t0);
   scene.add(cars.object);
   const focus = new THREE.Vector3(e0, y0, -n0), size = new THREE.Vector2(innerWidth, innerHeight);
   const fit = () => { renderer.setPixelRatio(1); renderer.setSize(size.x, size.y); camera.aspect = size.x / size.y; camera.updateProjectionMatrix(); };

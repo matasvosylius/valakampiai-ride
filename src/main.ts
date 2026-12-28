@@ -884,7 +884,7 @@ async function main() {
     };
     const { ctx } = world;
     ui.setLoading(0, false, 'Building the houses…');
-    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
+    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS, MAP.id === 'ruda'), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
       (part) => world!.add(part));
     [cars, buses, others] = made;
     const { humps, centre } = ctx.paving.info;
