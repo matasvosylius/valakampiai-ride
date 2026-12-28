@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error The server side is plain JavaScript without type declarations.
 import * as server from '../server/board.mjs';
 import { addLap, comeBack, isOff, lapDone, me, nameMe, rideDone, settle, takeOff, waiting, type Row } from '../src/board/client';
-import { PARTS, placeOf, standing, timeOver } from '../src/board/compare';
+import { PARTS, placeOf, standing, timeOver, turned } from '../src/board/compare';
 import { LAP, Meter, owed, ridden, untold } from '../src/board/ridden';
 import { DEFAULT_RIDER, riderOf } from '../src/ride/physics';
 import { Route, type RouteData } from '../src/ride/route';
 import { Session } from '../src/ride/session';
+import { mirrored } from '../src/ride/turning';
 import { nth, tenths } from '../src/ui/dom';
 
 const { LOOPS, PARTS: SERVER_PARTS, ROAD, cleanName, createBoard, pretend, redis, weekOf, wrongWith } = server as {
@@ -32,27 +33,54 @@ describe('the lap for the list', () => {
     expect(s.best!.watts).toBeCloseTo(230, 0);
     expect(s.summary().best).toMatchObject({ riderKg: 75, bikeKg: 9 });
   });
-  it('is missed for a reason, which a rider on a trainer hears', () => {
-    const missed = (o: Parameters<typeof ride>[1]) => ride(() => 200, o).summary().missed;
-    expect(missed({})).toBeNull();
-    expect(missed({ laps: 0 })).toBe('short');
-    expect(missed({ at: (s, t) => { if (t === 100) { s.paused = true; s.advance(60, t); s.paused = false; } } })).toBe('pause');
-    expect(missed({ at: (q, t) => { if (t === 5) q.reverse(route); } })).toBe('back');
-    expect(missed({ real: false })).toBeNull();
+  it('needs a full one, which a rider on a trainer hears', () => {
+    const short = (o: Parameters<typeof ride>[1]) => ride(() => 200, o).summary().short;
+    expect([short({}), short({ laps: 0 }), short({ real: false })]).toEqual([false, true, false]);
   });
   it('is not one with the keyboard, not even for a second', () => {
     expect(ride(() => 200, { real: false }).best).toBeNull();
-    expect(ride(() => 200, { at: (s, t) => { if (t === 300) s.reading({ power: 200 }); } }).best).toBeNull();
+    const part = ride(() => 200, { laps: 2, at: (s, t) => { if (t === 300) s.reading({ power: 200 }); } });
+    expect(part.best!.seconds).toBe(part.laps[1]);
   });
-  it('is not one with a pause, but the next one is', () => {
-    const rest = (s: Session, t: number) => { if (t === 100) { s.paused = true; s.advance(60, t); s.paused = false; } };
-    expect(ride(() => 200, { at: rest }).best).toBeNull();
-    const two = ride(() => 200, { at: rest, laps: 2 });
-    expect(two.best!.seconds).toBe(two.laps[1]);
+  it('may have a pause, in which its clock stands still', () => {
+    const plain = ride(() => 200), rest = ride(() => 200, { at: (s, t) => { if (t === 100) { s.paused = true; s.advance(60, t); s.paused = false; } } });
+    expect(rest.lapCounted).toBe(true);
+    expect(rest.best).toEqual(plain.best);
+    expect(wrongWith(rest.summary().best!)).toBeNull();
   });
-  it('is not one the other way round', () => {
-    const s = ride(() => 200, { at: (q, t) => { if (t === 5) q.reverse(route); } });
-    expect(s.laps.length).toBe(1);
+  it('counts the other way round as well, with its parts where the others have theirs', () => {
+    const other = mirrored(route), there = ride(() => 200), back = ride(() => 200, { at: (q, t) => { if (t === 0) q.reverse(other); } });
+    expect(back.back && back.lapCounted).toBe(true);
+    const lap = back.summary().best!, sum = lap.parts.reduce((a, p) => a + p, 0);
+    expect(sum).toBeCloseTo(lap.seconds, 3);
+    expect(Math.abs(lap.seconds / there.best!.seconds - 1)).toBeLessThan(0.02);
+    expect(wrongWith(lap)).toBeNull();
+    // Against itself, seen the way it was ridden, it is level all along.
+    const row: Row = { who: 'a', name: 'A', seconds: lap.seconds, watts: 200, day: null, parts: lap.parts };
+    const again = ride(() => 200, { laps: 1, at: (q, t) => { if (t === 0) q.reverse(other); if (t > 60 && t % 60 === 0) expect(Math.abs(standing([turned(row)], undefined, route.length, q.lapBegan, q.lapMetres, q.lapTime)!.gap)).toBeLessThan(6); } });
+    expect(again.laps.length).toBe(1);
+  });
+  it('goes on after turning round by mistake, with the detour in its time', () => {
+    const other = mirrored(route), plain = ride(() => 200, { from: 2680 });
+    const s = ride(() => 200, { from: 2680, at: (q, t) => { if (t === 300) q.reverse(other); if (t === 330) q.reverse(route); } });
+    expect([s.laps.length, s.back, s.lapCounted]).toEqual([1, false, true]);
+    // Half a minute back and the same way again.
+    expect(s.best!.seconds - plain.best!.seconds).toBeGreaterThan(50);
+    expect(s.best!.seconds - plain.best!.seconds).toBeLessThan(75);
+    expect(s.best!.parts.reduce((a, p) => a + p, 0)).toBeCloseTo(s.best!.seconds, 3);
+    expect(s.best!.watts).toBeCloseTo(200, 0);
+    expect(wrongWith(s.summary().best!)).toBeNull();
+    // It ends where it began, and is one lap in the file as well.
+    expect(Math.abs(s.lapBegan - 2680)).toBeLessThan(0.01);
+    expect(s.lapMetres).toBeLessThan(12);
+    expect(s.lapMarks()[0]!.start).toBe(0);
+    expect(s.lapMarks()[0]!.end).toBeGreaterThan(plain.best!.seconds);
+  });
+  it('begins anew for whoever rides back past its beginning', () => {
+    const other = mirrored(route), s = ride(() => 200, { laps: 0, from: 2680 });
+    for (let t = 0; t < 260; t++) { if (t === 60) s.reverse(other); if (t === 200) s.reverse(route); s.reading({ power: 200, cadence: 85 }, true); s.advance(1, t); }
+    expect(s.lapTime).toBeCloseTo(60, 6);
+    expect(s.lapBegan).toBeLessThan(2680);
     expect(s.best).toBeNull();
   });
 });

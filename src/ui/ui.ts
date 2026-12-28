@@ -1398,7 +1398,7 @@ export class Ui implements UiApi {
     this.kept = false;
     this.uploadedTo = null;
     this.uploading = false;
-    this.fastest.offer(s.best, s.missed);
+    this.fastest.offer(s.best, s.short);
     this.renderStrava();
     this.show('summary');
     this.summary.el.scrollTop = 0;
