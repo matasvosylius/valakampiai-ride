@@ -58,12 +58,12 @@ export const wearGlsl = () => /* glsl */ `
           c = mix(c, a * vec3(1.05, 1.05, 1.06), (1.0 - smoothstep(-laa, laa, trench)) * cut_ * 0.75);
           c *= 1.0 - 0.45 * band(abs(trench), 0.02, laa) * cut_;
 
-          // Cracks filled with tar: black, smooth bands that run on for metres. Whole stretches have them, others none.
+          // Cracks filled with tar: black bands that run on for metres. Whole stretches have them, others none.
           float sealed_ = smoothstep(0.40, 0.52, vnoise(vec2(s * 0.011, 71.0)) + 0.22 * torn) * smoothstep(0.45, 0.8, wear) * (1.0 - relaid);
           if (sealed_ > 0.01 && fine < ${onPhone() ? '0.03' : '0.09'}) {
             float tar = cracks(p * vec2(0.9, 0.9) + 5.0, 0.20 + 0.26 * torn), width = 0.018 + 0.020 * vnoise(p * 1.3 + 9.0), taa = fine * 0.7 + 0.004;
             tar = (1.0 - smoothstep(width - taa, width + taa, tar)) * sealed_ * min(1.0, width / (0.4 * taa + 0.6 * width)) * (1.0 - smoothstep(0.05, 0.09, fine));
-            c = mix(c, vec3(0.020, 0.020, 0.022), tar * 0.78); rRough = mix(rRough, 0.52, tar);
+            c = mix(c, vec3(0.020, 0.020, 0.022), tar * 0.78); rRough = mix(rRough, 0.80, tar);
           }
           // Frost cracks a road straight across, again and again; those are sealed too, as is the seam between the lanes here and there.
           float fc = floor(s / 27.0), f1 = hash12(vec2(fc, 51.0)), f2 = hash12(vec2(fc, 52.0)), across = abs(mod(s, 27.0) - 5.0 - 17.0 * f2 - (f1 - 0.5) * 0.5 * x - (vnoise(vec2(x * 1.1, fc)) - 0.5) * 0.55 - (vnoise(vec2(x * 6.0, fc)) - 0.5) * 0.10);
@@ -71,7 +71,7 @@ export const wearGlsl = () => /* glsl */ `
           float filled = across > 0.05 + faa ? 0.0 : (1.0 - smoothstep(wide_ - faa, wide_ + faa, across)) * min(1.0, wide_ / (0.5 * faa + 0.5 * wide_)) * ends * step(hash12(vec2(fc, 53.0)), 0.22 + 0.6 * old);
           float joint = (1.0 - smoothstep(0.020 - laa, 0.020 + laa, abs(x - 0.16 - wobble))) * smoothstep(0.50, 0.56, vnoise(vec2(s * 0.021, 61.0)) + 0.1 * old);
           filled = max(filled, joint * min(1.0, 0.03 / (laa + 0.01))) * (1.0 - relaid);
-          c = mix(c, vec3(0.020, 0.020, 0.022), filled * 0.78); rRough = mix(rRough, 0.52, filled);
+          c = mix(c, vec3(0.020, 0.020, 0.022), filled * 0.78); rRough = mix(rRough, 0.80, filled);
 
           // Somebody braked hard.
           float bc = floor(s / 260.0), b1 = hash12(vec2(bc, 41.0)), b2 = hash12(vec2(bc, 42.0)), bs = mod(s, 260.0) - 60.0 - 100.0 * b2, bl = 7.0 + 16.0 * b2;
