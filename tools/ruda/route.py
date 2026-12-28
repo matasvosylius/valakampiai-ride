@@ -54,7 +54,7 @@ z = gaussian_filter1d(Ground()(*R.T), 80, mode='wrap')
 grade = np.gradient(np.r_[z[-1], z, z[0]], length / len(R))[1:-1] * 100
 
 os.makedirs(OUT, exist_ok=True)
-json.dump({'name': 'Kazlų Rūdos žiedas', 'origin': [LAT0, LON0], 'length': round(length, 2), 'ds': length / len(R), 'x': np.round(R[:, 0], 2).tolist(), 'n': np.round(R[:, 1], 2).tolist(),
+json.dump({'name': 'Kazlųrūdiešikas', 'origin': [LAT0, LON0], 'length': round(length, 2), 'ds': length / len(R), 'x': np.round(R[:, 0], 2).tolist(), 'n': np.round(R[:, 1], 2).tolist(),
            'z': np.round(z, 3).tolist(), 'ghost': []}, open(OUT + 'route.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 off = LineString(line + line[:1]); o = shapely.distance(off, shapely.points(R))
 turn = np.abs(np.diff(np.unwrap(np.arctan2(*np.diff(np.vstack([R, R[:6]]), axis=0)[:, ::-1].T)))); r_ = 5 * DS / np.convolve(turn, np.ones(5), 'same').clip(1e-6)
