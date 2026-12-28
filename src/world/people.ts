@@ -1,6 +1,6 @@
 /**
- * What somebody on a bike looks like, and the four whom the rider can ride as: the author and three friends. These have the clothes, helmets,
- * glasses and bikes of real people, but nobody's face and nobody's name. Everybody else is in cyclists.ts.
+ * The riders you can choose. The author and three friends wear their own clothes and ride their own bikes.
+ * The woman in teal is fictional. Everybody else is in cyclists.ts.
  */
 import * as THREE from 'three';
 import type { Who } from '../ride/road-users';
@@ -10,7 +10,7 @@ import { worn, type Kit, type Outfit } from './kits';
 import { BEARDED, LONG, MAN, ME, WOMAN, type Build } from './skeleton';
 import { OWN, PAINT_LIST, PAINTS, SAME_AS, type Paint } from './solid';
 
-export const BUILDS = { man: MAN, woman: WOMAN, me: ME, bearded: BEARDED, long: LONG } satisfies Record<string, Build>;
+export const BUILDS = { man: MAN, masters: { ...MAN, grey: true, beard: 2, waist: 1.06 }, woman: WOMAN, me: ME, bearded: BEARDED, long: LONG } satisfies Record<string, Build>;
 
 export interface Person {
   build: keyof typeof BUILDS;
@@ -26,7 +26,7 @@ export interface Person {
   bottles?: number;
   /** A team's or a friend's, or an invented one. */
   kit: Outfit | Kit;
-  /** Which of the four below they are, if they are one. */
+  /** Which rider below, if any. */
   who?: Who;
   /** Paint that shines differently from everybody else's. */
   finish?: typeof OWN;
@@ -42,7 +42,6 @@ export const lookOf = ({ build, bike = 'road', lid = 'vents', bottles }: Person)
 export const FAIR: Person['skin'] = [0.47, 0.262, 0.182], TANNED: Person['skin'] = [0.36, 0.182, 0.108], BROWN: Person['skin'] = [0.15, 0.071, 0.04];
 export const WHITE = '#ecebe7', BLACK = '#19191b', /** No gloves. */ BARE = 'bare', carbon = { tan: '#161616', rim: '#17181a', mast: '#17181a' };
 
-/** After photos of them and their bikes. */
 export const FRIENDS: Record<Who, Person> = {
   // The author: a white frame with everything else on it black, and a jersey from deep blue to green.
   own: { who: 'own', flash: false, build: 'me', bike: 'own', lid: 'open', size: 1, girth: 0, skin: SKIN, kit: 'own', finish: OWN,
@@ -56,6 +55,9 @@ export const FRIENDS: Record<Who, Person> = {
   // The same frame in midnight violet, and the jersey of the author.
   violet: { who: 'violet', flash: false, build: 'bearded', bike: 'light', lid: 'open', size: 1.0, girth: 0.004, skin: FAIR, kit: 'own', finish: { rim: [0, 0.5, 0, 0.25, 0] },
     paint: { ...carbon, frame: '#0f0c1c', frame2: '#1b1340', fork: '#181138', helmet: '#e9e9e7', lens: '#1fa59a', watch: '#1b1c1f', hair: '#3a2a1c', bottle: '#1b1c1e', bottleTop: '#26272a', shoe: '#3a3c40', strap: '#d5d4d0' } },
+  teal: { who: 'teal', flash: false, build: 'woman', size: 0.96, girth: 0, skin: TANNED,
+    kit: { design: 'slash', main: '#00998e', second: '#a0f4e3', trim: '#173743', sleeve: '#00998e', cuff: '#a0f4e3', shorts: '#12232e', gripper: '#173743', sock: WHITE },
+    paint: { ...carbon, frame: '#029d96', fork: '#173743', helmet: WHITE, lens: '#af4321', hair: '#462c1a', glove: BLACK, shoe: WHITE, bottle: WHITE, bottleTop: '#173743' } },
 };
 
 /** One pixel per paint; alpha marks the rear light. */

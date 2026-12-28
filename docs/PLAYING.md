@@ -4,13 +4,14 @@ The game opens on a tilted map of the loop. The ride starts on Lizdeikos g., 2.6
 
 **Two loops.** The game always opens on **Valakampiai**, 5.3 km in Vilnius. Under **Maps** in the corner you can also choose **Kazlųrūdiešikas**, 31.8 km of country roads from Kazlų Rūda through Jūrė, Judrarūdė and Bagotoji. It has fastest laps of its own on the leaderboard, and the kilometres of both loops count together. The teams wait there too, on both sides of the road at the Ligoninė stop, 300 m after the usual start. Bus 15 and the ghosts belong to Valakampiai. A link to a friend brings them to the loop you are on.
 
-**Settings → Ride as** chooses who you are on the road: the rider on the white bike, which is the usual one, or one of three friends of the author, in their own clothes and on their own bikes. It changes only what you look like. Your speed follows the weights you typed in.
+Under **Settings → Ride as**, choose the rider on the white bike, one of the author's three friends, or **Woman in teal**. The rider you choose does not change your weight or your bike's weight.
 
 It is a July evening with a low sun and summer clouds. You are not alone on the loop:
 
 - **Cars:** a few. In a ten-minute lap about seven come towards you and one or two overtake.
 - **City bus 15:** a red Solaris that stops at its real stops at its real times, starting at 19:16. The real timetable leaves long gaps, so the game sometimes adds an extra bus ahead of you. If you are faster, you steer round it and overtake as soon as the other lane is free, also while it stands at a stop.
 - **Other cyclists:** on their own, in pairs, in small groups, and now and then a triathlete on a time trial bike. Watch out for the odd Farmer's Blow.
+- **Pinarello rivals** wear bargain AliExpress kit and ride on 21c tyres with rim brakes. These middle-aged men sit on your wheel, pass you, and ease off. Pass one back and he tries again. When the game picks a cyclist or group going your way, the chance of a rival is 60% for **Woman in teal** and 15% otherwise.
 
 Cars and buses keep to the side of you, wait behind you when there is no room, and never start to overtake on a solid line, at a crossing or at a junction.
 

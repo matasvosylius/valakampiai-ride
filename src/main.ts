@@ -615,6 +615,7 @@ async function main() {
       rider.object.visible = false;
       world.place(rider.object);
       wears = who;
+      for (const road of ways?.roads ?? []) road.rideAs = who;
     } catch (e) { console.error(e); }
   };
   /** The rider, and the ghost if there is one `beside` them, waiting at `s`, with the camera behind them. */

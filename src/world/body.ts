@@ -304,6 +304,10 @@ export function buildBody(build: Build, rig: Rig, { torso: torsoCloth, cloth, sk
     const lip = smooth(0.012, 0.004, Math.hypot((h + 0.066) * 1.1, Math.max(0, Math.abs(x) - 0.017))) * smooth(0.07, 0.085, f);
     // More than 1 is a short full beard, brown and a little uneven.
     const full = Math.max(0, build.beard - 1) * 0.86 * smooth(0.02, 0.16, beard) * (0.88 + 0.12 * Math.sin(x * 700) * Math.sin(y * 610 + z * 400)) * (1 - lip);
+    if (build.grey) {
+      const grey = 0.1 + 0.045 * Math.sin(x * 670 + z * 520) * Math.sin(y * 580);
+      return c.map((tone) => lerp(tone, grey, Math.max(k, full))) as [number, number, number];
+    }
     if (full > 0) for (let e = 0; e < 3; e++) c[e] = lerp(c[e]!, [0.04, 0.024, 0.016][e]! * (0.5 + c[1] / SKIN[1] * 0.5), Math.min(0.92, full));
     return [lerp(lerp(c[0], c[0] * 0.7, beard), 0.05, k) * (1 - lip * 0.12), lerp(lerp(c[1], c[1] * 0.68, beard), 0.032, k) * (1 - lip * 0.3), lerp(lerp(c[2], c[2] * 0.72, beard), 0.022, k) * (1 - lip * 0.24)];
   };

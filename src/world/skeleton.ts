@@ -37,6 +37,8 @@ export interface Build {
   bare: boolean; beard: number; watch: boolean;
   /** Sleeves down to the wrists. */
   long?: boolean;
+  /** Salt and pepper hair and beard. */
+  grey?: boolean;
 }
 export const MAN: Build = { shoulders: 1, waist: 1, hips: 1, arms: 1, legs: 1, neck: 1, lean: 0, woman: false, tail: false, bare: false, beard: 1, watch: false };
 export const WOMAN: Build = { shoulders: 0.9, waist: 0.86, hips: 1.02, arms: 0.84, legs: 0.93, neck: 0.86, lean: 0.004, woman: true, tail: true, bare: false, beard: 0, watch: false };

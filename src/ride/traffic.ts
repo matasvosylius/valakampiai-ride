@@ -14,7 +14,7 @@ import { Bunch, CYCLISTS, type Other, type Seen } from './bunch';
 import { YARD, yardBack, type Yard } from './packs';
 import { GHOST_LINE, LINE, Passing, type Slow } from './passing';
 import type { RiderParams } from './physics';
-import type { Cyclist, Vehicle } from './road-users';
+import type { Cyclist, Vehicle, Who } from './road-users';
 import type { Route } from './route';
 
 /** The rider comes first in every list of bikes, then the ghost. Where the rider is across the road is decided here, see `rider`. */
@@ -161,6 +161,7 @@ export class Traffic {
   harder(by: number) { this.bunch.packs.harder(by); }
   /** The rider's FTP, and what they and their bike are like: that sets the pace of a training. */
   legs(ftp: number, rider: RiderParams) { Object.assign(this.bunch.packs, { ftp, legs: rider }); }
+  set rideAs(who: Who) { this.bunch.packs.rideAs = who; }
   /** A group near enough to ride along with, or null. */
   get offer() { return this.bunch.packs.offer(this.me); }
   /** The rider wants to come along. False if nobody is there. */
