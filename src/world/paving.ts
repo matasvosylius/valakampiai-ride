@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mapFile } from '../maps';
 import type { Front } from './front';
+import type { Living } from './life';
 import type { Mound, Stack } from './heaps';
 import type { Made } from './made';
 import type { NameSign } from './names';
@@ -38,6 +39,8 @@ export interface StreetData {
   signs: [number, number, number, number, string[]][];
   /** Other things there: [east, north, compass heading they face, what, side of the road, colour]. */
   things: [number, number, number, string, number?, string?][];
+  /** Only on the long loop: animals, bales and the like in its fields, from tools/ruda/life.py. */
+  life?: Living[];
   /** Only on the long loop: one-off things, put together from simple parts. */
   made?: Made[];
   /** Painted lines away from the loop's own centre line: [e0, n0, e1, n1, width, 1 for yellow, 2 for a tyre mark or 3 for fresher yellow]. */

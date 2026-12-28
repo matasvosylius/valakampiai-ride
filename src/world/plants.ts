@@ -159,7 +159,9 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
       // A ragged dusty strip along the asphalt.
       if (gap < 0.14 + 0.28 * noise(e / 1.7, n / 1.7)) continue;
       const dirt = data.paving.dirtGap(e, n);
-      if (dirt < 0.12 + 0.3 * size || land.sand(e, n) > 0.5) continue;
+      if (dirt < 0.12 + 0.3 * size) continue;
+      const bare = land.sand(e, n) > 0.5;
+      if (bare && (!data.long || roll > 0.05 + 0.5 * smoothstep(noise(e / 3.1 + 50, n / 3.1), 0.55, 0.8))) continue; // on bare shoulders only a weed here and there
       const near = roads.nearest(e, n), edge = near ? data.roadGap(e, n, near) : 99;
       if (edge < 0.2 || (edge < 1.8 && land.atStop(e, n, 5))) continue;
       const depth = land.depth(e, n), forest = land.forest(e, n), shade = smoothstep(land.cover(e, n), 0.25, 0.75), sun = sunny(x, z), hills = noise(e / 7, n / 7), drift = noise(e / 19 + 30, n / 19);
@@ -181,11 +183,12 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
         // Mown or trodden short by the asphalt, long where it meets the bushes or lies open.
         if (edge < 4 && land.atStop(e, n, 7.5)) s *= lerp(0.4, 1, smoothstep(edge, 1.8, 3.8));
         s *= lerp(0.46, lerp(0.7, 1.25, lush), verge) * lerp(0.85, 1.15, hills) * lerp(1, 0.5, mown);
-        if (data.long && mown > 0.5) { if (roll > 0.12) continue; small = true; } // hardly a tuft stands up from a mown verge
-        kind = mown > 0.5 ? lawn[i & 1]! : pick < 0.06 + 0.16 * smoothstep(drift, 0.5, 0.8) * verge ? herbs : pick > 0.985 - 0.17 * verge * lush * smoothstep(hills, 0.35, 0.8) ? seeds : lawn[i & 1]!;
+        if (data.long && mown > 0.5) { if (roll > 0.42) continue; small = true; } // few tufts stand up from a mown verge
+        kind = mown > 0.5 ? lawn[i & 1]! : pick < 0.06 + 0.16 * smoothstep(drift, 0.5, 0.8) * verge ? herbs : pick > 0.985 - (data.long ? 0.36 : 0.17) * verge * lush * smoothstep(hills, 0.35, 0.8) ? seeds : lawn[i & 1]!;
         if (data.long && !small && edge < 7) s *= kind === herbs ? 0.7 : 1.4; // a country verge is mown once a year
       }
       if (roll > p) continue;
+      if (bare) { kind = pick < 0.3 ? herbs : lawn[i & 1]!; s = lerp(0.22, 0.6, size * size); small = true; }
       // Only as broad as the room it has: no blade may lie on paving, whatever way the plant is turned.
       const fits = Math.min(gap - 0.05, edge - 0.05, dirt + 0.15) / radius[kind]!;
       if (fits < 0.3) continue;

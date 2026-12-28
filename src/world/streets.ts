@@ -240,9 +240,15 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     box(posts, f, -0.75, 0.75, high - 0.48, high - 0.4, -0.14, -0.06, steel);
     return (count === 2 ? [-0.55, 0.55] : count === 3 ? [-0.68, 0, 0.68] : [-0.68, -0.25, 0.25, 0.68]).map((u) => { tube(posts, [f.p(u, high - 0.4, -0.1), f.p(u, high - 0.24, -0.1)], [0.045, 0.03], 7, glaze, true); return f.p(u, high - 0.24, -0.1); });
   });
-  const wires = new Buf();
+  const wires = new Buf(), SWALLOW = hex('#1b2338'), BREAST = hex('#e2dccd');
   for (const [a, b] of info.wires) heads[a]!.forEach((A, k, all) => {
     const B = heads[b]![Math.min(k, heads[b]!.length - 1)]!, l = Math.hypot(B[0] - A[0], B[2] - A[2]);
+    // Out in the country swallows sit on the topmost one here and there.
+    if (data.long && !k && (a * 7919) % 5 === 0) for (let i = 0, n = 3 + (a % 6), t = 0.2 + (a % 7) * 0.05; i < n; i++, t += (0.16 + ((a * 31 + i * 17) % 10) * 0.05) / l) {
+      const x = A[0] + (B[0] - A[0]) * t, y = A[1] + (B[1] - A[1]) * t - l * 0.1 * t * (1 - t), z = A[2] + (B[2] - A[2]) * t, w = (i % 3 ? 1 : -1) / l, u = -(B[2] - A[2]) * w, v = (B[0] - A[0]) * w;
+      tube(wires, [[x - u * 0.11, y - 0.05, z - v * 0.11], [x - u * 0.03, y + 0.03, z - v * 0.03], [x + u * 0.01, y + 0.09, z + v * 0.01], [x + u * 0.045, y + 0.115, z + v * 0.045]], [0.006, 0.026, 0.028, 0.012], 5, SWALLOW, true);
+      tube(wires, [[x + u * 0.005, y + 0.015, z + v * 0.005], [x + u * 0.032, y + 0.075, z + v * 0.032]], [0.016, 0.02], 5, BREAST, true);
+    }
     tube(wires, Array.from({ length: 13 }, (_, i): V3 => { const t = i / 12; return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - l * 0.1 * t * (1 - t), A[2] + (B[2] - A[2]) * t]; }), all.length > 1 ? 0.011 : 0.022, 3, black);
   });
 

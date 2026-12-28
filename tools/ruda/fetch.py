@@ -4,7 +4,7 @@
     tools/.venv/bin/python tools/ruda/fetch.py map      only the open map (also: terrain, canopy)
 
 The map comes from Overture, which hands out OpenStreetMap in files that can be read in part. The packages: numpy, scipy, shapely, pillow, rasterio, pyarrow.
-Afterwards, in this order and each with PYTHONPATH=tools/ruda: route.py, world.py, streets.py, roadside.py.
+Afterwards, in this order and each with PYTHONPATH=tools/ruda: route.py, world.py, streets.py, roadside.py, life.py.
 """
 import io, math, os, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor

@@ -70,11 +70,14 @@ tools/ruda/route.py       the way of the loop and its hills
 tools/ruda/world.py       land, trees, houses, and what can be seen from where: about 2 minutes
 tools/ruda/streets.py     side roads, pavements, lines
 tools/ruda/roadside.py    signs, lamps, poles, rails
+tools/ruda/life.py        cows, storks, hay bales and the like in the fields
 tools/ruda/overview.py    the view from above on the start page: about 4 minutes
 tools/shrink.py data/ruda assets/overview/ruda    smaller pictures for phones and weak laptops
 ```
 
-What was noted by eye is in two files: `tools/ruda/seen.json` for what holds over long stretches, and `tools/ruda/notes.json` for single things. Where both speak of the same place, `notes.json` wins. Change it there, then run the last five again.
+What was noted by eye is in two files: `tools/ruda/seen.json` for what holds over long stretches, and `tools/ruda/notes.json` for single things. Where both speak of the same place, `notes.json` wins. Change it there, then run the last six again.
+
+Not everything there is copied from the real place. Which field is a pasture, a meadow or ploughed was noted by eye, and so was how old and worn each stretch of asphalt is. Where exactly a cow, a bale, a flower, a stone or a crack is, is made up.
 
 In `notes.json` a place is given as metres along the loop, the side (`1` is left of the ride, `-1` right) and metres from the edge of the asphalt. The lists:
 
