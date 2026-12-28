@@ -9,7 +9,7 @@ import type { Workout } from '../src/workouts/parse';
 const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData);
 const FLAT = { kind: 'grade', grade: 0 };
 /** The slope and the rider's own weight getting faster, see downhill.test.ts. */
-const hills = (s: Session, part = 1) => ({ kind: 'grade', grade: (s.felt + s.weight) * part });
+const hills = (s: Session, part = 1) => ({ kind: 'grade', grade: s.felt * part + s.weight });
 const watts = (w: number) => ({ kind: 'power', watts: w });
 
 /** A ride that can be carried on, with a word from the trainer every quarter of a second. */

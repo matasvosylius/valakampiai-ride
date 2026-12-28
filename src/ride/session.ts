@@ -280,11 +280,11 @@ export class Session {
     this.weight += (want - this.weight) * (1 - Math.exp(-dt / EVEN));
   }
 
-  /** What the trainer should be doing right now. */
+  /** What the trainer should be doing right now. `difficulty`: how much of each hill the rider wants to feel. Their own weight stays whole, or the wheel would run away after a sprint. */
   command(difficulty: number): Command {
     if (this.paused) return { kind: 'grade', grade: 0 };
     const { asked } = this;
-    if (asked === null || this.sprint.on) return { kind: 'grade', grade: (this.felt + this.weight) * difficulty };
+    if (asked === null || this.sprint.on) return { kind: 'grade', grade: this.felt * difficulty + this.weight };
     const watts = this.pedals ? this.erg.of(asked) : Math.round(asked);
     return watts === null ? { kind: 'grade', grade: 0 } : { kind: 'power', watts };
   }
