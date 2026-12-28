@@ -1,6 +1,6 @@
 /**
  * Two lads on the pavement by the flats in Kazlų Rūda, both made up. They dance to the speaker that one of them carries, flex, shadow box and do push-ups. Whoever rides past slowly gets chased,
- * and whoever stops has them standing beside the bike at once, wanting to know what this is about, until they ride on.
+ * and whoever stops has them beside the bike at once, wanting to know what this is about, boxing the air and showing off, until they ride on.
  *
  * Distances are metres along the map's own route, `x` is metres right of the centre line, both whichever way round the rider goes. They change nothing about the ride.
  */
@@ -10,11 +10,15 @@ export type Word = 'a' | 'nori' | 'stovi' | 'mauk';
 /** What it is in full, and how long it takes to say it, seconds. */
 export const WORDS: Record<Word, { text: string; long: number }> = { a: { text: 'A?!', long: 0.42 }, nori: { text: 'Ko nori?', long: 0.8 }, stovi: { text: 'Ko stovi?', long: 0.9 }, mauk: { text: 'Mauk iš čia!', long: 1.05 } };
 export type Mood = 'dance' | 'run' | 'face' | 'watch' | 'back';
-/** What they do while nobody bothers them, all of it in the mood to dance. */
+/** What they do on the pavement, and at the bike of whoever stops: there `dance` means that they just stand and ask. */
 export type Act = 'dance' | 'flex' | 'box' | 'push';
 /** One after the other, and how many seconds of it. Only one of them is ever on the ground: there is no room for two. */
 export const SHOW: readonly (readonly [Act, Act, number])[] = [['dance', 'dance', 7], ['flex', 'flex', 9], ['box', 'box', 8], ['flex', 'push', 11], ['dance', 'dance', 6], ['box', 'flex', 8], ['push', 'dance', 11], ['flex', 'box', 8]];
-/** Seconds to get down on the hands, to get up again, and for one push-up. Which way they lie: along the pavement, the head towards whoever comes. */
+/** The same beside a bike, from the moment both are there. */
+export const AT_BIKE: readonly (readonly [Act, Act, number])[] = [['dance', 'dance', 2.6], ['box', 'box', 6.5], ['flex', 'flex', 6.5], ['flex', 'push', 11.5], ['dance', 'dance', 3], ['box', 'flex', 6], ['push', 'box', 11.5], ['dance', 'box', 4]];
+/** Where they do it, metres ahead of the middle of the bike and beside it, on the side of the kerb: in front of the bars and at the shoulder, and where each of them lies down. All of it is in the rider's view. */
+const STAND = [[1.5, 0.66], [0.35, 1.2]] as const, FLOOR = [[2.6, 0.95], [2.35, 1.55]] as const;
+/** Seconds to get down on the hands, to get up again, and for one push-up. Which way they lie on the pavement: along it, the head towards whoever comes. */
 export const DOWN = 1.15, UP = 0.75, PUSH = 1.15, LIES = -3.05;
 
 /** Where they dance: on the slabs between the road and the lawn. `look`: which way, 0 along the route, a quarter turn is to the right of it. */
@@ -36,6 +40,8 @@ export class Lad {
   mood: Mood = 'dance';
   /** Strides so far, two steps each. */
   stride = 0;
+  /** Whether his feet are moving. */
+  steps = false;
   /** Which way the head turns against the body, + = right, or null while it is free to look around. */
   gaze: number | null = null;
   /** What he said last, how many seconds ago he began, and how often he has said something. */
@@ -43,6 +49,8 @@ export class Lad {
   act: Act = 'dance';
   /** 0 on his feet, 1 on his hands and toes, and how many push-ups he has done since he got there. */
   down = 0; pushed = 0;
+  /** How far he is from where he wants to be, metres, and which way he would lie there. */
+  off = 0; lies: number = LIES;
   constructor(readonly me: 0 | 1) { const h = HOMES[me]; this.s = h.s; this.x = h.x; this.heading = h.look; }
 }
 
@@ -57,6 +65,7 @@ export class Lads {
   /** Which part of the show it is, and how much of it is left. */
   private part: number;
   private more: number;
+  private there = false;
   constructor(private length: number, private random: () => number = Math.random) { this.part = Math.floor(random() * SHOW.length) % SHOW.length; this.more = SHOW[this.part]![2]; }
 
   /** The shorter way from `a` to `b` along the loop. */
@@ -100,11 +109,12 @@ export class Lads {
 
   /** Whose turn it is for what. Whatever comes up, somebody on the ground has to get up first. */
   private perform(dt: number) {
-    const idle = this.both.every((l) => l.mood === 'dance');
-    if (idle && (this.more -= dt) < 0) { this.part = (this.part + 1) % SHOW.length; this.more = SHOW[this.part]![2]; }
+    const there = this.both.every((l) => l.mood === 'face'), idle = there || this.both.every((l) => l.mood === 'dance'), show = there ? AT_BIKE : SHOW;
+    if (idle && there !== this.there) { this.there = there; this.part = there ? 0 : Math.floor(this.random() * show.length) % show.length; this.more = show[this.part]![2]; }
+    if (idle && (this.more -= dt) < 0) { this.part = (this.part + 1) % show.length; this.more = show[this.part]![2]; }
     for (const l of this.both) {
-      l.act = idle ? SHOW[this.part]![l.me]! : 'dance';
-      const lies = l.act === 'push' && this.more > UP && l.v < 0.05 && (l.down > 0 || Math.abs(short(LIES - l.heading)) < 0.08);
+      l.act = idle ? show[this.part]![l.me]! : 'dance';
+      const lies = l.act === 'push' && this.more > UP && l.v < 0.05 && (l.down > 0 || (l.off < 0.2 && Math.abs(short(l.lies - l.heading)) < 0.08));
       l.down = clamp(l.down + (lies ? dt / DOWN : -dt / UP), 0, 1);
       if (l.down === 0) l.pushed = 0; else if (l.down === 1) l.pushed += dt / PUSH;
     }
@@ -113,18 +123,20 @@ export class Lads {
   private walk(l: Lad, dt: number, r: Runner | null, cars: readonly Runner[]) {
     const home = HOMES[l.me], off = r ? this.along(l.s, r.s) : 0, far = r ? Math.hypot(off, r.x - l.x) : 1e6;
     const beside = r ? (l.x - r.x) * r.dir : 0;
-    if (r && l.mood === 'run' && r.v < 0.7 && far < 2.4 && beside > 0.45) l.mood = 'face'; else if (r && l.mood === 'face' && (r.v > 1.3 || far > 3.5)) l.mood = 'run';
+    if (r && l.mood === 'run' && r.v < 0.7 && far < 2.4 && beside > 0.45) l.mood = 'face'; else if (r && l.mood === 'face' && (r.v > 1.3 || far > 3.5)) { l.mood = 'run'; this.left = Math.max(this.left, 9); } // however long the stop was
     let ts = 0, tx = 0, most = 0, carry = 0, look = l.heading;
     if (r && (l.mood === 'run' || l.mood === 'face')) {
       // On the kerb's side of the bike: one in front of the bars, the other at the hip. While it still rolls, both beside and behind it.
-      const side = r.dir, at = -off * r.dir, still = r.v < 1.3, [ahead, wide] = still ? (l.me ? [-0.05, 1.12] : [1.45, 0.62]) : l.me ? [-1.7, 1.15] : [-0.35, 1.1];
-      ts = off + r.dir * ahead; tx = r.x + side * wide; carry = still ? 0 : r.dir * r.v; most = TOP;
+      const side = r.dir, at = -off * r.dir, still = r.v < 1.3, [ahead, wide] = still ? (l.act === 'push' ? FLOOR : STAND)[l.me] : l.me ? [-1.7, 1.15] : [-0.35, 1.1];
+      ts = off + r.dir * ahead; tx = r.x + side * wide; carry = still ? 0 : r.dir * r.v; most = l.mood === 'face' ? WALK : TOP;
       // On the wrong side of it he goes round behind.
       if (beside < 0.35) { const clear = at < -1.7; ts = off - r.dir * 2.5; tx = clear ? r.x + side * 1.1 : r.x - side * 1.15; }
       if (far > 6) { const lead = clamp(far / TOP, 0, 3) * 0.75; ts += r.dir * r.v * lead; carry = 0; }
       // He looks before he runs into the road.
       if (l.x > KERB && l.x < KERB + 1.2 && tx < KERB - 0.6 && cars.some((c) => { const t = (this.along(c.s, l.s) * c.dir) / Math.max(c.v, 1); return c.v > 1 && t > -0.5 && t < 1.8 && (c.x > 0 || r.dir < 0); })) { tx = WAIT; ts = clamp(ts, -2, 2); }
       if (l.mood === 'face' || far < 2.6) look = Math.atan2(r.x - l.x, off);
+      // On the ground he has the head towards the rider.
+      l.lies = r.dir > 0 ? Math.PI : 0; if (l.act === 'push' && l.mood === 'face') look = l.lies;
     } else if (r && l.mood === 'watch') { tx = l.x < KERB && r.dir > 0 ? Math.min(l.x + 0.4, WAIT) : l.x; look = Math.atan2(r.x - l.x, off); most = 0; }
     else if (l.mood === 'back') {
       const way = this.along(l.s, home.s);
@@ -133,24 +145,24 @@ export class Lads {
       ts = way; tx = l.x < KERB - 0.1 && Math.abs(way) > 3 ? WAIT : home.x;
       if (l.x < KERB - 0.1 && Math.abs(way) > 3) ts = clamp(way, -1.5, 1.5);
       if (Math.hypot(way, home.x - l.x) < 0.12) { l.mood = 'dance'; }
-    } else { ts = this.along(l.s, home.s); tx = home.x; most = 0.4; look = l.act === 'push' ? LIES : home.look; }
-    if (l.down > 0) { l.v = 0; return; }
+    } else { ts = this.along(l.s, home.s); tx = home.x; most = 0.4; l.lies = LIES; look = l.act === 'push' ? LIES : home.look; }
+    if (l.down > 0) { l.v = 0; l.steps = false; return; }
 
-    const dx = tx - l.x, near = Math.hypot(ts, dx);
+    const dx = tx - l.x, near = Math.hypot(ts, dx); l.off = near;
     let ws = carry + ts * 2, wx = dx * 2.4;
     if (l.mood === 'watch') { ws = 0; wx = 0; }
     if (l.mood === 'back') { ws = (ts / Math.max(near, 0.2)) * most; wx = (dx / Math.max(near, 0.2)) * most; }
     const w = Math.hypot(ws, wx);
     if (w > most) { ws *= most / Math.max(w, 1e-6); wx *= most / Math.max(w, 1e-6); }
     // The last half metre is a shuffle, with the eyes on the rider.
-    const shuffles = l.mood === 'face' && near < 0.55 ? Math.min(near, dt * 0.6) : 0;
+    const shuffles = l.mood === 'face' && near < 0.55 && near > 0.02 ? Math.min(near, dt * 0.6) : 0;
     const want = Math.hypot(ws, wx), goes = want > 0.35 && !shuffles && !(l.mood === 'face' && near < 0.55), turn = short((goes ? Math.atan2(wx, ws) : look) - l.heading), pace = goes ? want * Math.max(0.12, Math.cos(clamp(turn, -1.45, 1.45))) : 0;
     l.v += clamp(pace - l.v, -8 * dt, 4.2 * dt);
     const by = clamp(turn, -dt * 6.5 / (1 + l.v / 6), dt * 6.5 / (1 + l.v / 6));
     l.heading = short(l.heading + by);
     l.s = (((l.s + Math.cos(l.heading) * l.v * dt) % this.length) + this.length) % this.length;
     l.x += Math.sin(l.heading) * l.v * dt;
-    if (near > 0.02) { l.s += (ts / near) * shuffles; l.x += (dx / near) * shuffles; }
+    if (shuffles) { l.s += (ts / near) * shuffles; l.x += (dx / near) * shuffles; }
     if (r) {
       // Never through the bike, and never through each other.
       const at = -this.along(l.s, r.s) * r.dir, side = Math.sign(l.x - r.x) || 1;
@@ -158,7 +170,8 @@ export class Lads {
     }
     const o = this.both[l.me ? 0 : 1], gs = this.along(o.s, l.s), gx = l.x - o.x, gap = Math.hypot(gs, gx);
     if (gap < 0.75 && l.mood !== 'dance') { l.s += (gs / Math.max(gap, 0.05)) * (0.75 - gap) * Math.min(1, dt * 6); l.x += (gx / Math.max(gap, 0.05)) * (0.75 - gap) * Math.min(1, dt * 6); }
-    l.stride += dt * (l.v < 0.12 ? (Math.abs(by) > dt * 0.6 || shuffles > dt * 0.2 ? 0.7 : 0) : l.v / strideOf(l.v));
+    l.steps = l.v >= 0.12 || Math.abs(by) > dt * 0.6 || shuffles > 0;
+    if (l.steps) l.stride += dt * (l.v < 0.12 ? 0.7 : l.v / strideOf(l.v));
     l.gaze = r && l.mood !== 'back' && far < 60 ? clamp(short(Math.atan2(r.x - l.x, this.along(l.s, r.s)) - l.heading), -1.2, 1.2) : l.mood === 'dance' ? null : 0;
   }
 }

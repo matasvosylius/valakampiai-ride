@@ -485,9 +485,9 @@ export class Party {
       const free = eye && far < 70 ? Math.atan2(-(eye.x - e), -(eye.z + n)) : object.rotation.y, off = Math.atan2(Math.sin(object.rotation.y - free), Math.cos(object.rotation.y - free));
       q.gaze = ease(q.gaze, clamp(lad.gaze ?? off, -1.2, 1.2), dt * 6); q.v = ease(q.v, lad.v, dt * 10);
       const to = (now: number, yes: boolean, pace: number) => clamp(now + (yes ? 1 : -1) * dt * pace, 0, 1);
-      q.runs = to(q.runs, lad.v > 0.25 || (lad.mood === 'face' && lad.stride % 0.5 > 0.06 && lad.stride % 0.5 < 0.44), 5); q.asks = to(q.asks, lad.mood !== 'dance', 3); q.flex = to(q.flex, lad.act === 'flex', 2.6); q.box = to(q.box, lad.act === 'box', 2.6);
-      const me = i as 0 | 1, fun = blend(blend(dance(me, this.beat, smooth(i * 0.12, 0.88 + i * 0.12, this.cheer), q.gaze), flexes(me, this.beat, q.gaze), smooth(0, 1, q.flex)), boxes(me, this.beat, q.gaze), smooth(0, 1, q.box));
-      const still = blend(fun, asks(i as 0 | 1, this.t, lad.word, lad.since, q.gaze), smooth(0, 1, q.asks));
+      q.runs = to(q.runs, lad.v > 0.25 || (lad.mood === 'face' && lad.steps), 5); q.asks = to(q.asks, lad.mood !== 'dance', 3); q.flex = to(q.flex, lad.act === 'flex', 2.6); q.box = to(q.box, lad.act === 'box', 2.6);
+      const me = i as 0 | 1, calm = blend(dance(me, this.beat, smooth(i * 0.12, 0.88 + i * 0.12, this.cheer), q.gaze), asks(me, this.t, lad.word, lad.since, q.gaze), smooth(0, 1, q.asks));
+      const still = blend(blend(calm, flexes(me, this.beat, q.gaze), smooth(0, 1, q.flex)), boxes(me, this.beat, q.gaze), smooth(0, 1, q.box));
       q.figure.strike(floor(me, blend(still, runs(me, lad.stride, q.v, q.gaze), smooth(0, 1, q.runs)), lad.down, (0.5 - 0.5 * Math.cos(2 * PI * lad.pushed)) * smooth(0.6, 1, lad.down), q.gaze));
     });
     // The speaker swings on its strap, and shakes with the bass.

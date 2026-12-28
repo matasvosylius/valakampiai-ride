@@ -4,7 +4,7 @@ import { DOWN, HOMES, Lads, LIES, SHOW, SPOT, TOP, UP, WORDS, type Act, type Moo
 
 const L = 31788.5, seeded = (a: number) => () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
 const along = (a: number, b: number) => { const d = (((b - a) % L) + L) % L; return d > L / 2 ? d - L : d; };
-interface Shot { t: number; out: number; v: number; mood: Mood; men: { s: number; x: number; v: number; gap: number; at: number; side: number; faces: number; mood: Mood }[]; said: number }
+interface Shot { t: number; out: number; v: number; mood: Mood; men: { s: number; x: number; v: number; gap: number; at: number; side: number; faces: number; mood: Mood; act: Act; down: number; steps: boolean }[]; said: number }
 /** Somebody comes along, as fast as `speed` says for so many metres past their spot and so many seconds. */
 function ride(speed: (out: number, t: number) => number, seconds: number, o: { dir?: 1 | -1; seed?: number; cars?: (t: number) => Runner[] } = {}) {
   const dir = o.dir ?? 1, lads = new Lads(L, seeded(o.seed ?? 3)), r: Runner = { s: SPOT.s - dir * 80, x: dir * 1.25, v: 0, dir }, log: Shot[] = [], words: { who: number; word: Word; t: number }[] = [];
@@ -12,7 +12,7 @@ function ride(speed: (out: number, t: number) => number, seconds: number, o: { d
     r.v = speed(along(SPOT.s, r.s) * dir, t); r.s = (((r.s + (dir * r.v) / 30) % L) + L) % L;
     lads.step(1 / 30, r, o.cars?.(t));
     lads.both.forEach((l, i) => { if (l.said > had[i]!) words.push({ who: i, word: l.word, t }); had[i] = l.said; });
-    log.push({ t, out: along(SPOT.s, r.s) * dir, v: r.v, mood: lads.mood, said: words.length, men: lads.both.map((l) => { const off = along(l.s, r.s); return { s: l.s, x: l.x, v: l.v, gap: Math.hypot(off, r.x - l.x), at: -off * dir, side: (l.x - r.x) * dir, faces: Math.cos(Math.atan2(r.x - l.x, off) - l.heading), mood: l.mood }; }) });
+    log.push({ t, out: along(SPOT.s, r.s) * dir, v: r.v, mood: lads.mood, said: words.length, men: lads.both.map((l) => { const off = along(l.s, r.s); return { s: l.s, x: l.x, v: l.v, gap: Math.hypot(off, r.x - l.x), at: -off * dir, side: (l.x - r.x) * dir, faces: Math.cos(Math.atan2(r.x - l.x, off) - l.heading), mood: l.mood, act: l.act, down: l.down, steps: l.steps }; }) });
   }
   return { log, words, lads };
 }
@@ -53,11 +53,13 @@ describe('the two lads by the flats', () => {
       const calm = still.filter((q) => q.t > there[0]!.t + 2.5);
       for (const q of calm) for (const l of q.men) {
         expect(l.mood, what).toBe('face');
-        expect(l.gap, what).toBeGreaterThan(0.85); expect(l.gap, what).toBeLessThan(2);
+        expect(l.gap, what).toBeGreaterThan(0.85); expect(l.gap, what).toBeLessThan(3.2);
         expect(l.side, what).toBeGreaterThan(0.35);
-        expect(l.faces, what).toBeGreaterThan(0.95);
-        expect(l.v, what).toBeLessThan(0.4);
+        expect(l.v, what).toBeLessThan(1.6);
       }
+      // He walks a step or two to where there is room for push-ups, and back. Otherwise they stand close, still, with their eyes on the rider.
+      const upright = calm.flatMap((q) => q.men).filter((l) => l.act !== 'push' && l.down === 0);
+      expect(upright.filter((l) => l.faces > 0.95 && l.v < 0.4 && l.gap < 1.9).length / upright.length, what).toBeGreaterThan(0.85);
       const heard = new Set(words.filter((w) => w.t > there[0]!.t && w.t < still.at(-1)!.t).map((w) => w.word));
       expect([...heard].sort(), what).toEqual(['a', 'mauk', 'nori', 'stovi']);
       expect(log.at(-1)!.mood === 'back' || log.at(-1)!.mood === 'dance', what).toBe(true);
@@ -88,8 +90,10 @@ describe('the two lads by the flats', () => {
     const { log } = ride((out, t) => stops(0)(out, t), 9), { lads } = ride(stops(0, 0, 12), 24);
     expect(log.length).toBeGreaterThan(0);
     for (let t = 0; t < 90; t += 1 / 30) lads.step(1 / 30, null);
+    // Not in the middle of a turn between two acts.
+    for (let t = 0, act = ''; t < 0.4; t += 1 / 30) { const now = lads.both.map((l) => l.act).join(); if (now !== act) { act = now; t = 0; } lads.step(1 / 30, null); }
     expect(lads.mood).toBe('dance');
-    for (const [i, l] of lads.both.entries()) { expect(Math.hypot(l.s - HOMES[i]!.s, l.x - HOMES[i]!.x)).toBeLessThan(0.15); expect(Math.cos(l.heading - HOMES[i]!.look)).toBeGreaterThan(0.99); }
+    for (const [i, l] of lads.both.entries()) { expect(Math.hypot(l.s - HOMES[i]!.s, l.x - HOMES[i]!.x)).toBeLessThan(0.15); expect(Math.cos(l.heading - (l.act === 'push' || l.down ? LIES : HOMES[i]!.look))).toBeGreaterThan(0.99); }
     const r: Runner = { s: SPOT.s - 20, x: 1.25, v: 0, dir: 1 };
     for (let t = 0; t < 12; t += 1 / 30) lads.step(1 / 30, r);
     expect(lads.mood).toBe('face');
@@ -110,6 +114,23 @@ describe('the two lads by the flats', () => {
       }
       for (const d of done) expect([...d].sort()).toEqual(['box', 'dance', 'flex', 'push']);
       for (const n of most) expect(n).toBeGreaterThan(4);
+    }
+  });
+  it('box, flex and do push-ups beside the bike of whoever stops, where the rider sees them', () => {
+    for (const dir of [1, -1] as const) for (const seed of [1, 2]) {
+      const { log, lads } = ride(stops(5, 0, 75), 105, { dir, seed }), still = log.filter((q) => q.v === 0 && q.mood === 'face'), what = `${dir}, ${seed}`;
+      for (const i of [0, 1]) {
+        const mine = still.map((q) => q.men[i]!), flat = mine.filter((l) => l.down === 1);
+        // With his feet at rest, or he would walk on the spot instead of boxing and flexing.
+        for (const act of ['box', 'flex'] as const) { const own = mine.filter((l) => l.act === act); expect(own.filter((l) => !l.steps).length / own.length, `${what} ${i} ${act} stands`).toBeGreaterThan(0.75); }
+        for (const act of ['dance', 'box', 'flex', 'push'] as const) expect(mine.filter((l) => l.act === act).length / 30, `${what} ${i} ${act}`).toBeGreaterThan(3);
+        expect(flat.length / 30, what).toBeGreaterThan(5);
+        for (const l of flat) { expect(l.at, what).toBeGreaterThan(2); expect(l.at, what).toBeLessThan(3); expect(l.side, what).toBeGreaterThan(0.75); expect(l.side, what).toBeLessThan(1.8); expect(l.v).toBe(0); }
+        for (const l of mine.slice(90).filter((q) => q.act === 'box' && q.v < 0.05)) { expect(l.at, what).toBeGreaterThan(0); expect(l.gap, what).toBeLessThan(2); }
+      }
+      expect(still.every((q) => q.men.filter((l) => l.down > 0).length < 2), what).toBe(true);
+      // And after the rider again as soon as he is off.
+      const off = log.slice(log.indexOf(still.at(-1)!) + 1); expect(off.some((q) => q.mood === 'run'), what).toBe(true); expect(off.slice(50, 180).every((q) => q.men.every((l) => l.down === 0)), what).toBe(true); expect(lads.both.every((l) => l.act === 'dance' || l.mood === 'dance')).toBe(true);
     }
   });
   it('get up from the ground before they run', () => {
