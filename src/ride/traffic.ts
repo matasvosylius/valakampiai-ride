@@ -414,10 +414,10 @@ export class Traffic {
   }
   /** Its driver has no patience: the horn sounds on the way up to the rider, again beside them, and over and over while there is no room to pass. */
   private hoot(c: Driven, dt: number, nose: number) {
-    const gap = this.me - nose, blow = () => { c.horns++; c.hush = 3.5 + Math.min(14, 2 * c.horns) * (0.7 + 0.6 * this.random()); };
+    const gap = this.me - nose, blow = () => { c.horns++; c.hush = 2.8 + Math.min(9, 1.3 * c.horns) * (0.7 + 0.6 * this.random()); };
     c.hush -= dt;
     if (this.offRoad || this.speed < 1) return;
-    if (gap > 0) { c.beside = false; if (c.hush <= 0 && gap < Math.max(26, (c.v - this.speed) * 3.4)) blow(); }
+    if (gap > 0) { c.beside = false; if (c.hush <= 0 && gap < Math.max(36, (c.v - this.speed) * 4.6)) blow(); }
     else if (!c.beside) { c.beside = true; if (gap > -2) blow(); }
   }
 
@@ -817,8 +817,10 @@ export class Traffic {
 
   /** Will it be back in its lane before the next one comes the other way, with `spare` metres left? */
   private roomFor(c: Driven, last: Seen, slow: number, spare: number, meeting: Seen[]): boolean {
-    const d = c.dir, me = d * c.s, fast = Math.max(this.wish(c), slow + 3.6), time = this.timeFor(c, last, fast, slow), end = me + fast * time + 10, clear = (from: number, v: number) => from < me - 10 || from - v * time > end + spare;
-    return this.cars.every((o) => o.dir === d || clear(d * o.s - sizeOf(o).len / 2 + 2.3, Math.max(o.v, this.likes(o.s, o.mood), this.likes(d * end, o.mood))))
+    const d = c.dir, me = d * c.s, fast = Math.max(this.wish(c), slow + 3.6), time = this.timeFor(c, last, fast, slow), end = me + fast * time + 10, half = sizeOf(c).len / 2;
+    // Past is only who has the whole of this one behind them, with their own tail too.
+    const clear = (front: number, v: number, tail = front) => tail < me - half - 7.7 || front - v * time > end + spare;
+    return this.cars.every((o) => o.dir === d || clear(d * o.s - sizeOf(o).len / 2 + 2.3, Math.max(o.v, this.likes(o.s, o.mood), this.likes(d * end, o.mood)), d * o.s + sizeOf(o).len / 2 - 2.3))
       && meeting.every((b) => clear(d * b.s, b.blind ? Math.max(b.v + 3, 8) : b.v + 1));
   }
 

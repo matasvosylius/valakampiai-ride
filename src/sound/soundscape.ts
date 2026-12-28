@@ -196,19 +196,19 @@ export class Soundscape {
       }
       if (c.horns > v.horns) { v.horn?.stop(); v.horn = this.horn(); }
       v.horns = c.horns;
-      v.horn?.set({ gain: (0.3 * 14) / (14 + at.d), hz: shift, ...side });
+      v.horn?.set({ gain: (0.4 * 16) / (16 + at.d), hz: shift, ...side });
       v.d = at.d; v.v = c.v; v.doors = c.doors;
     }
     for (const [id, v] of this.cars) if (!v.seen) { v.road.stop(); v.engine.stop(); v.horn?.stop(); this.cars.delete(id); }
   }
 
-  /** The air horn of a truck: two brass notes that take a moment to find their pitch. `hz` moves both, for the change as it comes and goes. The woods answer. */
+  /** The air horn of a truck: harsh brass notes that take a moment to find their pitch. `hz` moves both, for the change as it comes and goes. The woods answer. */
   private horn(): Voice {
     const { ctx } = this, t = this.now + 0.01, call = HORN.calls[Math.floor(this.random() * HORN.calls.length)]!, end = t + call.at(-1)![0] + call.at(-1)![1] + 0.3;
     const press = ctx.createGain(), bite = ctx.createWaveShaper(), bell = ctx.createBiquadFilter(), air = ctx.createBiquadFilter(), loud = ctx.createGain(), pan = ctx.createStereoPanner(), back = ctx.createGain(), notes: { o: OscillatorNode; hz: number }[] = [];
-    bite.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.4));
-    bell.type = 'peaking'; bell.frequency.value = 1150; bell.Q.value = 0.8; bell.gain.value = 8; air.type = 'lowpass'; air.frequency.value = 3400; loud.gain.value = 0; back.gain.value = 0.5; press.gain.value = 0;
-    for (const hz of HORN.hz) for (const off of [-4, 5]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.detune.value = off; o.connect(press); o.start(t); o.stop(end); notes.push({ o, hz }); }
+    bite.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 3.8));
+    bell.type = 'peaking'; bell.frequency.value = 1150; bell.Q.value = 0.8; bell.gain.value = 9; air.type = 'lowpass'; air.frequency.value = 5200; loud.gain.value = 0; back.gain.value = 0.5; press.gain.value = 0;
+    for (const hz of HORN.hz) for (const off of [-8, 10]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.detune.value = off; o.connect(press); o.start(t); o.stop(end); notes.push({ o, hz }); }
     for (const [from, long] of call) {
       press.gain.setTargetAtTime(0.3, t + from, 0.018); press.gain.setTargetAtTime(0, t + from + long, 0.035);
       for (const { o } of notes) { const flat = o.detune.value; o.detune.setValueAtTime(flat - 130, t + from); o.detune.setTargetAtTime(flat, t + from, 0.03); }

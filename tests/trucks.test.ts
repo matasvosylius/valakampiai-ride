@@ -34,7 +34,7 @@ describe('trucks with logs on road 2602', () => {
       expect(trucks.length).toBeGreaterThanOrEqual(2);
       expect(trucks.length).toBeLessThanOrEqual(7);
       expect(trucks.filter((q) => q.past).length).toBeGreaterThanOrEqual(2);
-      for (const q of trucks) { expect(q.at).toBeGreaterThanOrEqual(from); expect(q.at).toBeLessThan(to); expect(q.horns).toBeLessThan(16); expect(q.near).toBeGreaterThan(1.1); }
+      for (const q of trucks) { expect(q.at).toBeGreaterThanOrEqual(from); expect(q.at).toBeLessThan(to); expect(q.horns).toBeLessThan(26); expect(q.near).toBeGreaterThan(1.1); }
       expect(Math.max(...trucks.map((q) => q.horns))).toBeGreaterThanOrEqual(2);
     }
   }, 60_000);
@@ -80,6 +80,6 @@ describe('the load', () => {
 });
 
 it('the horn plays short calls, and the engine turns like a big diesel', () => {
-  for (const call of HORN.calls) { let end = 0; for (const [start, long] of call) { expect(start).toBeGreaterThanOrEqual(end); end = start + long; } expect(end).toBeLessThan(2.2); }
+  for (const call of HORN.calls) { let end = 0; for (const [start, long] of call) { expect(start).toBeGreaterThanOrEqual(end); end = start + long; } expect(end).toBeLessThan(2.8); }
   for (let v = 0; v < 24; v += 0.5) { const { engine, road } = motor('truck', v, 0.5), rpm = (engine.hz / 3) * 60; expect(rpm).toBeGreaterThan(550); expect(rpm).toBeLessThan(1900); expect(engine.gain).toBeLessThan(0.12); expect(road.gain).toBeLessThan(0.7); }
 });

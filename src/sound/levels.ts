@@ -52,8 +52,8 @@ export function motor(kind: 'car' | 'bus' | 'truck', v: number, pulls: number) {
   };
 }
 
-/** The two notes of a truck's air horn, and what its driver plays on it, [start, length] in seconds. None of it is polite. */
-export const HORN = { hz: [233, 294], calls: [[[0, 0.2], [0.31, 0.2], [0.62, 1.35]], [[0, 1.9]], [[0, 0.55], [0.7, 1.2]]] } as const;
+/** The notes of a truck's air horn, which rub against each other, and what its driver plays on it, [start, length] in seconds: a few angry jabs, then leaning on it. */
+export const HORN = { hz: [233, 277, 330], calls: [[[0, 0.13], [0.23, 0.13], [0.46, 0.13], [0.69, 1.9]], [[0, 2.6]], [[0, 0.85], [0.97, 1.75]], [[0, 0.16], [0.27, 0.16], [0.54, 2.1]]] } as const;
 
 /** What the slider says, as loudness: half way sounds like half. */
 export const loudness = (slider: number) => Math.pow(clamp(slider, 0, 1), 2);
