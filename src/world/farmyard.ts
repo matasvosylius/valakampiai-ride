@@ -167,7 +167,7 @@ export function farmThing({ paint, wood, metal, glass, walls, tall }: Pots, f: F
       for (const k of [-1, 1]) box(wood, new Frame(g.p(k * 0.15, 0.86, 0.1), [f.u[0] * 0.8, -k * 0.6, f.u[2] * 0.8], [f.u[0] * k * 0.6, 0.8, f.u[2] * k * 0.6]), -0.22, 0.22, 0, 0.035, -0.18, 0.24, mul(t, 0.75));
       tube(wood, [g.p(0, 0.05, 0.1), g.p(0, 0.4, 0.1), g.p(0, 0.5, 0.1), g.p(0, 0.62, 0.1)], [0.08, 0.07, 0.04, 0.05], 8, hex('#c9a878'), true); return true;
     }
-    case 'striped mast': for (let k = 0; k < 9; k++) tube(tall, [f.p(0, k * 7.2 - (k ? 0 : 0.5), 0), f.p(0, (k + 1) * 7.2, 0)], [0.55 - k * 0.03, 0.52 - k * 0.03], 7, k % 2 ? WHITE : c('#b8322a')); return true;
+    case 'striped mast': for (let k = 0, h = MAP.wild ? 8.3 : 7.2; k < 9; k++) tube(tall, [f.p(0, k * h - (k ? 0 : 0.5), 0), f.p(0, (k + 1) * h, 0)], [0.55 - k * 0.03, 0.52 - k * 0.03], 7, k % 2 ? WHITE : c('#b8322a')); return true;
     case 'pollard': { // cut back to its knuckles every few years
       tube(wood, [f.p(0, -0.3, 0), f.p(0.04, 1.2, 0), f.p(0, 2.5, 0.03), f.p(0, 2.9, 0)], [0.19, 0.15, 0.17, 0.2], 9, c('#4d443b'), true);
       for (let k = 0; k < 6; k++) { const a = k * 1.05 + r(), l = 0.25 + r() * 0.2; tube(wood, [f.p(0, 2.7, 0), f.p(Math.cos(a) * l, 3 + r() * 0.2, Math.sin(a) * l), f.p(Math.cos(a) * l * 1.1, 3.12 + r() * 0.2, Math.sin(a) * l * 1.1)], [0.1, 0.09, 0.03], 6, hex('#4d443b'), true); }

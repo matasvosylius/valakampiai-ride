@@ -719,7 +719,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     } else if (what === 'boulder' || what === 'stone') {
       const big = what === 'boulder' ? 1 : 0.42, r2 = seeded(Math.round(s * 2)), lean = (r2() - 0.5) * 0.2, long = 1 + r2() * 0.3, N = 8;
       const shape = Array.from({ length: N + 1 }, (_, k) => { const a = (k / N) * 1.56; return { h: Math.sin(a) * 0.66 * big - 0.12 * big, r: Math.max(0.01, Math.cos(a) ** 0.8 * 0.6 * big * (0.95 + r2() * 0.1)) * long }; });
-      tube(walls, shape.map((k) => [q.e + lean * k.h, y + k.h, -q.n + lean * k.h] as [number, number, number]), shape.map((k) => k.r), 14, hex(what === 'stone' ? '#a8a398' : '#8f8a80', 0.85 + r2() * 0.25), true);
+      tube(walls, shape.map((k) => [q.e + lean * k.h, y + k.h, -q.n + lean * k.h] as [number, number, number]), shape.map((k) => k.r), MAP.wild ? 9 : 14, hex(MAP.wild ? ['#7d746a', '#8a7a70', '#6f6c68', '#857c6c'][Math.floor(r2() * 4)]! : what === 'stone' ? '#a8a398' : '#8f8a80', 0.85 + r2() * 0.25), !MAP.wild);
     }
   }
 

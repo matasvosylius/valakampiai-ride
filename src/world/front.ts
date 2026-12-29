@@ -59,6 +59,10 @@ function length(buf: Bufs, f: Frame, len: number, kind: Kind, high: number, colo
     const w = wood(colour), n = Math.round(len / 0.125);
     for (let k = 0; k < n; k++) { const u = ((k + 0.5) / n) * len; both(timber, f, u - 0.0605, u + 0.0605, 0.05, high + (rnd() - 0.5) * 0.02, (k % 2) * 0.02, 0.022, mul(w, shade()), k * 0.23); }
     for (const v of [high * 0.2, high * 0.8]) box(timber, f, 0, len, v, v + 0.08, -0.05, -0.012, mul(w, 0.75), 'lrf');
+  } else if (kind === 'slats' && noted === 'logs') { // thin trunks laid between posts: a few on the ground, three rails above
+    const w = wood(colour);
+    for (const u of ends) box(timber, f, u - 0.07, u + 0.07, -0.4, high + 0.08, -0.07, 0.07, mul(w, 0.8), 'td');
+    for (const [v, r] of [[0.06, 0.055], [0.17, 0.05], [0.27, 0.045], [high * 0.52, 0.045], [high * 0.74, 0.045], [high * 0.96, 0.05]] as const) box(timber, f, -0.05, len + 0.05, v - r, v + r, -r, r, mul(w, shade()), 'lr');
   } else if (kind === 'slats') {
     const shut = noted === 'shut', n = Math.max(3, Math.round(high / (shut ? 0.16 : 0.13))), h = (high - 0.08) / n; // shut: rough boards that overlap, nothing to be seen between them
     for (const u of ends) box(plain, f, u - 0.04, u + 0.04, -0.4, high + 0.02, -0.09, -0.01, GRAPHITE, 'd');

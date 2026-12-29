@@ -318,9 +318,10 @@ for s0, s1, side, off, step, kind, tall in MORE('rows'):
     if kind in ('thuja', 'apple') or bushy(kind, tall): continue  # these stand in the gardens, see roadside.py
     long = (s1 - s0) % L
     if FIELD_PINES and (kind == 'dense pine' or kind == 'pine' and tall <= 9): ALONE[kind] = 15
+    elif FIELD_PINES and kind == 'pine' and tall <= 13: ALONE[kind] = 9  # not yet bare to the crown
     else: ALONE['pine'] = CODE['pine']; ALONE['dense spruce'] = 16
     if FIELD_PINES: ALONE['spruce'] = 14 if tall >= 14 else 3
-    across = round(min(tall * .45, max(step * 2.2, 2)), 1) if FIELD_PINES else 0  # with its width a tree is known to have been seen
+    across = round(min(tall * .68, max(step * 2.2, 3.2)) if kind == 'dense spruce' else min(tall * .45, max(step * 2.2, 2)), 1) if FIELD_PINES else 0  # with its width a tree is known to have been seen
     for k in range(int(long // step) + 1): p = beside((s0 + k * step + rng.uniform(-.4, .4)) % L, side, off); T_.append([*p, tall * rng.uniform(.88, 1.1), ALONE[kind], across])
 for s, side, off, kind, tall, wide in MORE('trees'):
     if FIELD_PINES and (kind == 'dense pine' or kind == 'pine' and tall <= 9): T_.append([*beside(s % L, side, off), max(tall, 1.5), 9 if kind == 'pine' and tall >= 5.5 else 15, wide]); continue  # a bare foot from 5.5 m on, unless it was seen dense

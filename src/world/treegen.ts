@@ -298,6 +298,7 @@ export function growTree(species: Species, seed: number, detail: Detail): TreeSh
       sprays.push(...weave(sprays.splice(0), weave(shell, filling(36, 4.2, foot, H, axis, wide, r).map((q) => ({ ...q, look: 'pine' as const })))));
     }
     for (let i = 0; i < 4; i++) sprays.push({ at: axis(H * (0.93 + i * 0.01)), dir: aim(i * 1.7, 1.1), size: field ? 2 : 0.95, tone: 1.08, look: 'pine', roll: i });
+    if (field) for (const q of sprays) { const room = H + 0.75 - q.at.y; if (q.size > room) { q.size = Math.max(0.8, room); q.at.y = Math.min(q.at.y, H - 0.05); } } // a tip, inside the frame of the picture that is taken of it
     crown = { droop: -0.45, axis, wide: (h) => wide(h) * 1.15, foot, top: H, dark: field ? 0.46 : 0.36, tint: field ? [0.84, 1.06, 0.88] : [0.92, 0.95, 0.94] };
   } else if (spruce) {
     // A narrow cone of rings; low branches hang, high ones reach up, and the inside is nearly black.

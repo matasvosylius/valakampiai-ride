@@ -35,7 +35,7 @@ function grow(shader: THREE.WebGLProgramParametersWithUniforms, sway: number, fi
       transformed.x += (sin(uTime * 1.6 + root.x * 0.7 + root.z * 0.5) + 0.5 * sin(uTime * 3.7 + root.x * 2.1)) * ${sway.toFixed(3)} * position.y * up_;
       float patch_ = fbm(root.xz * 0.037 + 11.0), wood = ${fields ? 'mod(floor(instanceColor.g), 20.0)' : 'floor(instanceColor.g)'} * 0.1;
       vec3 meadow = mix(vec3(0.151, 0.206, 0.071), vec3(0.197, 0.216, 0.090), smoothstep(0.45, 0.75, patch_))${fields ? ' * vec3(0.92, 1.05, 0.52)' : ''};
-      vGround = vec4(mix(meadow, vec3(0.152, 0.136, 0.063), wood) * (0.82 + 0.36 * patch_) * uMatch, max(${MAP.wild ? '0.66 + 0.26 * smoothstep(8.0, 45.0, away)' : 'smoothstep(10.0, 55.0, away) * 0.85'}, 1.0 - up_));
+      vGround = vec4(mix(meadow, vec3(0.152, 0.136, 0.063), wood) * (0.82 + 0.36 * patch_) * uMatch, max(smoothstep(10.0, 55.0, away) * 0.85, 1.0 - up_));
       ${fields ? /* glsl */ `int crop = int(instanceColor.g / 20.0); vCrop = crop == 3 ? 2.0 : crop > 0 ? 1.0 : 0.0;
       if (crop > 0) { float n2 = fbm(root.xz * 0.037 + 11.0); vGround.rgb = uCrops[crop] * (0.80 + 0.40 * n2) * (0.82 + 0.36 * n2) * uMatch; }` : ''}`)
     // Colour needs only brightness and warmth; the rest of the two numbers carries the woods overhead, and the third the reach.
@@ -44,6 +44,7 @@ function grow(shader: THREE.WebGLProgramParametersWithUniforms, sway: number, fi
       vColor = color * instanceColor.r * vec3(1.0 + warm, 1.0, 1.0 - warm)${fields ? ' * vec3(0.90, 1.03, 0.58)' : ''};`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vGround;${fields ? ' varying float vCrop;' : ''}`)
     .replace('#include <color_fragment>', `#include <color_fragment>${fields ? '\n// Corn has the colour of its field; the picture of the grass gives it light and dark.\nif (vCrop > 0.5) diffuseColor.rgb = vGround.rgb * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 7.5, vCrop > 1.5 ? 1.05 : 0.65, vCrop > 1.5 ? 1.45 : 1.9) * (vCrop > 1.5 ? vec3(0.96, 1.20, 0.10) : vec3(0.88, 1.0, 0.62)); // rape is one closed sheet of blossom' : ''}
+${MAP.wild ? '\n// Round Bezdonys a tuft has the colour of the meadow it stands in, and only its light and dark blades from the picture.\ndiffuseColor.rgb = mix(diffuseColor.rgb, vGround.rgb * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 7.0, 0.62, 1.5), 0.72);' : ''}
       diffuseColor.rgb = mix(diffuseColor.rgb, vGround.rgb, vGround.a);`);
 }
 
@@ -69,6 +70,29 @@ function meadow(row: number, seed: number, cards: number, wide: number): THREE.B
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setIndex(idx);
+  return geo;
+}
+
+/** Reeds for the wet hollows round Bezdonys: many thin stems of uneven height, long narrow leaves, and last year's plumes on top. Two different clumps side by side. */
+function reedPicture(): THREE.Texture {
+  const cv = document.createElement('canvas'), r = rng(41); cv.width = 512; cv.height = 256;
+  const g = cv.getContext('2d')!; g.lineCap = 'round';
+  for (const x0 of [0, 256]) for (let i = 0; i < 74; i++) {
+    const x = x0 + 14 + r() * 228, high = (0.5 + 0.5 * Math.pow(r(), 0.7)) * (1 - 0.35 * Math.pow(Math.abs(x - x0 - 128) / 128, 3)) * 226, lean = (r() - 0.5) * 26, v = 84 + (i / 74) * 60 + r() * 34, tone = (k: number, warm = 1) => `rgb(${v * k * 1.06 * warm},${v * k},${v * k * 0.62})`;
+    const to = Math.min(x0 + 250, Math.max(x0 + 6, x + lean));
+    g.strokeStyle = tone(1); g.lineWidth = 1.5 + r() * 1.1; g.beginPath(); g.moveTo(x, 256); g.quadraticCurveTo(x, 256 - high * 0.6, to, 256 - high); g.stroke();
+    for (let k = 0; k < 3; k++) { const t = 0.25 + r() * 0.55, y = 256 - high * t, way = r() < 0.5 ? -1 : 1, long = 16 + r() * 22, tip = Math.min(x0 + 252, Math.max(x0 + 4, x + way * long)); g.strokeStyle = tone(0.8 + r() * 0.4); g.lineWidth = 1.4 + r(); g.beginPath(); g.moveTo(x + lean * t * t, y); g.quadraticCurveTo(x + way * long * 0.4, y - 22, tip, y - 12 + r() * 16); g.stroke(); }
+    if (r() < 0.55) { g.strokeStyle = tone(0.86, 1.22); g.lineWidth = 4 + r() * 3; g.beginPath(); g.moveTo(to, 256 - high); g.lineTo(Math.min(x0 + 250, to + 3 + r() * 4), 256 - high - 12 - r() * 10); g.stroke(); }
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+/** Upright cards of them, two metres wide at size 1 and as tall as the scale says. */
+function reedClump(cards: number): THREE.BufferGeometry {
+  const r = rng(61), geo = meadow(0, 61, cards, 1), pos = geo.getAttribute('position'), uv = geo.getAttribute('uv');
+  for (let a = 0; a < cards; a++) {
+    const turn = (a * Math.PI) / cards + r() * 0.4, c = Math.cos(turn), s = Math.sin(turn), off = (r() - 0.5) * 0.5, k = a & 1, high = lerp(0.42, 0.5, r());
+    for (const [i, x, y] of [[0, -0.5, 0], [1, 0.5, 0], [2, -0.5, 1], [3, 0.5, 1]] as const) { pos.setXYZ(a * 4 + i, x * 1.15 * c - off * s, y * high - 0.02, x * 1.15 * s + off * c); uv.setXY(a * 4 + i, (k + 0.01 + (x + 0.5) * 0.98) / 2, y * 0.99 + 0.005); }
+  }
   return geo;
 }
 
@@ -108,6 +132,13 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
   };
   const lawn = [add(meadow(0, 5, 5, 0.95), grassMat, 9000), add(meadow(0, 9, 5, 0.85), grassMat, 9000)], seeds = add(meadow(1, 13, 4, 0.95), grassMat, 4000);
   const herbs = add(meadow(2, 17, 5, 0.95), grassMat, 4000), berries = add(meadow(3, 21, 5, 0.95), grassMat, 5000);
+
+  let reeds = -1;
+  if (MAP.wild) {
+    const mat = new THREE.MeshStandardMaterial({ map: reedPicture(), alphaTest: 0.35, alphaToCoverage: !onPhone(), side: THREE.DoubleSide, roughness: 0.85, vertexColors: true });
+    env.patch(mat, { key: 'reeds', translucent: 0.3, extend: (s) => { grow(s, 0.05, !!data.long); leafLight(s, { wrap: 0.3 }); } });
+    reeds = add(reedClump(4), mat, 2500);
+  }
 
   // Ferns: a scanned model, lightest versions only.
   const ferns: number[] = [];
@@ -175,7 +206,7 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
       if (crop === 5 || (crop === 3 && MAP.wild)) continue; // bare soil, sand
       if (crop > 0 && crop < 7) {
         // Sown by a machine: thick and even, and all of one height.
-        kind = crop <= 2 || (crop === 6 && pick < 0.35) || (crop === 4 && MAP.wild && pick < 0.45) ? seeds : crop === 6 && pick < 0.5 ? herbs : lawn[i & 1]!;
+        kind = crop === 4 && reeds >= 0 ? reeds : crop <= 2 || (crop === 6 && pick < 0.35) ? seeds : crop === 6 && pick < 0.5 ? herbs : lawn[i & 1]!;
         p = 1; s = (CROPS[crop]!.tall / 0.46) * lerp(0.9, 1.08, size) * lerp(0.92, 1.06, hills);
       } else if (inside > 0.5 && pick < 0.86) {
         // Forest floor: drifts of bilberry and fern between bare needle litter.
@@ -213,7 +244,7 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
       }
       const m = new THREE.Matrix4().compose(pos.set(x, data.heightAt(e, n) - 0.01, z), q.setFromAxisAngle(up, turn), sc.set(wide, s, wide));
       // A tenth of the plants reach the far edge; the rest give way one by one as they shrink from view.
-      const reach = ferns.includes(kind) ? lerp(48, 34, rank) : lerp(FAR, NEAR, Math.pow(rank, 0.55));
+      const reach = ferns.includes(kind) ? lerp(48, 34, rank) : MAP.wild && crop === 4 ? lerp(FAR, 55, rank) : lerp(FAR, NEAR, Math.pow(rank, 0.55));
       items.push({ x, y: 0, z, kind, m, c: new THREE.Color(lerp(0.80, 1.18, tone) * lerp(0.92, 1.06, drift), (crop > 0 && crop < 7 ? crop * 20 : 0) + Math.round(shade * 10) + 0.5 + ((tone * 6.1) % 1 - 0.5) * 0.16 + (drift - 0.5) * 0.22, reach / 100) });
     }
     patches.add(items.sort((p, q) => q.c.b - p.c.b)); // far-reaching ones first, see update()

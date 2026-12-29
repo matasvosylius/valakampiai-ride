@@ -2,6 +2,7 @@
  * Loose stuff in heaps and long stacks of wood beside the country loop. A heap lies at the angle at which its stuff comes to rest, with an uneven ridge,
  * rills and lumps. A stack is a face with a picture of cut ends in it, real logs along its ragged top and some that stick out.
  */
+import { MAP } from '../maps';
 import type * as THREE from 'three';
 import { Frame, box, canvas, canvasTexture, hex, normalFrom, seeded, tube, type Buf, type P2, type RGB } from './buildings';
 import { lumps } from './carve';
@@ -47,7 +48,7 @@ export function mound(heap: Buf, walls: Buf, m: Mound, heightAt: Height, rough =
     const bent = Math.max(0, Math.min(1, (at(i + 2, j) + at(i - 2, j) + at(i, j + 2) + at(i, j - 2) - 4 * h) / (high * 0.6))), t = (1 + 0.16 * lumps(u * 0.6 + e, 2, w * 0.6) + 0.1 * lumps(u * 2.2, 5, w * 2.2 + n) + 0.08 * Math.max(0, h) / high) * (1 - 0.35 * bent) * (h < 0.12 ? 0.82 : 1);
     id.push(heap.vert([E, heightAt(E, N) + (h > 0 ? h : Math.max(-0.15, h)), -N], [-(gu * ue + gw * un) / l, 1 / l, (gu * un - gw * ue) / l], u / grit, (w + h * 0.6) / grit, mul(c, t)));
   }
-  for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) { const o = j * (nu + 1) + i, q = [id[o]!, id[o + 1]!, id[o + nu + 2]!, id[o + nu + 1]!]; if (q.some((k) => k < 0) || Math.max(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)) <= 0) continue; heap.idx.push(q[0]!, q[1]!, q[2]!, q[0]!, q[2]!, q[3]!); }
+  for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) { const o = j * (nu + 1) + i, q = [id[o]!, id[o + 1]!, id[o + nu + 2]!, id[o + nu + 1]!]; if (q.some((k) => k < 0) || Math.max(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)) <= 0) continue; for (const k of MAP.wild ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) heap.idx.push(q[k]!); } // with the first order one sees a heap from its inside, as still on the second loop
   if (kind !== 'rubble' && kind !== 'earth') return;
   const r = seeded(Math.round(e * 3 + n)), many = kind === 'rubble' ? Math.min(60, 8 + long * wide * 0.5) : 5;
   for (let k = 0; k < many; k++) {
