@@ -2,9 +2,11 @@
 import { addLap, board, comeBack, isOff, me, nameMe, rideDone, settle, takeOff, waiting, type Board, type Far, type Place, type Row } from '../board/client';
 import { PARTS, SHOWN, near, standing, timeOver, turned, type Near } from '../board/compare';
 import { against, keepBest, ownBest, type Done } from '../board/own-best';
-import { ridden, type Ridden } from '../board/ridden';
+import { ridden, SHORTEST, type Ridden } from '../board/ridden';
+import { counts, rides, type Ride } from '../board/rides';
 import { keptName } from '../friends/invite';
-import { h, message, minutes, nth, tenths } from './dom';
+import { MAPS, isMap } from '../maps';
+import { dayTime, h, message, minutes, nth, tenths } from './dom';
 import type { Lap, RideState } from './types';
 
 type Timed = 'week' | 'all';
@@ -22,6 +24,8 @@ export const km = (n: number) => `${n.toLocaleString('en', { maximumFractionDigi
 const date = (day: string) => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export const totals = (r: Ridden) => `${km(r.metres / 1000)} in ${r.rides} ${r.rides === 1 ? 'ride' : 'rides'}, ${minutes(r.seconds)}`;
 
+/** So many of the rider's own rides are shown before they ask for all. */
+const LATEST = 3;
 /** Seconds for which a lap that has just ended is shown. */
 const RESULT = 20;
 /** What the display says about the laps. */
@@ -34,6 +38,13 @@ export interface Told {
   place: string; text: string;
   caption: string;
   lines: (Near & { what: string })[];
+}
+
+/** One of the rider's own rides: when and how far, and below where, how long and how hard. */
+function rideLine(r: Ride): HTMLElement {
+  const how = r.keyed < SHORTEST ? '' : counts(r) ? 'partly with the keyboard' : 'with the keyboard';
+  return h('li', {}, h('b', {}, dayTime(r.at)), h('b', { className: 'when' }, km(r.metres / 1000)),
+    h('small', {}, [isMap(r.map) ? MAPS[r.map].name : '', minutes(r.seconds), `${r.watts} W`, how, r.done ? '' : 'not finished'].filter(Boolean).join(' · ')));
 }
 
 export class FastestLaps {
@@ -52,15 +63,18 @@ export class FastestLaps {
   private readonly say = h('p', { className: 'note', attrs: { role: 'status' } });
   private readonly off = h('button', { type: 'button', className: 'quiet', onclick: () => void this.leave() });
   private readonly rules = h('p', { className: 'note' }, NOTES.times);
-  /** What this rider has ridden in this browser. */
+  /** What this rider has ridden in this browser: all together, and ride by ride. */
   private readonly own = h('div', { className: 'group own', hidden: true });
+  private every = false;
   /** On the start page: a lap from before that is not on the list yet, or an entry without a name. */
   private readonly before = h('div');
+  /** The lists of everybody. Not there without a site that keeps them. */
+  private readonly lists = h('div', { className: 'group', hidden: true }, h('div', { className: 'radios', attrs: { role: 'group', 'aria-label': 'Which list' } }, ...([['week', 'This week'], ['all', 'All time'], ['most', 'Most km']] as const).map(([list, text]) =>
+      h('label', {}, h('input', { type: 'radio', name: 'fastest', className: 'unseen', checked: list === 'week', onchange: () => { this.list = list; this.draw(); } }), h('span', {}, text)))), this.table, this.say, this.off);
   readonly body: HTMLElement[] = [
     this.own,
     this.before,
-    h('div', { className: 'group' }, h('div', { className: 'radios', attrs: { role: 'group', 'aria-label': 'Which list' } }, ...([['week', 'This week'], ['all', 'All time'], ['most', 'Most km']] as const).map(([list, text]) =>
-      h('label', {}, h('input', { type: 'radio', name: 'fastest', className: 'unseen', checked: list === 'week', onchange: () => { this.list = list; this.draw(); } }), h('span', {}, text)))), this.table, this.say, this.off),
+    this.lists,
     this.rules,
   ];
 
@@ -87,7 +101,7 @@ export class FastestLaps {
       this.on = b !== null;
       this.rows = b;
       this.shown(b !== null, b?.riders ?? 0, b?.laps ?? 0);
-    } catch (e) { if (this.on) this.say.textContent = message(e, ''); return; }
+    } catch (e) { if (this.on) this.say.textContent = message(e, ''); else this.shown(false, 0, 0); return; }
     this.draw();
     if (this.atHome) this.home(); else this.offer(this.lap, this.short);
   }
@@ -153,14 +167,28 @@ export class FastestLaps {
     this.rules.textContent = this.list === 'most' ? NOTES.most : NOTES.times;
     this.say.textContent = rows.length ? '' : this.list === 'week' ? 'No laps yet this week. Yours could be the first.' : 'No laps yet. Yours could be the first.';
     this.off.textContent = isOff() ? 'Put me on the list again' : mine ? 'Remove me' : 'Keep me off the list';
-    const r = ridden();
-    this.own.hidden = !r;
-    if (r) this.own.replaceChildren(h('h3', {}, 'Your rides'), h('p', {}, totals(r)), h('p', { className: 'note' }, `On a trainer in this browser, since ${date(r.since)}.`));
+    this.lists.hidden = this.rules.hidden = !this.on;
+    this.drawOwn();
+  }
+
+  /** Whether the rider has a ride of their own here. */
+  get any() { return ridden() !== null || rides().length > 0; }
+  private drawOwn() {
+    const r = ridden(), all = rides(), shown = this.every ? all : all.slice(0, LATEST), before = r ? r.rides - all.filter(counts).length : 0;
+    this.own.hidden = !this.any;
+    this.own.replaceChildren(
+      h('h3', {}, 'Your rides'),
+      ...(r ? [h('p', {}, totals(r)), h('p', { className: 'note' }, `On a trainer in this browser, since ${date(r.since)}.`)] : []),
+      h('ol', { className: 'rides', hidden: !all.length }, ...shown.map(rideLine)),
+      ...(all.length > LATEST ? [h('button', { type: 'button', className: 'quiet', onclick: () => { this.every = !this.every; this.drawOwn(); this.own.querySelector('button')?.focus(); } }, this.every ? 'Show only the latest' : `Show all ${all.length}`)] : []),
+      h('p', { className: 'note' }, `Every ride is saved here by itself, finished or not.${before > 0 ? ` ${before === 1 ? 'One earlier ride is' : `${before} earlier rides are`} only in the total.` : ''}`));
   }
 
   /** The start page. */
   home() {
     this.atHome = true;
+    this.drawOwn();
+    if (!this.on) this.shown(false, 0, 0);
     this.before.append(this.mine);
     this.put(waiting(), false);
   }

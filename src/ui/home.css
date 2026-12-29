@@ -138,6 +138,13 @@
 .own { gap: .15rem; }
 .own p { font-weight: 600; }
 .own .note { font-weight: 400; font-size: .9rem; }
+/* The rider's own rides, one by one */
+.rides { list-style: none; margin: .3rem 0 .2rem; padding: 0; }
+.rides li { display: grid; grid-template-columns: 1fr auto; column-gap: .6rem; padding: .5rem 0; border-bottom: 1px solid var(--hair); }
+.rides b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.rides .when { font-weight: 750; }
+.rides small { grid-column: 1 / -1; color: var(--bark); font-size: .84rem; line-height: 1.35; }
+.rides + .quiet { align-self: flex-start; }
 .fastest { list-style: none; margin: .3rem 0 0; padding: 0; }
 .fastest li { display: grid; grid-template-columns: 1.9rem 1fr auto auto; align-items: baseline; gap: .6rem; padding: .5rem 0; border-bottom: 1px solid var(--hair); }
 .fastest li > span { color: var(--bark); font-variant-numeric: tabular-nums; }

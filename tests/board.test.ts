@@ -143,7 +143,7 @@ describe('the list', () => {
   };
   /** A browser that remembers, and whose game talks to `ask`. `net.works`: whether the internet does. */
   const browser = (at: { now: number }, ask: ReturnType<typeof start>['ask']) => {
-    const kept = new Map<string, string>(), net = { works: true, sent: [] as Record<string, unknown>[] };
+    const kept = new Map<string, string>(), net = { works: true, /** The site hears it, but its answer gets lost. */ deaf: false, sent: [] as Record<string, unknown>[] };
     vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
     vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body)) as Record<string, unknown>;
@@ -151,6 +151,7 @@ describe('the list', () => {
       if (!net.works) throw new Error('offline');
       at.now += 60_000;
       const a = await ask(init.method!, body);
+      if (net.deaf) throw new Error('closed');
       return Response.json(a.body, { status: a.status });
     });
     return { kept, net };
@@ -268,6 +269,7 @@ describe('the list', () => {
     expect((await ask('GET')).body.most).toEqual([]);
     expect((await ask('POST', { ...lap, id: ID(1), name: 'Ona', seconds: 600, laps: 9999 })).body).toMatchObject({ laps: 3 });
     expect((await ask('POST', { rode: true, id: 'board:all', laps: 1 })).status).toBe(400);
+    for (const key of ['board:all', 5, null]) expect((await ask('POST', { rode: true, key, metres: 500 })).status).toBe(400);
   });
   it('hears of every ride by itself, once, also after the internet was gone', async () => {
     const { at, ask } = start(), { net } = browser(at, ask), all = async () => { at.now += 11 * 60_000; const b = (await ask('GET')).body; return [b.riders, Math.round(b.laps * ROAD.length!), b.most.map((r) => r.km)]; };
@@ -281,13 +283,39 @@ describe('the list', () => {
     expect([untold(), owed()]).toEqual([0, 0]);
     await rideDone();
     expect(await all()).toEqual([1, 4700, [4.7]]);
-    // Always the same rider, and only the first time a new person.
-    expect(net.sent.map((b) => [b.metres, b.first, b.id === me()!.id])).toEqual([[3200, true, true], [4700, true, true]]);
+    // Always the same rider, and only the first time a new person. What got no answer goes again as it was.
+    expect(net.sent.map((b) => [b.metres, b.first, b.id === me()!.id])).toEqual([[3200, true, true], [3200, true, true], [1500, false, true]]);
+    expect(net.sent[0]!.key).toBe(net.sent[1]!.key);
+    expect(net.sent[1]!.key).not.toBe(net.sent[2]!.key);
     // More than the site takes in one go is told bit by bit.
     rode(38_000);
-    for (let i = 0; i < 3; i++) await rideDone();
+    await rideDone();
     expect(await all()).toEqual([1, 42_700, [42.7]]);
-    expect(net.sent.slice(2).map((b) => b.metres)).toEqual([35_000, 3000]);
+    expect(net.sent.slice(3).map((b) => b.metres)).toEqual([35_000, 3000]);
+  });
+  it('counts a ride once when the page closes before the answer is there', async () => {
+    const { at, ask } = start(), { net, kept } = browser(at, ask), all = async () => { at.now += 11 * 60_000; const b = (await ask('GET')).body; return [b.riders, Math.round(b.laps * ROAD.length!), b.most.map((r) => r.km)]; };
+    net.deaf = true;
+    rode(4000);
+    await rideDone();
+    // The site has it, but the game never heard so.
+    expect([await all(), untold()]).toEqual([[1, 4000, [4]], 4000]);
+    net.deaf = false;
+    rode(2000);
+    expect(await rideDone()).toMatchObject({ km: 6 });
+    expect([await all(), untold(), kept.has('valakampiai-parcel')]).toEqual([[1, 6000, [6]], 0, false]);
+    // A lap that goes on the list brings no kilometres of its own.
+    await lapDone({ ...lap, seconds: 600, parts: even(600) });
+    expect([await all(), net.sent.at(-1)!.laps]).toEqual([[1, 6000, [6]], undefined]);
+  });
+  it('tries again after the database has failed in the middle of it', async () => {
+    const real = pretend(() => NOW), broken = { on: true }, answer = createBoard({ send: () => async (commands: unknown[][]) => { if (broken.on && commands.some(([c]) => c === 'INCRBY')) throw new Error('down'); return real(commands); }, now: () => NOW });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const tell = async () => (await answer(new Request('https://ride.test/api/board', { method: 'POST', headers: { host: 'ride.test', origin: 'https://ride.test', 'content-type': 'application/json' }, body: JSON.stringify({ rode: true, key: ID(7), metres: 900, first: true, id: ID(1), laps: 0.17 }) }))).status;
+    expect(await tell()).toBe(502);
+    broken.on = false;
+    expect([await tell(), await tell()]).toEqual([200, 200]);
+    expect(await real([['GET', 'board:metres'], ['GET', 'board:riders'], ['ZSCORE', 'board:most', (await real([['ZRANGE', 'board:most', 0, 0, 'WITHSCORES']]) as string[][])[0]![0]]])).toEqual(['900', '1', '0.17']);
   });
   it('gets everybody’s fastest lap by itself, and the name when there is one', async () => {
     const { at, ask } = start(), { net } = browser(at, ask), L = ROAD.length!;
@@ -323,7 +351,7 @@ describe('the list', () => {
     expect([isOff(), me(), await lists()]).toEqual([true, null, [0, 0, 1]]);
     rode(L); await lapDone(of(590));
     expect([await lists(), await settle(), waiting()]).toEqual([[0, 0, 2], null, null]);
-    expect(net.sent.at(-1)).toEqual({ rode: true, metres: 5269, first: false }); // with what was left of the metre before
+    expect(net.sent.at(-1)).toEqual({ rode: true, key: expect.any(String), metres: 5269, first: false }); // with what was left of the metre before
     comeBack();
     rode(L); await lapDone(of(595));
     expect(await lists()).toEqual([1, 1, 3]);

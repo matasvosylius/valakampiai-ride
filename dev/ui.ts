@@ -128,7 +128,7 @@ function end() {
   const laps = q.has('laps') ? Array.from({ length: Number(q.get('laps')) }, (_, i) => 598 + ((i * 37) % 61)) : [];
   ui.showSummary({
     seconds: Math.max(s.t, 1926), metres: Math.max(s.distance, 15806), avgPower: 187.4, maxPower: 612, avgHeartRate: q.get('hr') === '0' ? null : 144.2, avgCadence: 87.6, ascent: 74.3, laps,
-    best: counts === '' ? best : null, short: counts === 'short', ridden: counts === null ? null : counts === 'keys' ? 'keyboard' : { rides: 6, metres: 43_210, seconds: 5190, since: '2026-12-27' },
+    best: counts === '' ? best : null, short: counts === 'short', saved: counts !== null, ridden: counts === null ? null : counts === 'keys' ? 'keyboard' : { rides: 6, metres: 43_210, seconds: 5190, since: '2026-12-27' },
   });
 }
 

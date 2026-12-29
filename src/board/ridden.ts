@@ -1,6 +1,6 @@
 /**
  * What has been ridden on a trainer in this browser. It is written down while the ride goes on, so that nobody loses it by closing the page: once for
- * the rider's own totals, and once as what the site has yet to hear of, see client.ts.
+ * the rider's own totals, and once as what the site has yet to hear of, see client.ts. The rides one by one are in rides.ts.
  */
 export interface Ridden { rides: number; metres: number; seconds: number; /** The day of the first of these rides, as in "2026-12-27". */ since: string }
 
@@ -42,13 +42,15 @@ export class Meter {
   private seconds = 0;
   /** This ride is among the rider's own. */
   counted = false;
+  /** Metres of this ride with the keyboard. */
+  keyed = 0;
 
   /** A ride that goes on after the page was closed starts where it was, `counted` if it is among the rider's own already. */
-  start(distance = 0, elapsed = 0, counted = false) { this.distance = distance; this.elapsed = elapsed; this.metres = this.seconds = 0; this.counted = counted; }
+  start(distance = 0, elapsed = 0, counted = false, keyed = 0) { this.distance = distance; this.elapsed = elapsed; this.metres = this.seconds = 0; this.counted = counted; this.keyed = keyed; }
 
   /** How far the ride has got. What is ridden with the keyboard (not `real`) doesn't count. True when it was written down just now. */
   move(distance: number, elapsed: number, real: boolean): boolean {
-    if (real) { this.metres += distance - this.distance; this.seconds += elapsed - this.elapsed; }
+    if (real) { this.metres += distance - this.distance; this.seconds += elapsed - this.elapsed; } else this.keyed += distance - this.distance;
     this.distance = distance;
     this.elapsed = elapsed;
     return this.seconds >= EVERY && this.keep();

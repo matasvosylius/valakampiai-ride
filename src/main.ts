@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { lapDone, rideDone, waiting } from './board/client';
 import { Meter, ridden } from './board/ridden';
+import { keepRide, rides } from './board/rides';
 import { CameraMan } from './cameras';
 import { Relief, fetchOverview } from './overview/relief';
 import { FLIGHT, Overview, type Landing } from './overview/view';
@@ -75,6 +76,8 @@ import { World } from './world/world';
 
 const STORE = 'valakampiai-settings', REP = 'valakampiai-rep';
 const HILLS = 'valakampiai-hills', ERG = 'valakampiai-erg';
+/** Milliseconds between two times the site hears how far a ride has got. */
+const TELL = 300_000;
 const DEFAULTS: Settings = { riderKg: DEFAULT_RIDER.riderKg, bikeKg: DEFAULT_RIDER.bikeKg, ftp: 220, difficulty: 0.5, ghostLap: 0, quality: 'high', sound: 0.5, rideAs: 'own' };
 
 function loadSettings(): Settings {
@@ -159,10 +162,16 @@ async function main() {
   const keeper = new Keeper(new BrowserShelf(), navigator.locks, MAP.id);
   /** A ride from before that was not finished, and the fastest lap it came with: the list has heard of that one. */
   let unfinished: Kept | null = null, heard: number | null = null;
+  /** The ride among the rider's own rides, as far as it has got. False if it is too short, or the browser keeps nothing. */
+  const enter = (s: Session, done: boolean) => {
+    const { metres, seconds, avgPower } = s.summary(), first = s.samples[0];
+    return !!first && keepRide({ at: first.time * 1000, map: MAP.id, metres, seconds, watts: avgPower, keyed: Math.min(metres, meter.keyed), done });
+  };
   /** What the ride has counted is written down first: so nothing counts twice when it goes on from there. */
   const keep = () => {
     if (mode !== 'ride' || !session) return;
     meter.keep();
+    enter(session, false);
     keeper.write(session, { counted: meter.counted, keys: trainer instanceof SimulatedTrainer ? trainer.watts : null, won: rep.won, greeted: rep.greeted }, performance.now() / 1000);
   };
   /** Offers the last unfinished ride on the start page, if there is one. One from another map can only be continued there. */
@@ -238,11 +247,12 @@ async function main() {
     ui.showRide();
     void keepAwake();
   };
-  /** The screen after a ride. The ride stays written down until the rider has saved it, uploaded it or left it. `keys`: ridden with the keyboard. */
+  /** The screen after a ride. All its samples stay written down until the rider has saved the file, uploaded it or left it. `keys`: ridden with the keyboard. */
   const end = (s: Session, keys: boolean) => {
     s.paused = true;
     steer();
     keep();
+    const saved = enter(s, true);
     mode = 'summary';
     void rideDone();
     glide = onMap(s.at);
@@ -253,7 +263,7 @@ async function main() {
     if (sum.best?.seconds === heard && !waiting()) sum.best = null;
     const pictures = develop();
     if (!small()) void Promise.allSettled(pictures.map((p) => p.picture)).then(() => { if (mode === 'summary') return overview?.prepare(); });
-    ui.showSummary({ ...sum, pictures, rep: { won: rep.won, points: rep.points, greeted: rep.greeted }, ridden: meter.counted ? ridden() : keys ? 'keyboard' : null });
+    ui.showSummary({ ...sum, saved, pictures, rep: { won: rep.won, points: rep.points, greeted: rep.greeted }, ridden: meter.counted ? ridden() : keys ? 'keyboard' : null });
     void wake?.release();
     void stravaStatus().then((status) => ui.setStrava(status));
   };
@@ -298,7 +308,8 @@ async function main() {
         if (trainer instanceof SimulatedTrainer) { trainer.watts = ride.erg ?? kept.keys ?? trainer.watts; s.erg.off(); }
         else if (ride.erg !== null) held = ride.erg;
         heard = ride.best?.seconds ?? null;
-        meter.start(s.distance, s.elapsed, kept.counted);
+        // One from before the rides were listed one by one doesn't say how much of it was ridden with the keyboard.
+        meter.start(s.distance, s.elapsed, kept.counted, rides().find((r) => r.at === kept.samples[0]!.time * 1000)?.keyed ?? (kept.counted ? 0 : s.distance));
         rep.start();
         Object.assign(rep, { won: kept.won, greeted: kept.greeted });
         if (!finished) { setOff(s); return; }
@@ -467,7 +478,7 @@ async function main() {
     return { riding: true, s: onMap(s.at), x: back ? -line : line, v: v * Math.cos(turn), dir: back ? -1 : 1, turn, power: s.paused ? 0 : s.power, cadence: s.paused ? 0 : s.legs, rests: s.paused || halt.foot > 0.5 || !!halt.away, waves: palm.left > 0 && !s.paused, blows: nose.busy, who: settings.rideAs };
   }
   const withFriends = (f: Friends) => ({ ride: f.ride, trouble: f.trouble, voice: f.talk, beside: f.beside(0)?.name ?? null, friends: f.rows(mode === 'ride' && session ? { s: onMap(session.at), back: !!ways?.back } : null) });
-  addEventListener('pagehide', () => { friends?.leave(true); tick(); keep(); keeper.rest(); });
+  addEventListener('pagehide', () => { friends?.leave(true); tick(); keep(); void rideDone(); keeper.rest(); });
   addEventListener('pageshow', (e) => { if (e.persisted) { rejoin(); void keeper.wake(); } });
   addEventListener('online', () => friends?.wake());
   /** The page was loaded anew: back into the same ride. */
@@ -497,7 +508,7 @@ async function main() {
   });
   addEventListener('beforeunload', (e) => { if (mode === 'ride' && session && session.elapsed > 30 && !(world?.gone && keeper.keeps)) e.preventDefault(); });
   // A phone may close a page in the background at any time, and never says so.
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { tick(); keep(); return; } friends?.wake(); if (mode === 'ride') void keepAwake(); if (mode === 'menu' && !taking) void offer(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { tick(); keep(); void rideDone(); return; } friends?.wake(); if (mode === 'ride') void keepAwake(); if (mode === 'menu' && !taking) void offer(); });
 
   // Drag the picture to look around while exploring.
   const view = document.getElementById('game')!;
@@ -525,7 +536,7 @@ async function main() {
   });
 
   // The ride runs on real time, not on frames, so it carries on when the tab is hidden or the picture stutters.
-  let clock = performance.now(), rideClock = 0, steerAt = 0;
+  let clock = performance.now(), rideClock = 0, steerAt = 0, toldAt = clock;
   /** Seconds the ride has moved on since everybody else on the road last did. */
   let owed = 0;
   const tick = () => {
@@ -540,6 +551,8 @@ async function main() {
     const real = !(trainer instanceof SimulatedTrainer), lapped = real && session.laps.length > laps;
     if (meter.move(session.distance, session.elapsed, real) || lapped || keeper.due(now / 1000)) keep();
     if (lapped) void lapDone(session.laps.at(-1) === session.best?.seconds ? session.bestLap : null);
+    // The list of the most kilometres hears of a long ride on the way.
+    if (now - toldAt > TELL) { toldAt = now; void rideDone(); }
     if (now - steerAt > 1000 || session.sprint.on !== sprinting) { steerAt = now; steer(); }
   };
   setInterval(() => { if (document.hidden || !world) tick(); }, 500);

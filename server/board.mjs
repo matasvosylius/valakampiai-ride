@@ -7,6 +7,7 @@
  *
  * It also counts the metres ridden on a trainer and the people who rode them. After each lap and each ride a browser says how many more there are,
  * and whether they are its first. What each rider has ridden is added up as well, for the list of the most km, which counts in laps with parts of them.
+ * Each time comes with a key and counts once, because a browser that closes before the answer is there tells it again.
  *
  * Each loop has its own times. The kilometres of all of them are added up together.
  *
@@ -17,7 +18,7 @@ import { createHash } from 'node:crypto';
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff' };
 /** Everybody may see the same answer for a little while, so a busy day costs the database next to nothing. */
 const SHARED = 'public, max-age=0, s-maxage=10';
-const SHOWN = 20, MAX_BYTES = 1500, TRIES = 12, TRY_SECONDS = 600, WEEK_KEPT = 15 * 86_400;
+const SHOWN = 20, MAX_BYTES = 1500, TRIES = 12, TRY_SECONDS = 600, WEEK_KEPT = 15 * 86_400, /** For so long the same metres are not counted again. */ HEARD = 90 * 86_400;
 const RIDERS = 'board:riders', /** Full laps, from the time when nothing else counted. The metres since then come on top. */ LAPS = 'board:laps', METRES = 'board:metres', MOST = 'board:most';
 
 // --- is this lap possible? ---
@@ -96,7 +97,7 @@ export function pretend(now = Date.now) {
   const get = (m, k) => m.get(k) ?? m.set(k, new Map()).get(k), sorted = (k, up = true) => { const all = [...get(sets, k)].sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)); return up ? all : all.reverse(); };
   const run = ([c, k, ...a]) => {
     fresh(k);
-    if (c === 'SET') { texts.set(k, a[0]); ends.set(k, now() + a[2] * 1000); return 'OK'; }
+    if (c === 'SET') { if (a[3] === 'NX' && texts.has(k)) return null; texts.set(k, a[0]); ends.set(k, now() + a[2] * 1000); return 'OK'; }
     if (c === 'MGET') return [k, ...a].map((q) => { fresh(q); return texts.get(q) ?? null; });
     if (c === 'DEL') { for (const q of [k, ...a]) for (const m of [sets, hashes, lists, texts, ends]) m.delete(q); return 1; }
     if (c === 'HGETALL') return [...(hashes.get(k) ?? [])].flat();
@@ -204,22 +205,34 @@ export function createBoard({ send = () => fromEnv(process.env), now = Date.now 
   const json = (status, body, cache = 'no-store') => new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, 'Cache-Control': cache } });
 
   async function count(db, request, sent) {
-    const who = sent.id === undefined ? null : lapOf(sent).who, { metres } = sent;
+    const who = sent.id === undefined ? null : lapOf(sent).who, { metres, key } = sent;
     if (metres !== undefined && !(Number.isInteger(metres) && between(metres, 1, AT_ONCE))) throw new Refused(400, UNREAD);
+    if (key !== undefined && !(typeof key === 'string' && /^[0-9a-f-]{36}$/.test(key))) throw new Refused(400, UNREAD);
     await knock(db, request, 'board:counts', now());
-    // A page that was opened before parts of laps counted only says that there was another lap.
-    await db([metres === undefined ? ['INCR', LAPS] : ['INCRBY', METRES, metres], ...(sent.first === true ? [['INCR', RIDERS]] : [])]);
-    if (!who) return { counted: true };
-    await db([['HSETNX', `${MOST}:notes`, who, '']]);
-    await credit(db, who, sent.laps);
-    const [laps, [name]] = await db([['ZSCORE', MOST, who], ['HMGET', `${MOST}:notes`, who]]);
-    return { counted: true, who, name: nameOf(who, name), laps: tenth(Number(laps ?? 0)), km: kmOf(Number(laps ?? 0)) };
+    // Pages from before there were keys send none, and tell everything once.
+    const mark = key && `board:heard:${digest(key, 24)}`, fresh = !mark || (await db([['SET', mark, '1', 'EX', HEARD, 'NX']]))[0] !== null;
+    try {
+      // A page that was opened before parts of laps counted only says that there was another lap.
+      const more = metres === undefined ? 1 : metres / ROAD.length, laps = fresh && who ? await believed(db, sent.laps, more) : 0;
+      const work = [
+        ...(fresh ? [metres === undefined ? ['INCR', LAPS] : ['INCRBY', METRES, metres], ...(sent.first === true ? [['INCR', RIDERS]] : []), ...(who ? [['HSETNX', `${MOST}:notes`, who, '']] : []), ...(laps ? [['ZINCRBY', MOST, laps, who]] : [])] : []),
+        ...(who ? [['ZSCORE', MOST, who], ['HMGET', `${MOST}:notes`, who]] : []),
+      ], said = work.length ? await db(work) : [];
+      if (!who) return { counted: true };
+      const [all, [name]] = said.slice(-2);
+      return { counted: true, who, name: nameOf(who, name), laps: tenth(Number(all ?? 0)), km: kmOf(Number(all ?? 0)) };
+    } catch (e) {
+      // It has not been counted, so the next try has to.
+      if (mark && fresh) await db([['DEL', mark]]).catch(() => null);
+      throw e;
+    }
   }
 
-  /** Nobody has ridden more than everybody together. */
+  /** Nobody has ridden more than everybody together. `more`: what everybody has ridden more by now. */
+  const believed = async (db, laps, more = 0) => (between(laps, 0, 1e6) ? Math.min(laps, (await together(db)) + more) : 0);
+  /** Pages from before the kilometres went by themselves send them along with a lap. */
   async function credit(db, who, laps) {
-    if (!between(laps, 0, 1e6)) return;
-    const n = Math.min(laps, await together(db));
+    const n = await believed(db, laps);
     if (n) await db([['ZINCRBY', MOST, n, who]]);
   }
 

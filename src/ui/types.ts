@@ -77,6 +77,8 @@ export interface Summary {
   pictures?: { label: string; picture: Promise<Blob> }[];
   /** Points for greeting: won on this ride (or lost), and altogether. */
   rep?: { won: number; points: number; greeted: number };
+  /** The ride is on the rider's own list in this browser. */
+  saved?: boolean;
   /** The rider's own totals with this ride, 'keyboard' if it doesn't count, or null if it was too short. */
   ridden?: Ridden | 'keyboard' | null;
 }
