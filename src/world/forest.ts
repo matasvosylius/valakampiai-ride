@@ -11,7 +11,7 @@ import { small, texture } from './textures';
 import { TREE_H, growTree, rng, type Detail, type Species } from './treegen';
 import type { RoadIndex } from './ground';
 import type { WorldPart } from './types';
-import { Batch, Land, Patches, Understorey, arrived, distant, fade, leafMaterial, noise, offstage, photograph, shades, sooner, time, widest, type Distant, type Garden, type Plant, type Stand } from './understorey';
+import { Batch, Land, Patches, Understorey, arrived, distant, fade, leafMaterial, noise, offstage, photograph, shadeInSight, shades, sooner, time, widest, type Distant, type Garden, type Plant, type Sight, type Stand } from './understorey';
 
 /** The picture of the bark is redder than the trunks around Kazlų Rūda. */
 const LONG_BARK = inValakampiai<THREE.ColorRepresentation>(0xffffff, new THREE.Color(0.74, 0.98, 1.22));
@@ -36,6 +36,8 @@ const KNOWN: Record<number, (pick: number) => number> = {
 /** Metres from the loop beyond which a tree is only ever seen as a picture. A phone draws trees in full only close by. */
 const NEAR_LOOP = () => (onPhone() ? 80 : 260);
 const LIFT = `smoothstep(0.50, 1.0, position.y / ${TREE_H}.0)`;
+/** Metres into a dense wood from which on trees throw no shadows, at low quality and otherwise. */
+const DEEP = [12, 18] as const;
 const FULL = () => (onPhone() ? 500 : 1500); // instances kept ready per kind and level
 
 export class Forest implements WorldPart {
@@ -50,6 +52,7 @@ export class Forest implements WorldPart {
   private last = new THREE.Vector3(1e9, 0, 0);
   private look = new THREE.Vector3(0, 0, -1);
   private castAt = new THREE.Vector3(1e9, 0, 0);
+  private eye: Sight = { x: 0, z: 0, look: new THREE.Vector3(0, 0, -1), half: Math.PI };
   private under: Understorey;
   private land: Land | null = null;
 
@@ -68,7 +71,9 @@ export class Forest implements WorldPart {
   /** Change how far the detailed trees reach, without reloading. */
   setRange(near: number, mid: number) {
     // Behind a wall of leaves nobody misses the finest trees, so they stop a little sooner than asked.
-    this.o = { ...this.o, near: near * 0.86, mid: mid * 0.8 };
+    // At low quality a loop that runs through woods all the way has trees a little plainer still.
+    const plain = MAP.wild && mid < 60 ? 0.8 : 1;
+    this.o = { ...this.o, near: near * 0.86 * plain, mid: mid * 0.8 * plain };
     const b = 9, { near: a, mid: z } = this.o;
     this.fades[0].set(-2, -1, a - b, a);
     this.fades[1].set(a - b, a, z - b, z);
@@ -341,7 +346,9 @@ export class Forest implements WorldPart {
       const l = lerp(0.80, 1.18, tone) * (data.long ? leafy ? 1.32 : 1.1 : 1), hue = ((tone * 7.7) % 1 - 0.5) * (leafy ? 0.2 : 0.12), c = new THREE.Color(l * (1 + hue), l, l * (1 - hue));
       if (data.long && leafy) { c.r *= 0.93; c.b *= 0.62; } // fresh leaves, full of sun
       if (type === 14) { c.r *= 1.6; c.g *= 1.7; } // a larch is far lighter than a spruce
-      if (road < nearby) items.push({ x: e, y, z: -n, kind, m: new THREE.Matrix4().compose(pos.set(e, y - 0.08, -n), q.setFromAxisAngle(Y, turn), sc.set(sx, sy, sx)), c });
+      // In the great woods a tree this far in shades nothing but other trees: those before it have caught all the sun. Where the wood is thin, that takes longer.
+      const deep = MAP.wild && inside ? depth / (1 + land.airy(e, n)) : 0, front = deep < DEEP[0] ? 2 : deep < DEEP[1] ? 1 : 0;
+      if (road < nearby) items.push({ x: e, y, z: -n, kind, front, m: new THREE.Matrix4().compose(pos.set(e, y - 0.08, -n), q.setFromAxisAngle(Y, turn), sc.set(sx, sy, sx)), c });
       stands.push({ x: e, y: y - 0.08, z: -n, w: 2 * this.half(kind) * sx, h: 20.8 * sy, cell: kind, tint: c, flip: turn > 3.14, far });
     }
     return { items, stands };
@@ -372,26 +379,33 @@ export class Forest implements WorldPart {
     });
   }
 
-  /** Pick the trees whose shadow can land inside the shadow window. */
-  private updateCasters() {
+  /** Pick the trees whose shadow can land inside the shadow window and in sight. */
+  private updateCasters(camera: THREE.PerspectiveCamera, look: THREE.Vector3) {
     const f = this.env.uniforms.uFocus!.value as THREE.Vector3;
-    if (!this.casters.length || this.castAt.distanceToSquared(f) < 4) return;
+    // From high above, or looking steeply down, every shadow may be in the picture.
+    const { eye } = this, steep = Math.abs(camera.matrixWorld.elements[9]!) > 0.5 || camera.position.y > f.y + 12;
+    const half = steep ? Math.PI : Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + 0.35;
+    if (!this.casters.length || (this.castAt.distanceToSquared(f) < 4 && Math.hypot(camera.position.x - eye.x, camera.position.z - eye.z) < 3 && look.dot(eye.look) > 0.99 && half <= eye.half + 0.05)) return;
     this.castAt.copy(f);
+    eye.x = camera.position.x; eye.z = camera.position.z; eye.look.copy(look); eye.half = half;
     for (const c of this.casters) c.n = 0;
-    for (const p of this.patches.sunward(f.x, f.z, SHADOW_RADIUS + 95, this.env.uniforms.uSunDir!.value as THREE.Vector3)) for (let i = 0; i < p.kind.length; i++) {
+    const least = this.o.mid < 50 ? 2 : 1; // low quality
+    const sun = this.env.uniforms.uSunDir!.value as THREE.Vector3;
+    for (const p of this.patches.sunward(f.x, f.z, SHADOW_RADIUS + 95, sun)) for (let i = 0; i < p.kind.length; i++) {
+      if (p.front[i]! < least) continue;
       const sx = p.mat[i * 16 + 5]!; // height scale
-      if (shades(this.env, f, p.pos[i * 3]!, p.pos[i * 3 + 1]!, p.pos[i * 3 + 2]!, 4.8 * sx, sx * TREE_H)) this.casters[p.kind[i]!]!.push(p, i);
+      if (shades(this.env, f, p.pos[i * 3]!, p.pos[i * 3 + 1]!, p.pos[i * 3 + 2]!, 4.8 * sx, sx * TREE_H) && shadeInSight(eye, f, sun, p.pos[i * 3]!, p.pos[i * 3 + 2]!, 5.5 * sx, sx * TREE_H)) this.casters[p.kind[i]!]!.push(p, i);
     }
     for (const c of this.casters) c.done(false);
-    this.under.cast(f);
+    this.under.cast(f, eye);
     this.drawn.cast = this.casters.reduce((x, y) => x + y.n, 0);
   }
 
   update(camera: THREE.PerspectiveCamera, _dt: number, elapsed: number) {
     time.value = elapsed;
     if (this.data.long && this.far && this.under.far && this.plantAhead(camera.position)) { this.last.set(1e9, 0, 0); this.castAt.set(1e9, 0, 0); }
-    this.updateCasters();
     const look = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+    this.updateCasters(camera, look);
     offstage.update(this.env.uniforms.uFocus!.value as THREE.Vector3, look, this.env.uniforms.uSunDir!.value as THREE.Vector3);
     if (!this.levels.length || (this.last.distanceToSquared(camera.position) < 9 && look.dot(this.look) > 0.99)) return;
     const c = this.last.copy(camera.position), { near, mid } = this.o;

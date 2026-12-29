@@ -1,4 +1,5 @@
 /** Things that stand beside the houses and fields along the country loop, noted by eye: letterboxes, wells, logs, hay bales, storks' nests and the like. */
+import { MAP } from '../maps';
 import { Frame, box, hex, seeded, tube, type Buf, type RGB } from './buildings';
 import { mul, type V3 } from './fences';
 
@@ -205,7 +206,15 @@ export function farmThing({ paint, wood, metal, glass, walls, tall }: Pots, f: F
       box(paint, f, -6, 6, 4.6, 5.3, -3.2, 3.2, WHITE); box(paint, f, -6.03, 6.03, 4.75, 5.1, -3.23, 3.23, t); return true;
     }
     case 'direction board': for (const u of [-1.1, 1.1]) box(paint, f, u - 0.05, u + 0.05, -0.4, 3, -0.05, 0.05, GREY, 'd'); box(paint, f, -1.5, 1.5, 1.7, 3.1, 0.05, 0.08, WHITE); box(paint, f, -1.45, 1.45, 1.75, 3.05, 0.081, 0.083, hex('#0b4490'), 'b'); for (const [v, k] of [[2.62, 1], [2.02, -1]] as const) { box(paint, f, -0.85, 0.95, v, v + 0.17, 0.084, 0.086, WHITE, 'b'); paint.poly([f.p(1.3 * -k, v + 0.085, 0.086), f.p(1.02 * -k, v - 0.06 * k, 0.086), f.p(1.02 * -k, v + 0.085 + 0.145 * k, 0.086)], f.w, [[0, 0], [1, 0], [0, 1]], WHITE); } return true;
-    case 'brushwood': for (let k = 0; k < 90; k++) { const u = (r() - 0.5) * 6, h = (1 - Math.abs(u) / 3.6) * 1.9 * r(), a = r() * 3.14, l = 0.7 + r(); tube(wood, [f.p(u - Math.cos(a) * l, h, Math.sin(a) * l * 0.7), f.p(u + Math.cos(a) * l, h + (r() - 0.4) * 0.5, -Math.sin(a) * l * 0.7)], [0.035, 0.012], 4, mul(BARK, 0.6 + r() * 0.7)); } return true;
+    case 'brushwood': {
+      // Branches thrown on a heap: thin, crooked and grey, some of them sticking out.
+      if (MAP.wild) for (let k = 0; k < 110; k++) {
+        const u = (r() + r() - 1) * 2.6, w = (r() + r() - 1) * 1.1, h = 0.05 + r() * (1.25 - 0.4 * Math.abs(u)), a = (r() - 0.5) * 1.9 + (r() < 0.25 ? 1.57 : 0), l = 0.45 + r() * 0.95, up = (r() - 0.35) * 0.55, bend = (r() - 0.5) * 0.3;
+        const x = Math.cos(a) * l, z = Math.sin(a) * l * 0.8, t = 0.55 + r() * 0.55;
+        tube(paint, [f.p(u - x, Math.max(0.02, h - up * l), w - z), f.p(u + bend * 0.4, h + bend * 0.5, w + bend), f.p(u + x, Math.max(0.05, h + up * l), w + z)], [0.026, 0.017, 0.006], 3, mul(c('#75695b'), t));
+      } else for (let k = 0; k < 90; k++) { const u = (r() - 0.5) * 6, h = (1 - Math.abs(u) / 3.6) * 1.9 * r(), a = r() * 3.14, l = 0.7 + r(); tube(wood, [f.p(u - Math.cos(a) * l, h, Math.sin(a) * l * 0.7), f.p(u + Math.cos(a) * l, h + (r() - 0.4) * 0.5, -Math.sin(a) * l * 0.7)], [0.035, 0.012], 4, mul(BARK, 0.6 + r() * 0.7)); }
+      return true;
+    }
     case 'heap': tube(walls, [f.p(0, -0.4, 0), f.p(0.1, 0.5, 0), f.p(0.2, 1.4, 0.1), f.p(0.2, 2.2, 0.1), f.p(0.2, 2.45, 0.1)], [4.6, 3.6, 2.2, 0.8, 0.1], 13, c('#a48f6a'), true); return true;
     case 'pole barrier': for (const u of [-2.4, 2.4]) box(paint, f, u - 0.05, u + 0.05, -0.3, 1.1, -0.05, 0.05, WHITE, 'd'); box(paint, f, -2.6, 2.6, 0.95, 1.05, 0.05, 0.12, WHITE); for (const u of [-0.7, 0.7]) box(paint, f, u - 0.25, u + 0.25, 0.72, 1.1, 0.12, 0.13, WHITE); return true;
     case 'culvert': box(walls, f, -2, 2, -0.6, 0.3, -0.12, 0.12, CONCRETE); tube(paint, [f.p(0, -0.2, 0.12), f.p(0, -0.2, 0.13)], 0.32, 14, BLACK, true); return true;

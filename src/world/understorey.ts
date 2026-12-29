@@ -452,12 +452,12 @@ export class Patches {
   private cells = new Map<number, Patch>();
   constructor(readonly size: number) {}
   static key(a: number, b: number) { return (a + 1024) * 4096 + b + 1024; }
-  add(items: { x: number; y: number; z: number; kind: number; front?: boolean; m: THREE.Matrix4; c: THREE.Color }[]) {
+  add(items: { x: number; y: number; z: number; kind: number; front?: boolean | number; m: THREE.Matrix4; c: THREE.Color }[]) {
     const by = new Map<number, typeof items>();
     for (const t of items) { const k = Patches.key(Math.floor(t.x / this.size), Math.floor(t.z / this.size)), g = by.get(k); if (g) g.push(t); else by.set(k, [t]); }
     for (const [k, l] of by) {
       const n = l.length, p: Patch = { x: (Math.floor(l[0]!.x / this.size) + 0.5) * this.size, z: (Math.floor(l[0]!.z / this.size) + 0.5) * this.size, pos: new Float32Array(n * 3), kind: new Uint8Array(n), front: new Uint8Array(n), mat: new Float32Array(n * 16), col: new Float32Array(n * 3) };
-      l.forEach((t, i) => { p.pos[i * 3] = t.x; p.pos[i * 3 + 1] = t.y; p.pos[i * 3 + 2] = t.z; p.kind[i] = t.kind; p.front[i] = t.front ? 1 : 0; t.m.toArray(p.mat, i * 16); t.c.toArray(p.col, i * 3); });
+      l.forEach((t, i) => { p.pos[i * 3] = t.x; p.pos[i * 3 + 1] = t.y; p.pos[i * 3 + 2] = t.z; p.kind[i] = t.kind; p.front[i] = Number(t.front ?? 0); t.m.toArray(p.mat, i * 16); t.c.toArray(p.col, i * 3); });
       this.cells.set(k, p);
     }
   }
@@ -563,6 +563,25 @@ export function shades(env: Environment, f: THREE.Vector3, x: number, y: number,
   if (Math.abs(dx * right.x + dz * right.z) > SHADOW_RADIUS + wide) return false;
   const foot = dx * up.x + dy * up.y + dz * up.z;
   return foot - wide < SHADOW_TOP && foot + tall * up.y + wide > SHADOW_BOTTOM;
+}
+
+/** What the viewer has before them, seen from above: from where, which way, and how far to each side in radians. `half` is π where everything counts. */
+export interface Sight { x: number; z: number; look: THREE.Vector3; half: number }
+
+/**
+ * Does the shadow of something `tall` metres high and `wide` across, standing at this place, fall anywhere the viewer looks? In a wood most shadows
+ * fall behind them or behind other trees off to the side. Judged from above along the strip the shadow covers, with metres to spare for falling ground.
+ */
+export function shadeInSight(eye: Sight, focus: THREE.Vector3, sun: THREE.Vector3, x: number, z: number, wide: number, tall: number): boolean {
+  if (eye.half >= Math.PI) return true;
+  const long = (tall + 8) / Math.max(0.05, sun.y), n = Math.ceil((long * Math.hypot(sun.x, sun.z)) / 8), r = wide + 5;
+  for (let k = 0; k <= n; k++) {
+    const px = x - (sun.x * long * k) / n, pz = z - (sun.z * long * k) / n;
+    if (Math.hypot(px - focus.x, pz - focus.z) > SHADOW_RADIUS + r) continue; // from there on the baked sunlight counts
+    const dx = px - eye.x, dz = pz - eye.z, d = Math.hypot(dx, dz);
+    if (d < r + 6 || Math.acos(Math.max(-1, Math.min(1, (dx * eye.look.x + dz * eye.look.z) / d))) < eye.half + Math.asin(r / d)) return true;
+  }
+  return false;
 }
 
 /* ------------------------------------------------------------------ bushes */
@@ -743,14 +762,14 @@ export class Understorey {
     this.drawn.mid = this.levels[1]!.reduce((s, b) => s + b.n, 0);
   }
 
-  cast(f: THREE.Vector3) {
+  cast(f: THREE.Vector3, eye: Sight) {
     if (!this.casters.length) return;
     for (const b of this.casters) b.n = 0;
     // Only the front row: farther in, the big trees already shade everything.
     for (const p of this.patches.sunward(f.x, f.z, 46, this.data.sunDir)) for (let i = 0; i < p.kind.length; i++) {
       if (!p.front[i]) continue;
       const b = BUSHES[KINDS[p.kind[i]!]!.kind];
-      if (shades(this.env, f, p.pos[i * 3]!, p.pos[i * 3 + 1]!, p.pos[i * 3 + 2]!, b.R * 1.2, b.H * 1.2)) this.casters[p.kind[i]!]!.push(p, i);
+      if (shades(this.env, f, p.pos[i * 3]!, p.pos[i * 3 + 1]!, p.pos[i * 3 + 2]!, b.R * 1.2, b.H * 1.2) && shadeInSight(eye, f, this.data.sunDir, p.pos[i * 3]!, p.pos[i * 3 + 2]!, b.R * 1.2, b.H * 1.2)) this.casters[p.kind[i]!]!.push(p, i);
     }
     for (const b of this.casters) b.done(false);
     this.drawn.cast = this.casters.reduce((s, b) => s + b.n, 0);
