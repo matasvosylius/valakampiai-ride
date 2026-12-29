@@ -602,7 +602,7 @@ async function main() {
     let street = meta.streets.at(-1)![1];
     for (const [at, name] of meta.streets) if (lapS >= at) street = name;
     return {
-      speed: s.speed, power: s.power, cadence: s.cadence, heartRate: s.heartRate, grade: s.grade, elevation: route.elevation(lapS),
+      speed: s.speed, power: s.power, average: s.average, cadence: s.cadence, heartRate: s.heartRate, grade: s.grade, elevation: route.elevation(lapS),
       distance: s.distance, lapS, lap: s.laps.length + 1, lapTime: s.lapTime, riding: s.riding, lastLap: s.last,
       race: { from: s.lapBegan, metres: s.lapMetres, back: s.back, returns: s.returns, counted: s.lapCounted },
       ghostGap: s.ghostGap(), ghostLapS: g === null ? null : route.wrap(g), street,

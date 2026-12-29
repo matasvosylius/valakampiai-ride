@@ -71,6 +71,8 @@ export class Session {
   /** Joules pushed on this ride, and by the time this lap began. */
   private work = 0;
   private workFrom = 0;
+  /** The watts of all samples together. */
+  private pushed = 0;
   /** Seconds spent on each part of the loop, counted the usual way round, and by the time this lap began. */
   private parts = new Array<number>(PARTS).fill(0);
   private partsFrom: readonly number[] = [...this.parts];
@@ -134,7 +136,7 @@ export class Session {
     // Rides from before this was written down with every lap count all of them from the first one.
     const { length } = s.route, whole = was.returns ? 0 : Math.max(0, Math.floor((was.distance - lapFrom) / length)) * length;
     Object.assign(s, was, { line: was.base + lapFrom + whole });
-    for (const q of samples) s.samples.push(q);
+    for (const q of samples) { s.samples.push(q); s.pushed += q.power; }
     if (erg !== null) s.erg.hold(erg, 0);
     return s;
   }
@@ -151,6 +153,8 @@ export class Session {
   }
   /** Some trainers send no cadence. Their riders are drawn with legs that turn all the same. */
   private counted = false;
+  /** The mean of their watts on this ride so far, waiting and rolling included, as the page after the ride gives it. */
+  get average() { return this.pushed / Math.max(1, this.samples.length); }
   get legs() { return this.power <= 0 ? 0 : this.counted ? this.cadence : 85; }
   heart(bpm: number | null) { this.heartRate = bpm; this.heartAge = 0; }
 
@@ -270,6 +274,7 @@ export class Session {
       time, lat, lon, ele: this.route.elevation(this.at), distance: this.distance, speed: this.speed,
       power: Math.round(this.power), cadence: Math.round(this.cadence), heartRate: this.heartRate,
     });
+    this.pushed += Math.round(this.power);
   }
 
   lapMarks(): LapMark[] {
@@ -316,10 +321,9 @@ export class Session {
   get bestLap(): Lap | null { return this.best && { ...this.best, riderKg: this.rider.riderKg, bikeKg: this.rider.bikeKg }; }
 
   summary(): Summary {
-    const n = Math.max(1, this.samples.length), avg = (f: (s: Sample) => number) => this.samples.reduce((a, s) => a + f(s), 0) / n;
     const hr = this.samples.filter((s) => s.heartRate !== null), turning = this.samples.filter((s) => s.cadence > 0);
     return {
-      seconds: this.riding, metres: this.distance, avgPower: avg((s) => s.power),
+      seconds: this.riding, metres: this.distance, avgPower: this.average,
       maxPower: this.samples.reduce((a, s) => Math.max(a, s.power), 0),
       avgHeartRate: hr.length ? hr.reduce((a, s) => a + s.heartRate!, 0) / hr.length : null,
       avgCadence: turning.length ? turning.reduce((a, s) => a + s.cadence, 0) / turning.length : 0,

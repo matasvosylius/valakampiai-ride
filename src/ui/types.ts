@@ -25,6 +25,7 @@ export interface Settings {
 export interface RideState {
   speed: number; // m/s
   power: number;
+  average: number; // watts, over the ride so far
   cadence: number;
   heartRate: number | null;
   grade: number; // fraction, +0.036 is 3.6 % up

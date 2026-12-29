@@ -47,6 +47,13 @@ describe('session', () => {
     expect(s.summary().seconds).toBe(s.riding);
   });
 
+  it('knows the average watts on the way, the same number as at the end, and leaves pauses out', () => {
+    const s = new Session(route, DEFAULT_RIDER, null, null, 0); let t = 0;
+    const go = (seconds: number, power: number) => { for (let k = 0; k < seconds; k++) { s.reading({ power, cadence: 85 }, true); s.advance(1, ++t); } };
+    expect(s.average).toBe(0); go(60, 300); expect(s.average).toBeCloseTo(300, 6); go(60, 100); expect(Math.abs(s.average - 200)).toBeLessThan(1);
+    const was = s.average; s.paused = true; go(60, 250); s.paused = false; expect(s.average).toBe(was);
+    go(120, 0); expect(Math.abs(s.average - 100)).toBeLessThan(1); expect(s.summary().avgPower).toBe(s.average);
+  });
   it('records one sample a second with rising times, also across a pause', () => {
     const s = ride(30, 150);
     s.paused = true;
