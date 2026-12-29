@@ -45,7 +45,8 @@ test('a tree throws a shadow only where somebody can see it', () => {
   const seen = (x: number, z: number, from = eye) => shadeInSight(from, focus, sun, x, z, 4, 20);
   expect(seen(5, -30)).toBe(true); // stands in the picture
   expect(seen(-50, -30)).toBe(true); // stands beside it, its shadow lies in it
-  expect(seen(-100, -30)).toBe(false); // too far away for that
+  expect(seen(-100, -30)).toBe(true); // the tip of its shadow still does
+  expect(seen(-150, -30)).toBe(false); // too far away for that
   expect(seen(70, -30)).toBe(false); // throws it out of the picture, and too far away as well
   expect(seen(-20, 40)).toBe(false); // behind the viewer
   expect(seen(-20, 40, { ...eye, look: new Vector3(0, 0, 1) })).toBe(false); // who turns round, but it is far from where shadows are drawn
