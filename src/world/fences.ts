@@ -1,6 +1,6 @@
 /** The pieces that yards and roadsides are made of: lengths of fence, gates, hedges, and single conifers and bushes. */
 import { Buf, Frame, box, hex, seeded, tube, type P2, type RGB } from './buildings';
-import { inValakampiai } from '../maps';
+import { MAP, inValakampiai } from '../maps';
 import { rings, type Run } from './hedges';
 import type { FenceKind } from './house-facts';
 import { growBush, type Bush, type Detail } from './treegen';
@@ -40,6 +40,17 @@ export function cone(buf: (m: Mat) => Buf, o: V3, high: number, wide: number, da
   for (let k = 0, m = Math.round(high * wide * 60 * lush); k < m; k++) {
     const t = Math.pow(rnd(), 1.25) * 0.97, a = rnd() * 6.28, r = wide * Math.min(1, 0.62 + t * 2.6) * Math.pow(1 - t, top) * (0.86 + rnd() * 0.2), s = 0.2 + rnd() * 0.12;
     card(buf('cards'), [o[0] + Math.cos(a) * r, o[1] + base + t * high, o[2] + Math.sin(a) * r], [Math.cos(a), 0.35, Math.sin(a)], 1.3, s, s * 1.25, 0, mul(c, (0.8 + 0.5 * t) * (0.85 + rnd() * 0.3)), rnd);
+  }
+}
+
+/** An old thuja in a garden, as wide as a room: an egg of leaves with lumps in it, green down to the grass and blunt on top. */
+export function broadThuja(buf: (m: Mat) => Buf, o: V3, high: number, wide: number, rnd: () => number): void {
+  const olive = 0.78 + rnd() * 0.2, c: RGB = [olive, olive * 0.98, olive * 0.62], p1 = rnd() * 6.28, p2 = rnd() * 6.28;
+  const r = (t: number) => (wide / 2) * (t < 0.3 ? 0.7 + t : Math.sqrt(Math.max(0, 1 - ((t - 0.3) / 0.7) ** 2.3))), lump = (a: number, t: number) => 0.93 + 0.09 * Math.sin(a * 3 + p1 + t * 7) + 0.06 * Math.sin(a * 7 + p2 - t * 13);
+  hull(buf('leaf'), [o[0], o[1] - 0.05, o[2]], (t) => r(t) * 0.84, high * 0.96, 11, 9, mul(c, 0.6), rnd, 0.1, 0.45);
+  for (let k = 0, m = Math.min(2600, Math.round(high * wide * 34)); k < m; k++) {
+    const t = Math.pow(rnd(), 1.1) * 0.99, a = rnd() * 6.28, q = r(t) * lump(a, t) * (0.9 + rnd() * 0.16), s = 0.3 + rnd() * 0.24;
+    card(buf('cards'), [o[0] + Math.cos(a) * q, o[1] + t * high, o[2] + Math.sin(a) * q], [Math.cos(a), 0.3, Math.sin(a)], 1.25, s, s * 1.5, 0, mul(c, (0.62 + 0.55 * t) * (0.72 + rnd() * 0.45) * lump(a, t)), rnd);
   }
 }
 
@@ -124,7 +135,7 @@ const TALL: typeof CUT = [[0.92, 0, 1, 0], [1, 0.16, 1, 0.02], [1, 0.34, 1, 0.03
 export function clipped(buf: (m: Mat) => Buf, run: Run, high: number, wide: number, heightAt: (e: number, n: number) => number, rnd: () => number): void {
   const tall = high >= 2.3, cut = tall ? TALL : CUT, all = [...cut, [0, tall ? 1 : 1.005, 0, 1] as const, ...[...cut].reverse().map(([w, v, x, y]) => [-w, v, -x, y] as const)], many = all.length, half = wide / 2;
   const b = buf('leaf'), cards = buf('cards'), rough = tall ? 0.09 * Math.min(3, high / 2.3) : 0.05, list = rings(run, tall ? 0.3 : 0.34), first = b.pos.length / 3;
-  const thuja = tall || seeded(Math.round(high * 100 + wide * 1000))() < 0.5, tone = tall ? 0.62 : thuja ? 0.8 : 0.95;
+  const thuja = tall || seeded(Math.round(high * 100 + wide * 1000))() < 0.5, tone = (tall ? 0.62 : thuja ? 0.8 : 0.95) * (MAP.wild ? 0.78 : 1);
   const ring = list.map(({ p, d, wide: slant, u }) => {
     const at = (run.from + u) / 0.92, dent = tall ? 1 - Math.pow(Math.abs(Math.sin(at * Math.PI)), 0.6) : 0, y = heightAt(p[0], p[1]);
     const up = high * (1 - 0.09 * dent) + (noise(p[0] * (tall ? 1.1 : 0.45), p[1] * (tall ? 1.1 : 0.45) + 60) - 0.5) * (tall ? 0.16 * high : 0.1);

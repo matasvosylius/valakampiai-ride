@@ -25,6 +25,7 @@ export function mirroredFacts(f: RoadFacts, L: number): RoadFacts {
     ...(f.yards && { yards: f.yards }),
     ...(f.buses === false && { buses: false }),
     ...(f.trucks && { trucks: [L - f.trucks[1], L - f.trucks[0]] as const }),
+    ...(f.oneWay && { oneWay: [L - f.oneWay[1], L - f.oneWay[0]] as const }),
     ...(f.diesel && { diesel: true }),
   };
 }

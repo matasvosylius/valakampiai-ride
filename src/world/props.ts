@@ -4,8 +4,8 @@
  */
 import * as THREE from 'three';
 import { Buf, Frame, box, canvas, canvasTexture, hex, procedural, rect, seeded, tube, type RGB } from './buildings';
-import { countrySigns, sizeOfPlate } from './country-signs';
-import { inValakampiai } from '../maps';
+import { countrySigns, signSize, sizeOfPlate } from './country-signs';
+import { inValakampiai, MAP } from '../maps';
 import { LAMPS_BLACK, LAMPS_LEFT, LAMPS_SEEN, PYLONS, RAILINGS, SEEN, SIGNS_SEEN, type Thing } from './roadside';
 import { mappedTrees } from './data';
 import { Pieces } from './pieces';
@@ -204,7 +204,7 @@ function signAtlas(names: string[], stopNames: string[], country: string[]): { m
     g.fillStyle = '#333'; g.font = '13px Arial';
     for (let r = 0; r < 24; r++) { g.fillText(`${String((r + 5) % 24).padStart(2, '0')}`, 20, 90 + r * 17); for (let k = 0; k < 6; k++) g.fillText(String((r * 7 + k * 11) % 60).padStart(2, '0'), 62 + k * 46, 90 + r * 17); }
   });
-  const below = country.length ? countrySigns(g, slot, country, SIZE) : 0;
+  const below = country.length ? countrySigns(g, slot, country, SIZE, signSize(country, Math.max(0, names.length + stopNames.length - 20), SIZE, high)) : 0;
   // Five rows of names fit above the lanes; more of them go to the very end.
   const plate = (key: string, i: number, text: string, bg: string, fg: string) => slot(key, (i % 4) * 512, i < 20 ? 1024 + Math.floor(i / 4) * 102 : below + Math.floor((i - 20) / 4) * 102, 512, 102, () => {
     g.fillStyle = fg; g.fillRect(0, 0, 512, 102);
@@ -340,32 +340,32 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
 
   // ================================================================ signs
   /** A printed plate with a grey back and a thin rim, centred on the frame. */
-  const plate = (f: Frame, outline: P2[], w: number, h: number, key: string) => {
+  const plate = (f: Frame, outline: P2[], w: number, h: number, key: string, behind = GREY) => {
     const c = atlas.cell(key), at = (q: P2, d: number) => f.p((q[0] - 0.5) * w, (q[1] - 0.5) * h, d), m = 3;
     const uv = (q: P2): P2 => [(c.x + m + q[0] * (c.w - 2 * m)) / SIZE, 1 - (c.y + m + (1 - q[1]) * (c.h - 2 * m)) / atlas.high];
     faces.poly(outline.map((q) => at(q, 0.012)), f.w, outline.map(uv), [1, 1, 1]);
     const back = [...outline].reverse();
-    paint.poly(back.map((q) => at(q, -0.008)), [-f.w[0], -f.w[1], -f.w[2]], back, GREY);
+    paint.poly(back.map((q) => at(q, -0.008)), [-f.w[0], -f.w[1], -f.w[2]], back, behind);
     outline.forEach((q, i) => {
       const r = outline[(i + 1) % outline.length]!, nx = (r[1] - q[1]) * h, ny = -(r[0] - q[0]) * w, l = Math.hypot(nx, ny) || 1;
-      paint.poly([at(q, -0.008), at(r, -0.008), at(r, 0.012), at(q, 0.012)], [(f.u[0] * nx + f.v[0] * ny) / l, (f.u[1] * nx + f.v[1] * ny) / l, (f.u[2] * nx + f.v[2] * ny) / l], [[0, 0], [1, 0], [1, 1], [0, 1]], GREY);
+      paint.poly([at(q, -0.008), at(r, -0.008), at(r, 0.012), at(q, 0.012)], [(f.u[0] * nx + f.v[0] * ny) / l, (f.u[1] * nx + f.v[1] * ny) / l, (f.u[2] * nx + f.v[2] * ny) / l], [[0, 0], [1, 0], [1, 1], [0, 1]], behind);
     });
   };
   type Plate = { shape: keyof typeof OUTLINE; w: number; h: number; key: string; y: number; both?: boolean; flag?: number };
   /** Galvanised pole with plates. (outE, outN) is where the faces look. */
-  const signPost = (e: number, n: number, outE: number, outN: number, height: number, plates: Plate[]) => {
+  const signPost = (e: number, n: number, outE: number, outN: number, height: number, plates: Plate[], tone = GALV) => {
     const y = heightAt(e, n), f = Frame.facing(e, n, y, outE, outN), lean = (rnd() - 0.5) * 0.02, lean2 = (rnd() - 0.5) * 0.02;
     const up = new Frame(f.o, f.u, [lean, 1, lean2]);
-    const wide = Math.max(...plates.map((p) => p.w)) > 1.2 ? [-0.45, 0.45] : [0]; // a big one stands on two legs
-    for (const u of wide) tube(metal, [up.p(u, -0.3, 0), up.p(u, height, 0)], 0.03, 9, GALV, true);
+    const wide = Math.max(...plates.map((p) => (MAP.wild && /^(town|end):/.test(p.key) ? 1 : p.w))) > 1.2 ? [-0.45, 0.45] : [0]; // a big one stands on two legs
+    for (const u of wide) tube(metal, [up.p(u, -0.3, 0), up.p(u, height, 0)], tone === GALV ? 0.03 : 0.036, 9, tone, true);
     for (const p of plates) {
       const flag = p.flag ?? 0;
-      plate(up.at(flag, p.y, 0.045), OUTLINE[p.shape], p.w, p.h, p.key);
+      plate(up.at(flag, p.y, 0.045), OUTLINE[p.shape], p.w, p.h, p.key, MAP.wild && tone === BLACK ? BLACK : GREY);
       if (p.both) {
         const b = Frame.facing(e, n, y, -outE, -outN);
         plate(new Frame(b.o, b.u, up.v).at(-flag, p.y, 0.045), OUTLINE[p.shape], p.w, p.h, p.key);
       }
-      for (const k of [-0.28, 0.28]) box(metal, up, -0.045, 0.045, p.y + k * p.h - 0.012, p.y + k * p.h + 0.012, -0.036, 0.038, GALV);
+      for (const k of [-0.28, 0.28]) box(metal, up, -0.045, 0.045, p.y + k * p.h - 0.012, p.y + k * p.h + 0.012, -0.036, 0.038, tone);
     }
   };
 
@@ -383,7 +383,8 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   for (const [e, n, deg, height, keys] of ctx.paving.info.signs) {
     let y = height;
     const a = (deg * Math.PI) / 180;
-    signPost(e, n, Math.sin(a), Math.cos(a), height, keys.map((key): Plate => { const [shape, w, h] = SIZES[key] ?? sizeOfPlate(key), p = { shape, w, h, key, y: y - h / 2 }; y -= h + 0.03; return p; }));
+    // 'black' is no plate: it is the colour of the post.
+    signPost(e, n, Math.sin(a), Math.cos(a), height, keys.filter((key) => key !== 'black').map((key): Plate => { const [shape, w, h] = SIZES[key] ?? sizeOfPlate(key), p = { shape, w, h, key, y: y - h / 2 }; y -= h + 0.03; return p; }), keys.includes('black') ? BLACK : GALV);
     site.take(e, n, 0.3);
   }
   const drawn = [...meta.crossings, ...RAISED];
@@ -573,7 +574,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   type Spot = { s: number; side: 1 | -1; q: { e: number; n: number; dx: number; dn: number }; what: Thing; own?: boolean; colour?: string };
   const spots: Spot[] = [...SEEN.map(([s, side, off, what]): Spot => ({ s, side, q: site.beside(s, side, off), what })),
     ...info.things.map(([e, n, deg, what, side = 1, colour]): Spot => { const a = (deg * Math.PI) / 180, k = side > 0 ? 1 : -1; return { s: e, side: k, q: { e, n, dx: -Math.cos(a) * k, dn: Math.sin(a) * k }, what: what as Thing, own: true, ...(colour && { colour }) }; }),
-    ...(info.lamps ?? []).filter((l) => l[3] !== 'steel').map(([e, n, deg, kind]): Spot => { const a = (deg * Math.PI) / 180; return { s: e, side: 1, q: { e, n, dx: -Math.cos(a), dn: Math.sin(a) }, what: kind === 'wood' ? 'wood lamp pole' : 'lamp pole', own: true }; })];
+    ...(info.lamps ?? []).filter((l) => l[3] !== 'steel' && l[3] !== 'black').map(([e, n, deg, kind]): Spot => { const a = (deg * Math.PI) / 180; return { s: e, side: 1, q: { e, n, dx: -Math.cos(a), dn: Math.sin(a) }, what: kind === 'wood' ? 'wood lamp pole' : 'lamp pole', own: true }; })];
   for (const { s, side, q, what, own, colour } of spots) {
     const y = heightAt(q.e, q.n), toRoad: P2 = [q.dn * side, -q.dx * side], f = Frame.facing(q.e, q.n, y, toRoad[0], toRoad[1]);
     if (!own && (site.gap(q.e, q.n) < 0.3 || ctx.paving.gap(q.e, q.n) < 0.12)) continue;
@@ -583,7 +584,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     else if (own && (made?.plant(f, what, colour, { paint, tall, walls }) || farm?.farmThing({ paint, wood, metal, glass, walls, tall }, f, what, colour))) { /* drawn */ }
     else if (what === 'bench') seat(f, 1.8);
     else if (what === 'carving' || what === 'cross') country?.carving(wood, f, what === 'cross', Math.round(q.e), colour);
-    else if (what === 'water tower') country?.waterTower(tall, f);
+    else if (what === 'water tower') country?.waterTower(tall, f, colour);
     else if (what === 'mast') country?.mast(tall, tall, f);
     else if (what === 'bin') bin(q.e, q.n);
     else if (what === 'big bin') {
@@ -696,28 +697,29 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
       post(8.2, 0.13, 0.09, WOOD, wood);
       tube(wood, [f.p(1.9, -0.3, -0.4), f.p(0.1, 6.2, 0)], [0.11, 0.08], 9, WOOD);
       box(metal, f, -0.6, 0.6, 7.85, 7.93, -0.04, 0.04, GALV);
-    } else if (what === 'steel shelter' || what === 'grey shelter') {
+    } else if (what === 'steel shelter' || what === 'grey shelter' || what === 'panel shelter') {
       // Steel posts and a thin roof that curls over at the front; the back is open or glazed.
-      const long = what === 'steel shelter', W = long ? 2.4 : 1.5, D = 0.77, H = 2.4, own = info.corners && colour ? (typeof colour === 'string' ? hex(colour) : colour) : null, col = own ?? (long ? hex('#77716a') : hex('#8d9091')), roof = own ? hex('#a9aaa5') : col;
+      const long = what !== 'grey shelter', walled = what === 'panel shelter', W = walled ? 1.65 : long ? 2.4 : 1.5, D = 0.77, H = 2.4, own = info.corners && colour ? (typeof colour === 'string' ? hex(colour) : colour) : null, col = own ?? (long ? hex('#77716a') : hex('#8d9091')), roof = own ? hex('#a9aaa5') : col;
       const corners = [-1, 1].flatMap((a) => [-1, 1].map((b) => f.p(a * W, 0, b * D))).map((p) => heightAt(p[0], -p[2]) - y), top = Math.max(0, ...corners) + 0.1, g2 = f.at(0, top, 0);
       box(pavers, g2, -W - 0.2, W + 0.2, Math.min(...corners) - top - 0.3, 0, -D - 0.2, D + 0.1, [1, 1, 1], 'd');
-      const posts = long ? [-W, -W / 3, W / 3, W] : [-W, 0, W];
+      const posts = long && !walled ? [-W, -W / 3, W / 3, W] : [-W, 0, W];
       for (const u of posts) box(metal, g2, u - 0.04, u + 0.04, 0, H, -D - 0.04, -D + 0.04, col, 'td');
       for (const u of [-W, W]) { box(metal, g2, u - 0.04, u + 0.04, 0, H, D - 0.04, D + 0.04, col, 'td'); for (const v of [0.12, H - 0.12]) box(metal, g2, u - 0.02, u + 0.02, v - 0.025, v + 0.025, -D, D, col, 'fb'); }
       for (const v of [0.12, H - 0.1]) box(metal, g2, -W, W, v - 0.025, v + 0.025, -D - 0.02, -D + 0.02, col, 'lr');
-      for (let k = 0; k + 1 < posts.length; k++) rect(glass, g2, posts[k]! + 0.05, posts[k + 1]! - 0.05, 0.16, H - 0.14, -D, [1, 1, 1]);
+      if (walled) { box(paint, g2, -W, W, 0.1, H - 0.05, -D - 0.03, -D + 0.02, col); box(paint, g2, -W - 0.02, -W + 0.03, 0.1, H - 0.05, -D, D, col); }
+      else for (let k = 0; k + 1 < posts.length; k++) rect(glass, g2, posts[k]! + 0.05, posts[k + 1]! - 0.05, 0.16, H - 0.14, -D, [1, 1, 1]);
       const curve: P2[] = [[-D - 0.18, H + 0.02], [-0.2, H + 0.13], [D, H + 0.12], [D + 0.28, H + 0.03], [D + 0.36, H - 0.1]];
       for (let k = 0; k + 1 < curve.length; k++) {
         const [w0, v0] = curve[k]!, [w1, v1] = curve[k + 1]!, l = Math.hypot(w1 - w0, v1 - v0), n: [number, number, number] = [(-f.w[0] * (v1 - v0)) / l, (w1 - w0) / l, (-f.w[2] * (v1 - v0)) / l], uv: P2[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
         const pts = [g2.p(-W - 0.3, v1, w1), g2.p(W + 0.3, v1, w1), g2.p(W + 0.3, v0, w0), g2.p(-W - 0.3, v0, w0)];
         paint.poly(pts, n, uv, roof); paint.poly([...pts].reverse().map((p): [number, number, number] => [p[0], p[1] - 0.03, p[2]]), [-n[0], -n[1], -n[2]], uv, hex('#55524e'));
       }
-      seat(g2.at(0, 0, -D + 0.42), long ? 2.3 : 1.6);
+      seat(g2.at(0, 0, -D + 0.42), walled ? 2 : long ? 2.3 : 1.6);
       site.take(q.e, q.n, 2.2);
     } else if (what === 'boulder' || what === 'stone') {
       const big = what === 'boulder' ? 1 : 0.42, r2 = seeded(Math.round(s * 2)), lean = (r2() - 0.5) * 0.2, long = 1 + r2() * 0.3, N = 8;
       const shape = Array.from({ length: N + 1 }, (_, k) => { const a = (k / N) * 1.56; return { h: Math.sin(a) * 0.66 * big - 0.12 * big, r: Math.max(0.01, Math.cos(a) ** 0.8 * 0.6 * big * (0.95 + r2() * 0.1)) * long }; });
-      tube(walls, shape.map((k) => [q.e + lean * k.h, y + k.h, -q.n + lean * k.h] as [number, number, number]), shape.map((k) => k.r), 14, hex(what === 'stone' ? '#a8a398' : '#8f8a80', 0.85 + r2() * 0.25), true);
+      tube(walls, shape.map((k) => [q.e + lean * k.h, y + k.h, -q.n + lean * k.h] as [number, number, number]), shape.map((k) => k.r), MAP.wild ? 9 : 14, hex(MAP.wild ? ['#7d746a', '#8a7a70', '#6f6c68', '#857c6c'][Math.floor(r2() * 4)]! : what === 'stone' ? '#a8a398' : '#8f8a80', 0.85 + r2() * 0.25), !MAP.wild);
     }
   }
 
@@ -784,8 +786,8 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     lampTint.push(s >= LAMPS_BLACK[0] && s <= LAMPS_BLACK[1] ? new THREE.Color(0.05, 0.05, 0.053) : new THREE.Color(1, 1, 1));
     lampAt.push(new THREE.Matrix4().compose(new THREE.Vector3(q.e, heightAt(q.e, q.n), -q.n), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(1, 1, 1)));
   }
-  for (const [e, n, deg, kind] of info.lamps ?? []) if (kind === 'steel') {
-    lampTint.push(new THREE.Color(1, 1, 1));
+  for (const [e, n, deg, kind] of info.lamps ?? []) if (kind === 'steel' || kind === 'black') {
+    lampTint.push(kind === 'black' ? new THREE.Color(0.05, 0.05, 0.053) : new THREE.Color(1, 1, 1));
     lampAt.push(new THREE.Matrix4().compose(new THREE.Vector3(e, heightAt(e, n), -n), new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.018, Math.PI - (deg * Math.PI) / 180, (rnd() - 0.5) * 0.018, 'YXZ')), new THREE.Vector3(1, 1, 1)));
   }
 

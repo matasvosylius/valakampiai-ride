@@ -1,10 +1,10 @@
-"""Fetch the open data the Kazlų Rūda loop is made of into data/raw/ruda/. No account or key is needed. About 500 MB of disk space, a few minutes.
+"""Fetch the open data a loop is made of into data/raw/<loop>/. No account or key is needed. About 500 MB of disk space, a few minutes.
 
-    tools/.venv/bin/python tools/ruda/fetch.py          all of it
-    tools/.venv/bin/python tools/ruda/fetch.py map      only the open map (also: terrain, canopy)
+    tools/.venv/bin/python tools/loop/fetch.py ruda          all of it
+    tools/.venv/bin/python tools/loop/fetch.py ruda map      only the open map (also: terrain, canopy)
 
 The map comes from Overture, which hands out OpenStreetMap in files that can be read in part. The packages: numpy, scipy, shapely, pillow, rasterio, pyarrow.
-Afterwards, in this order and each with PYTHONPATH=tools/ruda: route.py, world.py, streets.py, roadside.py, life.py.
+Afterwards, in this order and each with the same loop: route.py, world.py, streets.py, roadside.py, life.py.
 """
 import io, math, os, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -14,14 +14,14 @@ import pyarrow.dataset as ds
 import pyarrow.parquet as pq
 import rasterio
 from PIL import Image
+from common import ABOUT, RAW
 from pyarrow import fs
 from rasterio.windows import from_bounds
 
-RAW = 'data/raw/ruda/'
-W, S, E, N = 23.305, 54.712, 23.535, 54.834  # the loop and a good two kilometres around it
+W, S, E, N = ABOUT['box']  # the loop and a good two kilometres around it
 RELEASE = '2026-12-16.0'
 KINDS = {'transportation': ('segment', 'connector'), 'buildings': ('building',), 'base': ('infrastructure', 'land', 'land_use', 'land_cover', 'water'), 'places': ('place',), 'divisions': ('division',)}
-COPERNICUS = 'https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N54_00_E023_00_DEM/Copernicus_DSM_COG_10_N54_00_E023_00_DEM.tif'
+COPERNICUS = 'https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_{0}_DEM/Copernicus_DSM_COG_10_{0}_DEM.tif'.format(ABOUT['heights'])
 MR = 6378137
 merc = lambda lat, lon: (math.radians(lon) * MR, math.asinh(math.tan(math.radians(lat))) * MR)
 

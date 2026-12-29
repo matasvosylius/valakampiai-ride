@@ -1,6 +1,6 @@
 /** Grows plants in code: trees and bushes made of real branches, each carrying pictures of leafy or needled sprays. */
 import * as THREE from 'three';
-import { inValakampiai } from '../maps';
+import { inValakampiai, MAP } from '../maps';
 
 /** All trees are built this tall, then scaled. Bushes are built in real metres. */
 export const TREE_H = 20;
@@ -263,15 +263,16 @@ export function growTree(species: Species, seed: number, detail: Detail): TreeSh
     if (LONG) return [lerp(0.47, 1.28, k), lerp(0.45, 0.80, k), lerp(0.44, 0.52, k)];
     return [lerp(0.60, 1.50, k), lerp(0.57, 0.90, k), lerp(0.56, 0.56, k)];
   };
-  const twig: RGB = pine ? [1.25, 0.80, 0.52] : spruce ? [0.5, 0.42, 0.36] : species === 'birch' ? [0.8, 0.75, 0.7] : [0.36, 0.37, 0.35];
+  const twig: RGB = pine ? (MAP.wild && seed >= 100 ? [0.62, 0.52, 0.42] : [1.25, 0.80, 0.52]) : spruce ? [0.5, 0.42, 0.36] : species === 'birch' ? [0.8, 0.75, 0.7] : [0.36, 0.37, 0.35];
 
   const sprays: Spray[] = [], limbs: Limb[] = [];
   let crown: Crown;
   if (pine) {
     // One that grew up in the light (seeds from 100) keeps its boughs down to head height; in a stand the lower ones die.
     // Rings of crooked boughs, bare near the trunk, ending in flat clouds of needles; the sky shows between them.
-    const light = seed >= 100, foot = H * (light ? 0.14 : [0.50, 0.60, 0.42, 0.55][seed % 4]!), R = lerp(2.5, 3.2, r()) * (light ? 1.3 : 1), lean = r() * 6.28;
-    const wide = (y: number) => { const t = clamp((y - foot) / (H - foot), 0, 1); return R * (t < 0.3 ? 0.72 + 0.93 * t : 1 - 0.90 * Math.pow((t - 0.3) / 0.7, 1.1)); };
+    // A young one on an old field (from 200) has them all, down to the grass; it is drawn small, so its needles are big for its height.
+    const light = seed >= 100, field = seed >= 200, foot = H * (field ? 0.09 : light ? 0.14 : [0.50, 0.60, 0.42, 0.55][seed % 4]!), R = field ? lerp(5.6, 6.6, r()) : lerp(2.5, 3.2, r()) * (light ? 1.3 : 1), lean = r() * 6.28;
+    const wide = (y: number) => { const t = clamp((y - foot) / (H - foot), 0, 1); if (field) return R * (t < 0.2 ? 0.7 + 1.5 * t : 1 - 0.93 * Math.pow((t - 0.2) / 0.8, 1.05)); return R * (t < 0.3 ? 0.72 + 0.93 * t : 1 - 0.90 * Math.pow((t - 0.3) / 0.7, 1.1)); };
     let y = foot;
     for (let ring = 0; y < H * 0.975; ring++) {
       const t = (y - foot) / (H - foot), n = t < 0.10 ? 3 : 5, a0 = ring * 2.1 + r();
@@ -282,20 +283,48 @@ export function growTree(species: Species, seed: number, detail: Detail): TreeSh
         limbs.push({ pts: [root, mid, tip], r: 0.018 + 0.017 * L });
         const tone = lerp(0.82, 1.14, r()), up = 0.22 + 0.4 * t;
         const add = (q: number, turn: number, size: number, face = false) => sprays.push({ at: (q < 0.55 ? root.clone().lerp(mid, q / 0.55) : mid.clone().lerp(tip, (q - 0.55) / 0.45)), dir: aim(a + turn, slope * 0.5 + up + (r() - 0.5) * 0.45), size, tone, look: 'pine', roll: (r() - 0.5) * 2.2, face });
-        const s = lerp(1.25, 1.65, r()) * lerp(1, 0.62, t);
+        const s = lerp(1.25, 1.65, r()) * lerp(1, 0.62, t) * (field ? 2.1 : 1);
         add(0.78, 0, s); add(0.55, 0.75 + r() * 0.3, s * 0.95); add(0.66, -0.75 - r() * 0.3, s * 0.95);
         if (L > 1.4) { add(0.36, r() < 0.5 ? 0.9 : -0.9, s * 0.85); if (r() < 0.5) add(0.92, 0, s * 0.85, true); }
+        if (field) { add(0.2, r() < 0.5 ? 0.6 : -0.6, s); add(0.98, 0.25, s * 0.8, true); }
       }
-      y += lerp(0.98, 0.62, t) * lerp(0.8, 1.2, r()) * (light ? 1.25 : 1);
+      y += lerp(0.98, 0.62, t) * lerp(0.8, 1.2, r()) * (field ? 1.75 : light ? 1.25 : 1);
     }
-    for (let i = 0; i < 4; i++) sprays.push({ at: axis(H * (0.93 + i * 0.01)), dir: aim(i * 1.7, 1.1), size: 0.95, tone: 1.08, look: 'pine', roll: i });
-    crown = { droop: -0.45, axis, wide: (h) => wide(h) * 1.15, foot, top: H, dark: 0.36, tint: [0.92, 0.95, 0.94] };
+    if (field) { // needles all over the outside, dim ones half-way in: no sky shows through the middle of it
+      const shell: Spray[] = Array.from({ length: 104 }, (_, i) => {
+        const t = Math.pow((i + r()) / 104, 1.12) * 0.97, y = lerp(foot + 0.4, H, t), a = i * 2.39996 + r() * 0.8, c = axis(y), out = wide(y) * lerp(0.66, 1.02, r()) * (1 + 0.14 * Math.sin(a * 3 + lean + t * 9));
+        return { at: V(c.x + Math.cos(a) * out, y, c.z + Math.sin(a) * out), dir: aim(a, lerp(0.05, 1.3, t * t) + (r() - 0.5) * 0.45), size: lerp(2.5, 3.5, r()) * lerp(1, 0.68, t), tone: lerp(0.82, 1.2, r()), look: 'pine', roll: (r() - 0.5) * 2.4, face: r() < 0.55 };
+      });
+      sprays.push(...weave(sprays.splice(0), weave(shell, filling(36, 4.2, foot, H, axis, wide, r).map((q) => ({ ...q, look: 'pine' as const })))));
+    }
+    for (let i = 0; i < 4; i++) sprays.push({ at: axis(H * (0.93 + i * 0.01)), dir: aim(i * 1.7, 1.1), size: field ? 2 : 0.95, tone: 1.08, look: 'pine', roll: i });
+    if (field) for (const q of sprays) { const room = H + 0.75 - q.at.y; if (q.size > room) { q.size = Math.max(0.8, room); q.at.y = Math.min(q.at.y, H - 0.05); } } // a tip, inside the frame of the picture that is taken of it
+    crown = { droop: -0.45, axis, wide: (h) => wide(h) * 1.15, foot, top: H, dark: field ? 0.46 : 0.36, tint: field ? [0.84, 1.06, 0.88] : [0.92, 0.95, 0.94] };
   } else if (spruce) {
     // A narrow cone of rings; low branches hang, high ones reach up, and the inside is nearly black.
-    const foot = H * [0.05, 0.12, 0.26][seed % 3]!, R = lerp(2.15, 2.75, r());
+    // One in the open (seeds from 200) is twice as broad and green down to the grass; beside a road its lowest boughs were sawn off (from 260).
+    const field = seed >= 200, foot = H * (seed >= 260 ? 0.2 : field ? 0.03 : (MAP.wild ? [0.05, 0.34, 0.45] : [0.05, 0.12, 0.26])[seed % 3]!), R = field ? lerp(4.5, 5.2, r()) : lerp(2.15, 2.75, r());
     const wide = (y: number) => { const t = clamp((y - foot) / (H - foot), 0, 1); return R * Math.pow(1 - t, 0.82) * (0.72 + 0.28 * smoothstep(t, 0, 0.12)) + 0.10; };
     let y = foot;
-    for (let ring = 0; y < H * 0.965; ring++) {
+    if (field) {
+      const p1 = r() * 6.28, uneven = (a: number, t: number) => 1 + 0.1 * Math.sin(a * 2 + p1 + t * 5) + 0.07 * Math.sin(a * 5 - p1 + t * 11);
+      for (let ring = 0; y < H * 0.965; ring++) {
+        const t = (y - foot) / (H - foot), n = t > 0.85 ? 4 : t > 0.6 ? 5 : t > 0.3 ? 7 : 8, a0 = ring * 2.4;
+        for (let i = 0; i < n; i++) {
+          // A bough bends down under its own weight and turns up again at its tip; from both sides of it the twigs hang like curtains.
+          const a = a0 + ((i + (r() - 0.5) * 0.6) / n) * 6.283, L = wide(y) * lerp(0.8, 1.12, r()) * uneven(a, t), slope = lerp(-0.34, 0.6, Math.pow(t, 0.8)) + (r() - 0.5) * 0.14, root = axis(y + (r() - 0.5) * 0.4), tone = lerp(0.8, 1.16, r());
+          const size = lerp(0.9, 2.5, Math.min(1, L / 5)), tip = root.clone().addScaledVector(aim(a, slope), L), sag = 0.05 * L;
+          const put = (q: number, turn: number, s: number, look: Look, roll: number, lift: number) => sprays.push({ at: root.clone().lerp(tip, q).add(V(0, -sag * Math.sin(q * 3.14), 0)), dir: aim(a + turn, slope * 0.7 + lift), size: s, tone: tone * lerp(0.92, 1.08, r()), look, roll });
+          const from = Math.max(0, 1 - size * 0.86 / L);
+          put(from, 0, size, 'spruce', (r() - 0.5) * 0.7, 0.1); put(from * 0.92, 0.04, size * 0.96, 'curtain', -Math.PI / 2 + (r() - 0.5) * 0.6, 0.04);
+          if (L > 1.9) { put(from * 0.62, 0.62, size * 0.92, 'spruce', (r() - 0.5) * 0.9, 0); put(from * 0.62, -0.62, size * 0.92, 'spruce', (r() - 0.5) * 0.9, 0); }
+          if (L > 3.2) { put(from * 0.3, i % 2 ? 0.35 : -0.35, size, 'curtain', -Math.PI / 2 + (r() - 0.5) * 0.8, 0); }
+          if (i % 2 === 0) limbs.push({ pts: [root, root.clone().lerp(tip, 0.5).add(V(0, -sag, 0)), root.clone().lerp(tip, 0.85)], r: 0.012 + 0.009 * L });
+        }
+        y += lerp(1.05, 0.46, t) * lerp(0.85, 1.15, r());
+      }
+      sprays.push(...weave(sprays.splice(0), filling(72, 3.6, foot + 1, H * 0.95, axis, (h_) => wide(h_) * 0.62, r).map((q) => ({ ...q, look: 'pine' as const, tone: q.tone * 0.62 }))));
+    } else for (let ring = 0; y < H * 0.965; ring++) {
       const t = (y - foot) / (H - foot), n = t > 0.85 ? 4 : 5, a0 = ring * 2.4;
       for (let i = 0; i < n; i++) {
         const a = a0 + (i / n) * 6.283 + (r() - 0.5) * 0.5, L = wide(y) * lerp(0.72, 1.22, r()), slope = lerp(-0.42, 0.62, Math.pow(t, 0.9)) + (r() - 0.5) * 0.16, root = axis(y + (r() - 0.5) * 0.25), tone = lerp(0.82, 1.14, r());
@@ -362,7 +391,7 @@ export function growTree(species: Species, seed: number, detail: Detail): TreeSh
     const n = l.pts.length;
     wood.tube(l.pts, l.pts.map((_, k) => lerp(l.r, 0.006, k / (n - 1))), l.r > 0.03 && detail === 0 ? 5 : 3, 1, () => twig);
   });
-  if (pine && detail === 0) for (let i = 0; i < 12; i++) { // dead snags under the crown
+  if (pine && detail === 0 && seed < 200) for (let i = 0; i < 12; i++) { // dead snags under the crown
     const y = H * lerp(0.16, 0.56, r()), a = r() * 6.28, L = lerp(0.3, 1.6, r()), root = axis(y);
     wood.root.copy(root); wood.turn = r();
     wood.tube([root, root.clone().add(V(Math.cos(a) * L, (r() - 0.5) * L * 0.5, Math.sin(a) * L))], [0.020, 0.005], 3, 1, () => [0.62, 0.55, 0.50]);

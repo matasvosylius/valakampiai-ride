@@ -1,4 +1,5 @@
 /** Things that stand beside the houses and fields along the country loop, noted by eye: letterboxes, wells, logs, hay bales, storks' nests and the like. */
+import { MAP } from '../maps';
 import { Frame, box, hex, seeded, tube, type Buf, type RGB } from './buildings';
 import { mul, type V3 } from './fences';
 
@@ -73,7 +74,7 @@ export function farmThing({ paint, wood, metal, glass, walls, tall }: Pots, f: F
       for (let k = 0; k < 6; k++) for (let j = 0; j < n - k; j++) { const q = R * (0.75 + r() * 0.3); roll(0, R + k * R * 1.75, (j - (n - 1 - k) / 2) * R * 2, half * (0.92 + r() * 0.12), q, mul(BARK, 0.8 + r() * 0.4), mul(CUT, 0.75 + r() * 0.4), 7); }
       return true;
     }
-    case 'stump': tube(wood, [f.p(0, -0.2, 0), f.p(0, 0.12, 0), f.p(0, 0.42, 0)], [0.42, 0.3, 0.27], 11, BARK); tube(paint, [f.p(0, 0.42, 0), f.p(0, 0.425, 0)], [0.27, 0.26], 11, mul(CUT, 0.7), true); return true;
+    case 'stump': if (MAP.wild) { const R = 0.13 + r() * 0.09, H = 0.16 + r() * 0.24; tube(wood, [f.p(0, -0.2, 0), f.p(0, 0.06, 0), f.p(0, H, 0)], [R * 1.6, R * 1.1, R], 10, BARK); tube(paint, [f.p(0, H, 0), f.p(0, H + 0.005, 0)], [R, R * 0.96], 10, mul(CUT, 0.55 + r() * 0.35), true); return true; } tube(wood, [f.p(0, -0.2, 0), f.p(0, 0.12, 0), f.p(0, 0.42, 0)], [0.42, 0.3, 0.27], 11, BARK); tube(paint, [f.p(0, 0.42, 0), f.p(0, 0.425, 0)], [0.27, 0.26], 11, mul(CUT, 0.7), true); return true;
     case 'pallets': for (let k = 0; k < 6; k++) { for (const w of [-0.4, 0, 0.4]) box(wood, f, -0.6, 0.6, k * 0.145, k * 0.145 + 0.1, w - 0.05, w + 0.05, WOOD); for (let j = 0; j < 5; j++) box(wood, f, -0.6 + j * 0.27, -0.48 + j * 0.27, k * 0.145 + 0.1, k * 0.145 + 0.122, -0.4, 0.4, mul(CUT, 0.7 + r() * 0.2)); } return true;
     case 'tyres': { // painted, half dug in, or laid down round some flowers
       const t = colour ? c('#d8d6ce') : BLACK;
@@ -123,6 +124,27 @@ export function farmThing({ paint, wood, metal, glass, walls, tall }: Pots, f: F
     case 'satellite dish': tube(metal, [f.p(0, 0, 0), f.p(0, 1.2, 0)], 0.03, 6, GALV); tube(paint, [f.p(0, 1.45, 0.02), f.p(0, 1.45, 0.1)], [0.1, 0.42], 16, WHITE); return true;
     case 'fountain': tube(walls, [f.p(0, -0.2, 0), f.p(0, 0.45, 0)], 1.7, 20, CONCRETE, true); tube(walls, [f.p(0, 0.45, 0), f.p(0, 1.3, 0), f.p(0, 1.45, 0)], [0.25, 0.2, 0.7], 14, CONCRETE, true); return true;
     case 'statue': box(walls, f, -0.45, 0.45, -0.2, 1.1, -0.45, 0.45, CONCRETE); tube(walls, [f.p(0, 1.1, 0), f.p(0, 1.9, 0), f.p(0, 2.45, 0), f.p(0, 2.6, 0), f.p(0, 2.82, 0)], [0.3, 0.24, 0.28, 0.1, 0.12], 10, c('#8f8a80'), true); return true;
+    case 'field stone': { // as the ice left it, half in the ground
+      const M = 9, N = 4, long = 0.2 + r() * 0.17, wide = long * (0.65 + r() * 0.3), high = long * (0.8 + r() * 0.5), t = mul(c('#6c675d'), 0.85 + r() * 0.3), bump = Array.from({ length: (N + 1) * M }, () => 0.86 + r() * 0.26), turn = r() * 3;
+      const at = (i: number, j: number): V3 => { const a = turn + ((j % M) / M) * 6.283, h = (i / N) * 1.5, k = bump[i * M + (j % M)]!, q = Math.cos(h) * k; return f.p(Math.cos(a) * q * long * 1.15, Math.sin(h) * high * (i === N ? 1 : k) - 0.05, Math.sin(a) * q * wide * 1.15); }, mid = f.p(0, 0, 0);
+      for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+        const q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)], [a, b, d] = [q[0]!, q[1]!, q[3]!], u: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v: V3 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
+        const out = n[0] * (a[0] - mid[0]) + n[1] * (a[1] - mid[1] + 0.2) + n[2] * (a[2] - mid[2]) > 0 ? 1 : -1; if (out < 0) q.reverse();
+        walls.poly(q, [(n[0] / l) * out, (n[1] / l) * out, (n[2] / l) * out], [[0, 0], [0.2, 0], [0.2, 0.2], [0, 0.2]], t);
+      }
+      return true;
+    }
+    case 'half tyre': { // standing on edge, dug in to its middle
+      const t = Array.from({ length: 13 }, (_, k): V3 => { const a = (k / 12) * Math.PI; return f.p(Math.cos(a) * 0.25, 0.02 + Math.sin(a) * 0.25, 0); });
+      tube(paint, t, 0.085, 8, BLACK); return true;
+    }
+    case 'black bin': { // of cast plastic, with a round lid and openings on its sides
+      const t = c('#1c2320');
+      box(paint, f, -0.27, 0.27, -0.1, 0.98, -0.27, 0.27, t); box(paint, f, -0.3, 0.3, 0.9, 0.97, -0.3, 0.3, mul(t, 1.3)); box(paint, f, -0.24, 0.24, 0.97, 1.16, -0.24, 0.24, t);
+      tube(paint, [f.p(0, 1.14, 0), f.p(0, 1.24, 0), f.p(0, 1.29, 0)], [0.31, 0.25, 0.1], 12, t, true); for (const k of [-1, 1]) box(paint, f, -0.17, 0.17, 1, 1.12, k * 0.245 - 0.005, k * 0.245 + 0.005, BLACK, 'fb');
+      return true;
+    }
+    case 'grey post': tube(paint, [f.p(0, -0.1, 0), f.p(0, 1.1, 0)], 0.04, 9, hex('#8d9294'), true); for (const v of [0.45, 0.68, 0.91]) tube(paint, [f.p(0, v, 0), f.p(0, v + 0.09, 0)], 0.043, 9, hex('#e4e2da')); return true;
     case 'striped post': [[-0.2, 0.2, '#b3221c'], [0.2, 0.4, '#e4e2da'], [0.4, 0.6, '#b3221c'], [0.6, 0.78, '#e4e2da']].forEach(([a, b, t]) => tube(paint, [f.p(0, a as number, 0), f.p(0, b as number, 0)], 0.045, 9, hex(t as string), b === 0.78)); return true;
     case 'wood shelter': case 'brick shelter': {
       const brick = what === 'brick shelter', t = c(brick ? '#d3ccba' : '#8a6844'), b = brick ? walls : wood, W = 1.7, D = 0.8, H = 2.35;
@@ -145,7 +167,7 @@ export function farmThing({ paint, wood, metal, glass, walls, tall }: Pots, f: F
       for (const k of [-1, 1]) box(wood, new Frame(g.p(k * 0.15, 0.86, 0.1), [f.u[0] * 0.8, -k * 0.6, f.u[2] * 0.8], [f.u[0] * k * 0.6, 0.8, f.u[2] * k * 0.6]), -0.22, 0.22, 0, 0.035, -0.18, 0.24, mul(t, 0.75));
       tube(wood, [g.p(0, 0.05, 0.1), g.p(0, 0.4, 0.1), g.p(0, 0.5, 0.1), g.p(0, 0.62, 0.1)], [0.08, 0.07, 0.04, 0.05], 8, hex('#c9a878'), true); return true;
     }
-    case 'striped mast': for (let k = 0; k < 9; k++) tube(tall, [f.p(0, k * 7.2 - (k ? 0 : 0.5), 0), f.p(0, (k + 1) * 7.2, 0)], [0.55 - k * 0.03, 0.52 - k * 0.03], 7, k % 2 ? WHITE : c('#b8322a')); return true;
+    case 'striped mast': for (let k = 0, h = MAP.wild ? 8.3 : 7.2; k < 9; k++) tube(tall, [f.p(0, k * h - (k ? 0 : 0.5), 0), f.p(0, (k + 1) * h, 0)], [0.55 - k * 0.03, 0.52 - k * 0.03], 7, k % 2 ? WHITE : c('#b8322a')); return true;
     case 'pollard': { // cut back to its knuckles every few years
       tube(wood, [f.p(0, -0.3, 0), f.p(0.04, 1.2, 0), f.p(0, 2.5, 0.03), f.p(0, 2.9, 0)], [0.19, 0.15, 0.17, 0.2], 9, c('#4d443b'), true);
       for (let k = 0; k < 6; k++) { const a = k * 1.05 + r(), l = 0.25 + r() * 0.2; tube(wood, [f.p(0, 2.7, 0), f.p(Math.cos(a) * l, 3 + r() * 0.2, Math.sin(a) * l), f.p(Math.cos(a) * l * 1.1, 3.12 + r() * 0.2, Math.sin(a) * l * 1.1)], [0.1, 0.09, 0.03], 6, hex('#4d443b'), true); }
@@ -155,6 +177,8 @@ export function farmThing({ paint, wood, metal, glass, walls, tall }: Pots, f: F
       for (let k = 0; k < 9; k++) tube(tall, [f.p(0, k * 7.2 - (k ? 0 : 0.5), 0), f.p(0, (k + 1) * 7.2, 0)], [3 - k * 0.17, 2.83 - k * 0.17], 18, k % 2 ? WHITE : hex('#a8382e'));
       for (const v of [40, 62]) tube(tall, [f.p(0, v, 0), f.p(0, v + 0.25, 0), f.p(0, v + 1.2, 0), f.p(0, v + 1.25, 0)], [3.2, 3.2, 3.2, 3.15], 18, GREY); return true;
     case 'tank': tube(tall, [f.p(-5, 2.1, 0), f.p(-4.6, 2.1, 0), f.p(4.6, 2.1, 0), f.p(5, 2.1, 0)], [1.1, 1.5, 1.5, 1.1], 18, c('#dcdeda'), true); for (const u of [-3, 3]) box(walls, f, u - 0.3, u + 0.3, -0.2, 0.9, -1.2, 1.2, CONCRETE); return true;
+    case 'meter box': box(paint, f, -0.21, 0.21, 0.88, 1.52, -0.11, 0.11, c('#c4c2b8')); box(paint, f, -0.23, 0.23, 1.52, 1.545, -0.13, 0.13, mul(c('#c4c2b8'), 0.8)); box(paint, f, -0.18, 0.18, 0.92, 1.48, 0.11, 0.118, mul(c('#c4c2b8'), 0.93), 'b'); box(paint, f, 0.05, 0.11, 1.16, 1.22, 0.118, 0.12, hex('#d8b21e'), 'b'); tube(paint, [f.p(0, -0.1, -0.03), f.p(0, 0.88, -0.03)], 0.022, 7, BLACK); return true; // hangs on a pole, its cable goes into the ground
+    case 'small cabinet': box(paint, f, -0.19, 0.19, -0.1, 0.86, -0.12, 0.12, c('#cfcabd')); box(paint, f, -0.21, 0.21, 0.86, 0.89, -0.14, 0.14, mul(c('#cfcabd'), 0.82)); box(paint, f, -0.16, 0.16, 0.3, 0.82, 0.12, 0.126, mul(c('#cfcabd'), 0.92), 'b'); return true;
     case 'steel box': box(tall, f, -6, 6, 0, 2.7, -1.25, 1.25, c('#7f878a')); for (let k = 0; k < 40; k++) box(tall, f, -5.9 + k * 0.3, -5.76 + k * 0.3, 0.15, 2.55, 1.25, 1.29, mul(c('#7f878a'), 0.88), 'b'); return true;
     case 'advertising pillar': tube(wood, [f.p(0, -0.1, 0), f.p(0, 2.35, 0)], 0.65, 20, c('#4a3527')); for (let k = 0; k < 6; k++) { const a = k * 1.05 + r() * 0.3, g = new Frame(f.p(0, 0, 0), [Math.cos(a), 0, Math.sin(a)], [-Math.sin(a), 0, Math.cos(a)]); box(paint, g, -0.24, 0.24, 0.8 + r() * 0.3, 1.7 + r() * 0.3, 0.6, 0.665, hex(['#d8d2c0', '#c0493a', '#3a6aa0', '#d9b94a'][Math.floor(r() * 4)]!)); } tube(metal, [f.p(0, 2.35, 0), f.p(0, 2.8, 0)], [0.85, 0.03], 20, hex('#6d7a70')); return true;
     case 'info pillar': box(paint, f, -0.6, 0.6, -0.2, 5, -0.12, 0.12, c('#8b9094')); box(paint, f, -0.45, 0.45, 3.4, 4.6, 0.121, 0.124, WHITE, 'b'); return true;
@@ -184,10 +208,24 @@ export function farmThing({ paint, wood, metal, glass, walls, tall }: Pots, f: F
       box(paint, f, -6, 6, 4.6, 5.3, -3.2, 3.2, WHITE); box(paint, f, -6.03, 6.03, 4.75, 5.1, -3.23, 3.23, t); return true;
     }
     case 'direction board': for (const u of [-1.1, 1.1]) box(paint, f, u - 0.05, u + 0.05, -0.4, 3, -0.05, 0.05, GREY, 'd'); box(paint, f, -1.5, 1.5, 1.7, 3.1, 0.05, 0.08, WHITE); box(paint, f, -1.45, 1.45, 1.75, 3.05, 0.081, 0.083, hex('#0b4490'), 'b'); for (const [v, k] of [[2.62, 1], [2.02, -1]] as const) { box(paint, f, -0.85, 0.95, v, v + 0.17, 0.084, 0.086, WHITE, 'b'); paint.poly([f.p(1.3 * -k, v + 0.085, 0.086), f.p(1.02 * -k, v - 0.06 * k, 0.086), f.p(1.02 * -k, v + 0.085 + 0.145 * k, 0.086)], f.w, [[0, 0], [1, 0], [0, 1]], WHITE); } return true;
-    case 'brushwood': for (let k = 0; k < 90; k++) { const u = (r() - 0.5) * 6, h = (1 - Math.abs(u) / 3.6) * 1.9 * r(), a = r() * 3.14, l = 0.7 + r(); tube(wood, [f.p(u - Math.cos(a) * l, h, Math.sin(a) * l * 0.7), f.p(u + Math.cos(a) * l, h + (r() - 0.4) * 0.5, -Math.sin(a) * l * 0.7)], [0.035, 0.012], 4, mul(BARK, 0.6 + r() * 0.7)); } return true;
+    case 'brushwood': {
+      // Branches thrown on a heap: thin, crooked and grey, some of them sticking out.
+      if (MAP.wild) for (let k = 0; k < 110; k++) {
+        const u = (r() + r() - 1) * 2.6, w = (r() + r() - 1) * 1.1, h = 0.05 + r() * (1.25 - 0.4 * Math.abs(u)), a = (r() - 0.5) * 1.9 + (r() < 0.25 ? 1.57 : 0), l = 0.45 + r() * 0.95, up = (r() - 0.35) * 0.55, bend = (r() - 0.5) * 0.3;
+        const x = Math.cos(a) * l, z = Math.sin(a) * l * 0.8, t = 0.55 + r() * 0.55;
+        tube(paint, [f.p(u - x, Math.max(0.02, h - up * l), w - z), f.p(u + bend * 0.4, h + bend * 0.5, w + bend), f.p(u + x, Math.max(0.05, h + up * l), w + z)], [0.026, 0.017, 0.006], 3, mul(c('#75695b'), t));
+      } else for (let k = 0; k < 90; k++) { const u = (r() - 0.5) * 6, h = (1 - Math.abs(u) / 3.6) * 1.9 * r(), a = r() * 3.14, l = 0.7 + r(); tube(wood, [f.p(u - Math.cos(a) * l, h, Math.sin(a) * l * 0.7), f.p(u + Math.cos(a) * l, h + (r() - 0.4) * 0.5, -Math.sin(a) * l * 0.7)], [0.035, 0.012], 4, mul(BARK, 0.6 + r() * 0.7)); }
+      return true;
+    }
     case 'heap': tube(walls, [f.p(0, -0.4, 0), f.p(0.1, 0.5, 0), f.p(0.2, 1.4, 0.1), f.p(0.2, 2.2, 0.1), f.p(0.2, 2.45, 0.1)], [4.6, 3.6, 2.2, 0.8, 0.1], 13, c('#a48f6a'), true); return true;
     case 'pole barrier': for (const u of [-2.4, 2.4]) box(paint, f, u - 0.05, u + 0.05, -0.3, 1.1, -0.05, 0.05, WHITE, 'd'); box(paint, f, -2.6, 2.6, 0.95, 1.05, 0.05, 0.12, WHITE); for (const u of [-0.7, 0.7]) box(paint, f, u - 0.25, u + 0.25, 0.72, 1.1, 0.12, 0.13, WHITE); return true;
-    case 'culvert': box(walls, f, -2, 2, -0.6, 0.3, -0.12, 0.12, CONCRETE); tube(paint, [f.p(0, -0.2, 0.12), f.p(0, -0.2, 0.13)], 0.32, 14, BLACK, true); return true;
+    case 'letterbox': box(wood, f, -0.03, 0.03, -0.3, 1.0, -0.05, 0.01, WOOD, 'd'); box(paint, f, -0.15, 0.15, 1.0, 1.36, -0.06, 0.09, c('#33363a')); box(paint, f, -0.17, 0.17, 1.36, 1.38, -0.08, 0.12, mul(c('#33363a'), 0.8)); box(paint, f, -0.11, 0.11, 1.26, 1.285, 0.09, 0.094, BLACK, 'b'); return true;
+    case 'tall cabinet': box(paint, f, -0.25, 0.25, -0.1, 1.5, -0.15, 0.15, c('#c3c5bf')); box(paint, f, -0.27, 0.27, 1.5, 1.54, -0.17, 0.17, mul(c('#c3c5bf'), 0.82)); box(paint, f, -0.21, 0.21, 0.42, 1.44, 0.15, 0.156, mul(c('#c3c5bf'), 0.93), 'b'); return true;
+    case 'pipe end': case 'culvert': if (MAP.wild) { // the end of a pipe under a way in, half grown over
+      const R = 0.27, tone = c('#8b877d');
+      tube(walls, [f.p(0, -0.08, -0.9), f.p(0, -0.1, 0.12)], R, 14, tone); tube(paint, [f.p(0, -0.1, 0.12), f.p(0, -0.1, 0.121)], [R, R * 0.8], 14, mul(tone, 0.85)); tube(paint, [f.p(0, -0.1, 0.1), f.p(0, -0.1, 0.123)], R * 0.82, 14, BLACK, true); return true;
+    }
+    box(walls, f, -2, 2, -0.6, 0.3, -0.12, 0.12, CONCRETE); tube(paint, [f.p(0, -0.2, 0.12), f.p(0, -0.2, 0.13)], 0.32, 14, BLACK, true); return true;
     case 'bare trunk': tube(wood, [f.p(0, -0.3, 0), f.p(0.1, 7, 0), f.p(0.05, 15, 0.1)], [0.2, 0.16, 0.05], 8, c('#a08a72')); return true;
     case 'beehives': for (const [u, t] of [[-0.9, '#7d8a86'], [0, '#b08a3c'], [0.9, '#4f7a8a']] as const) { for (const k of [-0.18, 0.18]) box(wood, f, u + k - 0.04, u + k + 0.04, -0.1, 0.25, -0.2, 0.2, WOOD); box(paint, f, u - 0.26, u + 0.26, 0.25, 0.85, -0.25, 0.25, hex(t)); box(paint, f, u - 0.3, u + 0.3, 0.85, 0.92, -0.29, 0.29, GALV); box(paint, f, u - 0.12, u + 0.12, 0.3, 0.33, 0.25, 0.254, BLACK, 'b'); } return true;
     case 'grave': { // a stone at the head, a frame of granite, flowers and a lantern

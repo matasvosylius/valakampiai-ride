@@ -1,5 +1,5 @@
 /* What a rider can see, from every few metres of the road: over the tree tops, and some way in between the trunks.
-   Built and called by tools/ruda/world.py. All maps have the same points, row 0 in the north, `step` metres apart. */
+   Built and called by tools/loop/world.py. All maps have the same points, row 0 in the north, `step` metres apart. */
 #include <math.h>
 #include <stdint.h>
 #include <string.h>

@@ -1,12 +1,13 @@
 /** The wooden poles of the low lines beside the country loop: weathered trunks, some bolted to a foot of concrete, their insulators on hooks. */
 import { Frame, box, hex, seeded, type Buf, type RGB, tube } from './buildings';
 import { mul, type V3 } from './fences';
+import { MAP } from '../maps';
 
 const CONCRETE = hex('#a8a297'), IRON = hex('#54585a'), CHINA = hex('#e2e2dc'), HEAD = hex('#b9bdbd');
 interface Pole { stub: boolean; high: number; count: number; seed: number; strut?: V3; legs?: 2; lamp?: number }
 
 /** A trunk between two points: dark streaks run down its sides, no two of which are alike. */
-function trunk(b: Buf, from: V3, to: V3, r0: number, r1: number, c: RGB, rnd: () => number): void {
+export function trunk(b: Buf, from: V3, to: V3, r0: number, r1: number, c: RGB, rnd: () => number): void {
   const N = 9, M = 5, d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], l = Math.hypot(d[0]!, d[1]!, d[2]!), lx = d[0]! / l, lz = d[2]! / l, side = Array.from({ length: N }, () => 0.74 + rnd() * 0.5), warm = 0.96 + rnd() * 0.1, first = b.pos.length / 3;
   for (let j = 0; j <= M; j++) for (let k = 0; k <= N; k++) {
     const t = j / M, a = (k / N) * 6.28318, r = r0 + (r1 - r0) * t, x = Math.cos(a), z = Math.sin(a), tone = side[k % N]! * (j === 0 ? 0.6 : 0.9 + 0.1 * Math.sin(j * 2.3 + k)) * (0.92 + t * 0.14);
@@ -18,7 +19,7 @@ function trunk(b: Buf, from: V3, to: V3, r0: number, r1: number, c: RGB, rnd: ()
 
 /** Draws one, looking along its line in `f`, and answers where its wires hang. */
 export function woodenPole(b: Buf, f: Frame, { stub, high, count, seed, strut, legs, lamp }: Pole): V3[] {
-  const r = seeded(seed), wood = mul(hex('#80715f'), 0.86 + r() * 0.3), foot = stub ? 0.55 : -0.4, lean = (r() - 0.5) * 0.02 * high, top = f.p(lean, high, 0);
+  const r = seeded(seed), wood = mul(hex('#80715f'), (0.86 + r() * 0.3) * (MAP.wild ? 0.62 : 1)), foot = stub ? 0.55 : -0.4, lean = (r() - 0.5) * 0.02 * high, top = f.p(lean, high, 0);
   if (legs) { for (const s of [-1, 1]) { if (stub) pin(b, f.at(0, 0, s * 1.03)); trunk(b, f.p(0, foot, s * (1.15 - (stub ? 0.12 : 0))), f.p(lean, high, s * 0.11), 0.15, 0.105, wood, r); } tube(b, [f.p(0, high * 0.45, -0.72), f.p(0, high * 0.45, 0.72)], 0.055, 7, mul(wood, 0.85), true); box(b, f, lean - 0.13, lean + 0.13, high - 0.55, high - 0.47, -0.22, 0.22, IRON); }
   else { if (stub) pin(b, f); trunk(b, f.p(0, foot, 0), top, 0.155, 0.095, wood, r); if (strut) trunk(b, [strut[0], strut[1] - 0.3, strut[2]], f.p(lean * 0.8, high * 0.8, 0), 0.13, 0.095, mul(wood, 0.94), r); }
   if (lamp !== undefined) {

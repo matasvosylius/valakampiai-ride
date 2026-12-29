@@ -1,6 +1,6 @@
 /**
  * What stands along a country road: guard rails, power lines, a water tower and a mast. Loaded only for the map that has them.
- * Where each of them stands is worked out by tools/ruda/roadside.py.
+ * Where each of them stands is worked out by tools/loop/roadside.py.
  */
 import { Frame, box, hex, seeded, tube, type Buf, type RGB } from './buildings';
 import { onPhone } from './device';
@@ -105,8 +105,17 @@ export function barrier(ctx: WorldContext, metal: Buf, line: P2[]): void {
 
 // ---------------------------------------------------------------- tall and single things
 
-/** The steel water tower of a village: a drum on a narrower stem, both filled with water. */
-export function waterTower(solid: Buf, f: Frame): void {
+/** The steel water tower of a village: a drum on a narrower stem, both filled with water. With a `colour` it is one of the small old ones, 12 m high and rusty. */
+export function waterTower(solid: Buf, f: Frame, colour?: string): void {
+  if (colour) {
+    const rust: RGB = hex(colour), drum: RGB = hex(colour, 0.8);
+    tube(solid, [f.p(0, -0.3, 0), f.p(0, 0.25, 0)], 1.2, 12, CONCRETE, true);
+    tube(solid, [f.p(0, 0.25, 0), f.p(0, 8.2, 0)], 0.65, 16, rust);
+    tube(solid, [f.p(0, 8.2, 0), f.p(0, 9, 0), f.p(0, 11.8, 0), f.p(0, 12.1, 0)], [0.65, 1.3, 1.3, 0.3], 16, drum, true);
+    for (const u of [-0.22, 0.22]) tube(solid, [f.p(u, 0.6, 0.85), f.p(u, 8.2, 0.85), f.p(u, 9, 1.45), f.p(u, 12.2, 1.45)], 0.025, 4, rust);
+    for (let v = 1; v < 8.2; v += 0.5) tube(solid, [f.p(-0.22, v, 0.85), f.p(0.22, v, 0.85)], 0.015, 4, rust);
+    return tube(solid, [f.p(0.4, 11.95, 0), f.p(2.6, 12.05, 0)], 0.03, 4, rust);
+  }
   const grey: RGB = hex('#9aa09e');
   tube(solid, [f.p(0, -0.3, 0), f.p(0, 0.5, 0)], 1.6, 14, CONCRETE, true);
   tube(solid, [f.p(0, 0.5, 0), f.p(0, 13.4, 0), f.p(0, 14.6, 0), f.p(0, 19.2, 0), f.p(0, 20.3, 0), f.p(0, 20.5, 0)], [0.62, 0.62, 1.55, 1.55, 0.35, 0.3], 18, grey, true);

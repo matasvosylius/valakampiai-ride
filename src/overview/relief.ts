@@ -12,7 +12,7 @@ import { address } from '../world/textures';
 import { AIR, makeAir, type Air } from './air';
 import { plantCrowns } from './crowns';
 
-/** overview.json, written by tools/overview.py and tools/ruda/overview.py. Positions are [east, north]. */
+/** overview.json, written by tools/overview.py and tools/loop/overview.py. Positions are [east, north]. */
 export interface OverviewMeta {
   half: number;
   /** Half the width of the finer picture of the ground. */

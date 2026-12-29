@@ -1,0 +1,27 @@
+{
+ "name": "Bezdonių - Tapelių ratas",
+ "middle": [54.7840, 25.4500],
+ "box": [25.345, 54.733, 25.555, 54.835],
+ "heights": "N54_00_E025_00",
+ "about": "From Nemenčinės plentas north-east past Juodegliai and Baronai to Bezdonys, south through Ąžuolinė, west past Balžis and Tapeliai, and back along Nemenčinės plentas.",
+ "via": [
+  [54.7750, 25.3844], [54.7793, 25.3939], [54.7845, 25.4071], [54.7891, 25.4192], [54.7937, 25.4332], [54.7952, 25.4480], [54.7965, 25.4625], [54.7950, 25.4694],
+  [54.7977, 25.4851], [54.7988, 25.5026], [54.7996, 25.5116], [54.7979, 25.5155], [54.7910, 25.5113], [54.7837, 25.5053], [54.7795, 25.4912], [54.7765, 25.4785],
+  [54.7734, 25.4643], [54.7708, 25.4503], [54.7695, 25.4355], [54.7684, 25.4286], [54.7705, 25.4147], [54.7735, 25.4084], [54.7724, 25.3931], [54.7725, 25.3849]
+ ],
+ "rounded": [[54.80020, 25.51301, 9], [54.77275, 25.38295, 28], [54.77489, 25.38417, 100]],
+ "classes": ["primary", "tertiary", "unclassified"],
+ "weight": {"primary": 1, "unclassified": 1},
+ "half": 5376,
+ "picture": 5600,
+ "known": [6550, 5480],
+ "town": [[8700, 9700]],
+ "yards": [[0, null]],
+ "signs": "seen",
+ "woods": "full",
+ "sand": "bare",
+ "mouths": "loose",
+ "paved": ["Girinaičių g."],
+ "pines": "field",
+ "banks": "slopes"
+}

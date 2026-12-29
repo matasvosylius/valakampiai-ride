@@ -1,10 +1,11 @@
 /**
  * Everything with writing on it that is not a road sign: names of shops, letters on a roof, company boards, totems, banners. What each one says, and where,
- * comes from tools/ruda/roadside.py. All of them are painted into one picture, each as large as it can be seen from the road. The emblems are drawn
+ * comes from tools/loop/roadside.py. All of them are painted into one picture, each as large as it can be seen from the road. The emblems are drawn
  * here from simple shapes, only as well as one can make them out while riding by.
  */
 import { Frame, box, canvas, canvasTexture, hex, tube, type Buf, type P2, type RGB } from './buildings';
 import type * as THREE from 'three';
+import { MAP } from '../maps';
 
 export type Row = [text: string, colour: string, size?: number];
 export interface Look {
@@ -188,5 +189,5 @@ export function nameSign({ boards, letters, paint: solid, metal }: Pots, [e, n, 
   const d = w * h > 3 ? 0.09 : 0.05, t = Math.min(0.035, Math.min(w, h) * 0.05), c = light(look.bg ?? '#ffffff') ? times(bg, 0.55) : times(bg, 1.25);
   box(solid, f, l - t, r + t, up - t, top + t, 0, d, c); print(boards, f, d + 0.004, PAPER);
   if (over) for (const u of [l + w * 0.15, r - w * 0.15]) { leg(u, -0.03, roof! - y - 0.1, top - h * 0.1, 0.025); tube(metal, [f.p(u, top - h * 0.2, -0.04), f.p(u, roof! - y - 0.05, -0.7)], 0.018, 5, STEEL); }
-  if (kind === 'post' || (!look.wall && up > 0.25)) for (const u of w > 0.95 ? [l + Math.min(0.25, w * 0.12), r - Math.min(0.25, w * 0.12)] : [0]) leg(u, -0.036, -0.4, top - 0.03, h * w > 2 ? 0.045 : 0.032);
+  if (kind === 'post' || (!look.wall && up > 0.25)) for (const u of w > (MAP.wild && kind === 'post' ? 1.7 : 0.95) ? [l + Math.min(0.25, w * 0.12), r - Math.min(0.25, w * 0.12)] : [0]) leg(u, -0.036, -0.4, top - 0.03, h * w > 2 ? 0.045 : 0.032);
 }

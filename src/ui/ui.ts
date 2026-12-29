@@ -284,7 +284,7 @@ export class Ui implements UiApi {
       'Map data © ', out('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors'),
       '. Tree heights: Meta and World Resources Institute, CC BY 4.0, source imagery © 2016 Maxar. Terrain: ', out('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Tilezen and its sources'),
       ...(MAP.id === 'valakampiai' ? [] : [', and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Roads and buildings also from the ', out('https://docs.overturemaps.org/attribution/', 'Overture Maps Foundation')]),
-      '. Textures and plants: ', out('https://polyhaven.com', 'Poly Haven'), ...(MAP.id === 'valakampiai' ? [] : ['. Voices of the two guys: computer-made with ', out('https://elevenlabs.io', 'elevenlabs.io')]), '. The view from above is painted from the same data. Land more than 2 km away is partly made up.');
+      '. Textures and plants: ', out('https://polyhaven.com', 'Poly Haven'), ...(!MAP.party ? [] : ['. Voices of the two guys: computer-made with ', out('https://elevenlabs.io', 'elevenlabs.io')]), '. The view from above is painted from the same data. Land more than 2 km away is partly made up.');
     this.panels.add('settings', 'settings', 'Settings', this.buildWho(), this.buildNumbers(),
       this.slider('difficulty', 'Trainer difficulty', 'How much of each hill you feel in the pedals. Your speed always follows the real hill.', (v) => `${v}%`),
       this.slider('sound', 'Sound', 'Tyres, wind, birds and traffic. M switches it off and on while you ride.', (v) => (v ? `${v}%` : 'Off'), true),

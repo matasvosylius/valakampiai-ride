@@ -1,7 +1,8 @@
 /** Simulated rides among cars, buses and other cyclists, shared by the traffic tests. */
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
-import { ligonine } from '../src/ride/packs';
+import { MAPS } from '../src/maps';
+import { yardsOn } from '../src/ride/packs';
 import { DEFAULT_RIDER, stepSpeed } from '../src/ride/physics';
 import { Route, type RouteData } from '../src/ride/route';
 import type { Cyclist, Vehicle } from '../src/ride/road-users';
@@ -13,14 +14,15 @@ interface Edges { roadLeft: number[]; roadRight: number[]; crossings: number[]; 
 export let route: Route, streets: StreetData, facts: RoadFacts;
 let world: Edges, junctions: [number, number][], L: number;
 /** Every test file starts in Valakampiai; those about another loop go there first. */
-export function goTo(folder: '' | 'ruda/') {
+export function goTo(folder: '' | 'ruda/' | 'bezdonys/') {
   route = new Route(read<RouteData>(`${folder}route.json`)); streets = read<StreetData>(`${folder}streets.json`); world = read<Edges>(`${folder}world.json`); L = route.length;
-  facts = { humps: streets.humps.map((h) => h[0]), centre: streets.centre, crossings: world.crossings, left: world.roadLeft, right: world.roadRight, ...(folder ? { limits: world.limits!, yards: ligonine(L), buses: false } : {}) };
+  const { oneWay } = MAPS[folder === '' ? 'valakampiai' : folder === 'ruda/' ? 'ruda' : 'bezdonys'];
+  facts = { humps: streets.humps.map((h) => h[0]), centre: streets.centre, crossings: world.crossings, left: world.roadLeft, right: world.roadRight, ...(folder ? { limits: world.limits!, yards: yardsOn(folder === 'ruda/' ? 'ruda' : 'bezdonys', L)!, buses: false, ...(oneWay && { oneWay }) } : {}) };
   // Lakštingalų g., the bridge, and the other places where the centre line announces a junction.
   junctions = streets.centre.flatMap(([a, kind], i): [number, number][] => (kind === 1 ? [[a, streets.centre[i + 1]?.[0] ?? route.length]] : []));
 }
 goTo('');
-const apart = (a: number, b: number) => ((((a - b) % L) + L * 1.5) % L) - L / 2;
+export const apart = (a: number, b: number) => ((((a - b) % L) + L * 1.5) % L) - L / 2;
 
 export function dice(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 

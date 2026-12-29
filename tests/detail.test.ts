@@ -1,12 +1,14 @@
 /** The small things along the long loop: worn asphalt, flowers, and what stands in the fields. */
 import { readFileSync } from 'node:fs';
+import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import type { Route } from '../src/ride/route';
 import { kerbed } from '../src/world/asphalt';
 import type { Living } from '../src/world/life';
 import { flowerAt } from '../src/world/scatter';
+import { shadeInSight, type Sight } from '../src/world/understorey';
 
-const read = (name: string) => JSON.parse(readFileSync(`public/data/ruda/${name}.json`, 'utf8'));
+const read = (map: string, name: string) => JSON.parse(readFileSync(`public/data/${map}/${name}.json`, 'utf8'));
 
 test('the edge of the asphalt crumbles only where no kerb holds it', () => {
   // A straight road eastward, 3 m to either side, with a kerb on its left from 40 to 80 m that has points only at its ends.
@@ -23,9 +25,11 @@ test('poppies and cornflowers stand by the grain, lupins in the shade', () => {
   expect(all(0.8, false)).toEqual(new Set([12, 13]));
 });
 
-test('animals and bales stand in the fields, never on the road', () => {
-  const life: Living[] = read('streets').life, route = read('route'), { roadHalf } = read('world');
-  expect(new Set(life.map((q) => q[3]))).toEqual(new Set(['bale', 'cow', 'crow', 'fence', 'film', 'lying cow', 'red cow', 'stones', 'stork', 'tower', 'tractor', 'trough']));
+const ALL = ['bale', 'cow', 'crow', 'fence', 'film', 'lying cow', 'red cow', 'stones', 'stork', 'tower', 'tractor', 'trough'];
+test.each(['ruda', 'bezdonys'])('animals and bales stand in the fields, never on the road: %s', (map) => {
+  const life: Living[] = read(map, 'streets').life, route = read(map, 'route'), { roadHalf } = read(map, 'world'), kinds = new Set(life.map((q) => q[3]));
+  expect([...kinds].filter((k) => !ALL.includes(k))).toEqual([]); expect(kinds.size).toBeGreaterThan(map === 'ruda' ? 8 : 4); // beside the third loop no bales or tractors were seen
+  if (map === 'ruda') expect(kinds).toEqual(new Set(ALL));
   for (const [e, n, way, what] of life) {
     let gap = Infinity;
     for (let i = 0; i < route.x.length; i++) gap = Math.min(gap, Math.hypot(route.x[i] - e, route.n[i] - n) - roadHalf[i]);
@@ -33,4 +37,19 @@ test('animals and bales stand in the fields, never on the road', () => {
     expect(gap).toBeLessThan(140);
     expect(way >= 0 && way <= 360).toBe(true);
   }
+});
+
+test('a tree throws a shadow only where somebody can see it', () => {
+  // Looking north, that is towards -z, with a low sun in the west: shadows fall eastward and get some 80 m long.
+  const el = 19 * Math.PI / 180, sun = new Vector3(-Math.cos(el), Math.sin(el), 0), focus = new Vector3(0, 0, -30), eye: Sight = { x: 0, z: 0, look: new Vector3(0, 0, -1), half: 1.1 };
+  const seen = (x: number, z: number, from = eye) => shadeInSight(from, focus, sun, x, z, 4, 20);
+  expect(seen(5, -30)).toBe(true); // stands in the picture
+  expect(seen(-50, -30)).toBe(true); // stands beside it, its shadow lies in it
+  expect(seen(-100, -30)).toBe(true); // the tip of its shadow still does
+  expect(seen(-150, -30)).toBe(false); // too far away for that
+  expect(seen(70, -30)).toBe(false); // throws it out of the picture, and too far away as well
+  expect(seen(-20, 40)).toBe(false); // behind the viewer
+  expect(seen(-20, 40, { ...eye, look: new Vector3(0, 0, 1) })).toBe(false); // who turns round, but it is far from where shadows are drawn
+  expect(seen(-20, 14, { ...eye, look: new Vector3(0, 0, 1) })).toBe(true);
+  expect(seen(-20, 40, { ...eye, half: Math.PI })).toBe(true); // from high above everything counts
 });

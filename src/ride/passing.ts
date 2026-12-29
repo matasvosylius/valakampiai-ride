@@ -54,6 +54,8 @@ export class Passing {
   aim: number | null = null;
   /** No farther to the left than this just now: somebody drives beside them. */
   wall = -Infinity;
+  /** How far to the right there is asphalt. */
+  edge = Infinity;
   fixed: number | null = null;
   /** How fast that place moves sideways. */
   veer = 0;
@@ -129,7 +131,7 @@ export class Passing {
   }
 
   private slide(want: number, v: number, dt: number) {
-    want = Math.max(want, Math.min(this.x, this.wall));
+    want = Math.max(Math.min(want, this.edge), Math.min(this.x, this.wall));
     const most = Math.min(1.25, 0.1 + 0.5 * v) * clamp(v / 0.4, 0, 1), aim = clamp((want - this.x) * 1.7, -most, most);
     this.drift += clamp(aim - this.drift, -3 * dt, 3 * dt);
     this.x += this.drift * dt;

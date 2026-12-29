@@ -191,6 +191,46 @@
   "low": "/assets/low/data/ruda/wide.webp",
   "phone": "/assets/phone/data/ruda/wide.webp"
  },
+ "/data/bezdonys/streets.png": {
+  "of": "8910d54cbf",
+  "high": "/assets/high/data/bezdonys/streets.webp",
+  "medium": "/assets/medium/data/bezdonys/streets.webp",
+  "low": "/assets/low/data/bezdonys/streets.webp"
+ },
+ "/data/bezdonys/ground.png": {
+  "of": "11ce2cf1a6",
+  "high": "/assets/high/data/bezdonys/ground.webp",
+  "medium": "/assets/medium/data/bezdonys/ground.webp",
+  "low": "/assets/low/data/bezdonys/ground.webp",
+  "phone": "/assets/phone/data/bezdonys/ground.webp"
+ },
+ "/data/bezdonys/land.png": {
+  "of": "2986ed87be",
+  "high": "/assets/high/data/bezdonys/land.webp",
+  "medium": "/assets/medium/data/bezdonys/land.webp",
+  "low": "/assets/low/data/bezdonys/land.webp",
+  "phone": "/assets/phone/data/bezdonys/land.webp"
+ },
+ "/data/bezdonys/sun.png": {
+  "of": "5ff4b09806",
+  "high": "/assets/high/data/bezdonys/sun.webp",
+  "medium": "/assets/medium/data/bezdonys/sun.webp",
+  "low": "/assets/low/data/bezdonys/sun.webp",
+  "phone": "/assets/phone/data/bezdonys/sun.webp"
+ },
+ "/data/bezdonys/wood.png": {
+  "of": "4b93c2f65a",
+  "high": "/assets/high/data/bezdonys/wood.webp",
+  "medium": "/assets/medium/data/bezdonys/wood.webp",
+  "low": "/assets/low/data/bezdonys/wood.webp"
+ },
+ "/data/bezdonys/wide.png": {
+  "of": "e14f0d22ef",
+  "high": "/assets/high/data/bezdonys/wide.webp",
+  "medium": "/assets/medium/data/bezdonys/wide.webp",
+  "low": "/assets/low/data/bezdonys/wide.webp",
+  "phone": "/assets/phone/data/bezdonys/wide.webp"
+ },
  "/assets/clouds.webp": {
   "of": "39940639eb",
   "low": "/assets/low/clouds.webp",
@@ -211,5 +251,13 @@
  "/assets/overview/ruda/far.webp": {
   "of": "635fec27f0",
   "low": "/assets/low/overview/ruda/far.webp"
+ },
+ "/assets/overview/bezdonys/ground.webp": {
+  "of": "97a5ad6ab8",
+  "low": "/assets/low/overview/bezdonys/ground.webp"
+ },
+ "/assets/overview/bezdonys/far.webp": {
+  "of": "1184f59eac",
+  "low": "/assets/low/overview/bezdonys/far.webp"
  }
 }

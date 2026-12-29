@@ -19,7 +19,7 @@ export interface WorldMeta {
   river: { level: number; rings: [number, number][][] };
   /** Lakes and ponds, each with a level of its own. */
   ponds?: { level: number; ring: [number, number][] }[];
-  /** Set where the ground, its light and its woods are kept in squares along the road (tools/ruda/world.py). */
+  /** Set where the ground, its light and its woods are kept in squares along the road (tools/loop/world.py). */
   tiles?: Tiles;
   /** Ditches, banks and small mounds close to the road, on the long loop. */
   relief?: ReliefData;

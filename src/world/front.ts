@@ -1,13 +1,14 @@
 /**
- * What stands along the front of the yards on the long loop, where it was noted by eye (tools/ruda/notes.json): fences with
+ * What stands along the front of the yards on the long loop, where it was noted by eye (notes.json in tools/ruda and tools/bezdonys): fences with
  * their gates, hedges, paved drives, garden conifers and apple trees. yards.ts makes them square by square, with the gardens.
  */
+import { MAP } from '../maps';
 import { Frame, box, hex, seeded, tube, type Buf, type P2, type RGB } from './buildings';
-import { CONC, GRAPHITE, card, clipped, cone, fruitTree, lath, mul, oldThuja, panel, shrub, type Look, type Mat, type V3 } from './fences';
+import { CONC, GRAPHITE, broadThuja, card, clipped, cone, fruitTree, lath, mul, oldThuja, panel, shrub, type Look, type Mat, type V3 } from './fences';
 import { isWild, runs } from './hedges';
 
-/** chain: soft netting on posts. mesh: stiff panels on a low base. sheet: ribbed steel. concrete: cast slabs between posts. rail: a pole or two. churchyard: pickets between white pillars. pillar boards: upright boards between masonry pillars. gabion: stones in cages of wire. */
-export const KINDS = ['mesh', 'chain', 'pickets', 'boards', 'slats', 'pillars', 'iron', 'sheet', 'concrete', 'wall', 'rail', 'churchyard', 'pillar boards', 'gabion'] as const;
+/** chain: soft netting on posts. mesh: stiff panels on a low base. sheet: ribbed steel. concrete: cast slabs between posts. rail: a pole or two. churchyard: pickets between white pillars. pillar boards: upright boards between masonry pillars. gabion: stones in cages of wire. noise wall: ribbed panels in bands of green and white on a concrete foot. blinds: upright slats against the glare of headlights, on the rail between two carriageways. */
+export const KINDS = ['mesh', 'chain', 'pickets', 'boards', 'slats', 'pillars', 'iron', 'sheet', 'concrete', 'wall', 'rail', 'churchyard', 'pillar boards', 'gabion', 'noise wall', 'blinds'] as const;
 export type Kind = (typeof KINDS)[number];
 /** Trees too small for the wood, planted one by one in understorey.ts. */
 export type Seedling = 'pine' | 'spruce' | 'young';
@@ -39,7 +40,8 @@ function both(b: Buf, f: Frame, u0: number, u1: number, v0: number, v1: number, 
 }
 
 /** One length of fence between two posts, the one at its left included. */
-function length(buf: Bufs, f: Frame, len: number, kind: Kind, high: number, colour: string, rnd: () => number, first: boolean, last: boolean, second = '#b9b3a6'): void {
+function length(buf: Bufs, f: Frame, len: number, kind: Kind, high: number, colour: string, rnd: () => number, first: boolean, last: boolean, noted?: string): void {
+  const second = noted ?? '#b9b3a6';
   const c = hex(colour), plain = buf('plain'), timber = buf('timber'), ends = last ? [0, len] : [0], shade = () => 0.86 + rnd() * 0.26;
   if (kind === 'mesh') return panel(buf, f, len, 'mesh', { wire: c, wood: c, stone: c, board: c, high } satisfies Look, rnd, first, last);
   if (kind === 'chain') {
@@ -57,10 +59,14 @@ function length(buf: Bufs, f: Frame, len: number, kind: Kind, high: number, colo
     const w = wood(colour), n = Math.round(len / 0.125);
     for (let k = 0; k < n; k++) { const u = ((k + 0.5) / n) * len; both(timber, f, u - 0.0605, u + 0.0605, 0.05, high + (rnd() - 0.5) * 0.02, (k % 2) * 0.02, 0.022, mul(w, shade()), k * 0.23); }
     for (const v of [high * 0.2, high * 0.8]) box(timber, f, 0, len, v, v + 0.08, -0.05, -0.012, mul(w, 0.75), 'lrf');
+  } else if (kind === 'slats' && noted === 'logs') { // thin trunks laid between posts: a few on the ground, three rails above
+    const w = wood(colour);
+    for (const u of ends) box(timber, f, u - 0.07, u + 0.07, -0.4, high + 0.08, -0.07, 0.07, mul(w, 0.8), 'td');
+    for (const [v, r] of [[0.06, 0.055], [0.17, 0.05], [0.27, 0.045], [high * 0.52, 0.045], [high * 0.74, 0.045], [high * 0.96, 0.05]] as const) box(timber, f, -0.05, len + 0.05, v - r, v + r, -r, r, mul(w, shade()), 'lr');
   } else if (kind === 'slats') {
-    const n = Math.max(3, Math.round(high / 0.13)), h = (high - 0.08) / n;
+    const shut = noted === 'shut', n = Math.max(3, Math.round(high / (shut ? 0.16 : 0.13))), h = (high - 0.08) / n; // shut: rough boards that overlap, nothing to be seen between them
     for (const u of ends) box(plain, f, u - 0.04, u + 0.04, -0.4, high + 0.02, -0.09, -0.01, GRAPHITE, 'd');
-    for (let k = 0; k < n; k++) both(plain, f, 0.02, len - 0.02, 0.08 + k * h, 0.08 + (k + 1) * h - 0.025, 0.01, 0.02, mul(c, shade()));
+    for (let k = 0; k < n; k++) both(plain, f, 0.02, len - 0.02, 0.08 + k * h, 0.08 + (k + 1) * h + (shut ? 0.015 : -0.025), shut && k % 2 ? 0.024 : 0.01, 0.02, mul(c, shade()));
   } else if (kind === 'pillars') {
     // Pale colours are those of the masonry, dark ones those of what fills the space between.
     const pale = c[0] + c[1] + c[2] > 0.55, stone = pale ? c : hex('#b9b3a6'), fill = pale ? GRAPHITE : c, n = Math.max(3, Math.round((high - 0.5) / 0.16)), h = (high - 0.52) / n;
@@ -91,11 +97,30 @@ function length(buf: Bufs, f: Frame, len: number, kind: Kind, high: number, colo
     for (let k = 0; k < cols; k++) { const u = ((k + 0.5) / cols) * len; box(stone, f, u - (len / cols) * 0.44, u + (len / cols) * 0.44, high - 0.06, high - 0.015 - rnd() * 0.02, -D + 0.02, D - 0.02, mul(c, 0.75 + rnd() * 0.5), 'd'); }
     for (const s of [1, -1]) { const w = D * s, p = [f.p(0, 0, w), f.p(len, 0, w), f.p(len, high, w), f.p(0, high, w)], uv: P2[] = [[0, 0], [len, 0], [len, high], [0, high]]; buf('wire').poly(s > 0 ? p : p.reverse(), [f.w[0] * s, f.w[1] * s, f.w[2] * s], s > 0 ? uv : uv.reverse(), hex('#a9adae')); }
     for (const w of [-D, D]) { box(plain, f, 0, len, high - 0.012, high + 0.004, w - 0.008, w + 0.008, hex('#8d9193')); for (const u of ends) box(plain, f, u - 0.008, u + 0.008, -0.1, high, w - 0.008, w + 0.008, hex('#8d9193')); }
+  } else if (kind === 'noise wall') {
+    // From below: concrete, dark green, light green, almost white. Every panel is ribbed along its length.
+    const bands: [number, RGB][] = [[0.13, CONC], [0.5, hex('#1f7a34')], [0.77, hex('#8fbf8a')], [1, hex('#cfdccb')]];
+    let v = -0.3;
+    for (const [top, tone] of bands) {
+      const to = top * high, n = tone === CONC ? 1 : 3, h = (to - v) / n;
+      for (let k = 0; k < n; k++) { box(plain, f, 0.05, len - 0.05, v + k * h, v + (k + 1) * h - (n > 1 ? 0.03 : 0), -0.05, 0.05, mul(tone, k % 2 ? 0.95 : 1.02), 'dlr'); if (n > 1) box(plain, f, 0.05, len - 0.05, v + (k + 1) * h - 0.03, v + (k + 1) * h, -0.035, 0.035, mul(tone, 0.62), 'dlr'); }
+      v = to;
+    }
+    for (const u of ends) box(plain, f, u - 0.06, u + 0.06, -0.4, high + 0.04, -0.09, 0.09, hex('#c9d2c6'), 'd');
+  } else if (kind === 'blinds') {
+    for (let k = 0, n = Math.max(1, Math.round(len / 1.25)); k < n; k++) { const u = ((k + 0.5) / n) * len; box(plain, f, u - 0.012, u + 0.012, 0.72, 0.72 + high, -0.13, 0.13, mul(c, shade()), ''); }
   } else if (kind === 'churchyard') {
     const white = hex('#d9d6cb'), n = Math.max(6, Math.round((len - 0.4) / 0.13)), t = wood(colour);
     for (const v of [0.3, high - 0.3]) box(buf('timber'), f, 0, len, v, v + 0.07, -0.04, 0, mul(t, 0.8), 'lr');
     for (let k = 0; k < n; k++) { const u = 0.2 + ((k + 0.5) / n) * (len - 0.4), dip = 0.1 * Math.sin(((k + 0.5) / n) * Math.PI); both(buf('timber'), f, u - 0.04, u + 0.04, 0.1, high - 0.02 - dip, 0, 0.022, mul(t, shade())); }
     for (const u of ends) { box(buf('stone'), f, u - 0.2, u + 0.2, -0.45, high + 0.18, -0.2, 0.2, white, 'd'); box(plain, f, u - 0.24, u + 0.24, high + 0.18, high + 0.25, -0.24, 0.24, mul(white, 0.85)); }
+  } else if (kind === 'iron' && noted) {
+    // Between pillars of masonry, on a low foot of the same.
+    const stone = hex(noted), n = Math.round((len - 0.4) / 0.125), top = high + 0.1;
+    box(buf('stone'), f, 0, len, -0.45, 0.18, -0.1, 0.1, mul(stone, 0.8), 'dlr');
+    for (const u of ends) { for (let k = 0, m = Math.max(3, Math.round(top / 0.2)), h = top / m; k < m; k++) box(buf('stone'), f, u - 0.19, u + 0.19, k * h + (k ? 0.006 : -0.45), (k + 1) * h, -0.19, 0.19, mul(stone, 0.88 + rnd() * 0.2), 'd'); box(plain, f, u - 0.24, u + 0.24, top, top + 0.06, -0.24, 0.24, mul(stone, 0.6)); }
+    for (const v of [0.3, high - 0.14]) box(plain, f, 0.19, len - 0.19, v, v + 0.035, -0.02, 0.02, c, 'lr');
+    for (let k = 0; k < n; k++) { const u = 0.2 + ((k + 0.5) / n) * (len - 0.4); both(plain, f, u - 0.009, u + 0.009, 0.22, high, 0, 0.018, c); }
   } else if (kind === 'iron') {
     for (const u of ends) box(plain, f, u - 0.03, u + 0.03, -0.4, high + 0.04, -0.03, 0.03, c, 'd');
     for (const v of [0.18, high - 0.14]) box(plain, f, 0, len, v, v + 0.035, -0.02, 0.02, c, 'lr');
@@ -161,7 +186,7 @@ export function frontItems(front: Front): Item[] {
   front.hedges.forEach(([kind, high, wide, line], i) => { if (!isWild(kind)) out.push({ at: mid(line), make: (buf, heightAt) => {
     const rnd = dice(line[0]!), dark = 0.66 + rnd() * 0.2;
     if (kind === 'green wall') return clipped(buf, goes[i]!, high, wide, heightAt, rnd);
-    for (const { p, d } of walk(line, Math.max(0.7, wide * 1.02))) { const o = (rnd() - 0.5) * 0.14, e = p[0] - d[1] * o, n = p[1] + d[0] * o; cone(buf, [e, heightAt(e, n), -n], high * (0.9 + rnd() * 0.16), (wide / 2) * (0.92 + rnd() * 0.16), dark * 0.85, 0.62, true, rnd); }
+    for (const { p, d } of walk(line, Math.max(0.7, wide * 1.02) * (MAP.wild ? 0.62 : 1))) { const o = (rnd() - 0.5) * 0.14, e = p[0] - d[1] * o, n = p[1] + d[0] * o; cone(buf, [e, heightAt(e, n), -n], high * (0.9 + rnd() * 0.16), (wide / 2) * (0.92 + rnd() * 0.16), dark * 0.85, 0.62, true, rnd); }
   } }); });
   for (const [half, a, b] of front.drives) out.push({ at: b, make: (buf, heightAt) => {
     const rnd = dice(b), tone: RGB = rnd() < 0.5 ? [1, 0.98, 0.95] : rnd() < 0.5 ? [1.02, 0.84, 0.74] : [0.82, 0.82, 0.84], { len } = between(a, b, heightAt), n = Math.max(1, Math.ceil(len / 0.8)), de = (b[0] - a[0]) / len, dn = (b[1] - a[1]) / len;
@@ -170,7 +195,8 @@ export function frontItems(front: Front): Item[] {
   } });
   for (const [e, n, what, high, wide] of front.plants) if (what !== 'pine' && what !== 'spruce' && what !== 'young') out.push({ at: [e, n], make: (buf, heightAt) => {
     const rnd = dice([e, n]), o: V3 = [e, heightAt(e, n), -n];
-    if (what === 'thuja' && high > 5.5) oldThuja(buf, o, high, wide, rnd);
+    if (what === 'thuja' && high > 5.5 && !MAP.wild) oldThuja(buf, o, high, wide, rnd);
+    else if (what === 'thuja' && high > 5.5 && wide > high * 0.4) broadThuja(buf, o, high, wide, rnd);
     else if (what === 'thuja') cone(buf, o, high, wide / 2, 0.64 + rnd() * 0.24, Math.min(0.7, 9 / (high * wide)), true, rnd);
     else if (what === 'bush') shrub(buf, o, 0, wide / 2, high, 2, [0.85, 0.96, 0.62], 90 * wide * 0.5 * high, rnd);
     else fruitTree(buf, [e, n], o, heightAt, Math.min(1.9, high * 0.36), Math.min(2.6, wide / 2), FRUIT, rnd);

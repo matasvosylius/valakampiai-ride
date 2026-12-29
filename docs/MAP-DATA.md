@@ -21,10 +21,10 @@
 | Trolleybus 3 | Left out, because no usable times were found |
 | Extra buses | Invented. The real timetable leaves long gaps, so an extra bus 15 joins ahead of you when you have had none in front for about ten minutes. It stops at the same stops. There is never more than one bus near you |
 | Other cyclists | Invented: the people, their bikes, when they come and what they train |
-| Names on shops, boards and carved figures near Kazlų Rūda | Written down by eye from what stands beside the road, where it could be read. What could not be read is left out or shown as mere lines |
+| Names on shops, boards and carved figures on the two long loops | Written down by eye from what stands beside the road, where it could be read. What could not be read is left out or shown as mere lines |
 | The six teams | Real names. Their kits are drawn in code after photos, simplified and without sponsors' names; only those of Atletų kalvė and BLITZ carry their maker's. The riders are nobody in particular, and that they meet you is made up |
 | The three friends you can ride as | Drawn in code after photos of friends of the author: clothes, helmets, glasses, beards and bikes, the bikes without their lettering. Faces, heights, and whatever the photos don't show are made up, and nobody is named |
-| The meeting place | The real bus stop by Lizdeikos g. 14, and the real Ligoninė stop in Kazlų Rūda |
+| The meeting place | The real bus stop by Lizdeikos g. 14, the real Ligoninė stop in Kazlų Rūda, and the real Girinaičių and Balžio stops on the loop round Bezdonys |
 | The rider and their bike | Drawn in code after a photo of the author: green and blue MAAP jersey, white helmet, and the white Trek Madone SLR 7 Gen 8, its proportions measured from that photo and from the maker's picture of the bike, without its lettering. A likeness, not a scan |
 | The dog at 16.3 km near Kazlų Rūda | One does run out at cyclists there. This one is made up: a small mongrel, modelled in code. It runs 25 km/h at most, so whoever rides faster gets away. It changes nothing about your speed |
 | The two guys with a speaker at 31.0 km near Kazlų Rūda | The street, the pavement and the flats are real, the two men are made up and look like nobody in particular. Their music, in the style of 2006, is made in code too. Their voices are a computer voice made with [elevenlabs.io](https://elevenlabs.io), cut by `tools/shouts.py`: nobody really said any of it. They change nothing about your speed |
@@ -54,6 +54,32 @@
 
 The newest Street View pictures show the end of the bike path at Judrarūdė still being built, so there it is a guess.
 
+## The loop round Bezdonys
+
+**Bezdonių - Tapelių ratas** is made in the same way, from the same kinds of open data. What differs:
+
+| Part | Where it comes from |
+|---|---|
+| The way of the loop | The paved roads in the open map, 20.3 km: from Nemenčinės plentas past Juodegliai and Baronai to Bezdonys, south through Ąžuolinė, west past Balžis and Tapeliai. A popular Strava segment gave the idea; no recording of a ride is in the game or was used to draw it. The segment ends 300 m short of its start, and the game closes that gap along Nemenčinės plentas |
+| Hills | The two open surveys, with the trees taken off and evened out along the road. No recording was at hand to check them against, so short steep bits may be rounder than in reality |
+| What stands along the road, how wide and worn it is, which trees grow there | Noted by eye along the whole loop in Street View, in both directions and to both sides, in `tools/bezdonys/notes.json`. Places are good to a few metres, heights, widths and slopes are estimates |
+| The junctions: the start, the turn-off to Balžio g., the stops, Balžio žiedas, the sharp corner in Bezdonys and the mouths of the side roads | Noted one by one in `tools/bezdonys/junctions.json`, good to a metre or two |
+| Balžio g. from Nemenčinės plentas | One way only for cars at its very end, as in reality: nobody comes towards you on that bit |
+| Cars, cyclists, storks, crows, and where a cow stands in a pasture that is one | Invented, as on the other loops. No hay bales here, because none were seen, and the four tractors stand where one was seen. There are no buses, log trucks, dog or men with a speaker here |
+
+What could not be seen from the road is a guess:
+
+- about 60 houses behind woods and hedges, above all in the garden colonies and in Vilkiškės. They stand where the open map has them, their looks are made up;
+- about ten yards on Karačiūnų g. that their owners had blurred in Street View. They are plain gardens here;
+- how high banks and tall trees are, and the power lines where they leave the road;
+- where each single tree of a wood stands. Trees seen one by one along the road are noted, the rest of a wood is filled in with the kinds, heights and undergrowth that were seen;
+- what single bushes, stones and tufts of grass look like: they are of the right kind and size, but not copies;
+- the summer. Many pictures were taken in April, so leaves, high grass and what grows in the fields were filled in;
+- which side lanes are sand. The open map often doesn't say, so those are sand that were seen to be so where they meet the road, and the rest as well;
+- small things that are only nearly right: dustbins are somewhat too big, concrete fences have no brick pattern, and one stop on Nemenčinės plentas lacks the little posts of its platform.
+
+Signs that could not be read are left out. A few places were pictured long ago, one of them on Pušų g. about 2012, and may look different by now.
+
 ## Rebuilding the scenery
 
 Run these from the game folder after changing anything in `tools/`, in this order:
@@ -64,20 +90,34 @@ PYTHONPATH=tools tools/.venv/bin/python tools/streets.py
 PYTHONPATH=tools tools/.venv/bin/python tools/overview.py
 ```
 
-For the loop from Kazlų Rūda, with `tools/.venv/bin/python` and `PYTHONPATH=tools/ruda`:
+For the two long loops, with `tools/.venv/bin/python` and the folder of the loop at the end, `ruda` or `bezdonys`:
 
 ```
-tools/ruda/fetch.py       the open data, into data/raw/ruda
-tools/ruda/route.py       the way of the loop and its hills
-tools/ruda/world.py       land, trees, houses, and what can be seen from where: about 2 minutes
-tools/ruda/streets.py     side roads, pavements, lines
-tools/ruda/roadside.py    signs, lamps, poles, rails
-tools/ruda/life.py        cows, storks, hay bales and the like in the fields
-tools/ruda/overview.py    the view from above on the start page: about 4 minutes
+tools/loop/fetch.py ruda       the open data, into data/raw/ruda
+tools/loop/route.py ruda       the way of the loop and its hills
+tools/loop/world.py ruda       land, trees, houses, and what can be seen from where: about 2 minutes
+tools/loop/streets.py ruda     side roads, pavements, lines
+tools/loop/roadside.py ruda    signs, lamps, poles, rails
+tools/loop/life.py ruda        cows, storks, hay bales and the like in the fields
+tools/loop/overview.py ruda    the view from above on the start page: about 4 minutes
 tools/shrink.py data/ruda assets/overview/ruda    smaller pictures for phones and weak laptops
 ```
 
-What was noted by eye is in two files: `tools/ruda/seen.json` for what holds over long stretches, and `tools/ruda/notes.json` for single things. Where both speak of the same place, `notes.json` wins. Change it there, then run the last six again.
+The tools know nothing of a single loop. What belongs to one is in its own folder, `tools/ruda` or `tools/bezdonys`: `loop.json` says where the loop is, which places it goes through and on which kinds of road, and the notes say what stands beside it. For another loop, make another folder.
+
+A few words in `loop.json` change how the tools work, because the Bezdonys loop was looked at more closely from the start:
+
+| Word | What it does |
+|---|---|
+| `"signs": "seen"` | no give-way sign, street name or marker post is added by rule where somebody has looked, and no hay bales, tractors or hunting towers in the fields. Signs stand exactly where they were noted, two on one post if they hang back to back |
+| `"woods": "full"` | a noted wood goes on some 20 m behind its first trees, as far as it was seen to go or as the map of tree heights knows of trees |
+| `"sand": "bare"`, `"mouths": "loose"` | sand and gravel stays bare where cars turn, and a gravel road meets the asphalt without a paved strip |
+| `"paved": [names]` | side streets of which the open map does not tell the surface are of sand, but for these; without it they are paved |
+| `"banks": "slopes"` | the `banks` of the notes climb as steep as grass lies and the land behind goes on at their height; without it they are low walls of earth, for a dam beside a ditch |
+| `"pines": "field"` | young pines that seeded themselves on old fields are trees of their own kind (15 in `trees.bin`): broad, light, with boughs down to the grass. Without it a low pine stands among the garden bushes. Spruces that stand alone are of a broad kind too (16), tall ones in a wood are bare below (14), and the young trees under a wood are of the same kinds as the wood |
+| `yards`, `town`, `halls` | stretches, in metres along the loop: where yards get no fence or hedge by rule, where streets have pavements, where large buildings are blocks of flats or halls |
+
+What was noted by eye is in two files of that folder: `seen.json` for what holds over long stretches, and `notes.json` for single things. Where both speak of the same place, `notes.json` wins. Change it there, then run the last six again.
 
 Not everything there is copied from the real place. Which field is a pasture, a meadow or ploughed was noted by eye, and so was how old and worn each stretch of asphalt is. Where exactly a cow, a bale, a flower, a stone or a crack is, is made up.
 
@@ -85,7 +125,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 
 | List | One entry |
 |---|---|
-| `houses` | by number of the building: walls, roof, colours, storeys, windows and extras, in the words of `src/world/house-facts.ts`. `faces` are single walls that differ from the rest, also with `loggias` |
+| `houses` | by its middle: walls, roof, colours, storeys, windows and extras, in the words of `src/world/house-facts.ts`. `faces` are single walls that differ from the rest, also with `loggias`. `parts` splits a house that the map draws as one into its wings, each with its corners and what differs there; `gone` takes a house away |
 | `fences`, `hedges` | from, to, side, distance, kind, height, colour or width. Where the distance changes: `[[place, distance], …]` |
 | kinds of `hedges` | `green wall` is clipped and closed, `thuja` is cones side by side; `bushes`, `lilac` and `thicket` (willow, hazel and young birches along ditches, 3 to 6 m high) grow as they like |
 | `drives` | place, side, width, surface, length, gate |
@@ -93,10 +133,13 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `woods` | from, to, side, distance, shares of each kind of tree, height, undergrowth from 0 to 1 |
 | `open` | where the tree map shows trees that are gone |
 | `parks` | from, to, side, from and to in metres off the asphalt: tall trees over a mown lawn. Every tree and every path in it is noted, none is taken from the maps |
-| `verge` | from, to, side, what it is (`lawn`, `meadow`, `weeds`, `sand`, `gravel`, `paved`, or `chips` for crushed stone), width, how deep the ditch at its far edge is |
+| `verge` | from, to, side, what it is (`lawn`, `meadow`, `weeds`, `sand`, `gravel`, `paved`, `chips` for crushed stone, or `moss` for the floor of a wood that reaches the road), width, how deep the ditch at its far edge is |
 | `banks` | from, to, side, from and to in metres off the asphalt, height above the road's edge (below 0 for a hollow) |
 | `lays` | the lie of the land where it is not flat: side, then cross-sections `[place, [[metres off the asphalt, height above the road's edge], …]]`. Paths, trees and all else there go up and down with it |
 | `ponds` | place, side, distance of its middle, length, width |
+| `beaches` | side, and the outline of the sand as [metres along the loop, metres off the asphalt]. Only with `"pines": "field"` |
+| `reeds` | from, to, side, from and to in metres off the asphalt. Only with `"pines": "field"` |
+| `no stops` | places of bus stops in the open map that are not there |
 | `made` | place, side, distance of its middle, which way its front looks (degrees from the way of the ride), the parts it is built of (`src/world/made.ts`), what it is |
 | `road` | from, to, width, how light, how worn, width of the bare shoulder |
 | `walks` | from, to, side, distance, width, surface, whether there is a kerb (`far`: stones along the far edge only, and grass over the near one; `bay`: the distance counts from the kerb of a bus bay) |
@@ -110,16 +153,16 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `mounds` | place, side, distance of the middle, length, width, height, kind (`earth`, `sand`, `chips`, `gravel`, `manure`, `rubble`), colour. `grass` is part of the land |
 | `stacks` | from, to, side, distance, height, kind (`logs`, `planks`, `pallets`, `firewood`), colour |
 
-A fence of `pillar boards` has a second colour, for its pillars. A pole of the kind `stub` stands on a foot of concrete; 2 in place of its strut makes an A of two legs. One pole of another kind than the rest of its line has its own kind as a sixth value. The big things of the furniture works are `silos`, `cyclones`, `conveyor`, `steel chimney`, `substation` and `lattice pylon`, and `hall` and `docks` among the extras of a house give it ribbed sheets, bands of windows and doors for lorries. A word nobody can draw is printed by `roadside.py` and left out, or drawn as the plainest of its kind.
+A fence of `pillar boards` has a second colour, for its pillars; one of `iron` stands between pillars if it has one. `noise wall` is the high wall of boards beside a main road, `blinds` a fence of level slats that overlap. `slats` with a last word can be `shut`, rough boards with no gap between them, or `logs`, thin trunks laid between posts. Lamps of the kind `twin` have an arm to each side. `posts` can be `marker`, `red-white`, `grey-white` or `stone`. Of the `shelters`, `glass` has glazed walls and `panels` solid ones of painted sheet, `none` is a stop without one. A row of `humps` in `notes.json` is place, whether it is painted, and half its length in metres. A pole of the kind `stub` stands on a foot of concrete; 2 in place of its strut makes an A of two legs. One pole of another kind than the rest of its line has its own kind as a sixth value. Boxes come in four sizes: `meter box` hangs on a pole, `small cabinet` is 0.9 m high, `tall cabinet` 1.5 m, and `steel box` is a 12 m container. The big things of the furniture works are `silos`, `cyclones`, `conveyor`, `steel chimney`, `substation` and `lattice pylon`, and `hall` and `docks` among the extras of a house give it ribbed sheets, bands of windows and doors for lorries. A word nobody can draw is printed by `roadside.py` and left out, or drawn as the plainest of its kind.
 
-The crossroads of the town are small plans in `tools/ruda/junctions.json`, one for each place, read by `tools/ruda/crossroads.py`. `s` is the middle in metres along the loop. All other places are metres from there: to the right of the ride, then ahead. Directions are degrees, `0` ahead and `90` right; for a sign it is the way its face looks. The game draws them in `src/world/crossroads.ts`. What a plan can hold:
+The crossroads are small plans in `junctions.json`, one for each place, read by `tools/loop/crossroads.py`. `s` is the middle in metres along the loop. All other places are metres from there: to the right of the ride, then ahead. Directions are degrees, `0` ahead and `90` right; for a sign it is the way its face looks. The game draws them in `src/world/crossroads.ts`. What a plan can hold:
 
 | Part | What it is |
 |---|---|
 | `arms` | the side streets: line, width, surface, crossings, centre line, pavements |
 | `corners` | a corner and its radius |
 | `across`, `teeth`, `lines`, `blocks`, `marks` | crossings over the ridden road, give-way teeth, other paint |
-| `walks`, `hug`, `paved`, `along` | pavements: with a line of their own, or following the kerb. The kinds are `pavers`, `slabs`, `tar`, `setts`, `yellow`, `red`, `rubber`, `turf` and `chips` |
+| `walks`, `hug`, `paved`, `along` | pavements: with a line of their own, or following the kerb. The kinds are `pavers`, `slabs`, `tar`, `setts`, `yellow`, `red`, `rubber`, `turf`, `chips`, `red tar`, `pale setts`, `new tar` and `white stone`. An arm can have one of them as its `surface`; `tar` gives it old pale asphalt |
 | `courts` | white lines on sports grounds: width, then the points |
 | `tar`, `cut`, `over`, `lawn`, `soil`, `bare` | more asphalt, less of it, where cars drive over the pavement, grass, gravel, edges without a kerb |
 | `signs`, `names`, `boards`, `posts`, `rails`, `covers`, `drains`, `cars` | what stands or lies there. A board has its height above the ground, width, height, the way it looks and what is written on it |

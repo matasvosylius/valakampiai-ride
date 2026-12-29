@@ -1,7 +1,7 @@
 /** Terrain, road verge and river. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mapFile } from '../maps';
+import { MAP, mapFile } from '../maps';
 import type { WorldData } from './data';
 import { onPhone } from './device';
 import type { Environment } from './environment';
@@ -50,11 +50,11 @@ export function streetMap(data: WorldData): { glsl: string; uniforms: Record<str
   };
 }
 
-/** What grows in the fields of the long loop, by the number tools/ruda/world.py gives them: the colour seen from above and how tall it stands at the end of June; the rape is in full bloom. 6 is the grassy seam between two fields, 7 a meadow. */
+/** What grows in the fields of the long loop, by the number tools/loop/world.py gives them: the colour seen from above and how tall it stands at the end of June; the rape is in full bloom. 6 is the grassy seam between two fields, 7 a meadow. Where old fields run wild nobody sows maize, there 3 is the sand of a beach and 4 the reeds in the wet hollows. */
 export const CROPS: { name: string; colour: [number, number, number]; tall: number }[] = [
   { name: 'grass', colour: [0, 0, 0], tall: 0 },
-  { name: 'wheat', colour: [0.158, 0.252, 0.046], tall: 0.85 }, { name: 'barley', colour: [0.262, 0.292, 0.086], tall: 0.75 }, { name: 'rape', colour: [0.470, 0.520, 0.000], tall: 1.1 },
-  { name: 'maize', colour: [0.105, 0.185, 0.044], tall: 0.7 }, { name: 'soil', colour: [0.196, 0.146, 0.100], tall: 0 },
+  { name: 'wheat', colour: [0.158, 0.252, 0.046], tall: 0.85 }, { name: 'barley', colour: [0.262, 0.292, 0.086], tall: 0.75 }, MAP.wild ? { name: 'beach', colour: [0.580, 0.470, 0.300], tall: 0 } : { name: 'rape', colour: [0.470, 0.520, 0.000], tall: 1.1 },
+  MAP.wild ? { name: 'reeds', colour: [0.200, 0.215, 0.075], tall: 1.6 } : { name: 'maize', colour: [0.105, 0.185, 0.044], tall: 0.7 }, { name: 'soil', colour: [0.196, 0.146, 0.100], tall: 0 },
   { name: 'seam', colour: [0.112, 0.182, 0.046], tall: 0.8 }, { name: 'meadow', colour: [0.100, 0.184, 0.040], tall: 0.6 },
 ];
 /** GLSL: `int cropAt(vec2 p)` and the colour of the fields. */
@@ -69,9 +69,9 @@ const fieldGlsl = (half: number) => /* glsl */ `
   vec3 field(vec2 p, int k, float n1, float n2, float n3) {
     vec3 c = uCrops[k] * (0.80 + 0.40 * n2) * (0.88 + 0.24 * n1) * (0.90 + 0.20 * n3);
     vec2 g = floor(p / 640.0); float turn = 0.6 + 2.0 * hash12(g + float(k)); vec2 along = vec2(cos(turn), sin(turn)); float x = dot(p, vec2(-along.y, along.x)), w = fwidth(x);
-    if (k >= 1 && k <= 3) { float t = abs(abs(mod(x, 24.0) - 12.0) - 0.95); c *= 1.0 - 0.45 * (1.0 - smoothstep(0.2, 0.2 + w + 0.1, t)) * min(1.0, 0.5 / (w + 0.1)); }
+    if (k >= 1 && k <= ${MAP.wild ? 2 : 3}) { float t = abs(abs(mod(x, 24.0) - 12.0) - 0.95); c *= 1.0 - 0.45 * (1.0 - smoothstep(0.2, 0.2 + w + 0.1, t)) * min(1.0, 0.5 / (w + 0.1)); }
     if (k == 5) c *= 0.86 + 0.28 * smoothstep(0.1, 0.4, abs(fract(x / 0.42) - 0.5)) * clamp(1.0 - w * 3.0, 0.0, 1.0); // harrowed
-    if (k == 4) c = mix(vec3(0.150, 0.115, 0.075), c, mix(smoothstep(0.10, 0.34, abs(fract(x / 0.75) - 0.5)), 0.72, clamp(w * 3.0, 0.0, 1.0)));
+    if (k == 4 && ${!MAP.wild}) c = mix(vec3(0.150, 0.115, 0.075), c, mix(smoothstep(0.10, 0.34, abs(fract(x / 0.75) - 0.5)), 0.72, clamp(w * 3.0, 0.0, 1.0)));
     return c;
   }`;
 
@@ -163,6 +163,7 @@ export function groundMaterial(env: Environment, data: WorldData, verge: boolean
           vec3 gravel = stones(trodden, p, aa);
           ${verge ? 'float roll_ = min(abs(vEdge - 1.15 + 0.5 * (n1 - 0.5)), abs(vEdge - 2.75 + 0.5 * (n1 - 0.5))); trodden = mix(gravel, trodden * 0.80, 0.8 * smoothstep(0.24, 0.10, roll_) * smoothstep(0.25, 0.55, n2));' : 'trodden = gravel;'}
           float tufted = smoothstep(0.500, 0.575, n2 * 0.50 + n1 * 0.32 + n3 * 0.09 + vnoise(p * 6.5) * 0.09);
+          ${info.trodden ? 'float worn_ = smoothstep(0.35, 1.3, sd.b + (n1 - 0.5) * 0.8); tufted *= 1.0 - 0.94 * worn_; trodden *= mix(vec3(1.0), vec3(1.26, 1.28, 1.30), worn_); // cars turn there all day: nothing grows' : ''}
           trodden = mix(trodden, c * 0.95, 0.88 * tufted);
           }` : ''}
           // Beside any paving: a strip of dust and grit, then short worn grass.

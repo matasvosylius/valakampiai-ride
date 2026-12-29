@@ -1,12 +1,12 @@
-"""Paint the land around the Kazlų Rūda loop as it looks from the air, for the start page.
+"""Paint the land around a loop as it looks from the air, for the start page.
 
-Run after tools/ruda/world.py, from the project folder: PYTHONPATH=tools/ruda tools/.venv/bin/python tools/ruda/overview.py [preview folder]
-Inputs : data/raw/ruda (tools/ruda/fetch.py), public/data/ruda (what the ride itself is made of), tools/ruda/notes.json
-Outputs: public/assets/overview/ruda/ground.webp (the land around the loop with sunlight and shadows), far.webp and far.bin (the land beyond it),
+Run after world.py, from the project folder: tools/.venv/bin/python tools/loop/overview.py ruda [preview folder]
+Inputs : data/raw/<loop> (fetch.py), public/data/<loop> (what the ride itself is made of), its loop.json and notes.json
+Outputs: public/assets/overview/<loop>/ground.webp (the land around the loop with sunlight and shadows), far.webp and far.bin (the land beyond it),
          trees.bin (the trees near the loop, 8 bytes each, as in tools/overview.py), overview.json (villages, sizes)
 
-No aerial photo is used: colours are painted from the open map, the open map of tree heights and the fields of the ride. More than 7 km from the middle
-the map ends; the woods and fields there are made up, and mostly lost in haze.
+No aerial photo is used: colours are painted from the open map, the open map of tree heights and the fields of the ride. Some 6 or 7 km from the
+middle the map ends; the woods and fields there are made up, and mostly lost in haze.
 """
 import json, math, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
@@ -19,11 +19,11 @@ from shapely.geometry import LineString, box
 
 T0 = time.time()
 def log(*a): print(f'[{time.time() - T0:5.1f}s]', *a, flush=True)
-TO = 'public/assets/overview/ruda/'; os.makedirs(TO, exist_ok=True)
+TO = f'public/assets/overview/{LOOP}/'; os.makedirs(TO, exist_ok=True)
 world = json.load(open(OUT + 'world.json')); route = json.load(open(OUT + 'route.json')); HALF, STEP, GRID, L = world['half'], world['step'], world['grid'], route['length']
-VIEW, SIZE, CUT = 6600, 4096, 512      # the finer picture: half its width in metres, its points, and the pieces it is painted in. Kazlų Rūda lies at the edge of the mapped square, so it reaches beyond it
+VIEW, SIZE, CUT = ABOUT['picture'], 4096, 512      # the finer picture: half its width in metres, its points, and the pieces it is painted in. It may reach beyond the mapped square, as Kazlų Rūda lies at the edge of that
 FAR, FAR_SIZE, FAR_STEP = 24000, 2560, 160
-KNOWN = (7100, 6600)                   # the open map and the tree heights reach this far east and north of the middle
+KNOWN = tuple(ABOUT['known'])           # the open map and the tree heights reach this far east and north of the middle
 WOODS = HALF                           # trees.bin counts from here
 NEAR = 170                             # nearer to the road than this stand the trees of the ride, farther out those of the tree map
 OUTER = 420
@@ -82,7 +82,7 @@ for v in range(1, 8):
     q, c = label(sown == v); number[q > 0] = q[q > 0] + most; most += c
 gi, gj = np.nonzero(number); ids = number[gi, gj]; count = np.bincount(ids, minlength=most + 1).clip(1); mi, mj = np.bincount(ids, gi, most + 1) / count, np.bincount(ids, gj, most + 1) / count
 sii, sjj, sij = (np.bincount(ids, a * b, most + 1) / count for a, b in (((gi - mi[ids]),) * 2, ((gj - mj[ids]),) * 2, (gi - mi[ids], gj - mj[ids]))); LONG = .5 * np.arctan2(-2 * sij, sjj - sii)  # the longer way of each field, counted from east to north
-CROPS = np.array([lin(108, 115, 66), lin(148, 146, 84), lin(158, 154, 101), lin(131, 138, 68), lin(88, 112, 55), lin(128, 116, 94), lin(114, 118, 69), lin(112, 122, 66)])  # none, wheat, barley, rape after its bloom, maize, bare soil, seam, meadow
+CROPS = np.array([lin(108, 115, 66), lin(148, 146, 84), lin(158, 154, 101), lin(131, 138, 68), lin(88, 112, 55), lin(128, 116, 94), lin(114, 118, 69), lin(112, 122, 66)] if not FIELD_PINES else [lin(108, 115, 66), lin(148, 146, 84), lin(158, 154, 101), lin(196, 180, 142), lin(126, 122, 78), lin(128, 116, 94), lin(114, 118, 69), lin(112, 122, 66)])  # none, wheat, barley, rape after its bloom, maize, bare soil, seam, meadow
 def fields(X, N, farmed):
     """What is sown, and how the rows shimmer. `farmed`: 1 where the map has fields, 0 where it has gardens and houses."""
     i, j = ((HALF - N) / W8).astype(int), ((X + HALF) / W8).astype(int); inside = (np.abs(X) < HALF - 1) & (np.abs(N) < HALF - 1); i, j = i.clip(0, len(sown) - 1), j.clip(0, len(sown) - 1); crop = np.where(inside, sown[i, j], 0)

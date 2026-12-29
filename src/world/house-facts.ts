@@ -45,7 +45,8 @@ export interface HouseFact {
   rails?: string[];
   /** Pale fields around and below the windows. */
   panels?: string;
-  windows?: 'tall' | 'ribbon' | 'wide';
+  /** small: little ones high up, far apart, as a cowshed has them. */
+  windows?: 'tall' | 'ribbon' | 'wide' | 'small';
   extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | 'church' | 'panels' | 'hall' | 'docks')[];
   /** Compass directions that a wall without windows faces; a short one keeps a single window at its left end. */
   blind?: number[];

@@ -12,7 +12,7 @@ type List = Timed | 'most';
 
 const NOTES = {
   times: 'Your fastest full lap on a smart trainer goes on by itself, whichever way round. The clock stops while you pause. A name is up to you.',
-  most: 'Everything you ride on a smart trainer counts by itself, on both loops, parts of a lap too. A name is up to you.',
+  most: 'Everything you ride on a smart trainer counts by itself, on every loop, parts of a lap too. A name is up to you.',
 };
 const SHORT = 'One full lap on a trainer gives you a time for the list.';
 const SEEN = 'Everybody can see the time, the average watts and the kilometres you ride here, and the name if you give one.';

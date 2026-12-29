@@ -1,6 +1,6 @@
 /**
  * Ditches, banks and small mounds close to the road, and the lie of the land across whole stretches, as somebody saw them there. The surveyed heights have a point every 6 m, too few for
- * these, so they are put into the finer strip beside the asphalt (ground.ts). Broad slopes and hills are in the heights themselves (tools/ruda/world.py).
+ * these, so they are put into the finer strip beside the asphalt (ground.ts). Broad slopes and hills are in the heights themselves (tools/loop/world.py).
  */
 import type { Paving } from './paving';
 

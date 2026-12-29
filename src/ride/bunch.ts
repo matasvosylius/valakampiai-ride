@@ -71,6 +71,8 @@ export const LONERS = 3, ALONG = 6, CYCLISTS = LONERS + ALONG;
 const HALF = 0.9;
 /** Metres right of the centre line, in their own direction. */
 const LINE = 2.45;
+/** On a road narrower than all of Valakampiai's, how far right of the centre line there still is asphalt under a wheel. */
+export const within = (edge: number) => (edge < 2.85 ? edge - 0.38 : Infinity);
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 export class Bunch {
@@ -139,7 +141,7 @@ export class Bunch {
       if (hurry > v) v = hurry;
       r.v = Math.max(0, r.v + clamp(v - r.v, -3.2 * dt, (hurry ? 2.6 : 0.9) * dt));
       r.s += d * r.v * dt;
-      const slide = clamp((LINE * d - r.x) * 1.1, -0.95, 0.95) * clamp(r.v / 4, 0, 1);
+      const slide = clamp((Math.min(LINE, ...[0, 1, 2, 3, 4].map((t) => this.packs.keep(r.s + d * r.v * t, d))) * d - r.x) * 1.1, -0.95, 0.95) * clamp(r.v / 4, 0, 1);
       r.drift = slide;
       r.x += slide * dt;
       effort(r, this.route.grade(r.s) * d, v, dt);
@@ -168,7 +170,7 @@ export class Bunch {
       if (!this.unseen(s) || vehicles.some((c) => Math.abs(c.s - s) < 60) || bikes.some((b) => Math.abs(b.s - s) < 45) || this.loners.some((r) => Math.abs(r.s - s) < 30)) continue;
       // Now and then a triathlete on a time trial bike, or two from one of the teams.
       const luck = this.random(), solo = !pair && luck < 0.16 ? 'tri' : null, team = luck > 0.62 ? TEAMS[Math.floor(this.random() * TEAMS.length)]! : null, friendly = this.random() < (solo ? 0.3 : 0.55);
-      for (let i = 0; i < (pair ? 2 : 1); i++) this.loners.push(Object.assign(newcomer(free[i]!, -1, s + (i ? 2.7 : 0), -LINE, solo ? Math.max(pace, 9.8) : pace, this.random), { friendly, solo, team }));
+      for (let i = 0; i < (pair ? 2 : 1); i++) this.loners.push(Object.assign(newcomer(free[i]!, -1, s + (i ? 2.7 : 0), -Math.min(LINE, this.packs.keep(s, -1)), solo ? Math.max(pace, 9.8) : pace, this.random), { friendly, solo, team }));
       return true;
     }
     return false;

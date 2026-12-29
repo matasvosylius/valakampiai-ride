@@ -1,10 +1,11 @@
 /**
- * The hedges noted along the long loop (tools/ruda/notes.json), as lines: how a clipped one runs through its bends, so that fences.ts can draw
+ * The hedges noted along the long loops (notes.json in tools/ruda and tools/bezdonys), as lines: how a clipped one runs through its bends, so that fences.ts can draw
  * it as one skin, and where the bushes stand of which the others are made, thickets, bushes and lilac, which understorey.ts plants one by one.
  */
 import type { P2 } from './buildings';
 import type { Front } from './front';
 import { rng, type Bush } from './treegen';
+import { MAP } from '../maps';
 
 type Hedge = Front['hedges'][number];
 
@@ -80,16 +81,17 @@ export function* seedlings(plants: Front['plants']): Generator<Sprout> {
 export function* sprouts(hedges: Hedge[]): Generator<Sprout> {
   for (const [kind, high, wide, line] of hedges) {
     if (!isWild(kind)) continue;
-    const [close, loose] = WILD[kind], rnd = rng(Math.round(line[0]![0] * 13 + line[0]![1] * 7) + 700001), most = Math.min(1.7, Math.max(0.35, high * 0.45)), r = Math.min(wide / 2, most), rows = Math.max(1, Math.round((wide - 2 * r) / (r * 1.25)) + 1);
+    const airy = !!MAP.wild && kind !== 'lilac', far_ = kind === 'thicket' ? 1.9 : high < 1.7 ? 2.5 : 1.8; // round Bezdonys one sees between the stems
+    const [close, loose] = MAP.wild && kind === 'thicket' ? [['willow', 'birch', 'hazel', 'willow', 'cherry'] as Bush[], WILD.thicket[1]] : airy ? [['hazel', 'birch', 'willow', 'cherry', 'hazel'] as Bush[], WILD.bushes[1]] : WILD[kind], rnd = rng(Math.round(line[0]![0] * 13 + line[0]![1] * 7) + 700001), most = Math.min(1.7, Math.max(0.35, high * 0.45)), r = Math.min(wide / 2, most), rows = Math.max(1, Math.round((wide - 2 * r) / (r * (airy ? 1.9 : 1.25))) + 1);
     for (let row = 0; row < rows; row++) {
-      const across = rows > 1 ? (row / (rows - 1) - 0.5) * (wide - 2 * r) : 0, step = r * (rows > 1 ? 1.15 : 0.95);
+      const across = rows > 1 ? (row / (rows - 1) - 0.5) * (wide - 2 * r) : 0, step = r * (rows > 1 ? 1.15 : 0.95) * (airy ? far_ : 1);
       let due = (rnd() + (row % 2 ? 0.5 : 0)) * step * 0.6;
       for (let i = 0; i + 1 < line.length; i++) {
         const a = line[i]!, b = line[i + 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6, d = toward(a, b);
         for (; due < l; due += step * (0.85 + rnd() * 0.3)) {
           const o = across + (rnd() - 0.5) * r * 0.5, pick = rnd(), wood = kind === 'thicket' && high > 3, more = rnd() < (wood ? 0.3 : 0.2) && loose[Math.floor(rnd() * loose.length)], tall = high * ((wood ? 0.55 : 0.74) + rnd() * (wood ? 0.55 : 0.36)) * (rows > 1 && row === rows - 1 ? 0.82 : 1);
           const one = { e: a[0] + d[0] * due + d[1] * o, n: a[1] + d[1] * due - d[0] * o, wide: 2 * r * (0.95 + rnd() * 0.35), pick, far: Math.max(120, Math.min(300, high * 70)) };
-          yield { ...one, kind: high < 1.7 && kind === 'bushes' ? 'garden' : close[Math.floor(pick * 97) % close.length]!, high: tall };
+          yield { ...one, kind: high < 1.7 && kind === 'bushes' && !airy ? 'garden' : close[Math.floor(pick * 97) % close.length]!, high: tall };
           if (more) yield { ...one, e: one.e + d[0] * r * 0.5, n: one.n + d[1] * r * 0.5, kind: more, high: high * (1 + rnd() * (wood ? 0.7 : 0.12)) }; // young trees come up out of a thicket
         }
         due -= l;
