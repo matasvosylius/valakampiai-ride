@@ -268,19 +268,14 @@ const blend = (a: Pose, b: Pose, t: number): Pose => {
 /** On top of the speaker, as a place beside the hips. */
 const ON_TOP = F(0.02, 1.075, 0.262), BACK = (k: number) => F(-0.6, -0.6, 0.5 * k);
 
-/** `beat` counts the beats of the music, `cheer` goes from 0 to 1 when somebody comes past. The one with the speaker keeps a hand on it. */
-export function dance(me: 0 | 1, beat: number, cheer: number, gaze: number): Pose {
+/** `beat` counts the beats of the music. The one with the speaker keeps a hand on it. */
+export function dance(me: 0 | 1, beat: number, gaze: number): Pose {
   const on = 0.5 + 0.5 * Math.cos(2 * PI * beat), half = Math.sin(PI * beat), look = clamp(gaze, -1.15, 1.15), high = me ? 0.06 : 0.035;
   const lift = (k: number) => high * Math.max(0, k * half) ** 1.5, foot = (k: number) => F(-0.022 + (me ? 0 : 0.03 * k), 0.092 + lift(k), 0.165 * k);
-  const fist = (k: number): V3 => {
-    const own = me ? F(0.3 + 0.075 * k * half, 1.24 - 0.09 * k * half + 0.02 * on, 0.14 * k) : F(0.27, 1.36 + 0.06 * on, (0.22 + 0.05 * half) * k), up = me && k < 0 ? own : F(0.1, 1.92 - 0.1 * on, 0.27 * k);
-    // Out in a bow, not through the face.
-    return own.lerp(up, cheer).add(F(0.12 * Math.sin(PI * cheer), 0, 0.1 * k * Math.sin(PI * cheer)));
-  };
-  const up = (k: number) => (me && k < 0 ? 0 : cheer), bow = (k: number) => F(-0.5 + 0.2 * up(k), -0.75 + 0.55 * up(k), (0.55 + 0.4 * up(k)) * k);
+  const fist = (k: number): V3 => (me ? F(0.3 + 0.075 * k * half, 1.24 - 0.09 * k * half + 0.02 * on, 0.14 * k) : F(0.27, 1.36 + 0.06 * on, (0.22 + 0.05 * half) * k)), bow = (k: number) => F(-0.5, -0.75, 0.55 * k);
   return {
     hips: F(-0.01, 0.95 - 0.03 * on, -(me ? 0.03 : 0.04) * half), turn: (me ? 0.08 : 0.1) * half, lean: -0.035 * half, stoop: 0,
-    chest: [-0.05 - 0.05 * on + 0.08 * cheer, -(me ? 0.2 : 0.12) * half + look * 0.25, 0.03 * half], head: [-0.05 - 0.15 * on * (1 - 0.5 * cheer) + 0.05 * cheer, look * 0.7],
+    chest: [-0.05 - 0.05 * on, -(me ? 0.2 : 0.12) * half + look * 0.25, 0.03 * half], head: [-0.05 - 0.15 * on, look * 0.7],
     hands: [me ? fist(1) : ON_TOP.clone(), fist(-1)], elbows: [me ? bow(1) : BACK(1), bow(-1)], feet: [foot(1), foot(-1)], toes: [lift(1) * 3, lift(-1) * 3], holds: me ? 0 : 1,
   };
 }
@@ -357,10 +352,11 @@ export function runs(me: 0 | 1, at: number, v: number, gaze: number): Pose {
 
 /** Standing in front of somebody and wanting to know. `since`: seconds since he began to say `word`. */
 export function asks(me: 0 | 1, t: number, word: Man['word'], since: number, gaze: number): Pose {
-  const { long } = WORDS[word], say = smooth(0, 0.12, since) * smooth(long + 0.45, long * 0.8, since), jab = Math.max(0, Math.sin((since / long) * PI * (word === 'a' ? 1 : 2))) * (since < long ? 1 : 0), sway = Math.sin(t * 1.7 + me * 2), look = clamp(gaze, -1.15, 1.15), away = word === 'mauk' ? say : 0, open = word === 'mauk' ? 0 : say;
+  const { long } = WORDS[word], say = smooth(0, 0.12, since) * smooth(long + 0.45, long * 0.8, since), jab = Math.max(0, Math.sin((since / long) * PI * (long < 0.5 ? 1 : 2))) * (since < long ? 1 : 0), sway = Math.sin(t * 1.7 + me * 2), look = clamp(gaze, -1.15, 1.15), away = word === 'varyk' ? say : 0, give = word === 'atiduok' ? say : 0, open = away || give ? 0 : say;
   const fist = (k: number): V3 => {
     const rest = F(0.05 + 0.02 * sway, 0.99, 0.31 * k), wide = F(0.27 + 0.05 * jab, 1.13 + 0.1 * jab, 0.45 * k), off = k > 0 ? F(0.32 + 0.16 * jab, 1.38 + 0.1 * jab, 0.5) : F(0.3 + 0.12 * jab, 1.34 + 0.08 * jab, -0.52);
-    return rest.lerp(wide, open).lerp((me ? k > 0 : k < 0) ? off : rest, away);
+    // The free hand shows the way out, or reaches for the bike.
+    return rest.lerp(wide, open).lerp((me ? k > 0 : k < 0) ? (give ? F(0.47 + 0.08 * jab, 1.1 + 0.05 * jab, 0.17 * k) : off) : rest, away || give);
   };
   return {
     hips: F(-0.015 + 0.05 * say, 0.955 - 0.012 * jab, 0.022 * sway), turn: 0.06 * sway, lean: -0.02 * sway, stoop: 0.06 + 0.1 * say + 0.05 * jab,
@@ -380,8 +376,8 @@ export function reach(root: V3, to: V3, a: number, b: number, bend: V3): { mid: 
   return { mid: root.clone().addScaledVector(dir, along).addScaledVector(out, Math.sqrt(Math.max(0, a * a - along * along))), end: root.clone().addScaledVector(dir, d), bend: out };
 }
 
-/** Seen from this far, metres; cheered from that near. */
-const SEEN = 190, NEAR = 30;
+/** Seen from this far, metres; they look at who is no farther than that. */
+const SEEN = 190, NEAR = 9;
 
 export class Figure {
   readonly object = new THREE.Group();
@@ -451,7 +447,6 @@ export class Party {
   readonly at = V(0, 0, 0);
   get route() { return this.ctx.route; }
   private t = 0;
-  private cheer = 0;
   private men: { figure: Figure; flex: number; box: number; runs: number; asks: number; v: number; gaze: number; up: number }[];
   private box: ReturnType<typeof speaker>;
   private sways = 0;
@@ -480,13 +475,12 @@ export class Party {
       q.up = Number.isFinite(q.up) && Math.abs(q.up - up) < 0.5 && !snap ? ease(q.up, up, dt * 14) : up;
       object.position.set(e, q.up, -n); object.rotation.y = Math.atan2(-p.dx, p.dn) - lad.heading;
       const far = eye ? Math.hypot(eye.x - e, eye.z + n) : 99;
-      if (!i) this.cheer = clamp(this.cheer + (far < NEAR && lad.mood === 'dance' ? 1 : -1) * dt * 1.6, 0, 1);
       // Whoever is free looks at who comes past.
-      const free = eye && far < 70 ? Math.atan2(-(eye.x - e), -(eye.z + n)) : object.rotation.y, off = Math.atan2(Math.sin(object.rotation.y - free), Math.cos(object.rotation.y - free));
+      const free = eye && far < NEAR ? Math.atan2(-(eye.x - e), -(eye.z + n)) : object.rotation.y, off = Math.atan2(Math.sin(object.rotation.y - free), Math.cos(object.rotation.y - free));
       q.gaze = ease(q.gaze, clamp(lad.gaze ?? off, -1.2, 1.2), dt * 6); q.v = ease(q.v, lad.v, dt * 10);
       const to = (now: number, yes: boolean, pace: number) => clamp(now + (yes ? 1 : -1) * dt * pace, 0, 1);
       q.runs = to(q.runs, lad.v > 0.25 || (lad.mood === 'face' && lad.steps), 5); q.asks = to(q.asks, lad.mood !== 'dance', 3); q.flex = to(q.flex, lad.act === 'flex', 2.6); q.box = to(q.box, lad.act === 'box', 2.6);
-      const me = i as 0 | 1, calm = blend(dance(me, this.beat, smooth(i * 0.12, 0.88 + i * 0.12, this.cheer), q.gaze), asks(me, this.t, lad.word, lad.since, q.gaze), smooth(0, 1, q.asks));
+      const me = i as 0 | 1, calm = blend(dance(me, this.beat, q.gaze), asks(me, this.t, lad.word, lad.since, q.gaze), smooth(0, 1, q.asks));
       const still = blend(blend(calm, flexes(me, this.beat, q.gaze), smooth(0, 1, q.flex)), boxes(me, this.beat, q.gaze), smooth(0, 1, q.box));
       q.figure.strike(floor(me, blend(still, runs(me, lad.stride, q.v, q.gaze), smooth(0, 1, q.runs)), lad.down, (0.5 - 0.5 * Math.cos(2 * PI * lad.pushed)) * smooth(0.6, 1, lad.down), q.gaze));
     });

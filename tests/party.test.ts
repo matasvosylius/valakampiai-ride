@@ -60,9 +60,9 @@ describe('the two of them', () => {
       const me = i as 0 | 1, f = new Figure(lad, 0.05, plain, plain, null), low = (p: Pose) => { f.strike(p); f.object.updateMatrixWorld(true); return Object.fromEntries([...Object.entries(f.bones), ['bag', f.bag] as const].map(([k, b]) => [k, b.getWorldPosition(at).y])); };
       const fine = (p: Pose, what: string) => { const y = low(p); for (const [k, v] of Object.entries(y)) { expect(Number.isFinite(v), `${what} ${k}`).toBe(true); expect(v, `${what} ${k}`).toBeGreaterThan(k === 'bag' ? 0.085 : /shank/.test(k) ? 0.05 : 0.08); } return y; };
       for (let b = 0; b < 24; b += 0.13) { fine(flexes(me, b, 0.4), `flex ${b}`); fine(boxes(me, b, -0.4), `box ${b}`); }
-      for (let d = 0; d <= 1; d += 0.05) fine(floor(me, dance(me, 0.4, 0, 0), d, 0, 0), `down ${d}`);
+      for (let d = 0; d <= 1; d += 0.05) fine(floor(me, dance(me, 0.4, 0), d, 0, 0), `down ${d}`);
       // Straight as a board, and the chest just off the slabs.
-      const up = fine(floor(me, dance(me, 0, 0, 0), 1, 0, 0), 'up'), down = fine(floor(me, dance(me, 0, 0, 0), 1, 1, 0), 'low');
+      const up = fine(floor(me, dance(me, 0, 0), 1, 0, 0), 'up'), down = fine(floor(me, dance(me, 0, 0), 1, 1, 0), 'low');
       expect(up.armR! - down.armR!).toBeGreaterThan(0.25); expect(down.chest).toBeGreaterThan(0.2); expect(up.hips).toBeLessThan(up.chest!); expect(up.hips).toBeGreaterThan(up.footR!);
       for (const y of [up, down]) { expect(y.handR).toBeCloseTo(0.1, 1); expect(y.handL).toBeCloseTo(y.handR!, 3); if (!i) expect(y.bag).toBeLessThan(0.1); }
     });

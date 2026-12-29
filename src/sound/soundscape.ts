@@ -2,7 +2,7 @@
  * Everything that can be heard, made from noise and simple waves: tyres, wind, chain and freewheel, cars and the bus passing,
  * others on their bikes, leaves and birds. No recordings, but for the dog: a real cocker spaniel. Quiet on purpose: this is what a ride sounds like, not a film.
  */
-import type { Word } from '../ride/lads';
+import { WORDS, type Word } from '../ride/lads';
 import type { Away } from '../ride/stop';
 import { PUSH } from '../ride/nose';
 import { HABITS, song, whichBird, type Bird } from './birds';
@@ -282,7 +282,7 @@ export class Soundscape {
   }
   /** What the two have to say. Each shout is made once, a while before anybody can hear it. */
   private voices(ear: Ear, men: NonNullable<Scene['party']>['men']) {
-    const { ctx } = this, rate = MUSIC.rate, none = (['a', 'nori', 'stovi', 'mauk'] as const).flatMap((w) => [0, 1].map((k) => `${w}${k}`)).find((k) => !this.shouts.has(k));
+    const { ctx } = this, rate = MUSIC.rate, none = Object.keys(WORDS).flatMap((w) => [0, 1].map((k) => `${w}${k}`)).find((k) => !this.shouts.has(k));
     if (none) { const made = shout(none.slice(0, -1) as Word, none.endsWith('1') ? 1 : 0, rate), b = ctx.createBuffer(1, made.length, rate); b.getChannelData(0).set(made); this.shouts.set(none, b); }
     men.forEach((m, k) => {
       const again = this.shouted[k] !== undefined && m.said > this.shouted[k]!, at = heard(ear, m.x, m.z, 9), buffer = this.shouts.get(`${m.word}${k}`);

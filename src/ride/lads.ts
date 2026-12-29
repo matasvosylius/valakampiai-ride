@@ -1,14 +1,18 @@
 /**
- * Two lads on the pavement by the flats in Kazlų Rūda, both made up. They dance to the speaker that one of them carries, flex, shadow box and do push-ups. Whoever rides past slowly gets chased,
- * and whoever stops has them beside the bike at once, wanting to know what this is about, boxing the air and showing off, until they ride on.
+ * Two lads on the pavement by the flats in Kazlų Rūda, both made up. They dance to the speaker that one of them carries, flex, shadow box and do push-ups, and take no notice of who
+ * is still on the way. Whoever goes past has them after the bike: a few steps along the pavement if it is too fast for them, down the road if it is slow. And whoever stops has them beside it at once, wanting to know
+ * what this is about, boxing the air and showing off, until they ride on.
  *
  * Distances are metres along the map's own route, `x` is metres right of the centre line, both whichever way round the rider goes. They change nothing about the ride.
  */
 import type { Runner } from './dog';
 
-export type Word = 'a' | 'nori' | 'stovi' | 'mauk';
+export type Word = 'a' | 'ei' | 'nori' | 'stovi' | 'varyk' | 'atiduok';
 /** What it is in full, and how long it takes to say it, seconds. */
-export const WORDS: Record<Word, { text: string; long: number }> = { a: { text: 'A?!', long: 0.42 }, nori: { text: 'Ko nori?', long: 0.8 }, stovi: { text: 'Ko stovi?', long: 0.9 }, mauk: { text: 'Mauk iš čia!', long: 1.05 } };
+export const WORDS: Record<Word, { text: string; long: number }> = {
+  a: { text: 'A?!', long: 0.42 }, ei: { text: 'Ei!', long: 0.46 }, nori: { text: 'Ko nori?', long: 0.8 }, stovi: { text: 'Ko stovi?', long: 0.9 },
+  varyk: { text: 'Varyk iš čia!', long: 1.08 }, atiduok: { text: 'Atiduok dviratį!', long: 1.18 },
+};
 export type Mood = 'dance' | 'run' | 'face' | 'watch' | 'back';
 /** What they do on the pavement, and at the bike of whoever stops: there `dance` means that they just stand and ask. */
 export type Act = 'dance' | 'flex' | 'box' | 'push';
@@ -26,12 +30,16 @@ export const SPOT = { s: 31033, x: 4.95 } as const;
 export const HOMES = [{ s: SPOT.s - 0.85, x: SPOT.x - 0.1, look: -2.2 }, { s: SPOT.s + 0.85, x: SPOT.x + 0.2, look: -2.05 }] as const;
 /** As fast as they run, and slower than this a rider is worth running after, m/s. */
 export const TOP = 24 / 3.6, SLOW = 25 / 3.6;
-/** They notice a slow rider this many metres before and behind their spot, follow no farther than that from it, and give up this far behind. */
-const BEFORE = 55, BEHIND = 75, LEASH = 130, LOST = 13, PATIENCE = 30;
+/** They leave a rider alone until the bike is all but level with them, metres and seconds short of their spot, unless it stands still no farther than `NEXT` before it. */
+const SHORT = 2, SOON = 0.45, NEXT = 25;
+/** Behind the spot they still go for somebody slow up to here, follow no farther than that from it, and give up this far behind. Seconds that they run at least, and at most. */
+const BEHIND = 75, LEASH = 130, LOST = 13, DASH = 2.4, PATIENCE = 30;
+/** From this near they glance at who comes, metres. */
+const GLANCE = 9;
 /** Right of here they are off the road, and here they wait for a car to go by. */
 const KERB = 3.9, WAIT = 4.35, WALK = 1.55;
 /** One after the other, again and again. The first of them has the speaker. */
-const TALK: readonly (readonly [who: 0 | 1, word: Word, pause: number])[] = [[0, 'a', 0.15], [1, 'a', 0.25], [0, 'nori', 0.3], [1, 'stovi', 0.35], [0, 'a', 0.1], [0, 'mauk', 0.3], [1, 'nori', 0.25], [1, 'a', 0.3], [0, 'stovi', 0.4], [1, 'mauk', 0.2], [0, 'mauk', 0.9]];
+const TALK: readonly (readonly [who: 0 | 1, word: Word, pause: number])[] = [[0, 'ei', 0.15], [1, 'a', 0.25], [0, 'stovi', 0.3], [1, 'atiduok', 0.35], [0, 'ei', 0.1], [0, 'varyk', 0.3], [1, 'nori', 0.25], [1, 'ei', 0.2], [0, 'atiduok', 0.4], [1, 'varyk', 0.2], [0, 'varyk', 0.9]];
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), short = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Lad {
@@ -60,6 +68,9 @@ export class Lads {
   private quiet = 0;
   private left = 0;
   private rest = 0;
+  private dash = 0;
+  /** Whether they go onto the road: only after somebody they have a chance to catch. */
+  private bold = false;
   /** They still owe the rider a last word. */
   private owed = false;
   /** Which part of the show it is, and how much of it is left. */
@@ -83,16 +94,17 @@ export class Lads {
   private say(who: 0 | 1, word: Word, pause: number) { const l = this.both[who]; l.word = word; l.since = 0; l.said++; this.quiet = WORDS[word].long + pause; }
 
   private move(dt: number, r: Runner | null, cars: readonly Runner[]) {
-    this.quiet -= dt; this.left -= dt; this.rest -= dt;
+    this.quiet -= dt; this.left -= dt; this.rest -= dt; this.dash -= dt;
     for (const l of this.both) l.since += dt;
     const out = r ? this.along(SPOT.s, r.s) * r.dir : 1e6;
     if (r && Math.abs(out) > 500) { if (this.mood !== 'dance') this.reset(); return; }
-    const was = this.mood, slow = !!r && r.v < SLOW && out > -BEFORE && out < BEHIND;
-    if ((was === 'dance' || was === 'back') && slow && this.rest < 0) { this.left = PATIENCE; this.quiet = 0.2; for (const l of this.both) l.mood = 'run'; }
+    const was = this.mood, slow = !!r && r.v < SLOW, comes = !!r && (out < 0 ? out > -SHORT - SOON * r.v || (r.v < 1.5 && out > -NEXT) : out < (slow ? BEHIND : 4));
+    if (slow) this.bold = true;
+    if ((was === 'dance' || was === 'back') && comes && this.rest < 0) { this.left = PATIENCE; this.dash = DASH; this.bold = slow; this.quiet = 0.1; this.turn = -1; for (const l of this.both) l.mood = 'run'; }
     else if (was === 'run' || was === 'face') {
       const [a, b] = this.both, behind = r ? Math.min(...[a, b].map((l) => this.along(l.s, r.s) * r.dir)) : 0, far = Math.max(...[a, b].map((l) => Math.abs(this.along(SPOT.s, l.s))));
       // Enough is enough: they stop where they are, and the last word is theirs.
-      if (!r || far > LEASH || (behind > LOST && r.v > 1) || (r.v > SLOW + 0.8 && behind > 3) || (was === 'run' && this.left < 0)) {
+      if (!r || far > LEASH || (this.dash < 0 && ((behind > LOST && r.v > 1) || (r.v > SLOW + 0.8 && behind > 3))) || (was === 'run' && this.left < 0)) {
         for (const l of this.both) if (l.mood !== 'dance') l.mood = r ? 'watch' : 'back';
         this.left = 2.8; this.rest = 6; this.owed = !!r;
       }
@@ -102,9 +114,9 @@ export class Lads {
     // They never talk at the same time, and hardly while they are still on the way.
     if (this.quiet > 0 || !r) return;
     const mood = this.mood;
-    if (this.owed && mood === 'watch') { this.owed = false; this.say(this.random() < 0.5 ? 0 : 1, 'mauk', 1); }
-    else if (mood === 'face') { const [who, word, pause] = TALK[this.turn++ % TALK.length]!; this.say(who, word, pause * (0.7 + 0.8 * this.random())); }
-    else if (mood === 'run') { const who = this.random() < 0.5 ? 0 : 1; this.say(who, this.random() < 0.55 ? 'a' : 'nori', 0.7 + 0.9 * this.random()); this.turn = 0; }
+    if (this.owed && mood === 'watch') { this.owed = false; this.say(this.random() < 0.5 ? 0 : 1, 'varyk', 1); }
+    else if (mood === 'face') { this.turn = Math.max(this.turn, 0); const [who, word, pause] = TALK[this.turn++ % TALK.length]!; this.say(who, word, pause * (0.7 + 0.8 * this.random())); }
+    else if (mood === 'run') { const who = this.random() < 0.5 ? 0 : 1, first = this.turn < 0; this.say(who, first || this.random() < 0.45 ? 'ei' : 'atiduok', first ? 0.15 : 0.5 + 0.8 * this.random()); this.turn = 0; }
   }
 
   /** Whose turn it is for what. Whatever comes up, somebody on the ground has to get up first. */
@@ -129,15 +141,18 @@ export class Lads {
       // On the kerb's side of the bike: one in front of the bars, the other at the hip. While it still rolls, both beside and behind it.
       const side = r.dir, at = -off * r.dir, still = r.v < 1.3, [ahead, wide] = still ? (l.act === 'push' ? FLOOR : STAND)[l.me] : l.me ? [-1.7, 1.15] : [-0.35, 1.1];
       ts = off + r.dir * ahead; tx = r.x + side * wide; carry = still ? 0 : r.dir * r.v; most = l.mood === 'face' ? WALK : TOP;
+      // The one with the speaker belongs in front, and overtakes the other on the outside.
+      const o = this.both[1], lead = this.along(l.s, o.s) * side; if (!still && !l.me && lead > -0.8 && lead < 2.2 && Math.abs(o.x - tx) < 1) tx += side * 0.85;
       // On the wrong side of it he goes round behind.
       if (beside < 0.35) { const clear = at < -1.7; ts = off - r.dir * 2.5; tx = clear ? r.x + side * 1.1 : r.x - side * 1.15; }
+      if (!this.bold) tx = Math.max(tx, WAIT);
       if (far > 6) { const lead = clamp(far / TOP, 0, 3) * 0.75; ts += r.dir * r.v * lead; carry = 0; }
       // He looks before he runs into the road.
       if (l.x > KERB && l.x < KERB + 1.2 && tx < KERB - 0.6 && cars.some((c) => { const t = (this.along(c.s, l.s) * c.dir) / Math.max(c.v, 1); return c.v > 1 && t > -0.5 && t < 1.8 && (c.x > 0 || r.dir < 0); })) { tx = WAIT; ts = clamp(ts, -2, 2); }
       if (l.mood === 'face' || far < 2.6) look = Math.atan2(r.x - l.x, off);
       // On the ground he has the head towards the rider.
       l.lies = r.dir > 0 ? Math.PI : 0; if (l.act === 'push' && l.mood === 'face') look = l.lies;
-    } else if (r && l.mood === 'watch') { tx = l.x < KERB && r.dir > 0 ? Math.min(l.x + 0.4, WAIT) : l.x; look = Math.atan2(r.x - l.x, off); most = 0; }
+    } else if (r && l.mood === 'watch') { tx = l.x < KERB && r.dir > 0 ? Math.min(l.x + 0.4, WAIT) : l.x; if (l.v < 0.4) look = Math.atan2(r.x - l.x, off); most = 0; }
     else if (l.mood === 'back') {
       const way = this.along(l.s, home.s);
       most = Math.abs(way) > 25 ? 2.6 : WALK;
@@ -172,7 +187,7 @@ export class Lads {
     if (gap < 0.75 && l.mood !== 'dance') { l.s += (gs / Math.max(gap, 0.05)) * (0.75 - gap) * Math.min(1, dt * 6); l.x += (gx / Math.max(gap, 0.05)) * (0.75 - gap) * Math.min(1, dt * 6); }
     l.steps = l.v >= 0.12 || Math.abs(by) > dt * 0.6 || shuffles > 0;
     if (l.steps) l.stride += dt * (l.v < 0.12 ? 0.7 : l.v / strideOf(l.v));
-    l.gaze = r && l.mood !== 'back' && far < 60 ? clamp(short(Math.atan2(r.x - l.x, this.along(l.s, r.s)) - l.heading), -1.2, 1.2) : l.mood === 'dance' ? null : 0;
+    l.gaze = r && l.mood !== 'back' && far < (l.mood === 'dance' ? GLANCE : 60) ? clamp(short(Math.atan2(r.x - l.x, this.along(l.s, r.s)) - l.heading), -1.2, 1.2) : l.mood === 'dance' ? null : 0;
   }
 }
 
