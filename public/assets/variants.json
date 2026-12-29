@@ -198,14 +198,14 @@
   "low": "/assets/low/data/bezdonys/streets.webp"
  },
  "/data/bezdonys/ground.png": {
-  "of": "bcbe37fc61",
+  "of": "11ce2cf1a6",
   "high": "/assets/high/data/bezdonys/ground.webp",
   "medium": "/assets/medium/data/bezdonys/ground.webp",
   "low": "/assets/low/data/bezdonys/ground.webp",
   "phone": "/assets/phone/data/bezdonys/ground.webp"
  },
  "/data/bezdonys/land.png": {
-  "of": "7bc5d090ec",
+  "of": "2986ed87be",
   "high": "/assets/high/data/bezdonys/land.webp",
   "medium": "/assets/medium/data/bezdonys/land.webp",
   "low": "/assets/low/data/bezdonys/land.webp",

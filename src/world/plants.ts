@@ -25,6 +25,7 @@ export const groundMatch = { value: new THREE.Vector3(0.68, 0.57, 0.93) };
  * (the same sums as in ground.ts), so neither the start of a tuft nor the end of the meadow shows. Grass moves a little.
  */
 function grow(shader: THREE.WebGLProgramParametersWithUniforms, sway: number, fields: boolean) {
+  const wild = !!MAP.wild;
   Object.assign(shader.uniforms, { uTime: time, uMatch: groundMatch, ...(fields && { uCrops: { value: CROPS.map((c) => new THREE.Vector3(...c.colour)) } }) });
   shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime; uniform vec3 uMatch; varying vec4 vGround;${fields ? ` uniform vec3 uCrops[${CROPS.length}]; varying float vCrop;` : ''}\n${NOISE}`)
     .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
@@ -37,11 +38,24 @@ function grow(shader: THREE.WebGLProgramParametersWithUniforms, sway: number, fi
       vec3 meadow = mix(vec3(0.151, 0.206, 0.071), vec3(0.197, 0.216, 0.090), smoothstep(0.45, 0.75, patch_))${fields ? ' * vec3(0.92, 1.05, 0.52)' : ''};
       vGround = vec4(mix(meadow, vec3(0.152, 0.136, 0.063), wood) * (0.82 + 0.36 * patch_) * uMatch, max(smoothstep(10.0, 55.0, away) * 0.85, 1.0 - up_));
       ${fields ? /* glsl */ `int crop = int(instanceColor.g / 20.0); vCrop = crop == 3 ? 2.0 : crop > 0 ? 1.0 : 0.0;
-      if (crop > 0) { float n2 = fbm(root.xz * 0.037 + 11.0); vGround.rgb = uCrops[crop] * (0.80 + 0.40 * n2) * (0.82 + 0.36 * n2) * uMatch; }` : ''}`)
+      if (crop > 0) { float n2 = fbm(root.xz * 0.037 + 11.0); vGround.rgb = uCrops[crop] * (0.80 + 0.40 * n2) * (0.82 + 0.36 * n2) * uMatch; }` : ''}${wild ? /* glsl */ `
+      { // Beside paving the ground is short green grass (ground.ts), and a tuft there is of the same green.
+        vec2 p = root.xz; float n1 = fbm(p * 0.21), n3 = vnoise(p * 1.7), room = floor(instanceColor.r * 0.5) * 0.25;
+        float kept = smoothstep(-4.2, -1.6, (n3 - 0.5) * 0.25 + (n1 - 0.5) * 1.95 - room), open_ = kept * (1.0 - 0.8 * wood);
+        vec3 verge = 0.215 * mix(vec3(0.70, 1.20, 0.32), vec3(0.88, 1.24, 0.42), n1) * (0.86 + 0.28 * vnoise(p * 3.1));
+        verge *= mix(vec3(1.0), vec3(0.66, 0.86, 0.84), 0.75 * smoothstep(0.54, 0.62, vnoise(p * 0.9 + 33.0) * 0.65 + 0.175));
+        verge *= mix(vec3(1.0), vec3(0.86, 1.0, 0.50), open_) * mix(vec3(1.0), vec3(0.78, 1.0, 0.68), open_ * smoothstep(0.75, 0.35, n3 * 0.4 + patch_ * 0.6));
+        verge *= mix(vec3(1.0), vec3(0.88, 0.98, 0.42), wood); // in shade leaves take more blue from the sky than the ground does
+        if (vCrop < 0.5) vGround.rgb = mix(vGround.rgb, verge * (0.82 + 0.36 * patch_) * uMatch, kept * (1.0 - 0.12 * wood));
+        vGround.rgb *= 1.2; // makes up for the glow these tufts do without
+      }` : ''}`)
     // Colour needs only brightness and warmth; the rest of the two numbers carries the woods overhead, and the third the reach.
     .replace('#include <color_vertex>', /* glsl */ `#include <color_vertex>
       float warm = fract(instanceColor.g) - 0.5;
-      vColor = color * instanceColor.r * vec3(1.0 + warm, 1.0, 1.0 - warm)${fields ? ' * vec3(0.90, 1.03, 0.58)' : ''};`);
+      vColor = color * ${wild ? 'mod(instanceColor.r, 2.0)' : 'instanceColor.r'} * vec3(1.0 + warm, 1.0, 1.0 - warm)${fields ? ' * vec3(0.90, 1.03, 0.58)' : ''};`);
+  // The feet of a tuft follow the slope (see `plant`), so they tell which way the ground faces: a tuft on a dark bank is as dark as the bank.
+  if (wild) shader.vertexShader = shader.vertexShader.replace('#include <defaultnormal_vertex>', /* glsl */ `#include <defaultnormal_vertex>
+      transformedNormal = normalize(normalMatrix * (normalize(mat3(instanceMatrix) * objectNormal) - vec3(0.0, 1.0, 0.0) + normalize(cross(instanceMatrix[2].xyz, instanceMatrix[0].xyz))));`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vGround;${fields ? ' varying float vCrop;' : ''}`)
     .replace('#include <color_fragment>', `#include <color_fragment>${fields ? '\n// Corn has the colour of its field; the picture of the grass gives it light and dark.\nif (vCrop > 0.5) diffuseColor.rgb = vGround.rgb * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 7.5, vCrop > 1.5 ? 1.05 : 0.65, vCrop > 1.5 ? 1.45 : 1.9) * (vCrop > 1.5 ? vec3(0.96, 1.20, 0.10) : vec3(0.88, 1.0, 0.62)); // rape is one closed sheet of blossom' : ''}
 ${MAP.wild ? '\n// Round Bezdonys a tuft has the colour of the meadow it stands in, and only its light and dark blades from the picture.\ndiffuseColor.rgb = mix(diffuseColor.rgb, vGround.rgb * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 8.0, 0.74, 1.5), 0.78);' : ''}
@@ -118,7 +132,7 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
 
   const grassMat = new THREE.MeshStandardMaterial({ map: texture('/assets/tex/grass_tufts.png', 'color'), alphaTest: 0.4, alphaToCoverage: !onPhone(), side: THREE.DoubleSide, roughness: 0.8, vertexColors: true });
   grassMat.map!.wrapT = THREE.ClampToEdgeWrapping;
-  env.patch(grassMat, { key: 'grass', translucent: 0.3, extend: (s) => { grow(s, 0.10, !!data.long); leafLight(s, { wrap: 0.25, atlas: 1024, bounce: 1.2 }); } });
+  env.patch(grassMat, { key: 'grass', translucent: MAP.wild ? 0.1 : 0.3, extend: (s) => { grow(s, 0.10, !!data.long); leafLight(s, { wrap: MAP.wild ? 0.08 : 0.25, atlas: 1024, bounce: 1.2 }); } }); // round Bezdonys tufts glow little against the sun, or they stand out from the banks
   const batches: Batch[] = [], radius: number[] = []; // radius: how far a plant of size 1 reaches sideways, blowing in the wind
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, cap: number) => {
     const m = Batch.mesh(geo, mat, onPhone() ? Math.ceil(cap * 0.3) : cap, true);
@@ -218,7 +232,7 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
         // Mown or trodden short by the asphalt, long where it meets the bushes or lies open.
         if (edge < 4 && land.atStop(e, n, 7.5)) s *= lerp(0.4, 1, smoothstep(edge, 1.8, 3.8));
         s *= lerp(0.46, lerp(0.7, 1.25, lush), verge) * lerp(0.85, 1.15, hills) * lerp(1, 0.5, mown);
-        if (data.long && mown > 0.5) { if (roll > 0.42) continue; small = true; } // few tufts stand up from a mown verge
+        if (data.long && mown > 0.5) { if (MAP.wild || roll > 0.42) continue; small = true; } // few tufts stand up from a mown verge, and round Bezdonys none
         // Round Bezdonys the meadows are short and even, with few weeds.
         if (MAP.wild && mown <= 0.5) s *= 0.62;
         kind = mown > 0.5 ? lawn[i & 1]! : pick < (0.06 + 0.16 * smoothstep(drift, 0.5, 0.8) * verge) * (MAP.wild ? 0.07 : 1) ? herbs : pick > 0.985 - (MAP.wild ? 0.14 : data.long ? 0.36 : 0.17) * verge * lush * smoothstep(hills, 0.35, 0.8) ? seeds : lawn[i & 1]!;
@@ -243,9 +257,15 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
         if (out > 0.04) wide = Math.max(0.2, wide - (out * 1.3) / radius[kind]!);
       }
       const m = new THREE.Matrix4().compose(pos.set(x, data.heightAt(e, n) - 0.01, z), q.setFromAxisAngle(up, turn), sc.set(wide, s, wide));
+      let room = 0;
+      if (MAP.wild) {
+        const l = m.elements, dx = THREE.MathUtils.clamp((data.heightAt(e + 0.8, n) - data.heightAt(e - 0.8, n)) / 1.6, -1, 1), dz = THREE.MathUtils.clamp((data.heightAt(e, n - 0.8) - data.heightAt(e, n + 0.8)) / 1.6, -1, 1);
+        l[1]! += dx * l[0]! + dz * l[2]!; l[9]! += dx * l[8]! + dz * l[10]!; // the blades stay upright, their feet lie along the slope
+        room = Math.round(Math.min(Math.max(0, gap), 1.6 + Math.max(0, edge - 1.2) * 1.44, 5) * 4); // quarters of a metre to the nearest paving; the grass by the ridden road is cut less wide
+      }
       // A tenth of the plants reach the far edge; the rest give way one by one as they shrink from view.
       const reach = ferns.includes(kind) ? lerp(48, 34, rank) : MAP.wild && crop === 4 ? lerp(FAR, 55, rank) : lerp(FAR, NEAR, Math.pow(rank, 0.55));
-      items.push({ x, y: 0, z, kind, m, c: new THREE.Color(lerp(0.80, 1.18, tone) * lerp(0.92, 1.06, drift), (crop > 0 && crop < 7 ? crop * 20 : 0) + Math.round(shade * 10) + 0.5 + ((tone * 6.1) % 1 - 0.5) * 0.16 + (drift - 0.5) * 0.22, reach / 100) });
+      items.push({ x, y: 0, z, kind, m, c: new THREE.Color(room * 2 + lerp(0.80, 1.18, tone) * lerp(0.92, 1.06, drift), (crop > 0 && crop < 7 ? crop * 20 : 0) + Math.round(shade * 10) + 0.5 + ((tone * 6.1) % 1 - 0.5) * 0.16 + (drift - 0.5) * 0.22, reach / 100) });
     }
     patches.add(items.sort((p, q) => q.c.b - p.c.b)); // far-reaching ones first, see update()
   };
