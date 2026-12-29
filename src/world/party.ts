@@ -1,11 +1,12 @@
 /**
- * How the two lads by the flats in Kazlų Rūda look and move, and the speaker one of them carries on a strap. Both are made up. Modelled from distance fields, with bones to dance,
- * run and shout on. What they are up to is decided in ride/lads.ts.
+ * How the two lads by the flats in Kazlų Rūda look and move, the speaker one of them carries on a strap, and the front doors they come out of. Both are made up. Modelled from distance
+ * fields, with bones to dance, run and shout on. What they are up to is decided in ride/lads.ts.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lasts, strideOf, type Lad as Man, type Lads } from '../ride/lads';
+import { FLATS, lasts, strideOf, type Lad as Man, type Lads } from '../ride/lads';
 import { BPM } from '../sound/tune';
+import { planHouses, type HousePlan } from './buildings';
 import { footing } from './footing';
 import { F, PI, V, clamp, ease, lerp, smooth, type V3 } from './skeleton';
 import { both, cone, ellipsoid, fieldNormals, normals, skinOf, smax, smin, type Field, type Mesh } from './solid';
@@ -379,7 +380,7 @@ export function reach(root: V3, to: V3, a: number, b: number, bend: V3): { mid: 
 }
 
 /** Seen from this far, metres; they look at who is no farther than that. */
-const SEEN = 190, NEAR = 9;
+const SEEN = 190;
 
 export class Figure {
   readonly object = new THREE.Group();
@@ -441,6 +442,35 @@ function speaker(ctx: WorldContext) {
   return { object, light, ends };
 }
 
+/** A front door as the houses have it (`doorway` in buildings.ts), that can open: its two leaves, and behind them the dark. It is only there while it isn't shut. */
+class FrontDoor {
+  readonly object = new THREE.Group();
+  private leaves: THREE.Group[];
+  constructor(private ctx: WorldContext, private at: NonNullable<HousePlan['door']>, private floor: number) {
+    const { object } = this, W = at.w - 0.14, H = 2.05, w = -0.03, hall = new THREE.PlaneGeometry(W, H, 1, 4).translate(0, H / 2, w), dark = new THREE.Mesh(hall, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+    // A little daylight falls on the floor of the hallway.
+    hall.setAttribute('color', new THREE.Float32BufferAttribute([0.007, 0.011, 0.016, 0.03, 0.075].flatMap((v) => [v, v * 0.95, v * 0.88, v, v * 0.95, v * 0.88]), 3));
+    const wood = ctx.patch(new THREE.MeshStandardMaterial({ color: new THREE.Color(...(at.colour ?? [0.03, 0.03, 0.03])), roughness: 0.6 }), { key: 'party door' }), glass = ctx.patch(new THREE.MeshStandardMaterial({ color: '#1b2226', roughness: 0.15 }), { key: 'party pane' }), steel = ctx.patch(new THREE.MeshStandardMaterial({ color: '#b9bcbd', roughness: 0.4 }), { key: 'party handle' });
+    this.leaves = [-1, 1].map((k) => {
+      const leaf = new THREE.Group(), lw = W / 2, part = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; leaf.add(o); };
+      const bar = (x0: number, x1: number, y0: number, y1: number) => part(new THREE.BoxGeometry(x1 - x0, y1 - y0, 0.045).translate(-k * (x0 + x1) / 2, (y0 + y1) / 2, 0), wood);
+      bar(0, 0.13, 0, H); bar(lw - 0.13, lw, 0, H); bar(0.13, lw - 0.13, 0, 0.35); bar(0.13, lw - 0.13, H - 0.17, H);
+      part(new THREE.BoxGeometry(lw - 0.26, H - 0.52, 0.012).translate(-k * lw / 2, 0.35 + (H - 0.52) / 2, 0), glass);
+      for (const z of [-0.05, 0.05]) part(new THREE.BoxGeometry(0.03, 0.3, 0.025).translate(-k * (lw - 0.07), 1.05, z), steel);
+      leaf.position.set(k * W / 2, 0, w + 0.03); object.add(leaf); return leaf;
+    });
+    object.add(dark); object.position.set(at.e, floor, -at.n); object.rotation.y = Math.atan2(at.outE, -at.outN); object.visible = false;
+  }
+  /** `open`: 0 to 1. The second leaf follows a moment later. */
+  swing(open: number) { this.object.visible = open > 0; this.leaves.forEach((l, i) => { l.rotation.y = (i ? 1 : -1) * 1.75 * smooth(i ? 0 : 0.12, i ? 0.88 : 1, open); }); }
+  /** How high the landing and the steps are here, or -Infinity beside them. */
+  steps(e: number, n: number) {
+    const { at, floor } = this, x = e - at.e, y = n - at.n, out = x * at.outE + y * at.outN, off = Math.abs(x * at.outN - y * at.outE), drop = floor - (this.ctx.heightAt(at.e, at.n) - 0.05), many = Math.max(1, Math.min(12, Math.ceil(drop / 0.17)));
+    if (off > at.w / 2 + 1.2 || out < -4) return -Infinity;
+    const k = out < 1.5 ? 0 : Math.ceil((out - 1.5) / 0.29); return k < many ? floor - 0.02 - (k * drop) / many : -Infinity;
+  }
+}
+
 export class Party {
   readonly object = new THREE.Group();
   /** Beats since it began. The music is started at the same one. */
@@ -452,13 +482,20 @@ export class Party {
   private men: { figure: Figure; flex: number; box: number; runs: number; asks: number; v: number; gaze: number; up: number }[];
   private box: ReturnType<typeof speaker>;
   private sways = 0;
+  private doors: (FrontDoor | null)[];
 
   /** `fine`: for devices that can afford it. */
   constructor(private ctx: WorldContext, readonly lads: Lads, fine = true) {
     const skin = ctx.patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58 }), { key: 'party skin' }), gloss = ctx.patch(new THREE.MeshPhysicalMaterial({ color: '#101114', roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 }), { key: 'party glasses' }), web = ctx.patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), { key: 'party strap' });
     this.men = LADS.map((lad, i) => { const f = new Figure(lad, fine ? 0.012 : 0.0185, skin, gloss, i ? null : web); this.object.add(f.object); return { figure: f, flex: 0, box: 0, runs: 0, asks: 0, v: 0, gaze: 0, up: NaN }; });
     this.box = speaker(ctx); this.men[0]!.figure.bag.add(this.box.object);
-    this.show(null, 0);
+    const { route } = ctx, homes = ctx.meta?.buildings ? planHouses(ctx) : [];
+    this.doors = FLATS.map(({ way: [, [s, x]] }) => {
+      const p = route.at(s), e = p.x + p.dn * x, n = p.n - p.dx * x, home = homes.find((h) => h.door && Math.hypot(h.door.e - e, h.door.n - n) < 1);
+      if (!home) return null;
+      const door = new FrontDoor(ctx, home.door!, home.floor); this.object.add(door.object); return door;
+    });
+    this.show(0);
     this.object.visible = false;
   }
 
@@ -466,26 +503,25 @@ export class Party {
   drive(eye: V3, dt: number) {
     this.beat += (dt * BPM) / 60; this.t += dt;
     const p = this.ctx.route.at(this.lads.both[0].s);
-    this.object.visible = this.lads.here && Math.hypot(eye.x - p.x, eye.z + p.n) < SEEN;
-    if (this.object.visible) this.show(eye, dt); else { const x = this.lads.both[0].x; this.at.set(p.x + p.dn * x, p.z + 1, -(p.n - p.dx * x)); }
+    // Close by they stand ready behind their door, so that nothing has to be fetched for the first picture of them.
+    this.object.visible = Math.hypot(eye.x - p.x, eye.z + p.n) < SEEN;
+    if (this.object.visible) this.show(dt); else { const x = this.lads.both[0].x; this.at.set(p.x + p.dn * x, p.z + 1, -(p.n - p.dx * x)); }
   }
-  private show(eye: V3 | null, dt: number) {
+  private show(dt: number) {
     const { ctx } = this, { route, way } = ctx, bass = Math.exp(-(this.beat % 1) * 3.4), snap = dt === 0;
     this.men.forEach((q, i) => {
-      const lad = this.lads.both[i as 0 | 1], p = route.at(lad.s), { object } = q.figure, e = p.x + p.dn * lad.x, n = p.n - p.dx * lad.x, back = way !== route, up = footing(ctx, back ? route.length - lad.s : lad.s, back ? -lad.x : lad.x);
+      const lad = this.lads.both[i as 0 | 1], p = route.at(lad.s), { object } = q.figure, e = p.x + p.dn * lad.x, n = p.n - p.dx * lad.x, back = way !== route, up = Math.max(footing(ctx, back ? route.length - lad.s : lad.s, back ? -lad.x : lad.x), this.doors[this.lads.flat]?.steps(e, n) ?? -Infinity);
       // Up and down a kerb in a step, not in a jump.
       q.up = Number.isFinite(q.up) && Math.abs(q.up - up) < 0.5 && !snap ? ease(q.up, up, dt * 14) : up;
       object.position.set(e, q.up, -n); object.rotation.y = Math.atan2(-p.dx, p.dn) - lad.heading;
-      const far = eye ? Math.hypot(eye.x - e, eye.z + n) : 99;
-      // Whoever is free looks at who comes past.
-      const free = eye && far < NEAR ? Math.atan2(-(eye.x - e), -(eye.z + n)) : object.rotation.y, off = Math.atan2(Math.sin(object.rotation.y - free), Math.cos(object.rotation.y - free));
-      q.gaze = ease(q.gaze, clamp(lad.gaze ?? off, -1.2, 1.2), dt * 6); q.v = ease(q.v, lad.v, dt * 10);
+      q.gaze = ease(q.gaze, lad.gaze, dt * 6); q.v = ease(q.v, lad.v, dt * 10);
       const to = (now: number, yes: boolean, pace: number) => clamp(now + (yes ? 1 : -1) * dt * pace, 0, 1);
-      q.runs = to(q.runs, lad.v > 0.25 || (lad.mood === 'face' && lad.steps), 5); q.asks = to(q.asks, lad.mood !== 'dance', 3); q.flex = to(q.flex, lad.act === 'flex', 2.6); q.box = to(q.box, lad.act === 'box', 2.6);
+      q.runs = to(q.runs, lad.v > 0.25 || (lad.mood === 'face' && lad.steps), 5); q.asks = to(q.asks, lad.act !== 'dance', 3); q.flex = to(q.flex, lad.act === 'flex', 2.6); q.box = to(q.box, lad.act === 'box', 2.6);
       const me = i as 0 | 1, calm = blend(dance(me, this.beat, q.gaze), asks(me, this.t, lad.word, lad.since, q.gaze), smooth(0, 1, q.asks));
       const still = blend(blend(calm, flexes(me, this.beat, q.gaze), smooth(0, 1, q.flex)), boxes(me, this.beat, q.gaze), smooth(0, 1, q.box));
       q.figure.strike(floor(me, blend(still, runs(me, lad.stride, q.v, q.gaze), smooth(0, 1, q.runs)), lad.down, (0.5 - 0.5 * Math.cos(2 * PI * lad.pushed)) * smooth(0.6, 1, lad.down), q.gaze));
     });
+    this.doors.forEach((d, i) => d?.swing(this.lads.open[i]!));
     // The speaker swings on its strap, and shakes with the bass.
     const { box } = this, run = this.men[0]!.runs, swing = run * 0.16 * Math.sin(this.lads.both[0].stride * 4 * PI) + 0.03 * Math.sin(this.beat * PI);
     this.sways = ease(this.sways, swing, dt * 12);
