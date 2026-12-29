@@ -13,7 +13,6 @@ LINES = [
     ('privaz', 'Privažiuok biški!', (4, 1.27, 2.40), (3, 1.60, 3.21)),
     ('salma', 'Šalmą tai užsidėjai.', (4, 3.06, 4.37), (3, 4.27, 5.88)),
     ('dantis', 'O dantis kuo saugosi?', (4, 4.95, 6.39), (3, 7.03, 8.66)),
-    ('girdi', 'Girdi?', (4, 6.62, 7.47), (3, 9.83, 10.87)),
     ('svilpiu', 'Aš tau švilpiu ar kam?', (4, 7.67, 8.95), (3, 11.16, 12.64)),
     ('trecias', 'Tu čia jau trečią ratą suki.', (4, 9.41, 11.13), (3, 13.74, 15.53)),
     ('ieskai', 'Ko ieškai?', (4, 11.79, 12.37), (3, 16.20, 17.05)),

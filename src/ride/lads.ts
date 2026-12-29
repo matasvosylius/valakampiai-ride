@@ -42,7 +42,7 @@ const KERB = 3.9, WAIT = 4.35, WALK = 1.55;
 type Chat = readonly (readonly [who: 0 | 1, word: Word, pause: number])[];
 /** The first thing that anybody who passes gets to hear, what they shout while they run, what they talk about at the bike, and what they call after somebody who gets away. One after the other, so that nothing comes twice. */
 const TALK: Record<'call' | 'run' | 'face' | 'last', readonly Chat[]> = {
-  call: [[[0, 'timpom', 0.1], [0, 'privaz', 1]], [[0, 'eisport', 1]], [[0, 'girdi', 0.1], [0, 'svilpiu', 1]], [[0, 'skubi', 1]]],
+  call: [[[0, 'timpom', 0.1], [0, 'privaz', 1]], [[0, 'eisport', 1]], [[0, 'svilpiu', 1]], [[0, 'skubi', 1]]],
   run: [[[0, 'davai', 0.15], [0, 'pescias', 1.5]], [[0, 'eiduok', 1.4]], [[0, 'stabdziai', 1.5]], [[0, 'eikiek', 1.4]], [[0, 'trecias', 1.5]]],
   face: [
     [[0, 'ziuri', 0.2], [1, 'nulipk', 0.6]], [[0, 'kiek', 0.25], [1, 'atimsiu', 0.7]], [[0, 'salma', 0.25], [1, 'dantis', 0.7]], [[0, 'rajonas', 0.3], [1, 'ieskai', 0.7]],

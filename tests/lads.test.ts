@@ -32,7 +32,7 @@ describe('the two lads by the flats', () => {
       // Not even a look from farther away than a few steps.
       expect(looks.filter((g) => g.gap > 9.1), what).toEqual([]);
       // But they are off as soon as the bike is level with them, and the first thing is a shout.
-      const run = log.find((q) => q.mood === 'run')!; expect(run.out, what).toBeLessThan(0.5); expect(['timpom', 'eisport', 'girdi', 'skubi'], what).toContain(words[0]!.word); expect(words[0]!.t - run.t, what).toBeLessThan(0.3);
+      const run = log.find((q) => q.mood === 'run')!; expect(run.out, what).toBeLessThan(0.5); expect(['timpom', 'eisport', 'svilpiu', 'skubi'], what).toContain(words[0]!.word); expect(words[0]!.t - run.t, what).toBeLessThan(0.3);
     }
   });
   it('run a few steps along the pavement after somebody too fast for them', () => {
