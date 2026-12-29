@@ -5,7 +5,7 @@
 import { inValakampiai } from '../maps';
 
 export type Thing = 'big bin' | 'kiosk box' | 'lamp pole' | 'wood lamp pole' | 'grey box' | 'marker' | 'bench' | 'bin' | 'container' | 'recycling' | 'boulder' | 'flag' | 'board' | 'concrete pole' | 'wooden pole' | 'stub' | 'mirror' | 'stone' | 'for sale' | 'cabinet'
-  | 'dark containers' | 'meter' | 'black lamp' | 'two boards' | 'orange board' | 'blue board' | 'banner' | 'swings' | 'climbing frame' | 'picnic table' | 'orange post' | 'wheelie bin' | 'apples' | 'braced pole' | 'steel shelter' | 'grey shelter' | 'carving' | 'cross' | 'water tower' | 'mast' | 'concrete lamp';
+  | 'dark containers' | 'panel shelter' | 'meter' | 'black lamp' | 'two boards' | 'orange board' | 'blue board' | 'banner' | 'swings' | 'climbing frame' | 'picnic table' | 'orange post' | 'wheelie bin' | 'apples' | 'braced pole' | 'steel shelter' | 'grey shelter' | 'carving' | 'cross' | 'water tower' | 'mast' | 'concrete lamp';
 
 /** [distance along the loop, side (+1 left), metres from the asphalt, what] */
 export const SEEN: [number, 1 | -1, number, Thing][] = inValakampiai([

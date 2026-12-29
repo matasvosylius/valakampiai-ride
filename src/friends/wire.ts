@@ -37,12 +37,17 @@ export interface News extends Place {
 export interface Stamp { t: number; echo: number; held: number }
 
 const VERSION = 1, LONGEST = 400;
-/** The first six are as old as the game. A version that knows only those leaves out whoever rides on another map. */
-const BITS = ['riding', 'back', 'rests', 'waves', 'blows', 'bye', 'ruda'] as const;
+/** Every map but the first has a bit of its own. */
+const ELSEWHERE = ['ruda', 'bezdonys'] as const satisfies readonly MapId[];
+/**
+ * The first six are as old as the game. New ones go at the end: a page still open from before a map was added takes no message with a bit it doesn't
+ * know (SPAN), so it leaves out whoever rides there, instead of showing them on the wrong road.
+ */
+const BITS = ['riding', 'back', 'rests', 'waves', 'blows', 'bye', ...ELSEWHERE] as const;
 const round = (v: number, places: number) => { const k = 10 ** places; return Math.round(v * k) / k; };
 
 export function write(n: News, { t, echo, held }: Stamp): string {
-  const on = { ...n, back: n.dir < 0, ruda: n.map === 'ruda' }, bits = BITS.reduce((sum, b, i) => sum + (on[b] ? 2 ** i : 0), 0);
+  const on = { ...n, back: n.dir < 0, ruda: n.map === 'ruda', bezdonys: n.map === 'bezdonys' }, bits = BITS.reduce((sum, b, i) => sum + (on[b] ? 2 ** i : 0), 0);
   return JSON.stringify([VERSION, Math.round(t), Math.round(echo), Math.round(held), bits, round(n.s, 2), round(n.x, 2), round(n.v, 2), round(n.turn, 2), Math.round(n.power), Math.round(n.cadence), WHO.indexOf(n.who), n.name]);
 }
 
@@ -66,6 +71,8 @@ export function read(raw: unknown): { news: News; stamp: Stamp } | null {
   if (!name || !n.every((v, i) => typeof v === 'number' && v >= SPAN[i]![0] && v <= SPAN[i]![1])) return null;
   const [t, echo, held, bits, s, x, v, turn, power, cadence, who] = n as [number, number, number, number, number, number, number, number, number, number, number];
   if (!Number.isInteger(bits) || !Number.isInteger(who)) return null;
-  const on = (b: (typeof BITS)[number]) => (bits & (1 << BITS.indexOf(b))) !== 0;
-  return { news: { name, riding: on('riding'), rests: on('rests'), waves: on('waves'), blows: on('blows'), bye: on('bye'), map: on('ruda') ? 'ruda' : 'valakampiai', dir: on('back') ? -1 : 1, s, x, v, turn, power, cadence, who: WHO[who]! }, stamp: { t, echo, held } };
+  const on = (b: (typeof BITS)[number]) => (bits & (1 << BITS.indexOf(b))) !== 0, maps = ELSEWHERE.filter(on);
+  // Nobody is in two places at once.
+  if (maps.length > 1) return null;
+  return { news: { name, riding: on('riding'), rests: on('rests'), waves: on('waves'), blows: on('blows'), bye: on('bye'), map: maps[0] ?? 'valakampiai', dir: on('back') ? -1 : 1, s, x, v, turn, power, cadence, who: WHO[who]! }, stamp: { t, echo, held } };
 }

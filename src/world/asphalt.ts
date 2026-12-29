@@ -1,6 +1,6 @@
 /**
  * What years of traffic and frost do to a country road, for the shader in road.ts. Only the long loop has it: how old and how worn its asphalt
- * is was noted by eye for every stretch (tools/ruda/notes.json, `road`). Where exactly a crack or a mend lies is made up.
+ * is was noted by eye for every stretch (notes.json of the loop, `road`). Where exactly a crack or a mend lies is made up.
  */
 import type { StreetData } from './paving';
 import type { Route } from '../ride/route';

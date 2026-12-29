@@ -1,6 +1,6 @@
 /** The trees: full models close by, lighter ones farther out, flat pictures of the same trees beyond. */
 import * as THREE from 'three';
-import { inValakampiai } from '../maps';
+import { MAP, inValakampiai } from '../maps';
 import type { WorldData } from './data';
 import { onPhone } from './device';
 import { SHADOW_RADIUS, type Environment } from './environment';
@@ -25,12 +25,13 @@ const KINDS: { species: Species; seed: number }[] = [
   { species: 'birch', seed: 97 }, { species: 'birch', seed: 19 }, { species: 'alder', seed: 28 }, { species: 'poplar', seed: 52 }, { species: 'young', seed: 90 },
   { species: 'pine', seed: 101 }, { species: 'pine', seed: 126 },
   ...inValakampiai([], [{ species: 'avenue' as const, seed: 45 }, { species: 'avenue' as const, seed: 145 }, { species: 'round' as const, seed: 77 }, { species: 'round' as const, seed: 177 }, { species: 'willow' as const, seed: 33 }]),
+  ...(MAP.wild ? [{ species: 'pine' as const, seed: 206 }, { species: 'pine' as const, seed: 219 }] : []),
 ];
-const [SPRUCE, HIGH_SPRUCE, MAPLE, YOUNG, OAK, LINDEN, BIRCH, BIRCH2, ALDER, POPLAR, YOUNG2, EDGE_PINE, AVENUE, ROUND, WILLOW] = [4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22] as const;
-/** What the type column of trees.bin means from 2 on: trees placed by hand, whose species is known. `pick` is 0..1. From 10 on only on the long loop, where 7, 12 and 13 are lindens (and ashes), willows and maples (and chestnuts) that stand in the open, and 14 larches. */
+const [SPRUCE, HIGH_SPRUCE, MAPLE, YOUNG, OAK, LINDEN, BIRCH, BIRCH2, ALDER, POPLAR, YOUNG2, EDGE_PINE, AVENUE, ROUND, WILLOW, FIELD_PINE] = [4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 23] as const;
+/** What the type column of trees.bin means from 2 on: trees placed by hand, whose species is known. `pick` is 0..1. From 10 on only on the long loop, where 7, 12 and 13 are lindens (and ashes), willows and maples (and chestnuts) that stand in the open, 14 larches and 15 young pines on an old field. */
 const KNOWN: Record<number, (pick: number) => number> = {
   2: (p) => Math.floor(p * 4), 3: (p) => SPRUCE + Math.floor(p * 3), 4: (p) => (p < 0.5 ? BIRCH : BIRCH2), 5: (p) => (p < 0.5 ? YOUNG : YOUNG2), 6: () => OAK, 7: () => inValakampiai<number>(LINDEN, AVENUE), 8: () => MAPLE, 9: (p) => EDGE_PINE + Math.floor(p * 2),
-  10: () => ALDER, 11: () => POPLAR, 12: () => WILLOW, 13: () => ROUND, 14: (p) => HIGH_SPRUCE - 1 + Math.floor(p * 2),
+  10: () => ALDER, 11: () => POPLAR, 12: () => WILLOW, 13: () => ROUND, 14: (p) => HIGH_SPRUCE - 1 + Math.floor(p * 2), 15: (p) => FIELD_PINE + Math.floor(p * 2),
 };
 /** Metres from the loop beyond which a tree is only ever seen as a picture. A phone draws trees in full only close by. */
 const NEAR_LOOP = () => (onPhone() ? 80 : 260);
@@ -249,7 +250,7 @@ export class Forest implements WorldPart {
         const want = inside ? 0.50 * smoothstep(dark, 0.32, 0.74) * (edge ? 0.6 : 1.25) * (h < 13 ? 1.5 : 1) : 0.12;
         return (roll * 7.31) % 1 < want ? (edge && inside ? SPRUCE + Math.floor(pick * 3) : HIGH_SPRUCE - 1 + Math.floor(pick * 2)) : Math.floor(pick * 4);
       };
-      if (known) { kind = known(pick); leafy = kind >= MAPLE && kind < EDGE_PINE || kind >= AVENUE; }
+      if (known) { kind = known(pick); leafy = kind >= MAPLE && kind < EDGE_PINE || kind >= AVENUE && kind < FIELD_PINE; }
       else if (yard) {
         // Garden trees worth keeping are old ones with a high crown.
         kind = !leafy || roll < 0.35 ? Math.floor(pick * 4) : roll < 0.75 ? (pick < 0.5 ? BIRCH : BIRCH2) : MAPLE;
@@ -272,8 +273,10 @@ export class Forest implements WorldPart {
         kind = !leafy ? conifer() : edge ? (pick < 0.40 ? YOUNG : pick < 0.55 ? MAPLE : pick < 0.70 ? OAK : pick < 0.86 ? BIRCH : BIRCH2)
           : pick < 0.25 ? YOUNG : pick < 0.42 ? MAPLE : pick < 0.55 ? OAK : pick < 0.60 ? LINDEN : pick < 0.8 ? BIRCH : BIRCH2;
       } else kind = !leafy ? conifer() : pick < 0.25 ? MAPLE : pick < 0.42 ? LINDEN : pick < 0.60 ? OAK : pick < 0.70 ? YOUNG : pick < 0.85 ? BIRCH : BIRCH2;
+      // A low pine at the edge of a wood there has had light all its life.
+      const young = !!MAP.wild && kind < 4 && h < 10.5 && (edge || !inside); if (young) kind = FIELD_PINE + Math.floor(pick * 2);
       // Trees that grow in the light are broad for their height; young ones even more so.
-      let sx = sy * lerp(0.86, 1.18, fat) * (leafy ? (edge ? 1.08 : 0.92) * (h < 10 ? 1.2 : 1) : !inside ? 1.15 : 1);
+      let sx = sy * lerp(0.86, 1.18, fat) * (leafy ? (edge ? 1.08 : 0.92) * (h < 10 ? 1.2 : 1) : young ? 0.82 : !inside ? 1.15 : 1);
       const asSeen = () => THREE.MathUtils.clamp(crown / (2 * this.girth(kind)), sy * 0.45, sy * 2.2); // as wide as somebody saw it
       const broad = crown > 0.5 && leafy; // a tree in the open, trimmed clear of the traffic: it keeps its width
       // Those over a path have longer trunks, and those over the road all the more.

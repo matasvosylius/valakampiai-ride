@@ -6,7 +6,7 @@ import { kerbed } from '../src/world/asphalt';
 import type { Living } from '../src/world/life';
 import { flowerAt } from '../src/world/scatter';
 
-const read = (name: string) => JSON.parse(readFileSync(`public/data/ruda/${name}.json`, 'utf8'));
+const read = (map: string, name: string) => JSON.parse(readFileSync(`public/data/${map}/${name}.json`, 'utf8'));
 
 test('the edge of the asphalt crumbles only where no kerb holds it', () => {
   // A straight road eastward, 3 m to either side, with a kerb on its left from 40 to 80 m that has points only at its ends.
@@ -23,9 +23,11 @@ test('poppies and cornflowers stand by the grain, lupins in the shade', () => {
   expect(all(0.8, false)).toEqual(new Set([12, 13]));
 });
 
-test('animals and bales stand in the fields, never on the road', () => {
-  const life: Living[] = read('streets').life, route = read('route'), { roadHalf } = read('world');
-  expect(new Set(life.map((q) => q[3]))).toEqual(new Set(['bale', 'cow', 'crow', 'fence', 'film', 'lying cow', 'red cow', 'stones', 'stork', 'tower', 'tractor', 'trough']));
+const ALL = ['bale', 'cow', 'crow', 'fence', 'film', 'lying cow', 'red cow', 'stones', 'stork', 'tower', 'tractor', 'trough'];
+test.each(['ruda', 'bezdonys'])('animals and bales stand in the fields, never on the road: %s', (map) => {
+  const life: Living[] = read(map, 'streets').life, route = read(map, 'route'), { roadHalf } = read(map, 'world'), kinds = new Set(life.map((q) => q[3]));
+  expect([...kinds].filter((k) => !ALL.includes(k))).toEqual([]); expect(kinds.size).toBeGreaterThan(8);
+  if (map === 'ruda') expect(kinds).toEqual(new Set(ALL));
   for (const [e, n, way, what] of life) {
     let gap = Infinity;
     for (let i = 0; i < route.x.length; i++) gap = Math.min(gap, Math.hypot(route.x[i] - e, route.n[i] - n) - roadHalf[i]);

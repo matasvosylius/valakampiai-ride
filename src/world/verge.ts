@@ -14,9 +14,9 @@ export class Verges {
   private things: [number, number][];
 
   constructor(private ctx: WorldContext, private plants: (e: number, n: number, reach: number) => Plant[]) {
-    const { poles, posts, twins, bollards, flex, signs, things } = ctx.paving.info;
+    const { poles, posts, twins, masts = [], bollards, flex, signs, things } = ctx.paving.info;
     this.garden = yardMask(ctx);
-    this.things = [...posts, ...twins, ...bollards, ...flex, ...poles.flatMap((p) => (p.strut ? [p.p, p.strut] : [p.p])), ...[...signs, ...things].map(([e, n]): [number, number] => [e, n])];
+    this.things = [...posts, ...twins, ...masts.map(([e, n]): [number, number] => [e, n]), ...bollards, ...flex, ...poles.flatMap((p) => (p.strut ? [p.p, p.strut] : [p.p])), ...[...signs, ...things].map(([e, n]): [number, number] => [e, n])];
   }
 
   /** The best place near `s` metres along the way the rider goes just now, for a bike that stands `x` metres right of the centre line. Null if there is none. */

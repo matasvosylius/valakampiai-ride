@@ -6,7 +6,7 @@ const CONCRETE = hex('#a8a297'), IRON = hex('#54585a'), CHINA = hex('#e2e2dc'), 
 interface Pole { stub: boolean; high: number; count: number; seed: number; strut?: V3; legs?: 2; lamp?: number }
 
 /** A trunk between two points: dark streaks run down its sides, no two of which are alike. */
-function trunk(b: Buf, from: V3, to: V3, r0: number, r1: number, c: RGB, rnd: () => number): void {
+export function trunk(b: Buf, from: V3, to: V3, r0: number, r1: number, c: RGB, rnd: () => number): void {
   const N = 9, M = 5, d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], l = Math.hypot(d[0]!, d[1]!, d[2]!), lx = d[0]! / l, lz = d[2]! / l, side = Array.from({ length: N }, () => 0.74 + rnd() * 0.5), warm = 0.96 + rnd() * 0.1, first = b.pos.length / 3;
   for (let j = 0; j <= M; j++) for (let k = 0; k <= N; k++) {
     const t = j / M, a = (k / N) * 6.28318, r = r0 + (r1 - r0) * t, x = Math.cos(a), z = Math.sin(a), tone = side[k % N]! * (j === 0 ? 0.6 : 0.9 + 0.1 * Math.sin(j * 2.3 + k)) * (0.92 + t * 0.14);

@@ -14,7 +14,7 @@ import { Sheet, coarser, pixels, type Tiles } from './tiles';
 
 /** Red-and-white posts, power poles, bays and so on: see tools/streets.py. Positions are [east, north]. */
 export interface StreetData {
-  x0: number; n1: number; step: number; w: number; h: number; range: number;
+  x0: number; n1: number; step: number; w: number; h: number; range: number; /** Wide bare sand and gravel stays bare, but for its edges. */ trodden?: boolean;
   kerbs: [number, number][][];
   /** Raised pavements beside the loop: [from, to, side (+1 left), width, width at the far end, 1 if it is asphalt, 2 if crossroads.ts lays it]. */
   pavements: [number, number, number, number, number?, number?][];
@@ -39,7 +39,7 @@ export interface StreetData {
   signs: [number, number, number, number, string[]][];
   /** Other things there: [east, north, compass heading they face, what, side of the road, colour]. */
   things: [number, number, number, string, number?, string?][];
-  /** Only on the long loop: animals, bales and the like in its fields, from tools/ruda/life.py. */
+  /** Only on the long loop: animals, bales and the like in its fields, from tools/loop/life.py. */
   life?: Living[];
   /** Only on the long loop: one-off things, put together from simple parts. */
   made?: Made[];
@@ -64,11 +64,13 @@ export interface StreetData {
   posts: [number, number][];
   /** Tall lamps with an arm to each side. */
   twins: [number, number][];
-  poles: { p: [number, number]; strut?: [number, number]; /** An A of two legs. */ legs?: 2; /** stub: of wood, bolted to a short foot of concrete. */ kind?: 'wood' | 'concrete' | 'stub'; /** Height and number of wires, if not 9.2 m and 4. */ high?: number; wires?: number; /** Compass heading its lamp faces. */ lamp?: number }[];
+  /** The same between the two carriageways of a main road, higher: [east, north, height]. */
+  masts?: [number, number, number][];
+  poles: { p: [number, number]; strut?: [number, number]; /** An A of two legs. */ legs?: 2; /** stub: of wood, bolted to a short foot of concrete. */ kind?: 'wood' | 'concrete' | 'stub'; /** Height and number of wires, if not 9.2 m and 4. */ high?: number; wires?: number; /** Old concrete, streaked by the rain. */ colour?: string; /** Compass heading its lamp faces. */ lamp?: number }[];
   wires: [number, number][];
   /** Only on the long loop: name posts at corners as [east, north, [way the blade points, name][]], lamps as [east, north, compass heading they face, kind], guard rails, and high-voltage lines as [thousands of volts, cables, pylons]. */
   corners?: [number, number, [number, number, string][]][];
-  lamps?: [number, number, number, 'steel' | 'concrete' | 'wood'][];
+  lamps?: [number, number, number, 'steel' | 'black' | 'concrete' | 'wood'][];
   rails?: [number, number][][];
   /** Lower rails between the road and the path beside it. */
   barriers?: [number, number][][];

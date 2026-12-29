@@ -6,7 +6,7 @@ import type { Route } from '../ride/route';
 import type { Seen } from './seen';
 import type { Sheet } from './tiles';
 
-/** Metres along the side of a square and of one stretch of road: the same as in tools/ruda/world.py. */
+/** Metres along the side of a square and of one stretch of road: the same as in tools/loop/world.py. */
 export const PLOT = 64, LEG = 64;
 /** Bytes of one tree in trees.bin: east and north in fifths of a metre, height of the ground in centimetres, how tall in sixths of a metre, kind, 16 m steps it is seen from, and how wide its crown is in tenths of a metre if that was noted. */
 export const TREE_BYTES = 10;

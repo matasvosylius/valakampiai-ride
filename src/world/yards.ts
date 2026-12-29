@@ -10,6 +10,7 @@ import type { Item } from './front';
 import { mapped } from './hedges';
 import type { FenceKind } from './house-facts';
 import { mappedTrees } from './data';
+import { MAP } from '../maps';
 import { onPhone } from './device';
 import { counts, decimals, pause, slim } from './thrift';
 import { leafy as leaves } from './understorey';
@@ -160,14 +161,16 @@ export function layPlots(ctx: WorldContext): Plot[] {
 
     // ---- the way in, from the door and from the garage
     const ways: Way[] = [];
+    // Where every drive to the road was noted (front.ts has those), the paving by the door and the garage ends within the plot.
+    const far = MAP.wild && noted ? 5 : 34;
     const lead = (at: { e: number; n: number; outE: number; outN: number }, half: number, from: number, kind: Way['kind']) => {
-      for (let t = from; t < 34; t += 0.25) {
+      for (let t = from; t < far; t += 0.25) {
         const e = at.e + at.outE * t, n = at.n + at.outN * t;
         if (site.wall(e, n) < half + 0.2 && t > half + 0.6) return kind === 'path' ? 2.6 : 0;
         const g = Math.min(paving.gap(e, n), paving.gap(e - at.outN * half, n + at.outE * half), paving.gap(e + at.outN * half, n - at.outE * half));
-        if (g < 0.04) return t;
+        if (g < 0.04 || (far < 34 && !inside(poly, e, n))) return t;
       }
-      return kind === 'path' ? 2.6 : 0;
+      return kind === 'path' ? 2.6 : far < 34 ? far : 0;
     };
     if (h.garage) { const half = h.garage.w / 2 + 0.25, len = lead(h.garage, half, 0.45, 'drive'); if (len > 1) ways.push({ e: h.garage.e, n: h.garage.n, de: h.garage.outE, dn: h.garage.outN, from: 0.4, len, half, kind: 'drive' }); }
     if (h.door) { const half = big ? 1.5 : 0.62, len = lead(h.door, half, 1.2, 'path'); if (len > 1.4) ways.push({ e: h.door.e, n: h.door.n, de: h.door.outE, dn: h.door.outN, from: 0.6, len, half, kind: 'path' }); }

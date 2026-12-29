@@ -10,6 +10,10 @@ import { rng } from './treegen';
 import type { WorldPart } from './types';
 import { NOISE } from './noise.glsl';
 import { Batch, Land, Patches, leafLight, noise, time, type Garden } from './understorey';
+import { MAP } from '../maps';
+
+/** Metres from a house up to where the grass is mown, and from where it stands high. */
+const NEAT = MAP.wild ? [4, 10] as const : [20, 40] as const;
 
 const CELL = 6, FAR = 80, NEAR = 25; // metres: the size of a planted square, and where the first and the last tufts of a meadow end
 const { lerp, smoothstep } = THREE.MathUtils;
@@ -168,17 +172,17 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
       const inside = forest * smoothstep(depth, 3, 9);
       let kind: number, s = lerp(0.8, 1.2, size), p: number, small = false;
       const verge = smoothstep(gap, 0.3, 1.8), crop = forest < 0.5 ? cropAt(e, n) : 0;
-      if (crop === 5) continue; // bare soil
+      if (crop === 5 || (crop === 3 && MAP.wild)) continue; // bare soil, sand
       if (crop > 0 && crop < 7) {
         // Sown by a machine: thick and even, and all of one height.
-        kind = crop <= 2 || (crop === 6 && pick < 0.35) ? seeds : crop === 6 && pick < 0.5 ? herbs : lawn[i & 1]!;
+        kind = crop <= 2 || (crop === 6 && pick < 0.35) || (crop === 4 && MAP.wild && pick < 0.45) ? seeds : crop === 6 && pick < 0.5 ? herbs : lawn[i & 1]!;
         p = 1; s = (CROPS[crop]!.tall / 0.46) * lerp(0.9, 1.08, size) * lerp(0.92, 1.06, hills);
       } else if (inside > 0.5 && pick < 0.86) {
         // Forest floor: drifts of bilberry and fern between bare needle litter.
         if (pick < 0.045 && ferns.length) { kind = ferns[Math.floor(pick * 1000) % ferns.length]!; p = drift > 0.45 ? 0.8 : 0.15; s = lerp(0.6, 1.2, size); }
         else { kind = berries; p = smoothstep(hills * 0.6 + drift * 0.4, 0.36, 0.62) * lerp(0.8, 0.2, land.broad(e, n)) * (data.long ? 1 - smoothstep(land.airy(e, n), 0.7, 0.95) : 1); s *= 0.95; } // litter under broadleaf trees
       } else {
-        const lush = lerp(0.45, 1, Math.max(sun, 1 - forest)), keep = shortHere(near, e, n), mown = Math.max((1 - smoothstep(land.toHouse(e, n), 20, 40)) * (1 - forest), keep > 0 ? smoothstep(keep - edge + hills * 1.5, 0, 1.5) : 0);
+        const lush = lerp(0.45, 1, Math.max(sun, 1 - forest)), keep = shortHere(near, e, n), mown = Math.max((1 - smoothstep(land.toHouse(e, n), NEAT[0], NEAT[1])) * (1 - forest), keep > 0 ? smoothstep(keep - edge + hills * 1.5, 0, 1.5) : 0);
         p = lerp(1, 0.42, inside) * lerp(0.9, 1, lush) * lerp(0.92, 1, hills);
         // Mown or trodden short by the asphalt, long where it meets the bushes or lies open.
         if (edge < 4 && land.atStop(e, n, 7.5)) s *= lerp(0.4, 1, smoothstep(edge, 1.8, 3.8));

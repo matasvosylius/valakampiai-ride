@@ -9,15 +9,18 @@ type Way = 'plain' | 'step' | 'grid' | 'drop';
 interface Column { size: 1 | 2 | 4; way: Way }
 const col = (size: Column['size'], way: Way = 'plain'): Column => ({ size, way });
 
+const MAPPED = [col(2, 'step'), col(2), col(1), col(1), col(1), col(1)];
 export const PACKED: Record<string, Column[]> = {
   '/data/height.bin': [col(2, 'grid')],
   // East, north, height, how tall, kind; the sixth number is a leftover nobody reads and comes back as 0.
   '/data/trees.bin': [col(4), col(4), col(4), col(4), col(4), col(4, 'drop')],
-  '/data/ruda/height.bin': [col(2, 'grid')],
-  // As in stock.ts; the last byte is spare.
-  '/data/ruda/trees.bin': [col(2, 'step'), col(2, 'step'), col(2), col(1), col(1), col(1), col(1)],
-  '/assets/overview/trees.bin': [col(2, 'step'), col(2), col(1), col(1), col(1), col(1)],
-  '/assets/overview/ruda/trees.bin': [col(2, 'step'), col(2), col(1), col(1), col(1), col(1)],
+  '/assets/overview/trees.bin': MAPPED,
+  ...Object.fromEntries(['ruda', 'bezdonys'].flatMap((loop): [string, Column[]][] => [
+    [`/data/${loop}/height.bin`, [col(2, 'grid')]],
+    // As in stock.ts; the last byte is spare.
+    [`/data/${loop}/trees.bin`, [col(2, 'step'), col(2, 'step'), col(2), col(1), col(1), col(1), col(1)]],
+    [`/assets/overview/${loop}/trees.bin`, MAPPED],
+  ])),
 };
 
 const width = (columns: Column[], all = true) => columns.reduce((s, c) => s + (all || c.way !== 'drop' ? c.size : 0), 0);

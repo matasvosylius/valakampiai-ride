@@ -16,7 +16,7 @@ const { LOOPS, PARTS: SERVER_PARTS, ROAD, cleanName, createBoard, pretend, redis
   PARTS: number; ROAD: Record<string, number>; LOOPS: Record<string, { length: number }>; cleanName(s: unknown): string | null; weekOf(now: number): string; wrongWith(lap: object): string | null;
   createBoard(o: object): (r: Request) => Promise<Response>; pretend(now?: () => number): (c: unknown[][]) => Promise<unknown[]>; redis(url: string, token: string): (c: unknown[][]) => Promise<unknown[]>;
 };
-const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData), long = new Route(JSON.parse(readFileSync('public/data/ruda/route.json', 'utf8')) as RouteData);
+const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData), longOnes = (['ruda', 'bezdonys'] as const).map((map) => [map, new Route(JSON.parse(readFileSync(`public/data/${map}/route.json`, 'utf8')) as RouteData)] as const);
 
 const even = (seconds: number) => new Array<number>(PARTS).fill(seconds / PARTS);
 /** Rides `laps` laps with these watts at each second. */
@@ -90,7 +90,8 @@ describe('the check', () => {
   it('uses the physics of the game', () => {
     expect(SERVER_PARTS).toBe(PARTS);
     expect(ROAD).toMatchObject({ length: route.length, crr: DEFAULT_RIDER.crr, rho: DEFAULT_RIDER.rho, efficiency: DEFAULT_RIDER.efficiency, cda: DEFAULT_RIDER.cda });
-    expect([LAP, LOOPS.valakampiai!.length, LOOPS.ruda!.length]).toEqual([route.length, route.length, long.length]);
+    expect([LAP, LOOPS.valakampiai!.length]).toEqual([route.length, route.length]);
+    for (const [map, long] of longOnes) expect(LOOPS[map]!.length).toBe(long.length);
     expect(ROAD.cda! * (60 / ROAD.cdaAt!) ** ROAD.cdaPower!).toBeCloseTo(riderOf(60, 9).cda, 6);
   });
   it('lets every honest lap through', () => {
@@ -100,18 +101,18 @@ describe('the check', () => {
       expect(lap.watts / kg > 7 ? 'legs' : wrongWith(lap), `${kg} kg, ${perKg} W/kg ${name}, draft ${draft}`).toBe(lap.watts / kg > 7 ? 'legs' : null);
     }
   });
-  it('lets every honest lap of the long loop through as well, and none of the short one', () => {
+  it.each(longOnes)('lets every honest lap of the long loop %s through as well, and none of the short one', (map, long) => {
     for (const kg of [50, 75, 100]) for (const perKg of [1.2, 3, 5]) for (const draft of [0, 0.4]) {
       const s = new Session(long, riderOf(kg, 9), null, null, 0, 180);
       s.draft = draft;
       for (let t = 0; !s.laps.length && t < 20_000; t++) { s.reading({ power: kg * perKg * (t % 60 < 15 ? 1.9 : 0.7), cadence: 85 }, true); s.advance(1, t); }
       const lap = s.summary().best!;
-      expect(wrongWith({ map: 'ruda', ...lap }), `${kg} kg, ${perKg} W/kg, draft ${draft}, ${lap.seconds} s`).toBeNull();
-      expect(wrongWith({ map: 'ruda', ...lap, seconds: lap.seconds * 0.65, parts: lap.parts.map((p) => p * 0.65) })).not.toBeNull();
+      expect(wrongWith({ map, ...lap }), `${kg} kg, ${perKg} W/kg, draft ${draft}, ${lap.seconds} s`).toBeNull();
+      expect(wrongWith({ map, ...lap, seconds: lap.seconds * 0.65, parts: lap.parts.map((p) => p * 0.65) })).not.toBeNull();
     }
     const short = ride(() => 220).summary().best!;
-    expect(wrongWith({ map: 'ruda', ...short })).toBe('numbers');
-    for (const map of ['moon', 'toString', 7, null]) expect(wrongWith({ map, ...short })).toBe('numbers');
+    expect(wrongWith({ map, ...short })).toBe('numbers');
+    for (const other of [...longOnes.map(([m]) => m).filter((m) => m !== map), 'moon', 'toString', 7, null]) expect(wrongWith({ map: other, ...short })).toBe('numbers');
   });
   it('stops the impossible ones', () => {
     const honest = ride(() => 220).summary().best!;
@@ -179,6 +180,11 @@ describe('the list', () => {
     expect([(await names())[1], (await names('?map=ruda'))[1]]).toEqual([['Ona K. 610'], ['Jonas 3500', 'Ona K. 3600']]);
     await ask('DELETE', { id: ID(1) });
     expect([(await names())[1], (await names('?map=ruda'))[1]]).toEqual([[], ['Jonas 3500']]);
+  });
+  it('has a list of its own for each loop', async () => {
+    const { ask } = start(), all = async (about: string) => (await ask('GET', undefined, {}, about)).body.all.map((r) => (r as { seconds?: number }).seconds);
+    for (const [map, seconds] of [['ruda', 3500], ['bezdonys', 2300]] as const) await ask('POST', { ...lap, map, id: ID(1), name: 'Ona', seconds, parts: even(seconds) });
+    expect([await all(''), await all('?map=ruda'), await all('?map=bezdonys')]).toEqual([[], [3500], [2300]]);
   });
   it('hears from the game which loop a lap was ridden on', async () => {
     const { at, ask } = start(), { net, kept } = browser(at, ask);

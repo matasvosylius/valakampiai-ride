@@ -3,6 +3,7 @@
  * the woods. What grows where follows the fields and woods of the map; the single flower or stone is made up. Loaded only for the long loop.
  */
 import * as THREE from 'three';
+import { MAP } from '../maps';
 import type { WorldData } from './data';
 import { onPhone } from './device';
 import type { Environment } from './environment';
@@ -149,6 +150,7 @@ export async function buildScatter(env: Environment, data: WorldData, density: n
       if (!v || v.gap < 0.06 || v.gap > 22) continue;
       const crop = cropAt(e, n), sand = land.sand(e, n) > 0.5 || paving.dirtGap(e, n) < 0.05, forest = land.forest(e, n);
       let kind = -1, s = 1, reach = lerp(FAR, 24, Math.sqrt(rank)), brown = 0;
+      if (crop === 3 && MAP.wild) continue; // a beach
       if (sand || (v.gap < 0.7 && roll < 0.5)) {
         // Mostly grit; few stones as large as a fist.
         if (pick < 0.80 && roll < 0.75) { kind = pick < 0.45 ? KIND.stone : KIND.flat; s = 0.010 + 0.022 * size + 0.055 * size ** 9; reach = Math.min(reach, 12 + s * 900); brown = tone * 0.25; } else if (sand && pick > 0.93 && v.gap > 0.5) { kind = KIND.rosette; s = lerp(0.7, 1.5, size); }

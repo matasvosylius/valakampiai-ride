@@ -1,6 +1,6 @@
 /**
  * A long loop needs its ground in detail only near the road. So a picture of it is cut into squares, and those near the road lie side by side
- * in one file (tools/ruda). Around each square its neighbours' points are repeated, so that nothing shows where two of them meet.
+ * in one file (tools/loop). Around each square its neighbours' points are repeated, so that nothing shows where two of them meet.
  */
 import * as THREE from 'three';
 

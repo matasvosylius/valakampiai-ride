@@ -123,6 +123,27 @@ export function farmThing({ paint, wood, metal, glass, walls, tall }: Pots, f: F
     case 'satellite dish': tube(metal, [f.p(0, 0, 0), f.p(0, 1.2, 0)], 0.03, 6, GALV); tube(paint, [f.p(0, 1.45, 0.02), f.p(0, 1.45, 0.1)], [0.1, 0.42], 16, WHITE); return true;
     case 'fountain': tube(walls, [f.p(0, -0.2, 0), f.p(0, 0.45, 0)], 1.7, 20, CONCRETE, true); tube(walls, [f.p(0, 0.45, 0), f.p(0, 1.3, 0), f.p(0, 1.45, 0)], [0.25, 0.2, 0.7], 14, CONCRETE, true); return true;
     case 'statue': box(walls, f, -0.45, 0.45, -0.2, 1.1, -0.45, 0.45, CONCRETE); tube(walls, [f.p(0, 1.1, 0), f.p(0, 1.9, 0), f.p(0, 2.45, 0), f.p(0, 2.6, 0), f.p(0, 2.82, 0)], [0.3, 0.24, 0.28, 0.1, 0.12], 10, c('#8f8a80'), true); return true;
+    case 'field stone': { // as the ice left it, half in the ground
+      const M = 9, N = 4, long = 0.2 + r() * 0.17, wide = long * (0.65 + r() * 0.3), high = long * (0.8 + r() * 0.5), t = mul(c('#6c675d'), 0.85 + r() * 0.3), bump = Array.from({ length: (N + 1) * M }, () => 0.86 + r() * 0.26), turn = r() * 3;
+      const at = (i: number, j: number): V3 => { const a = turn + ((j % M) / M) * 6.283, h = (i / N) * 1.5, k = bump[i * M + (j % M)]!, q = Math.cos(h) * k; return f.p(Math.cos(a) * q * long * 1.15, Math.sin(h) * high * (i === N ? 1 : k) - 0.05, Math.sin(a) * q * wide * 1.15); }, mid = f.p(0, 0, 0);
+      for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+        const q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)], [a, b, d] = [q[0]!, q[1]!, q[3]!], u: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v: V3 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
+        const out = n[0] * (a[0] - mid[0]) + n[1] * (a[1] - mid[1] + 0.2) + n[2] * (a[2] - mid[2]) > 0 ? 1 : -1; if (out < 0) q.reverse();
+        walls.poly(q, [(n[0] / l) * out, (n[1] / l) * out, (n[2] / l) * out], [[0, 0], [0.2, 0], [0.2, 0.2], [0, 0.2]], t);
+      }
+      return true;
+    }
+    case 'half tyre': { // standing on edge, dug in to its middle
+      const t = Array.from({ length: 13 }, (_, k): V3 => { const a = (k / 12) * Math.PI; return f.p(Math.cos(a) * 0.25, 0.02 + Math.sin(a) * 0.25, 0); });
+      tube(paint, t, 0.085, 8, BLACK); return true;
+    }
+    case 'black bin': { // of cast plastic, with a round lid and openings on its sides
+      const t = c('#1c2320');
+      box(paint, f, -0.27, 0.27, -0.1, 0.98, -0.27, 0.27, t); box(paint, f, -0.3, 0.3, 0.9, 0.97, -0.3, 0.3, mul(t, 1.3)); box(paint, f, -0.24, 0.24, 0.97, 1.16, -0.24, 0.24, t);
+      tube(paint, [f.p(0, 1.14, 0), f.p(0, 1.24, 0), f.p(0, 1.29, 0)], [0.31, 0.25, 0.1], 12, t, true); for (const k of [-1, 1]) box(paint, f, -0.17, 0.17, 1, 1.12, k * 0.245 - 0.005, k * 0.245 + 0.005, BLACK, 'fb');
+      return true;
+    }
+    case 'grey post': tube(paint, [f.p(0, -0.1, 0), f.p(0, 1.1, 0)], 0.04, 9, hex('#8d9294'), true); for (const v of [0.45, 0.68, 0.91]) tube(paint, [f.p(0, v, 0), f.p(0, v + 0.09, 0)], 0.043, 9, hex('#e4e2da')); return true;
     case 'striped post': [[-0.2, 0.2, '#b3221c'], [0.2, 0.4, '#e4e2da'], [0.4, 0.6, '#b3221c'], [0.6, 0.78, '#e4e2da']].forEach(([a, b, t]) => tube(paint, [f.p(0, a as number, 0), f.p(0, b as number, 0)], 0.045, 9, hex(t as string), b === 0.78)); return true;
     case 'wood shelter': case 'brick shelter': {
       const brick = what === 'brick shelter', t = c(brick ? '#d3ccba' : '#8a6844'), b = brick ? walls : wood, W = 1.7, D = 0.8, H = 2.35;

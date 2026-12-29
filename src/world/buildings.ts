@@ -649,7 +649,7 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
     const cover = fact?.cover ?? (look === 'modern' ? 'sheet' : look === 'shed' ? (r3 < 0.55 ? 'sheet' : 'slate') : look === 'institution' ? (r3 < 0.7 ? 'sheet' : 'slate') : look === 'villa' ? (r3 < 0.6 ? 'slate' : 'clay') : r3 < 0.5 ? 'clay' : r3 < 0.75 ? 'slate' : 'sheet');
     const roofCol = fact?.roofColour ? tint(fact.roofColour, cover) : look === 'villa' ? (cover === 'slate' ? pick(r4, SLATE.slice(0, 2)) : pick(r4, CLAY.slice(1, 5))) : look === 'modern' ? SHEET[1]! : pick(r4, cover === 'clay' ? CLAY : cover === 'slate' ? SLATE : SHEET);
     const degrees = fact?.pitch ?? { villa: 22 + r5 * 7, eighties: attic ? 41 + r5 * 7 : 30 + r5 * 8, modern: 38 + r5 * 6, cottage: attic ? 40 + r5 * 8 : 28 + r5 * 8, shed: 18 + r5 * 12, institution: 14 + r5 * 8, block: 15 }[look];
-    const pitch = Math.min(Math.tan(THREE.MathUtils.degToRad(degrees)), (attic ? 5.6 : 4.4) / half);
+    const pitch = Math.min(Math.tan(THREE.MathUtils.degToRad(degrees)), (degrees > 60 ? 9.5 : attic ? 5.6 : 4.4) / half); // steeper ones are all roof
 
     // ---- walls
     const wall: Wall = fact?.wall ?? (look === 'villa' ? (r6 < 0.8 ? 'plaster' : 'brick') : look === 'eighties' ? (r6 < 0.48 ? 'brick' : r6 < 0.92 ? 'plaster' : 'timber') : look === 'modern' ? (r6 < 0.72 ? 'plaster' : r6 < 0.86 ? 'brick' : 'timber')
@@ -889,6 +889,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         if (fact?.windows === 'ribbon' && L > 7 && !(blind && faces.length)) {
           for (const [u0, u1] of door ? [[0.9, door.u - 2.6], [door.u + 2.6, L - 0.9]] as const : [[L * 0.14, L * 0.8]] as const) if (u1 - u0 > 1.2 && clear((u0 + u1) / 2)) open.push({ u0, u1, y0: y + 0.85, y1: y + 2.55, kind: 'window', cell: cell(), level: s });
         }
+        if (fact?.windows === 'small' && L > 7 && !(blind && faces.length)) for (let k = 0, n = Math.floor(L / 5.2); k < n; k++) { const u = ((k + 0.5) / n) * L; if (clear(u) && !(door && Math.abs(u - door.u) < 1.6)) open.push({ u0: u - 0.5, u1: u + 0.5, y0: y + sh - 1.25, y1: y + sh - 0.6, kind: 'window', cell: cell(), level: s }); }
         for (let k = 0; k < g.n; k++) {
           let uc = g.at(k), w = Math.min(h.winW, g.full - 0.45), span = 1;
           const t = traits[k]!;
@@ -896,7 +897,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
             if (ground(uc) < floor + 0.05) open.push({ u0: uc - door.w / 2, u1: uc + door.w / 2, y0: floor, y1: Math.min(floor + 2.12, top - 0.2), kind: 'door', cell: 0, level: 0 });
             continue;
           }
-          if (fact?.windows === 'ribbon' && L > 7) continue;
+          if ((fact?.windows === 'ribbon' || fact?.windows === 'small') && L > 7) continue;
           if (blind && (arch || faces.length || !(s > 0 && k === 0 && L < 13))) continue;
           if (near && boxed(k, s) && clear(uc)) continue;
           if (garage && s <= 0 && Math.abs(uc - garage.u) < garage.w / 2 + 0.3 + w / 2) continue;

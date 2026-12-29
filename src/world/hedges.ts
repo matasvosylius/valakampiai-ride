@@ -1,5 +1,5 @@
 /**
- * The hedges noted along the long loop (tools/ruda/notes.json), as lines: how a clipped one runs through its bends, so that fences.ts can draw
+ * The hedges noted along the long loops (notes.json in tools/ruda and tools/bezdonys), as lines: how a clipped one runs through its bends, so that fences.ts can draw
  * it as one skin, and where the bushes stand of which the others are made, thickets, bushes and lilac, which understorey.ts plants one by one.
  */
 import type { P2 } from './buildings';

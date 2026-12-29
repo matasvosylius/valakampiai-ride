@@ -1,6 +1,6 @@
 /**
  * Everything with writing on it that is not a road sign: names of shops, letters on a roof, company boards, totems, banners. What each one says, and where,
- * comes from tools/ruda/roadside.py. All of them are painted into one picture, each as large as it can be seen from the road. The emblems are drawn
+ * comes from tools/loop/roadside.py. All of them are painted into one picture, each as large as it can be seen from the road. The emblems are drawn
  * here from simple shapes, only as well as one can make them out while riding by.
  */
 import { Frame, box, canvas, canvasTexture, hex, tube, type Buf, type P2, type RGB } from './buildings';

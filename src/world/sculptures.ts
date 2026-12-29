@@ -1,5 +1,5 @@
 /**
- * Carved figures, posts, crosses and memorial stones beside the country loop. What each one is comes in words (tools/ruda/notes.json, `sculptures`);
+ * Carved figures, posts, crosses and memorial stones beside the country loop. What each one is comes in words (notes.json of the loop, `sculptures`);
  * here the words are matched with the nearest of a small number of models, cut in code from descriptions, not from pictures.
  */
 import { Frame, box, hex, seeded, tube, type Buf, type RGB } from './buildings';

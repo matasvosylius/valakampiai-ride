@@ -1,6 +1,6 @@
 /**
  * Life in the fields beside the country loop: cows, storks and crows, hay bales, a tractor, hunting towers. Which field has what is worked out by
- * tools/ruda/life.py from the fields noted along the road; where each one stands in it is made up. Loaded only for the long loop.
+ * tools/loop/life.py from the fields noted along the road; where each one stands in it is made up. Loaded only for the long loop.
  */
 import * as THREE from 'three';
 import type { WorldData } from './data';

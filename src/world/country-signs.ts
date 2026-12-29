@@ -1,14 +1,15 @@
-/** The faces of the signs along a country road, with the names of places. Where each of them stands is worked out by tools/ruda/roadside.py. */
+/** The faces of the signs along a country road, with the names of places. Where each of them stands is worked out by tools/loop/roadside.py. */
 
 /** Draws one face in a cell of its own: name, place in the picture and size, all in points. */
 type Slot = (key: string, x: number, y: number, w: number, h: number, draw: () => void) => void;
 /** Size of a plate in metres, see `sizeOfPlate`. */
 export type PlateSize = [shape: 'square' | 'plate' | 'disc' | 'warning' | 'left' | 'right', w: number, h: number];
 
-const WARNINGS = ['side left', 'side right', 'side both', 'crossroads', 'bend left', 'bend right', 'bends', 'deer', 'narrow', 'bumpy'] as const;
+const WARNINGS = ['side left', 'side right', 'side both', 'crossroads', 'bend left', 'bend right', 'bends', 'deer', 'narrow', 'bumpy', 'danger'] as const;
 
 export function sizeOfPlate(key: string): PlateSize {
   if (key.startsWith('town:') || key.startsWith('end:')) return ['plate', 1.4, 0.7];
+  if (key.startsWith('region:') || key.startsWith('end region:')) return ['plate', 1.6, 0.5];
   if (key.startsWith('dir:')) return [key.startsWith('dir:l') ? 'left' : key.startsWith('dir:r') ? 'right' : 'plate', 1.5, 0.33];
   if (key.startsWith('km:')) return ['plate', 0.42, 0.3];
   if (key.startsWith('chevron')) return ['plate', 0.6, 0.6];
@@ -17,20 +18,37 @@ export function sizeOfPlate(key: string): PlateSize {
   if (key === 'parking') return ['square', 0.6, 0.6];
   if (key === 'living') return ['plate', 0.9, 0.6];
   if (key === 'white plate' || key === 'blue plate') return ['plate', 0.6, 0.2];
+  if (key.startsWith('plate:')) return ['plate', 0.6, 0.27];
+  if (key.startsWith('street:')) return ['plate', 1, 0.2];
+  if (key === 'zone parking' || key === 'end zone parking') return ['plate', 0.6, 0.8];
+  if (key === 'one way') return ['plate', 1, 0.33];
+  if (key === 'lanes merge') return ['plate', 0.62, 0.95];
+  if (key === 'stripes up' || key === 'stripes left' || key === 'stripes right') return ['plate', 0.24, 0.62];
+  if (key.startsWith('long chevron')) return ['plate', 1.9, 0.5];
   return (WARNINGS as readonly string[]).includes(key) ? ['warning', 0.9, 0.9] : ['disc', 0.7, 0.7];
 }
 
-/** The faces that only this kind of road needs, below the usual ones: `y0` is where they may start, `keys` what stands anywhere. Returns where they end. */
-export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: string[], y0: number): number {
+/** Where the signs end and how large they may be drawn (1 is full size) for all of them to fit above `room`: `more` plates of 512 by 102 follow them, four to a row. */
+export function signSize(keys: string[], more: number, y0: number, room: number): number {
+  const nothing: unknown = new Proxy(() => undefined, { get: (_, key) => (key === 'measureText' ? () => ({ width: 0 }) : nothing), set: () => true, apply: () => nothing });
+  for (let k = 1; k > 0.5; k -= 0.04) if (countrySigns(nothing as CanvasRenderingContext2D, () => undefined, keys, y0, k) + Math.ceil(more / 4) * 102 <= room) return k;
+  return 0.5;
+}
+
+/** The faces that only this kind of road needs, below the usual ones: `y0` is where they may start, `keys` what stands anywhere, `k` their size. Returns where they end. */
+export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: string[], y0: number, k = 1): number {
   const RED = '#a30f15', BLUE = '#06367a', PALE = '#eceeee', INK = '#111';
-  let x = 0, y = y0, row = 0;
-  /** The next free place, from left to right and then down. */
+  let end = y0;
+  /** Rows of faces, each as high as the first in it; a new face goes where it leaves the least room above it. */
+  const shelves: { x: number; y: number; high: number }[] = [];
   const all = [...new Set(keys)], used = new Set(keys);
   const put = (key: string, w: number, h: number, draw: () => void) => {
     if (!used.has(key)) return; // the picture has room only for what stands beside this road
-    if (x + w > 2048) { x = 0; y += row; row = 0; }
-    slot(key, x, y, w, h, draw);
-    x += w; row = Math.max(row, h);
+    const wide = Math.ceil(w * k), high = Math.ceil(h * k);
+    let to = shelves.filter((q) => q.x + wide <= 2048 && q.high >= high).sort((a, b) => a.high - b.high)[0];
+    if (!to) { shelves.push(to = { x: 0, y: end, high }); end += high; }
+    slot(key, to.x, to.y, wide, high, k === 1 ? draw : () => { g.scale(wide / w, high / h); draw(); });
+    to.x += wide;
   };
   const fitted = (text: string, cx: number, cy: number, wide: number, px: number, font = 'bold') => {
     g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -61,15 +79,16 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
       stroke(6, 102, 172, 84, 184, 72, 176); stroke(6, 108, 176, 96, 196); stroke(6, 150, 156, 168, 176, 176, 200); stroke(6, 146, 164, 156, 188, 152, 208);
     },
     narrow: () => { stroke(11, 102, 212, 102, 178, 116, 158, 116, 122); stroke(11, 154, 212, 154, 178, 140, 158, 140, 122); },
+    danger: () => { g.beginPath(); g.moveTo(116, 108); g.lineTo(140, 108); g.lineTo(134, 176); g.lineTo(122, 176); g.closePath(); g.fill(); g.beginPath(); g.arc(128, 194, 11, 0, 7); g.fill(); },
     bumpy: () => { g.beginPath(); g.ellipse(104, 194, 24, 20, 0, Math.PI, 0); g.fill(); g.beginPath(); g.ellipse(152, 194, 24, 20, 0, Math.PI, 0); g.fill(); g.fillRect(74, 192, 108, 7); },
   };
   for (const w of WARNINGS) put(w, 256, 256, () => warning(pictures[w]));
-  for (const n of ['10', '20', '40', '60', '70', '80', '90', '10 t']) put(n, 256, 256, () => {
+  for (const n of ['10', '20', '40', '60', '70', '80', '90', '10 t', '3,5 t']) put(n, 256, 256, () => {
     g.fillStyle = RED; g.fillRect(0, 0, 256, 256);
     g.fillStyle = '#f0f0ee'; g.beginPath(); g.arc(128, 128, 97, 0, 7); g.fill();
     g.fillStyle = INK; fitted(n, 128, 134, 170, 124);
   });
-  for (const n of ['30', '40', '50', '70']) put(`end ${n}`, 256, 256, () => {
+  for (const n of ['30', '40', '50', '60', '70']) put(`end ${n}`, 256, 256, () => {
     g.fillStyle = PALE; g.fillRect(0, 0, 256, 256);
     g.strokeStyle = '#5c5e5e'; g.lineWidth = 6; g.beginPath(); g.arc(128, 128, 120, 0, 7); g.stroke();
     g.fillStyle = '#7d8080'; fitted(n, 128, 134, 170, 124);
@@ -90,7 +109,6 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     g.strokeStyle = PALE; g.lineJoin = 'miter'; if (way === 'left') { g.translate(256, 0); g.scale(-1, 1); }
     stroke(54, 84, 12, 172, 128, 84, 244);
   });
-  x = 0; y += row; row = 0;
 
   for (const key of all.filter((k) => k.startsWith('town:') || k.startsWith('end:'))) put(key, 512, 256, () => {
     const over = key.startsWith('end:');
@@ -103,7 +121,12 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     fitted(key.slice(key.indexOf(':') + 1), 256, 190, 440, 86);
     if (over) { g.strokeStyle = RED; stroke(26, 16, 244, 496, 12); }
   });
-  x = 0; y += row; row = 0;
+  // The edge of a city or a district: white letters on blue.
+  for (const key of all.filter((k) => k.startsWith('region:') || k.startsWith('end region:'))) put(key, 512, 160, () => {
+    g.fillStyle = PALE; g.fillRect(0, 0, 512, 160); g.fillStyle = BLUE; g.fillRect(6, 6, 500, 148);
+    g.fillStyle = PALE; fitted(key.slice(key.indexOf(':') + 1), 256, 84, 450, 82);
+    if (key.startsWith('end')) { g.strokeStyle = RED; stroke(20, 14, 150, 498, 10); }
+  });
   for (const key of all.filter((k) => k.startsWith('dir:'))) put(key, 512, 114, () => {
     const [, way, text = '', km] = key.split(':'), k = way === 'l' ? 1 : way === 'r' ? -1 : 0;
     g.fillStyle = PALE; g.fillRect(0, 0, 512, 114);
@@ -126,7 +149,6 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     });
   }
   for (const key of all.filter((k) => k.startsWith('brown:'))) put(key, 512, 114, () => { g.fillStyle = PALE; g.fillRect(0, 0, 512, 114); g.fillStyle = '#5a3417'; g.fillRect(6, 6, 500, 102); g.fillStyle = PALE; fitted(key.slice(6), 256, 60, 460, 58); });
-  x = 0; y += row; row = 0;
   // Bans and orders: a red ring, or a blue disc.
   const ring = (draw: () => void) => () => { g.fillStyle = RED; g.fillRect(0, 0, 256, 256); g.fillStyle = '#f0f0ee'; g.beginPath(); g.arc(128, 128, 97, 0, 7); g.fill(); g.fillStyle = g.strokeStyle = INK; g.lineCap = 'butt'; draw(); };
   const discs: Record<string, () => void> = {
@@ -141,7 +163,43 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
       stroke(8, 84, 150, 108, 104, 154, 104, 172, 150); stroke(8, 108, 104, 128, 150, 154, 104, 148, 84, 164, 84); stroke(8, 84, 150, 128, 150);
     },
   };
+  const orders: Record<string, () => void> = {
+    roundabout: () => { for (let k = 0; k < 3; k++) { const a = (k * Math.PI * 2) / 3 - 0.5; g.lineWidth = 24; g.beginPath(); g.arc(128, 128, 62, a, a - 1.25, true); g.stroke(); const b = a - 1.25; arrow(128 + Math.cos(b) * 62, 128 + Math.sin(b) * 62, Math.sin(b), -Math.cos(b), 34); } },
+    'pass both': () => { for (const k of [-1, 1]) { stroke(24, 128, 92, 128 + k * 52, 146); arrow(128 + k * 48, 142, k * 0.69, 0.72, 38); } },
+  };
+  for (const key of all.filter((k) => k in orders)) put(key, 256, 256, () => { g.fillStyle = PALE; g.fillRect(0, 0, 256, 256); g.fillStyle = BLUE; g.beginPath(); g.arc(128, 128, 122, 0, 7); g.fill(); g.fillStyle = g.strokeStyle = PALE; g.lineCap = 'butt'; orders[key]!(); });
   for (const key of all.filter((k) => k in discs)) put(key, 256, 256, discs[key]!);
+  // Black and white stripes at the nose of an island or on a post close to the road, and the long arrows of a sharp bend.
+  for (const way of ['up', 'left', 'right'] as const) put(`stripes ${way}`, 96, 248, () => {
+    g.fillStyle = PALE; g.fillRect(0, 0, 96, 248); g.strokeStyle = INK;
+    for (let y = -60; y < 330; y += 74) if (way === 'up') stroke(34, -10, y + 58, 48, y, 106, y + 58); else stroke(30, -10, y + (way === 'left' ? 0 : 60), 106, y + (way === 'left' ? 60 : 0));
+  });
+  for (const way of ['left', 'right'] as const) put(`long chevron ${way}`, 512, 135, () => {
+    g.fillStyle = PALE; g.fillRect(0, 0, 512, 135); if (way === 'left') { g.translate(512, 0); g.scale(-1, 1); }
+    g.strokeStyle = RED; g.lineJoin = 'miter'; for (let k = 0; k < 4; k++) stroke(44, 14 + k * 128, -12, 78 + k * 128, 67, 14 + k * 128, 147);
+  });
+  // A lane that ends beside one that goes on.
+  put('lanes merge', 168, 256, () => {
+    g.fillStyle = PALE; g.fillRect(0, 0, 168, 256); g.fillStyle = BLUE; g.fillRect(5, 5, 158, 246); g.strokeStyle = g.fillStyle = PALE; g.lineCap = 'butt';
+    for (const y of [52, 104]) { stroke(15, 24, y + 44, 104, y - 4); arrow(98, y, 0.86, -0.5, 36); }
+    stroke(15, 34, 236, 34, 204, 52, 180, 96, 158); arrow(92, 160, 0.86, -0.5, 36);
+  });
+  put('one way', 384, 128, () => { g.fillStyle = PALE; g.fillRect(0, 0, 384, 128); g.fillStyle = BLUE; g.fillRect(6, 6, 372, 116); g.fillStyle = g.strokeStyle = PALE; stroke(26, 60, 64, 280, 64); arrow(270, 64, 1, 0, 52); });
+  for (const key of ['zone parking', 'end zone parking']) put(key, 192, 256, () => {
+    g.fillStyle = PALE; g.fillRect(0, 0, 192, 256); g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(5, 5, 182, 246);
+    g.fillStyle = key === 'zone parking' ? BLUE : '#8a8d8e'; g.fillRect(44, 24, 104, 104); g.fillStyle = PALE; fitted('P', 96, 79, 90, 92); g.fillStyle = INK; fitted('ZONA', 96, 166, 150, 46);
+    if (key === 'end zone parking') for (let k = -1; k <= 1; k++) stroke(5, 30 + k * 14, 226, 162 + k * 14, 30);
+  });
+  // Small plates under a sign: `plate:30 m`, and with an arrow for up, down, both, left and right.
+  for (const key of all.filter((k) => k.startsWith('plate:'))) put(key, 192, 86, () => {
+    const text = key.slice(6).split(' '), way = ['up', 'down', 'both', 'left', 'right'].includes(text[0]!) ? text.shift()! : '', rest = text.join(' ');
+    g.fillStyle = PALE; g.fillRect(0, 0, 192, 86); g.strokeStyle = g.fillStyle = INK; g.lineWidth = 4; g.strokeRect(4, 4, 184, 78);
+    const x = rest ? 40 : 96;
+    if (way === 'up' || way === 'down' || way === 'both') { stroke(7, x, 22, x, 64); if (way !== 'down') arrow(x, 26, 0, -1, 14); if (way !== 'up') arrow(x, 60, 0, 1, 14); }
+    if (way === 'left' || way === 'right') { const k = way === 'left' ? -1 : 1, w = rest ? 22 : 60; stroke(7, x - w, 43, x + w, 43); arrow(x + k * (w - 6), 43, k, 0, 14); }
+    if (rest) fitted(rest, way ? 122 : 96, 46, way ? 110 : 160, 52);
+  });
+  for (const key of all.filter((k) => k.startsWith('street:'))) put(key, 512, 103, () => { g.fillStyle = PALE; g.fillRect(0, 0, 512, 103); g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(5, 5, 502, 93); g.fillStyle = INK; fitted(key.slice(7), 256, 54, 460, 60); });
   if (all.includes('living')) put('living', 384, 256, () => {
     // A house, a car, a child with a ball: a street where people walk and play.
     g.fillStyle = BLUE; g.fillRect(0, 0, 384, 256); g.strokeStyle = PALE; g.lineWidth = 6; g.strokeRect(9, 9, 366, 238); g.fillStyle = PALE;
@@ -150,7 +208,6 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     g.beginPath(); g.arc(212, 206, 9, 0, 7); g.fill();
   });
   for (const [key, back, ink] of [['white plate', PALE, '#3a3c3e'], ['blue plate', BLUE, PALE]] as const) if (all.includes(key)) put(key, 192, 64, () => { g.fillStyle = back; g.fillRect(0, 0, 192, 64); g.fillStyle = ink; g.fillRect(22, 26, 148, 13); });
-  x = 0; y += row; row = 0;
   for (const key of all.filter((k) => k.startsWith('km:'))) put(key, 128, 92, () => { g.fillStyle = PALE; g.fillRect(0, 0, 128, 92); g.fillStyle = BLUE; g.fillRect(4, 4, 120, 84); g.fillStyle = PALE; fitted(key.slice(3), 64, 49, 108, 62); });
-  return y + row;
+  return end;
 }

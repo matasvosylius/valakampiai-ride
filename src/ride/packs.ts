@@ -6,6 +6,7 @@
  * rolls as fast as that takes the rider. It eases off or catches up a little, but it doesn't wait for a rider who can't hold them, nor chase one who rides away.
  * Triathletes pass alone. A rival on a Pinarello follows the rider and keeps trying to get back in front. No drawing here; see traffic.ts for how distances count.
  */
+import type { MapId } from '../maps';
 import { ALONG, CYCLISTS, effort, manners, newcomer, type Other, type Seen } from './bunch';
 import { cueing, give, NOTICE, type Cue, type Cueing } from './cue';
 import { shelter } from './draft';
@@ -148,6 +149,16 @@ export const ligonine = (L: number): [Yard, Yard] => [{
   stand: [L - 429.5, 6.75], along: 6.95, narrows: L - 404, end: L - 395.5, bay: [[L - 441, 3.7], [L - 426, 6.4], [L - 401, 6.4], [L - 389, 3.7]],
   teams: [[[L - 422.5, 8, 0.3, 2], [L - 424.7, 7.75, -0.22, 0]], [[L - 415.5, 7.8, -0.3, 0], [L - 417.7, 8.05, 0.34, 1]], [[L - 408.5, 8, 0.28, 1], [L - 410.7, 7.78, -0.26, 2]]],
 }];
+/** East of Vilnius: the bay of the Girinaičių stop just after the start. The road there goes one way only, so whoever rides the other way round finds the teams at the Balžio stop, on the other end of Balžio g. The bays are the ones in tools/bezdonys/seen.json. */
+export const girinaiciai = (L: number): [Yard, Yard] => [{
+  stand: [33.5, 6.5], along: 6.68, narrows: 52, end: 62, bay: [[20, 2.9], [29, 6.2], [55, 6.2], [67, 2.9]],
+  teams: [[[39.6, 7.62, 0.3, 2], [37.4, 7.42, -0.22, 0]], [[45.6, 7.45, -0.3, 0], [43.4, 7.66, 0.34, 1]], [[51.4, 7.62, 0.28, 1], [49.2, 7.42, -0.26, 2]]],
+}, {
+  stand: [L - 3493, 4.65], along: 4.82, narrows: L - 3472, end: L - 3462, bay: [[L - 3516, 3.35], [L - 3510, 4.3], [L - 3469, 4.3], [L - 3464, 3.35]],
+  teams: [[[L - 3487, 5.7, 0.3, 2], [L - 3489.2, 5.5, -0.22, 0]], [[L - 3481, 5.55, -0.3, 0], [L - 3483.2, 5.75, 0.34, 1]], [[L - 3475.2, 5.7, 0.28, 1], [L - 3477.4, 5.5, -0.26, 2]]],
+}];
+/** Where the teams wait on each map, the usual way round and the other; the first map has them at `YARD`. */
+export const yardsOn = (map: MapId, L: number): [Yard, Yard] | undefined => (map === 'ruda' ? ligonine(L) : map === 'bezdonys' ? girinaiciai(L) : undefined);
 /** One of each for whoever comes by: something easy, something steady, something hard. */
 const MENU: Plan[][] = [[PLANS.zone2, PLANS.zone2, PLANS.recovery], [PLANS.tempo, PLANS.sweet], [PLANS.intervals, PLANS.sprints]];
 const PAST = 0.2;
@@ -158,6 +169,8 @@ export class Packs {
   readonly packs: Pack[] = [];
   /** Metres from the centre line to the right edge of the asphalt; without it nobody waits at the stop. */
   edge: ((s: number) => number) | null = null;
+  /** How far from the centre line there is room on a narrow road, for those who ride this way round (1) or the other (-1). */
+  keep: (s: number, dir: number) => number = () => Infinity;
   /** The bus stop on this way round. */
   yard: Yard = YARD;
   /** The rider is on the way to the stop or stands there: whoever they picked waits for their sign. */
@@ -342,7 +355,7 @@ export class Packs {
   goodbye(me: number) { const p = this.mine; if (p) this.leave(p, me); }
   private leave(p: Pack, me: number) { p.mode = 'leave'; for (const m of p.mates) if (m.s > me - 3) { m.delay = this.random() * 0.8; m.up = 2; } }
   private mate(slot: number, s: number, x: number, pace: number, team: Team | null, look: number): Mate {
-    return Object.assign(newcomer(slot, 1, s, x, pace, this.random), { team, look, back: 0, lane: x, wait: 0, still: 0 });
+    return Object.assign(newcomer(slot, 1, s, x < 2.6 ? Math.min(x, this.keep(s, 1)) : x, pace, this.random), { team, look, back: 0, lane: x, wait: 0, still: 0 });
   }
   private pick(...plans: Plan[]) { return plans[Math.floor(this.random() * plans.length)]!; }
   private pack(kind: Pack['kind'], mode: Mode, t: number, pace: number, plan: Plan, mates: Mate[]) {
@@ -669,6 +682,7 @@ export class Packs {
   /** Moves one of them, never into anybody. */
   private roll(m: Mate, goal: Goal, p: Pack, dt: number, rider: Seen | null, vehicles: readonly Vehicle[], sizes: Sizes, rush: ReadonlyMap<number, number>, all: readonly Other[], along: Passing | null) {
     let { v, x } = goal, most = Infinity, hurried = false;
+    const room = m.x < 2.6 ? Math.min(this.keep(m.s, 1), this.keep(m.s + m.v * 2, 1)) : Infinity; x = Math.min(x, room);
     const road = m.x < 4.2, follow = (gap: number, other: number, keep: number, hard = 3) => { most = Math.min(most, gap > keep ? Math.sqrt(other * other + hard * (gap - keep)) : other * clamp(gap / keep, 0, 1)); };
     if (p.mode === 'wait' || m.wait > 0) { m.v = 0; m.drift = 0; return; }
     for (const o of all) if (o !== m && Math.abs(o.x - m.x) < 0.74) {
@@ -708,6 +722,7 @@ export class Packs {
     m.v = Math.max(0, m.v + clamp(v - m.v, -3.2 * dt, (road ? (p.mode === 'with' ? clamp(1.7 + (near ? rider.v - m.v : 0) * 2.5, 1.7, 4.5) : hurried ? 2.6 : 1.3) : 1.6) * dt));
     // Never sideways into somebody who rides there already.
     for (const o of [...all, ...(rider ? [rider] : [])]) if (o !== m && Math.abs(o.s - m.s) < (p.mode === 'leave' ? 3 : 2.3) + Math.max(0, (o.v - m.v) * Math.sign(m.s - o.s)) * 1.5 && Math.abs(o.x - m.x) > 0.45) x = o.x > m.x ? Math.min(x, Math.max(Math.min(m.x, 1), o.x - 0.98)) : Math.max(x, Math.min(m.x, o.x + 0.98));
+    x = Math.min(x, room);
     // Nor to a car that is beside them, but no farther out while another one comes towards them.
     const met = vehicles.some((c) => c.dir < 0 && c.s - m.s > -8 && c.s - m.s < 70);
     if (m.x < 3 || m.x > this.yard.along - 0.6) for (const c of vehicles) {

@@ -7,7 +7,7 @@ An indoor cycling game in the browser: the real 5.27 km Valakampiai loop in Viln
 ![A pee break beside the road: 0 watts, 0 km/h, and city bus 15 going by](docs/preview.jpg)
 
 - **A real place.** The road, hills, junctions, houses and forest are built from open map data and checked by eye against the real loop. [What is real and what is guessed](docs/MAP-DATA.md#what-is-real-in-the-game-today).
-- **A longer ride too.** A second loop, **Kazlųrūdietiškas**: 31.8 km of country roads from Kazlų Rūda through forest, fields and villages.
+- **Longer rides too.** **Kazlųrūdietiškas**: 31.8 km of country roads from Kazlų Rūda through forest, fields and villages. **Bezdonių - Tapelių ratas**: 20.3 km through the pine woods and past the lakes north-east of Vilnius.
 - **Your own watts.** Speed comes from your power, weight, the slope, the air and the shelter of others. Against four real laps it was within about 2.5% on lap time.
 - **Your trainer.** Feels the hills, or holds the watts you choose (ERG mode), those of a workout or those of your team, over Bluetooth in Chrome or Edge. Made with a Wahoo KICKR CORE; others that speak the same standard (FTMS) should work, but haven't been tried.
 - **Company.** Vilnius teams that train with you, city bus 15 on its real timetable, cars, and other cyclists to wave at.

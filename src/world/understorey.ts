@@ -3,7 +3,7 @@
  * Also what all foliage shares: leaf shading, soft level changes, distant pictures and maps of the open and wooded land.
  */
 import * as THREE from 'three';
-import { inValakampiai } from '../maps';
+import { MAP, inValakampiai } from '../maps';
 import type { WorldData } from './data';
 import { onPhone } from './device';
 import { SHADOW_BOTTOM, SHADOW_RADIUS, SHADOW_TOP, type Environment } from './environment';
@@ -340,7 +340,7 @@ export class Land {
     return new Land(data.long ? Land.squares(data, data.long) : await Land.whole(data), garden, mouths, stops);
   }
 
-  /** The long loop: everything was worked out by tools/ruda/world.py. */
+  /** The long loop: everything was worked out by tools/loop/world.py. */
   private static squares(data: WorldData, { ground, land, wood }: NonNullable<WorldData['long']>): Layers {
     return {
       cover: (e, n) => ground.most(e, n, 1, 0), sand: (e, n) => ground.at(e, n, 2, 0),
@@ -689,7 +689,9 @@ export class Understorey {
       if (roll > p) continue;
       const y = data.heightAt(e, n), low = y - river < 5;
       let kind: number;
-      if (pick < lerp(0.34 - 0.2 * shut, 0.12, smoothstep(depth, 1, 7))) kind = BRAMBLE;
+      const firs = MAP.wild ? 1 - smoothstep(land.broad(e, n), 0.15, 0.45) : 0; // under tall pines and spruces young ones come up, and little else
+      if (firs > (tone * 5.3) % 1) { const t = (pick * 7.13) % 1; kind = t < 0.48 ? SPRUCE : t < 0.74 ? PINE : t < 0.85 ? ROWAN : t < 0.93 ? BIRCH : BRAMBLE; }
+      else if (pick < lerp(0.34 - 0.2 * shut, 0.12, smoothstep(depth, 1, 7))) kind = BRAMBLE;
       else {
         const t = (pick * 7.13) % 1, wood = group + (tone - 0.5) * 0.35;
         if (low) kind = t < 0.35 ? CHERRY : t < 0.6 ? DARK : t < 0.78 ? BIRCH : t < 0.9 ? ROWAN : LINDEN;

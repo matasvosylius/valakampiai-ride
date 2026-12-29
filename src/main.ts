@@ -19,7 +19,7 @@ import { FRIEND, isFriend, MOST_FRIENDS } from './ride/company';
 import { cueShape } from './ride/cue';
 import { FIRST, holdable } from './ride/erg';
 import { DEFAULT_RIDER, riderOf } from './ride/physics';
-import { LOST, ligonine, type Training } from './ride/packs';
+import { LOST, yardsOn, type Training } from './ride/packs';
 import { isWho, TEAM_NAMES, type Cyclist, type Who } from './ride/road-users';
 import { Dog, type Runner } from './ride/dog';
 import { Lads } from './ride/lads';
@@ -384,7 +384,7 @@ async function main() {
       if (traffic.training) { ui.toast('You are riding with a group. Leave it first, then pull in.'); return; }
       const away = Math.round(ways.route.wrap(traffic.yard[0] - session.at));
       if (turn.phase !== 'off') return;
-      if (!meet) ui.toast(traffic.opposite ? 'The teams wait on the other side of the road' : `The teams wait at ${MAP.stop}, ${away < 1000 ? `${Math.round(away / 10) * 10} m` : `${(away / 1000).toFixed(1)} km`} from here`);
+      if (!meet) ui.toast(traffic.opposite ? 'The teams wait on the other side of the road' : `The teams wait at ${ways.back ? MAP.stopBack ?? MAP.stop : MAP.stop}, ${away < 1000 ? `${Math.round(away / 10) * 10} m` : `${(away / 1000).toFixed(1)} km`} from here`);
       else if (!PullIn.reaches(meet.off, session.speed)) ui.toast(`Too late to stop here.${TOUCH ? '' : ' Press 1, 2 or 3 and a team rolls out with you.'}`);
       else { if (halt.asked) halt.ask(); pull.ask(); }
     },
@@ -895,11 +895,11 @@ async function main() {
     };
     const { ctx } = world;
     ui.setLoading(0, false, 'Building the houses…');
-    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS, MAP.id === 'ruda'), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildTrucks(ctx, MAP.trucks ? TRUCKS : 0), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
+    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS, MAP.diesel), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildTrucks(ctx, MAP.trucks ? TRUCKS : 0), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
       (part) => world!.add(part));
     [cars, buses, trucks, others] = made;
-    const { humps, centre } = ctx.paving.info;
-    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, ...(MAP.id === 'ruda' && { yards: ligonine(route.length), diesel: true }), buses: MAP.bus && !pocket, ...(MAP.trucks && { trucks: MAP.trucks }) });
+    const { humps, centre } = ctx.paving.info, yards = yardsOn(MAP.id, route.length);
+    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, ...(yards && { yards }), ...(MAP.oneWay && { oneWay: MAP.oneWay }), diesel: MAP.diesel, buses: MAP.bus && !pocket, ...(MAP.trucks && { trucks: MAP.trucks }) });
     land = await Land.of(world.data);
     verges = new Verges(ctx, (e, n, reach) => world!.forest.around(e, n, reach));
     ghost = new Rider(world.ctx, { ghost: true });

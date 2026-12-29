@@ -8,7 +8,7 @@ import { KERB_H, KERB_W, slabs } from './footing';
 import { groundMaterial, type Surface } from './ground';
 import { NOISE } from './noise.glsl';
 import { Pieces } from './pieces';
-import { woodenPole } from './poles';
+import { trunk, woodenPole } from './poles';
 import { texture } from './textures';
 import type { WorldPart } from './types';
 
@@ -214,22 +214,24 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     box(posts, f, -0.06, 0.06, 0.92, 1.0, -0.04, 0.04, pale);
     box(posts, f, -0.022, 0.022, 0.76, 0.88, 0.042, 0.046, (hit?.off ?? 0) > 0 ? pale : hex('#c4531d'));
   }
-  for (const [e, n] of info.twins) {
+  for (const [e, n, high] of [...info.twins.map((q) => [...q, 9] as const), ...(info.masts ?? [])]) {
     const p = route.at(surface.locate(e, n)?.s ?? 0), f = Frame.facing(e, n, surface.at(e, n), p.dx, p.dn), dark = hex('#24272a');
-    tube(posts, [f.p(0, -0.3, 0), f.p(0, 1.2, 0), f.p(0, 1.26, 0), f.p(0, 9, 0)], [0.09, 0.09, 0.068, 0.045], 10, dark, true);
+    tube(posts, [f.p(0, -0.3, 0), f.p(0, 1.2, 0), f.p(0, 1.26, 0), f.p(0, high, 0)], [0.09, 0.09, 0.068, 0.045], 10, dark, true);
     for (const k of [-1, 1]) {
-      tube(posts, [f.p(0, 8.7, 0), f.p(k * 0.5, 9.02, 0), f.p(k * 1.5, 9.12, 0)], 0.03, 7, dark);
-      box(posts, f, k > 0 ? 1.4 : -2.05, k > 0 ? 2.05 : -1.4, 9.07, 9.15, -0.13, 0.13, dark);
-      posts.poly([[-0.1, 1], [0.1, 1], [0.1, 0], [-0.1, 0]].map(([w, t]): V3 => f.p(k * (t ? 2.0 : 1.5), 9.066, w!)), [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], hex('#d9d6c4'));
+      tube(posts, [f.p(0, high - 0.3, 0), f.p(k * 0.5, high + 0.02, 0), f.p(k * 1.5, high + 0.12, 0)], 0.03, 7, dark);
+      box(posts, f, k > 0 ? 1.4 : -2.05, k > 0 ? 2.05 : -1.4, high + 0.07, high + 0.15, -0.13, 0.13, dark);
+      posts.poly([[-0.1, 1], [0.1, 1], [0.1, 0], [-0.1, 0]].map(([w, t]): V3 => f.p(k * (t ? 2.0 : 1.5), high + 0.066, w!)), [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], hex('#d9d6c4'));
     }
   }
-  const heads: V3[][] = info.poles.map(({ p: [e, n], strut, legs, kind, high = 9.2, wires: count = 4, lamp }, i) => {
+  const heads: V3[][] = info.poles.map(({ p: [e, n], strut, legs, kind, high = 9.2, wires: count = 4, lamp, colour }, i) => {
     const y = surface.at(e, n), to = info.poles[Math.min(info.poles.length - 1, i + 1)]!.p, from = info.poles[Math.max(0, i - 1)]!.p, wooden = kind === 'wood' || kind === 'stub';
     const f = Frame.facing(e, n, y, to[0] - from[0], to[1] - from[1]);
     if (wooden) return woodenPole(posts, f, { stub: kind === 'stub', high, count, seed: Math.round(e * 3 + n), ...(strut && { strut: [strut[0], surface.at(strut[0], strut[1]), -strut[1]] }), ...(legs && { legs }), ...(lamp !== undefined && { lamp }) });
-    tube(posts, [f.p(0, -0.4, 0), f.p(0, high * 0.48, 0), f.p(0, high, 0)], [0.17, 0.135, 0.1], 8, concrete, true);
-    if (legs) tube(posts, [f.p(0, -0.3, 2.2), f.p(0, high * 0.86, 0.08)], [0.14, 0.1], 8, concrete);
-    else if (strut) { const q = surface.at(strut[0], strut[1]); tube(posts, [[strut[0], q - 0.3, -strut[1]], f.p(0, high * 0.8, 0)], [0.14, 0.1], 8, concrete); }
+    if (colour) trunk(posts, f.p(0, -0.4, 0), f.p(0, high, 0), 0.17, 0.1, hex(colour), seeded(Math.round(e * 3 + n)));
+    else tube(posts, [f.p(0, -0.4, 0), f.p(0, high * 0.48, 0), f.p(0, high, 0)], [0.17, 0.135, 0.1], 8, concrete, true);
+    const leg = (from: V3, to: V3) => { if (colour) trunk(posts, from, to, 0.14, 0.1, hex(colour), seeded(Math.round(e * 5 + n))); else tube(posts, [from, to], [0.14, 0.1], 8, concrete); };
+    if (legs) leg(f.p(0, -0.3, 2.2), f.p(0, high * 0.86, 0.08));
+    else if (strut) { const q = surface.at(strut[0], strut[1]); leg([strut[0], q - 0.3, -strut[1]], f.p(0, high * 0.8, 0)); }
     if (lamp !== undefined) {
       const a = (lamp * Math.PI) / 180, g = Frame.facing(e, n, y, Math.sin(a), Math.cos(a)), v = high - 0.75;
       tube(posts, [g.p(0, v - 0.5, 0.08), g.p(0, v, 0.32), g.p(0, v + 0.12, 1.45)], 0.026, 6, steel);

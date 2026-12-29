@@ -1,4 +1,4 @@
-/** Everything underfoot at the crossroads of Kazlų Rūda: paving of every kind up to its kerb, strips one can feel, concrete borders, manholes and drains. And the sports ground of the school. */
+/** Everything underfoot at the crossroads of the long loops: paving of every kind up to its kerb, strips one can feel, concrete borders, manholes and drains. And the sports ground of the school. */
 import * as THREE from 'three';
 import { Buf, canvas, canvasTexture, seeded, type RGB } from './buildings';
 import type { WorldData } from './data';
@@ -13,16 +13,17 @@ type P2 = [number, number]; // east, north
 type V3 = [number, number, number];
 type Layer = [shape: Buf, look: THREE.Material, name: string, reach: number];
 
-/** In the order of KINDS in tools/ruda/crossroads.py. */
 /** Where a flat piece is compared with the ground under it: one with four corners, and one with three. */
 const MIDDLES = [[0.5, 0.5], [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5]] as const, CORNERS = [[1 / 3, 1 / 3], [0.5, 0], [0, 0.5], [0.5, 0.5], [0.6, 0.2], [0.2, 0.6], [0.2, 0.2]] as const;
-const enum Kind { Pavers, Slabs, Tar, Setts, Yellow, Red, Rubber, Turf, Chips }
+/** In the order of KINDS in tools/loop/crossroads.py. */
+const enum Kind { Pavers, Slabs, Tar, Setts, Yellow, Red, Rubber, Turf, Chips, RedTar, PaleSetts, DarkTar }
+const KINDS = 13;
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** `high`: how much of its height the kerb keeps at a place, see streets.ts. */
 export function crossroads(env: Environment, data: WorldData, surface: Surface, high: (e: number, n: number) => number): Layer[] {
-  const { info } = data.paving, gap = (e: number, n: number) => data.paving.asphaltGap(e, n), layers = Array.from({ length: 9 }, () => new Buf());
+  const { info } = data.paving, gap = (e: number, n: number) => data.paving.asphaltGap(e, n), layers = Array.from({ length: KINDS }, () => new Buf());
   // Where a kerb stands: a path without one lies level with the grass.
   const kerb = new Map<number, P2[]>(), cell = (e: number, n: number) => Math.floor(e / 3) * 100003 + Math.floor(n / 3);
   for (const line of info.kerbs) for (const q of resample(line, 1.5)) { const k = cell(q[0], q[1]), list = kerb.get(k); if (list) list.push(q); else kerb.set(k, [q]); }
@@ -133,7 +134,7 @@ export function crossroads(env: Environment, data: WorldData, surface: Surface, 
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19, 0.165, 0.12), ${dirt.toFixed(2)} * 0.3 * smoothstep(0.52, 0.78, b)); }`);
     },
   });
-  const feel = tactile(), stones = setts(), tar = texture('/assets/tex/asphalt_clean_diffuse.jpg', 'color'), bumps = texture('/assets/tex/asphalt_clean_nor_gl.jpg', 'data');
+  const heap = chips(), feel = tactile(), stones = setts(), tar = texture('/assets/tex/asphalt_clean_diffuse.jpg', 'color'), bumps = texture('/assets/tex/asphalt_clean_nor_gl.jpg', 'data');
   const looks: [string, THREE.Material, number][] = [
     ['pavers', worn('pavers', { map: pavers(), ...(long && { color: new THREE.Color(1.24, 1.21, 1.14) }) }, 1), 420],
     ['old slabs', worn('slabs', { map: slabTexture(), color: long ? 0xe6e1d6 : 0xffffff }, 0.8), 420],
@@ -143,18 +144,22 @@ export function crossroads(env: Environment, data: WorldData, surface: Surface, 
     ['red tactile paving', worn('red', { map: feel, bumpMap: feel, bumpScale: 1.6, color: 0xa06a58 }, 0.75), 260],
     ['red rubber', worn('rubber', { map: crumbs(), color: 0xa8523f }, 0.45), 600],
     ['artificial turf', worn('turf', { map: blades(), roughness: 1 }, 0.2), 600],
-    ['crushed stone', worn('chips', { map: chips(), roughness: 1 }, 0.6), 500],
+    ['crushed stone', worn('chips', { map: heap, roughness: 1 }, 0.6), 500],
+    ['red asphalt', worn('red tar', { map: tar, normalMap: bumps, color: new THREE.Color(1.75, 0.82, 0.66) }, 0.6), 600],
+    ['pale setts', worn('pale setts', { map: pavers(true), color: new THREE.Color(1.36, 1.41, 1.45) }, 0.45), 300],
+    ['new asphalt', worn('new tar', { map: tar, normalMap: bumps, color: new THREE.Color(1.12, 1.12, 1.13) }, 0.6), 600],
+    ['crushed limestone', worn('white stone', { map: heap, roughness: 1, color: new THREE.Color(1.75, 1.74, 1.7) }, 0.45), 500],
   ];
   const lid = new THREE.MeshStandardMaterial({ map: castIron(), roughness: 0.62, metalness: 0.35, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   return [...looks.map(([name, look, reach], k): Layer => [layers[k]!, look, name, reach]), [dust, grit, 'dust', 200], [border, worn('border', { color: 0xa19c91 }, 0.6), 'borders', 160], [iron, env.patch(lid, { key: 'iron' }), 'manholes', 140],
     [lines, worn('court lines', { color: 0xd9d8d2, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }, 0.35), 'court lines', 260]];
 }
 
-/** Concrete pavers of 20 by 10 cm in running bond, 2 m to a tile: grey, a few warmer, sand and moss between them. */
-function pavers(): THREE.Texture {
-  const N = 1024, W = N / 10, H = N / 20, [c, g] = canvas(N, N), rnd = seeded(83);
+/** Concrete pavers of 20 by 10 cm in running bond, or `square` ones of 10 by 10, 2 m to a tile: grey, a few warmer, sand and moss between them. */
+function pavers(square = false): THREE.Texture {
+  const N = 1024, across = square ? 20 : 10, W = N / across, H = N / 20, [c, g] = canvas(N, N), rnd = seeded(83);
   g.fillStyle = '#5d584c'; g.fillRect(0, 0, N, N);
-  for (let y = 0; y < 20; y++) for (let x = 0; x < 10; x++) {
+  for (let y = 0; y < 20; y++) for (let x = 0; x < across; x++) {
     const t = 140 + rnd() * 26 - (rnd() < 0.08 ? 20 : 0), warm = rnd() * 9;
     g.fillStyle = `rgb(${t + warm},${t + 1},${t - 7})`;
     for (const wrap of [0, -N]) { const px = x * W + (y % 2) * W * 0.5 + wrap; if (px < N) { g.beginPath(); g.roundRect(px + 2.6, y * H + 2.6, W - 5.2, H - 5.2, 4); g.fill(); g.strokeStyle = 'rgba(255,252,240,.09)'; g.lineWidth = 2; g.stroke(); } }
