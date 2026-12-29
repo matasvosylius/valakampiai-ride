@@ -230,9 +230,21 @@ describe('street names under the profile', () => {
 describe('the line where a lap begins', () => {
   const news = (lap: number, seconds: number, metres: number) => lapNews(lap, seconds, metres, 5268);
   it('is announced at the start and before the end of a lap, and not in between', () => {
-    expect([news(1, 2, 5), news(2, 2, 20)]).toEqual(['Lap 1 starts here', 'Lap 2 starts']);
+    expect([news(1, 2, 5), news(2, 2, 20)]).toEqual(['Lap 1 starts', 'Lap 2 starts']);
     expect([news(1, 30, 200), news(1, 400, 3000), news(1, 560, 4760)]).toEqual(['', '', '']);
     expect([news(1, 570, 4770), news(3, 600, 5205), news(3, 610, 5267)]).toEqual(['Lap 1 ends in 500 m', 'Lap 3 ends in 70 m', 'Lap 3 ends in 10 m']);
+  });
+  it('counts down to it for whoever is on the way to the first lap, from wherever they set off', () => {
+    const to = (ahead: number) => lapNews(1, 0, 0, 5268, false, ahead);
+    expect([to(100), to(41), to(2), to(640), to(4120)]).toEqual(['Lap 1 starts in 100 m', 'Lap 1 starts in 50 m', 'Lap 1 starts in 10 m', 'Lap 1 starts in 640 m', 'Lap 1 starts in 4.1 km']);
+  });
+  it('is some 100 m past the place where a ride starts, on a straight and level piece of every road', () => {
+    for (const { id, folder, home, line } of Object.values(MAPS)) {
+      const r = new Route(JSON.parse(String(readFileSync(`public${folder}route.json`))) as RouteData), far = r.wrap(line - home), a = r.at(line), b = r.at(line - 50);
+      expect(far, id).toBeGreaterThan(95); expect(far, id).toBeLessThan(105); expect(line, id).toBeLessThan(r.length);
+      // Seen from the saddle: in front, not round a corner.
+      expect(a.dx * b.dx + a.dn * b.dn, id).toBeGreaterThan(0.98); expect(Math.abs(r.grade(line)), id).toBeLessThan(0.03);
+    }
   });
   it('says where a new lap begins to somebody who has turned round', () => {
     const back = (metres: number) => lapNews(1, 300, metres, 5268, true);

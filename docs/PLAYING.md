@@ -1,6 +1,6 @@
 # How to ride
 
-The game opens on a tilted map of the loop. The ride starts on Lizdeikos g., 2.68 km into the loop. To start somewhere else, click the line or drag the height profile. **Start ride** flies you down to the road; click or press a key to skip the flight. **Preview** lets you travel the loop without riding, at riding pace, 4 times or 12 times faster.
+The game opens on a tilted map of the loop. The ride starts on Lizdeikos g., 100 m before the start line. To start somewhere else, click the line or drag the height profile; the start line stays where it is. **Start ride** flies you down to the road; click or press a key to skip the flight. **Preview** lets you travel the loop without riding, at riding pace, 4 times or 12 times faster.
 
 **Three loops.** The game always opens on **Valakampiai**, 5.3 km in Vilnius. Under **Maps** in the corner you can also choose **Kazlųrūdietiškas**, 31.8 km of country roads from Kazlų Rūda through Jūrė, Judrarūdė and Bagotoji. Or **Bezdonių - Tapelių ratas**, 20.3 km through the woods and past the lakes north-east of Vilnius, from Nemenčinės plentas to Bezdonys and back by Tapeliai. Each loop has fastest laps of its own on the leaderboard, and the kilometres of all three count together. The teams wait on every loop: at the Ligoninė stop near Kazlų Rūda, 300 m after the usual start, and at the Girinaičių stop just after the start of the Bezdonys loop, or at the Balžio stop if you ride that one the other way round. Bus 15 and the ghosts belong to Valakampiai. A link to a friend brings them to the loop you are on.
 
@@ -90,7 +90,7 @@ Every ride is saved in the game by itself, from the first 100 metres, whether yo
 
 What you ride on a trainer also counts for the leaderboard by itself. A ride without a full lap goes into **Most km**, also one you don't finish. Rides with the keyboard are on your own list, but don't count for your kilometres or the leaderboard.
 
-- **Where a lap starts:** where you start riding. There is a line of orange light across the road, and from 500 m before it the display counts down to it.
+- **Where a lap starts:** at the start line, a line of orange light across the road. It is at the same place for everybody, on every loop. You set off 100 m before it and cross it rolling. If you start somewhere else, or beside a friend, the display says how far it is to the line, and your lap and its clock begin there.
 - **While you ride a lap** you see who on the list is just ahead of you, who is just behind, and how you do against your own best.
 - **After each lap** you see its time and average watts, how much faster or slower than your best it was, and the riders around it on the list. Your best is kept in your browser. A phone shows only your place.
 - **Fastest laps:** your fastest full lap on this loop, whichever way round. A pause is fine: the clock stands still meanwhile. If you turn round, your lap and its clock go on: turn back again and finish it, with the detour in its time. If you ride all the way back to the orange line instead, a new lap starts there, the other way round.
