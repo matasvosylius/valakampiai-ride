@@ -887,7 +887,7 @@ export class Ui implements UiApi {
     }
 
     r.lapTime.set(Math.floor(state.lapTime));
-    const news = lapNews(state.lap, state.lapTime, state.race.metres, this.route.length);
+    const news = lapNews(state.lap, state.lapTime, state.race.metres, this.route.length, state.race.returns);
     if (this.hud.lapLine.textContent !== news) { this.hud.lapLine.textContent = news; this.hud.lapLine.hidden = !news; }
     r.lap.set(state.lap);
     r.riding.set(Math.floor(state.riding));

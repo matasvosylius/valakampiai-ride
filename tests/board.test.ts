@@ -79,10 +79,33 @@ describe('the lap for the list', () => {
   });
   it('begins anew for whoever rides back past its beginning', () => {
     const other = mirrored(route), s = ride(() => 200, { laps: 0, from: 2680 });
-    for (let t = 0; t < 260; t++) { if (t === 60) s.reverse(other); if (t === 200) s.reverse(route); s.reading({ power: 200, cadence: 85 }, true); s.advance(1, t); }
-    expect(s.lapTime).toBeCloseTo(60, 6);
-    expect(s.lapBegan).toBeLessThan(2680);
-    expect(s.best).toBeNull();
+    let began = 0; const clock: number[] = [], metres: number[] = [];
+    for (let t = 0; t < 260; t++) {
+      if (t === 60) s.reverse(other); if (t === 200) s.reverse(route);
+      s.reading({ power: 200, cadence: 85 }, true); s.advance(1, t); clock.push(s.lapTime); metres.push(s.lapMetres);
+      if (!began && t > 60 && clock[t]! < clock[t - 1]!) began = t;
+      // The line stays where they set off, whichever way they see the loop.
+      expect(Math.abs((s.back ? route.length - s.lapBegan : s.lapBegan) - 2680)).toBeLessThan(0.01);
+    }
+    // The first one goes on when they turn round, all the way back. The clock only starts again at the line.
+    expect(clock[80]).toBeCloseTo(81, 6); expect(metres[80]).toBeLessThan(metres[59]!); expect(metres[80]).toBeGreaterThan(50);
+    expect(began).toBeGreaterThan(100); expect(began).toBeLessThan(130); expect(clock[began]).toBeLessThan(1);
+    // And the new one goes on when they turn round once more.
+    expect(clock[230]! - clock[began]!).toBeCloseTo(230 - began, 6);
+    expect([s.laps.length, s.best, s.returns, s.lapMarks().length]).toEqual([0, null, true, 2]);
+  });
+  it('is the whole loop, however often and wherever they turn round', () => {
+    const other = mirrored(route), plain = ride(() => 200, { from: 2680 }), turns = [100, 160, 300, 380, 420, 440];
+    const s = ride(() => 200, { from: 2680, at: (q, t) => { if (turns.includes(t)) q.reverse(q.back ? route : other); } });
+    // Every stretch back is ridden twice more: 60, 80 and 20 seconds of it.
+    expect([s.laps.length, s.back, s.returns]).toEqual([1, false, false]);
+    expect(s.best!.seconds - plain.best!.seconds).toBeGreaterThan(260); expect(s.best!.seconds - plain.best!.seconds).toBeLessThan(380);
+    expect(s.best!.parts.reduce((a, p) => a + p, 0)).toBeCloseTo(s.best!.seconds, 3);
+    expect(wrongWith(s.summary().best!)).toBeNull();
+    // To and fro on the same kilometre is no lap, however long.
+    const idle = ride(() => 200, { laps: 0, from: 2680 });
+    for (let t = 0; t < 2400; t++) { if (t % 120 === 100) idle.reverse(idle.back ? route : other); idle.reading({ power: 200, cadence: 85 }, true); idle.advance(1, t); }
+    expect(idle.distance).toBeGreaterThan(2 * route.length); expect(idle.laps).toEqual([]);
   });
 });
 

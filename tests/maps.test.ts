@@ -221,6 +221,10 @@ describe('the line where a lap begins', () => {
     expect([news(1, 30, 200), news(1, 400, 3000), news(1, 560, 4760)]).toEqual(['', '', '']);
     expect([news(1, 570, 4770), news(3, 600, 5205), news(3, 610, 5267)]).toEqual(['Lap 1 ends in 500 m', 'Lap 3 ends in 70 m', 'Lap 3 ends in 10 m']);
   });
+  it('says where a new lap begins to somebody who has turned round', () => {
+    const back = (metres: number) => lapNews(1, 300, metres, 5268, true);
+    expect([back(3000), back(4900), back(420), back(3)]).toEqual(['', '', 'New lap in 420 m', 'New lap in 10 m']);
+  });
   it('says nothing about the end to somebody who is already past it', () => { expect(news(1, 700, 5268)).toBe(''); });
 });
 

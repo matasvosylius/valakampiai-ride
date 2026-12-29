@@ -36,8 +36,8 @@ export interface RideState {
   riding: number; // seconds on the move since the start
   /** The lap before this one, unless the ride was taken up again since. */
   lastLap: Done | null;
-  /** For the list of the fastest laps: where this lap began, how far into it they are, whether they ride the loop the other way round, and whether the last lap may go on it. */
-  race: { from: number; metres: number; back: boolean; counted: boolean };
+  /** For the list of the fastest laps: where this lap began, how far into it they are, whether they ride the loop the other way round, whether they have turned round and ride back to where it began, and whether the last lap may go on it. */
+  race: { from: number; metres: number; back: boolean; returns: boolean; counted: boolean };
   /** Seconds ahead (+) of or behind (-) the ghost, null when there is none. */
   ghostGap: number | null;
   ghostLapS: number | null;
