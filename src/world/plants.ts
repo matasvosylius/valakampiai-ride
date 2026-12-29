@@ -44,7 +44,7 @@ function grow(shader: THREE.WebGLProgramParametersWithUniforms, sway: number, fi
       vColor = color * instanceColor.r * vec3(1.0 + warm, 1.0, 1.0 - warm)${fields ? ' * vec3(0.90, 1.03, 0.58)' : ''};`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vGround;${fields ? ' varying float vCrop;' : ''}`)
     .replace('#include <color_fragment>', `#include <color_fragment>${fields ? '\n// Corn has the colour of its field; the picture of the grass gives it light and dark.\nif (vCrop > 0.5) diffuseColor.rgb = vGround.rgb * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 7.5, vCrop > 1.5 ? 1.05 : 0.65, vCrop > 1.5 ? 1.45 : 1.9) * (vCrop > 1.5 ? vec3(0.96, 1.20, 0.10) : vec3(0.88, 1.0, 0.62)); // rape is one closed sheet of blossom' : ''}
-${MAP.wild ? '\n// Round Bezdonys a tuft has the colour of the meadow it stands in, and only its light and dark blades from the picture.\ndiffuseColor.rgb = mix(diffuseColor.rgb, vGround.rgb * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 7.0, 0.62, 1.5), 0.72);' : ''}
+${MAP.wild ? '\n// Round Bezdonys a tuft has the colour of the meadow it stands in, and only its light and dark blades from the picture.\ndiffuseColor.rgb = mix(diffuseColor.rgb, vGround.rgb * clamp(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 8.0, 0.74, 1.5), 0.78);' : ''}
       diffuseColor.rgb = mix(diffuseColor.rgb, vGround.rgb, vGround.a);`);
 }
 
