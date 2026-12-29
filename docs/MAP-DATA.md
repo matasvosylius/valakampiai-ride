@@ -14,7 +14,7 @@
 | The map on the entry screen | The same data. Forest farther than about 2 km from the loop is partly invented |
 | Buildings | Outlines from OpenStreetMap. 26 have walls, roofs and colours matched by eye. The rest are invented in the local style |
 | Gardens, fences and parked cars | Invented. Fence types follow Street View where a fence could be seen |
-| Moving cars | Invented: how many there are, when they come and how fast they drive. They follow the lanes and lines of the road. The black BMW M5 near Kazlų Rūda is drawn in code after photos; its number plate can't be read |
+| Moving cars | Invented: how many there are, when they come and how fast they drive. They follow the lanes and lines of the road. The black BMW M5 near Kazlų Rūda is drawn in code after photos; its number plate can't be read. Its diesel engine, its driver and the smoke are invented |
 | Trucks with logs on road 2602 | The road and its number are real; the trucks are invented: how many, when they come, what they look like and how they sound. Modelled in code, no maker's badge, and the number plate can't be read |
 | City bus 15 | Its way along the loop, its stops and its times are real: the weekend timetable on stops.lt, looked up in December 2026. The times count from the first stop on the loop, and between stops the bus can run up to about three minutes late when it has to wait behind you |
 | The look of the bus | A red Solaris Urbino 12. Since October 2026 line 15 is really driven by small electric Altas Novus Cityline buses. Its fleet number, plate, driver and passengers are invented |

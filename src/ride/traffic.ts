@@ -59,10 +59,14 @@ export interface RoadFacts {
   buses?: boolean;
   /** From where to where trucks with logs come past, if they do. */
   trucks?: readonly [number, number];
+  /** Whether one car in eight is a certain black BMW. */
+  diesel?: boolean;
 }
 
 /** One bus at a time is enough: with more of them, groups and buses only get in each other's way. */
 export const CARS = 6, BUSES = 1, TRUCKS = 1;
+/** The black BMW: its share of the cars, how much faster than others it wants to go, how much harder it pulls away, m/s², by how much it comes past at first, m/s, and how many metres ahead of the rider its middle is when the driver floors it. */
+export const DIESEL = { share: 1 / 8, hurry: 0.16, kick: 2.3, creep: 5, floors: 1.5 };
 /** A bus at its stop lets everybody pass first who gets there within so many seconds. */
 const STAYS = 4.5;
 /** Seconds from the last bus that went the rider's way until another one sets out besides the timetable. */
@@ -205,7 +209,9 @@ export class Traffic {
   private limit(s: number) { return this.limits[this.index(s)]!; }
   /** What somebody in that mood drives there. On an open road nobody goes much beyond the limit. */
   private likes(s: number, mood: number) { const v = this.limit(s); return v > 17 ? Math.min(v * mood, v + 1.7) : v * mood; }
-  private wish(c: Driven) { return Math.min(this.likes(c.s, c.mood), c.kind === 'truck' ? LADEN : Infinity, this.pace[c.dir > 0 ? 0 : 1][this.index(c.s)]! * (c.kind === 'car' ? 1 : 0.85)); }
+  private wish(c: Driven) { return Math.min(this.likes(c.s, c.mood), c.kind === 'truck' ? LADEN : Infinity, this.pace[c.dir > 0 ? 0 : 1][this.index(c.s)]! * (c.kind === 'car' ? 1 : 0.85), this.teases(c) ? this.speed + DIESEL.creep : Infinity); }
+  /** The driver of the black BMW comes up beside the rider slowly and floors it only then. */
+  private teases(c: Driven) { const gap = c.s - this.me; return !!c.diesel && c.dir > 0 && gap > -45 && gap < DIESEL.floors; }
   /** Middle of the lane, wider on the bridge. */
   private lane(s: number) { const w = this.route.wrap(s); return 1.58 + (this.bridge ? 0.3 * clamp(Math.min(w - this.bridge[0] - 40, this.bridge[1] - 15 - w) / 25, 0, 1) : 0); }
 
@@ -428,6 +434,8 @@ export class Traffic {
       const s = this.me - dir * (150 + this.random() * 700);
       if (!this.unseen(s) || this.occupied(s, 70, 60, bikes)) continue;
       const c = this.vehicle('car', slot, dir, s, 1.12 + this.random() * 0.24);
+      // Told by its looks, so that nobody else on the road drives any differently for it.
+      if (this.facts.diesel && c.look < DIESEL.share) { c.diesel = true; c.mood += DIESEL.hurry; }
       this.cars.push(c);
       return true;
     }
@@ -696,6 +704,7 @@ export class Traffic {
       }
       const before = c.v;
       c.v += clamp(v - c.v, -(v < c.v - 3 ? 5.5 : 2.8) * dt, (rush ? 3.4 : truck ? (c.passing ? HEAVY : 0.8) : c.passing ? 3.4 : bus ? 1.3 : 1.6) * dt);
+      if (c.diesel && c.v > before) c.v = Math.min(v, c.v + DIESEL.kick * dt);
       c.v = Math.max(0, c.v);
       c.braking = before - c.v > 0.5 * dt || (c.v < 0.3 && v < 0.3);
       c.s += d * c.v * dt;

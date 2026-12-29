@@ -7,14 +7,14 @@ import { LINES } from '../ride/lines';
 import type { Away } from '../ride/stop';
 import { PUSH } from '../ride/nose';
 import { HABITS, song, whichBird, type Bird } from './birds';
-import { bicycle, doppler, heard, HORN, motor, type Ear } from './levels';
+import { bicycle, diesel, doppler, heard, HORN, motor, type Ear } from './levels';
 import { BPM, LONG, tune } from './tune';
 
 export interface Scene {
   ear: Ear;
   /** The rider's own bike, or null while nobody rides. */
   own: { v: number; cadence: number; power: number; draft: number; brake: number; foot: number; away: Away | null; blow: number } | null;
-  cars: { id: string; kind: 'car' | 'bus' | 'truck'; x: number; z: number; v: number; doors: number; /** Counts how often the horn has sounded. */ horns: number }[];
+  cars: { id: string; kind: 'car' | 'bus' | 'truck'; x: number; z: number; v: number; doors: number; /** Counts how often the horn has sounded. */ horns: number; diesel?: boolean }[];
   bikes: { id: string; x: number; z: number; v: number; cadence: number; power: number; blow: number }[];
   /** `barks` counts them, one more each time. */
   dog?: { x: number; z: number; barks: number };
@@ -65,7 +65,7 @@ export class Soundscape {
   private now = 0;
   private rider: { road: Voice; wind: Voice; chain: Voice; ratchet: Voice; brake: Voice; patter: Voice };
   private leaves: Voice;
-  private cars = new Map<string, { road: Voice; engine: Voice; d: number; doors: number; v: number; horns: number; horn: Voice | null; seen: boolean }>();
+  private cars = new Map<string, { road: Voice; engine: Voice; d: number; doors: number; v: number; horns: number; horn: Voice | null; seen: boolean; old: { growl: Voice; knock: Voice; turbo: Voice; pulls: number } | null }>();
   private bikes = new Map<string, { road: Voice; ratchet: Voice; blow: number; seen: boolean }>();
   private birds: { bird: Bird; x: number; z: number; next: number; left: number; gain: GainNode; pan: StereoPannerNode; air: BiquadFilterNode }[] = [];
   private foot = 1;
@@ -141,6 +141,21 @@ export class Soundscape {
       stop: () => { this.to(g.gain, 0, 0.1); a.stop(this.now + 0.6); b.stop(this.now + 0.6); a.onended = () => pan.disconnect(); },
     };
   }
+  /** A big diesel under load: every stroke hits hard, no two of its cylinders sound quite the same, and it is all driven into distortion. `top`: how far it opens up. */
+  private growl(): Voice {
+    const { ctx } = this, press = ctx.createGain(), bite = ctx.createWaveShaper(), f = ctx.createBiquadFilter(), body = ctx.createBiquadFilter(), g = ctx.createGain(), pan = ctx.createStereoPanner(), waves: { o: OscillatorNode; of: number }[] = [];
+    bite.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 4 + 0.35) - 0.336);
+    f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = 0.9; body.type = 'peaking'; body.frequency.value = 210; body.Q.value = 0.9; body.gain.value = 6; g.gain.value = 0; press.gain.value = 0.55;
+    // Each stroke, one bank of three cylinders, and a whole round of the engine.
+    for (const [of, loud, off] of [[1, 1, 0], [0.5, 0.75, 6], [1 / 3, 0.45, -5], [1 / 6, 0.4, 0]] as const) {
+      const o = ctx.createOscillator(), q = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 60 * of; o.detune.value = off; q.gain.value = loud; o.connect(q).connect(press); o.start(); waves.push({ o, of });
+    }
+    press.connect(bite).connect(f).connect(body).connect(g).connect(pan).connect(this.out);
+    return {
+      set: (o) => { if (o.gain !== undefined) this.to(g.gain, o.gain); if (o.hz !== undefined) for (const w of waves) this.to(w.o.frequency, o.hz * w.of, 0.1); if (o.top !== undefined) this.to(f.frequency, o.top); if (o.pan !== undefined) this.to(pan.pan, o.pan, 0.04); },
+      stop: () => { this.to(g.gain, 0, 0.1); for (const w of waves) w.o.stop(this.now + 0.6); waves[0]!.o.onended = () => pan.disconnect(); },
+    };
+  }
   /** A single short burst of noise. */
   private puff(o: { gain: number; hz: number; q?: number; rise?: number; fall: number; after?: number; pan?: number; colour?: 'white' | 'pink' | 'brown'; echo?: number }) {
     if (o.gain < 0.0004) return;
@@ -198,11 +213,19 @@ export class Soundscape {
     const near = cars.map((c) => ({ c, at: heard(ear, c.x, c.z, { car: 5, bus: 6, truck: 7 }[c.kind]) })).filter((q) => q.at.d < FAR.car).sort((a, b) => a.at.d - b.at.d).slice(0, MOST.car);
     for (const { c, at } of near) {
       let v = this.cars.get(c.id);
-      if (!v) this.cars.set(c.id, (v = { road: this.stream('pink', 'bandpass', 600, 0.5), engine: this.drone(), d: at.d, doors: c.doors, v: c.v, horns: c.horns, horn: null, seen: true }));
+      if (!v) this.cars.set(c.id, (v = { road: this.stream('pink', 'bandpass', 600, 0.5), engine: this.drone(), d: at.d, doors: c.doors, v: c.v, horns: c.horns, horn: null, seen: true, old: c.diesel ? { growl: this.growl(), knock: this.ticks(1500, 0.8), turbo: this.stream('white', 'bandpass', 3400, 14), pulls: 0 } : null }));
       v.seen = true;
       const shift = doppler(v.d, at.d, dt), m = motor(c.kind, c.v, dt > 0 ? (c.v - v.v) / dt : 0), side = { pan: at.pan, top: at.top };
       v.road.set({ gain: m.road.gain * at.gain, hz: m.road.hz * shift, rate: shift, ...side });
       v.engine.set({ gain: m.engine.gain * at.gain, hz: m.engine.hz * shift, ...side });
+      if (v.old) {
+        v.old.pulls += ((dt > 0 ? (c.v - v.v) / dt : 0) - v.old.pulls) * (1 - Math.exp(-dt * 6));
+        const o = diesel(c.v, v.old.pulls);
+        v.engine.set({ gain: 0 });
+        v.old.growl.set({ gain: o.engine.gain * at.gain, hz: o.engine.hz * shift, pan: at.pan, top: Math.min(o.engine.top, at.top) });
+        v.old.knock.set({ gain: o.knock.gain * at.gain, hz: o.knock.hz * shift, pan: at.pan });
+        v.old.turbo.set({ gain: o.turbo.gain * at.gain, hz: o.turbo.hz * shift, ...side });
+      }
       if (c.kind === 'bus') {
         // Air for the doors, and when the brakes let go.
         const was = v.doors, air = (gain: number, fall: number, hz: number) => this.puff({ gain: gain * at.gain, hz, q: 0.6, rise: 0.03, fall, pan: at.pan, echo: 0.3 });
@@ -213,7 +236,7 @@ export class Soundscape {
       v.horn?.set({ gain: (0.4 * 16) / (16 + at.d), hz: shift, ...side });
       v.d = at.d; v.v = c.v; v.doors = c.doors;
     }
-    for (const [id, v] of this.cars) if (!v.seen) { v.road.stop(); v.engine.stop(); v.horn?.stop(); this.cars.delete(id); }
+    for (const [id, v] of this.cars) if (!v.seen) { v.road.stop(); v.engine.stop(); v.horn?.stop(); v.old?.growl.stop(); v.old?.knock.stop(); v.old?.turbo.stop(); this.cars.delete(id); }
   }
 
   /** The air horn of a truck: harsh brass notes that take a moment to find their pitch. `hz` moves both, for the change as it comes and goes. The woods answer. */

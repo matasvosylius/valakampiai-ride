@@ -54,6 +54,13 @@ export function motor(kind: 'car' | 'bus' | 'truck', v: number, pulls: number) {
 
 /** The notes of a truck's air horn, which rub against each other, and what its driver plays on it, [start, length] in seconds: a few angry jabs, then leaning on it. */
 export const HORN = { hz: [233, 277, 330], calls: [[[0, 0.13], [0.23, 0.13], [0.46, 0.13], [0.69, 1.9]], [[0, 2.6]], [[0, 0.85], [0.97, 1.75]], [[0, 0.16], [0.27, 0.16], [0.54, 2.1]]] } as const;
+/** The old diesel in the black BMW: a deep growl, the knocking of its six cylinders, and a turbo that whistles when the driver floors it. `pulls`: how it picks up speed, m/s². */
+export function diesel(v: number, pulls: number) {
+  const steps = [0, 5.5, 10.5, 16, 34], i = Math.max(0, steps.findIndex((s) => s > v) - 1), share = clamp((v - steps[i]!) / (steps[i + 1]! - steps[i]!), 0, 1);
+  const push = clamp(pulls / 3, 0, 1), turns = v < 0.5 ? 720 : 1300 + 900 * share + 900 * push, hz = (turns / 60) * 3;
+  // Under load it opens up: louder, and with all its harsh overtones.
+  return { engine: { hz, gain: 0.05 + 0.2 * push, top: 420 + 1900 * push }, knock: { hz, gain: 0.05 + 0.2 * push }, turbo: { hz: 3400 + 2600 * push + 400 * share, gain: 0.16 * push * push } };
+}
 
 /** What the slider says, as loudness: half way sounds like half. */
 export const loudness = (slider: number) => Math.pow(clamp(slider, 0, 1), 2);
