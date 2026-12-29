@@ -93,7 +93,7 @@ What you ride on a trainer also counts for the leaderboard by itself. A ride wit
 - **Where a lap starts:** where you start riding. There is a line of orange light across the road, and from 500 m before it the display counts down to it.
 - **While you ride a lap** you see who on the list is just ahead of you, who is just behind, and how you do against your own best.
 - **After each lap** you see its time and average watts, how much faster or slower than your best it was, and the riders around it on the list. Your best is kept in your browser. A phone shows only your place.
-- **Fastest laps:** your fastest full lap on this loop, whichever way round. A pause is fine: the clock stands still meanwhile. If you turn round and soon turn back, your lap goes on, with the detour in its time.
+- **Fastest laps:** your fastest full lap on this loop, whichever way round. A pause is fine: the clock stands still meanwhile. If you turn round, your lap and its clock go on: turn back again and finish it, with the detour in its time. If you ride all the way back to the orange line instead, a new lap starts there, the other way round.
 - **Most km:** everything you have ridden, parts of laps too.
 
 You need not type anything. The list calls you "Rider" and a number until you give a name, after a ride or under **Leaderboard**. To stay off it, press **Keep me off the list** or, once you are on it, **Remove me**.
@@ -125,7 +125,7 @@ The line of keys at the bottom folds away after a few seconds. **H** brings it b
 | **↑ ↓** | ±10 W | In ERG mode, or without a trainer |
 | **S** | Sprint | Hold it, only without a trainer |
 | **W** | Wave | Greets whoever is just ahead, up to 70 m. You can also click the cyclist you mean |
-| **T** | Turn round | Turns round at once: you brake, swing round and ride the loop the other way. Cars and cyclists stop for you; only one that is too close to stop goes by first. The ghost rides only the usual way |
+| **T** | Turn round | Turns round at once: you brake, swing round and ride the loop the other way. Cars and cyclists stop for you; only one that is too close to stop goes by first. Your lap goes on, see [Your rides and the leaderboard](#your-rides-and-the-leaderboard). The ghost rides only the usual way |
 | **F** | Farmer's Blow | Clears your nose towards the verge, as the others do now and then |
 | **B** | Pee break | Stops for a pee where there are trees beside the road |
 | **C** | View | Changes the camera |

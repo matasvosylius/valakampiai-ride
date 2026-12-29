@@ -142,8 +142,8 @@ export class FastestLaps {
         lines: q.lines.map((l) => ({ ...l, what: tenths(l.at) })),
       };
     }
-    // Right after the line nobody is ahead of anybody.
-    if (race.metres < 150) return null;
+    // Right after the line nobody is ahead of anybody, and on the way back to it nobody rides along.
+    if (race.returns || race.metres < 150) return null;
     const { rows, mine, others, full, when } = this.rivals(), turn = (parts: readonly number[]) => (race.back ? [...parts].reverse() : parts), soFar = (parts: readonly number[]) => timeOver(turn(parts), length, race.from, race.metres);
     const timed = others.flatMap((r) => (r.parts?.length === PARTS ? [{ name: r.name, at: soFar(r.parts) }] : [])), best = this.bestOf(!keyboard), mineNow = best?.parts.length === PARTS ? soFar(best.parts) : null;
     if (!timed.length && mineNow === null) return null;

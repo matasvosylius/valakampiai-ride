@@ -158,7 +158,7 @@ function step(now: number, dt: number) {
     const ghostAt = ghost && ghostDistance(ghost, route.length, s.t) + Number(q.get('at') ?? 0);
     const state: RideState = {
       speed, power, cadence: 88 + Math.sin(now / 900) * 2, heartRate: q.get('hr') === '0' ? null : 142 + Math.sin(now / 5000) * 6, grade,
-      elevation: route.elevation(lapS), distance: s.distance, lapS, lap: s.lap, lapTime: s.t - s.lapStart, riding: s.t + Number(q.get('ridden') ?? 0), lastLap: s.lastLap, race: { from: s.from, metres: s.distance % route.length, back: false, counted: true }, stop: null, offer: null,
+      elevation: route.elevation(lapS), distance: s.distance, lapS, lap: s.lap, lapTime: s.t - s.lapStart, riding: s.t + Number(q.get('ridden') ?? 0), lastLap: s.lastLap, race: { from: s.from, metres: s.distance % route.length, back: false, returns: false, counted: true }, stop: null, offer: null,
       ghostGap: ghostAt === null ? null : (s.distance - ghostAt) / 8.6, ghostLapS: ghostAt === null ? null : route.wrap(ghostAt),
       street: streets.filter(([from]) => from <= route.wrap(s.distance)).at(-1)?.[1] ?? '', mode: plan?.target != null ? 'target' : 'hills', erg: null,
       workout: plan && workout ? { workout, t: s.wt, index: plan.index, target: plan.target, left: plan.left, done: plan.done } : null, paused: s.paused,

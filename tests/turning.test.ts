@@ -63,12 +63,16 @@ describe('turning round', () => {
     expect(Math.max(...log.took)).toBeLessThan(9);
   });
   it('goes back over the same places', () => {
-    const { session, ways } = outing(7, 200, [60]);
+    const { session, ways, log } = outing(7, 200, [60]);
     expect(ways.back).toBe(true);
     // Twenty seconds after the turn they are where they were some twenty seconds before it.
-    const turned = session.lapMarks()[0]!.end, back = session.samples[turned + 20]!, metres = session.samples.slice(0, turned).map((q) => Math.hypot((q.lat - back.lat) * 111132, (q.lon - back.lon) * 64000));
+    const turned = Math.ceil(log.flips[0]!), back = session.samples[turned + 20]!, metres = session.samples.slice(0, turned).map((q) => Math.hypot((q.lat - back.lat) * 111132, (q.lon - back.lon) * 64000));
     expect(Math.min(...metres)).toBeLessThan(6);
-    expect(session.lapMarks().length).toBe(2);
+    // By now they are back past the line, and on a new lap.
+    expect(session.lapMarks().length).toBe(2); expect(session.lapTime).toBeLessThan(100); expect(session.returns).toBe(false);
+    // Until then the first one and its clock go on.
+    const { session: soon } = outing(7, 90, [60]);
+    expect(soon.back && soon.returns).toBe(true); expect(soon.lapMarks().length).toBe(1); expect(soon.lapTime).toBeCloseTo(soon.elapsed, 6);
     expect(session.distance).toBeGreaterThan(1000);
   });
   it('begins the moment they ask, from any speed, and ends with the ride', () => {
