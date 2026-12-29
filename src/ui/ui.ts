@@ -69,7 +69,8 @@ export class Ui implements UiApi {
   private workoutFile: File | null = null;
   /** Watts to hold all the way, for whoever has no file. */
   private steady: number | null = null;
-  private kept = false; // the finished ride was saved or uploaded
+  private kept = false; // the file of the finished ride was saved or uploaded
+  private saved = false; // it is on the rider's own list in the game
   /** A ride from before to go on with, and whether the rider would rather start a new one. */
   private unfinished: Unfinished | null = null;
   private anew = false;
@@ -85,7 +86,7 @@ export class Ui implements UiApi {
   private readonly fastest = new FastestLaps((on, riders, laps) => {
     const b = this.board?.button;
     if (!b) return;
-    b.hidden = !on;
+    b.hidden = !on && !this.fastest.any;
     // Both need the site's database.
     this.shared = on;
     this.renderFriends();
@@ -1146,16 +1147,17 @@ export class Ui implements UiApi {
         button('secondary', 'Finish ride', () => this.askFinish()));
     } else if (mode === 'finish') {
       title.textContent = 'Finish this ride?';
-      text.textContent = `${s ? `You have ridden ${(s.distance / 1000).toFixed(2)} km in ${clock(s.riding)}. ` : ''}You can save it on the next screen.`;
+      text.textContent = `${s ? `You have ridden ${(s.distance / 1000).toFixed(2)} km in ${clock(s.riding)}. ` : ''}The game saves it by itself.`;
       buttons.replaceChildren(
         button('primary', 'Keep riding', () => this.setPaused(false)),
         button('secondary', 'Finish ride', () => { this.renderBand(null); this.actions.finish(); }));
     } else {
-      title.textContent = 'Leave without saving?';
-      text.textContent = 'This ride has not been saved or uploaded. It will be gone.';
+      const { saved } = this;
+      title.textContent = saved ? 'Leave without the ride file?' : 'Leave without saving?';
+      text.textContent = saved ? 'Your ride is saved in the game. Its file and pictures will be gone.' : 'This ride has not been saved or uploaded. It will be gone.';
       buttons.replaceChildren(
         button('primary', 'Go back', () => this.renderBand(null)),
-        button('secondary', 'Leave without saving', () => { this.renderBand(null); this.actions.newRide(); }));
+        button('secondary', saved ? 'Leave' : 'Leave without saving', () => { this.renderBand(null); this.actions.newRide(); }));
     }
     buttons.querySelector('button')?.focus();
   }
@@ -1241,7 +1243,7 @@ export class Ui implements UiApi {
         h('section', { className: 'options' },
           h('div', { className: 'group' }, h('h2', {}, 'Laps'), laps, noLaps),
           this.fastest.after,
-          h('div', { className: 'group' }, h('h2', {}, 'Save'), save,
+          h('div', { className: 'group' }, h('h2', {}, 'Ride file'), save,
             h('p', { className: 'note' }, 'Then add the file at ', out('https://www.strava.com/upload/select', 'Strava'), ', ', out('https://connect.garmin.com/app/import-data', 'Garmin Connect'),
               ' or ', out('https://app.trainingpeaks.com/', 'TrainingPeaks'), '.')),
           strava,
@@ -1399,8 +1401,9 @@ export class Ui implements UiApi {
       row(String(Math.round(s.ascent)), 'metres climbed'),
       ...(s.rep ? [row(`${s.rep.won < 0 ? '−' : '+'}${Math.abs(s.rep.won)}`, `rep points, ${s.rep.points} in all`)] : []));
     const { sum } = this.summary, all = s.ridden;
-    sum.hidden = !all;
-    if (all) sum.textContent = all === 'keyboard' ? 'Rides with the keyboard don’t count for your kilometres or the leaderboard.' : `Added. All your rides so far: ${ridesSoFar(all)}.`;
+    this.saved = !!s.saved;
+    sum.hidden = !all && !s.saved;
+    sum.textContent = [s.saved && 'This ride is saved in the game, under Leaderboard.', all === 'keyboard' ? 'Rides with the keyboard don’t count for your kilometres or the leaderboard.' : all && `All your rides so far: ${ridesSoFar(all)}.`].filter(Boolean).join(' ');
     const best = Math.min(...s.laps);
     laps.replaceChildren(...s.laps.map((t) =>
       h('li', {}, h('b', {}, clock(Math.round(t))), t === best && s.laps.length > 1 ? h('small', {}, 'fastest') : null)));

@@ -29,9 +29,10 @@ function mine(): Me { const m = me() ?? { id: crypto.randomUUID(), name: '' }; k
 /** Whether the rider wants to stay off the list. */
 export function isOff(): boolean { try { return localStorage.getItem(OFF) === '1'; } catch { return false; } }
 
-async function ask<T>(method: 'GET' | 'POST' | 'DELETE', body?: object, about = ''): Promise<T> {
+/** `keepalive`: the browser sends it even if the page closes meanwhile. */
+async function ask<T>(method: 'GET' | 'POST' | 'DELETE', body?: object, about = '', keepalive = false): Promise<T> {
   let res: Response;
-  try { res = await fetch(URL + about, { method, signal: AbortSignal.timeout(10_000), ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) }); } catch { throw new Error(AWAY); }
+  try { res = await fetch(URL + about, { method, keepalive, signal: AbortSignal.timeout(10_000), ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) }); } catch { throw new Error(AWAY); }
   const said = await res.json().catch(() => null) as (T & { error?: string }) | null;
   if (!res.ok || !said) throw Object.assign(new Error(said?.error ?? AWAY), { status: res.status });
   return said;
@@ -58,13 +59,13 @@ let last: Promise<unknown> = Promise.resolve();
 function inTurn<T>(what: () => Promise<T>): Promise<T> { const now = last.then(what); last = now.catch(() => null); return now; }
 
 async function add(lap: Lap, name = me()?.name ?? ''): Promise<Place> {
-  const { id } = mine(), laps = owed();
-  try { latest = await ask<Place>('POST', { ...(FIRST ? {} : { map: MAP.id }), ...lap, parts: lap.parts.map((p) => Math.round(p * 100) / 100), id, ...(name ? { name } : {}), laps }); } catch (e) {
+  const { id } = mine();
+  // The kilometres go by themselves, see `tell`: with the lap as well they could count twice.
+  try { latest = await ask<Place>('POST', { ...(FIRST ? {} : { map: MAP.id }), ...lap, parts: lap.parts.map((p) => Math.round(p * 100) / 100), id, ...(name ? { name } : {}) }); } catch (e) {
     // The list will never take this one.
     if ((e as { status?: number }).status === 422) wait(null);
     throw e;
   }
-  heardLaps(laps);
   if ((waiting()?.seconds ?? 0) >= lap.seconds) wait(null);
   keep({ id, name, who: latest.who, called: latest.name });
   return latest;
@@ -84,26 +85,57 @@ export async function lapDone(best: Lap | null): Promise<void> {
 
 /** What the rider has ridden so far, as the list of the most kilometres has it. */
 let sum: { name: string; km: number } | null = null;
-/** After a ride, and when the page opens, for whatever was ridden before somebody closed it. */
-export const rideDone = () => inTurn(async () => { await tell(); return sum; });
+/**
+ * Tells the site what was ridden: every few minutes on the way, when the page is closed or goes out of sight, after each lap and each ride, and when the
+ * page opens, for whatever didn't get through before.
+ */
+export const rideDone = () => inTurn(async () => { for (let i = 0; i < AT_MOST && await tell(); i++); return sum; });
+/** So many times in a row, because the site only listens so often. The rest is told the next time. */
+const AT_MOST = 4;
 
 /**
- * Tells the site what was ridden on a trainer since it last heard: so many metres more for everybody together, once for each browser one more person,
- * and the rider's own kilometres. Those who want to stay off the list only count in the first two.
+ * What is on its way to the site: so many metres more for everybody together, once for each browser one more person, and the rider's own kilometres if they
+ * are on the list. It is written down before it goes, and goes again with the same key until the site has answered. The site counts each key once. So
+ * nothing is lost or counted twice when the page closes, or the internet goes, before the answer is there.
  */
-async function tell(): Promise<void> {
+interface Parcel { key: string; metres: number; laps: number; first: boolean; listed: boolean }
+const PARCEL = 'valakampiai-parcel';
+function parcel(): Parcel | null {
+  try { const p = JSON.parse(localStorage.getItem(PARCEL) ?? 'null') as Parcel | null; return p && typeof p.key === 'string' && p.metres > 0 && p.laps >= 0 ? p : null; } catch { return null; }
+}
+function pack(): Parcel | null {
+  const metres = Math.min(Math.floor(untold()), AT_ONCE);
+  if (metres < SHORTEST) return null;
+  const p = { key: crypto.randomUUID(), metres, laps: owed(), first: !localStorage.getItem(COUNTED), listed: !isOff() };
+  localStorage.setItem(PARCEL, JSON.stringify(p));
+  return p;
+}
+
+/** True if there may be more to tell. */
+async function tell(): Promise<boolean> {
   try {
-    const metres = Math.min(Math.floor(untold()), AT_ONCE), first = !localStorage.getItem(COUNTED), laps = owed(), listed = !isOff();
-    if (metres < SHORTEST) return;
-    const m = listed ? mine() : null, now = await ask<{ who?: string; name?: string; laps?: number; km?: number }>('POST', { rode: true, metres, first, ...(m ? { id: m.id, laps } : {}) });
-    heardMetres(metres);
-    if (first) localStorage.setItem(COUNTED, '1');
-    if (!m || !now.who) return;
-    heardLaps(laps);
-    keep({ ...m, who: now.who, called: now.name });
-    sum = { name: now.name!, km: now.km! };
-    if (latest) latest = { ...latest, laps: now.laps!, km: now.km! };
-  } catch { /* nothing the rider has to know about: it is told the next time */ }
+    const p = parcel() ?? pack();
+    if (!p) return false;
+    const m = p.listed && !isOff() ? mine() : null, done = () => { const was = parcel()?.key === p.key; if (was) localStorage.removeItem(PARCEL); return was; };
+    let now: { who?: string; name?: string; laps?: number; km?: number };
+    try { now = await ask('POST', { rode: true, key: p.key, metres: p.metres, first: p.first, ...(m ? { id: m.id, laps: p.laps } : {}) }, '', true); } catch (e) {
+      // The site can't read it. The metres are still there, and go into the next one.
+      if ((e as { status?: number }).status === 400) done();
+      return false;
+    }
+    // Another tab may have had the answer already.
+    if (done()) {
+      heardMetres(p.metres);
+      if (p.first) localStorage.setItem(COUNTED, '1');
+      if (m && now.who) heardLaps(p.laps);
+    }
+    if (m && now.who) {
+      keep({ ...m, who: now.who, called: now.name });
+      sum = { name: now.name!, km: now.km! };
+      if (latest) latest = { ...latest, laps: now.laps!, km: now.km! };
+    }
+    return true;
+  } catch { return false; /* nothing the rider has to know about: it is told the next time */ }
 }
 
 /** Puts a name to an entry that has none yet. */
