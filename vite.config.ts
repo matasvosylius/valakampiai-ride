@@ -56,10 +56,12 @@ const servers = (): Plugin => {
   return { name: 'servers', configureServer: (s) => serve(s.middlewares), configurePreviewServer: (s) => serve(s.middlewares) };
 };
 
+const { version: VERSION } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+
 /** Says which version the site has. tools/release.mjs asks for it before the next one is built. */
 const version = (): Plugin => ({
   name: 'version', apply: 'build',
-  generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.txt', source: `${(JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version}\n` }); },
+  generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.txt', source: `${VERSION}\n` }); },
 });
 
 interface Rule { source: string; has?: { type: string; key: string }[]; headers: { key: string; value: string }[] }
@@ -73,8 +75,8 @@ const site = (): Plugin => ({
       this.emitFile({ type: 'asset', fileName: `${url.slice(1)}.pack`, source: gzipSync(pack(url.includes('overview') ? sorted(raw, (JSON.parse(readFileSync(PUBLIC + url.replace('trees.bin', 'overview.json'), 'utf8')) as { woods: number }).woods) : raw, columns), { level: 9 }) });
     }
   },
-  // Link previews want a whole address. Vercel tells the build which one the site has.
-  transformIndexHtml: (html) => html.replaceAll('%SITE%', process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : ''),
+  // The loading screen shows the version. Link previews want a whole address: Vercel tells the build which one the site has.
+  transformIndexHtml: (html) => html.replaceAll('%VERSION%', VERSION).replaceAll('%SITE%', process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : ''),
   // `vite preview` answers with the same headers as Vercel will, so that what they forbid shows up here first.
   configurePreviewServer(server) {
     const { headers } = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as { headers: Rule[] };

@@ -32,7 +32,7 @@ import { Nose } from './ride/nose';
 import { PullIn } from './ride/pull-in';
 import { Saddle, SPRINT } from './ride/saddle';
 import { Stop } from './ride/stop';
-import { BUSES, CARS, CYCLISTS } from './ride/traffic';
+import { BUSES, CARS, CYCLISTS, TRUCKS } from './ride/traffic';
 import { Ways } from './ride/turning';
 import { hear } from './sound/hear';
 import { wild } from './sound/levels';
@@ -48,6 +48,7 @@ import { parseWorkout, type Workout } from './workouts/parse';
 import { isMap, MAP, mapFile } from './maps';
 import { buildBuildings } from './world/buildings';
 import { buildBuses, type BusesPart } from './world/buses';
+import { buildTrucks, type TrucksPart } from './world/trucks';
 import type { WorldMeta } from './world/types';
 import { buildCars, type CarsPart } from './world/cars';
 import { buildCyclists, type CyclistsPart } from './world/cyclists';
@@ -117,7 +118,7 @@ async function main() {
   /** Whom the rider looks like, and whether that is what they have chosen by now. */
   let wears: Who | null = null, dressed: Promise<void> = Promise.resolve();
   let rider: Rider | null = null, ghost: Rider | null = null, stream: Stream | null = null, dog: { is: Dog; figure: DogFigure } | null = null, party: { are: Lads; figures: Party } | null = null, lapLine: LapLine | null = null;
-  let cars: CarsPart | null = null, buses: BusesPart | null = null, others: CyclistsPart | null = null, ways: Ways | null = null;
+  let cars: CarsPart | null = null, buses: BusesPart | null = null, trucks: TrucksPart | null = null, others: CyclistsPart | null = null, ways: Ways | null = null;
   /** The rider's own greeting: seconds the arm still stays up, how far up it is, whom they look at (slot), and how far the head has turned. */
   const palm = { left: 0, up: 0, to: null as number | null, gaze: 0 };
   const rep = new Rep(Math.max(0, Math.round(Number(localStorage.getItem(REP)) || 0)));
@@ -664,7 +665,7 @@ async function main() {
 
   /** Draws everybody who is on the road just now. */
   let seen: Cyclist[] = [];
-  const showTraffic = (dt: number) => { const all = ways?.traffic.shown; seen = all?.cyclists ?? []; cars?.drive(all?.cars ?? [], dt); buses?.drive(all?.cars ?? [], dt); others?.drive(all?.cyclists ?? [], dt); };
+  const showTraffic = (dt: number) => { const all = ways?.traffic.shown; seen = all?.cyclists ?? []; cars?.drive(all?.cars ?? [], dt); buses?.drive(all?.cars ?? [], dt); trucks?.drive(all?.cars ?? [], dt); others?.drive(all?.cyclists ?? [], dt); };
   /** The names of the friends over their heads, once the rider gets near. */
   /** The rider, or null if nobody rides, and the cars, as the map counts them: along its own route and to the right of it, whichever way round they go. */
   const onRoute = (): { rides: Runner | null; cars: Runner[] } => {
@@ -894,11 +895,11 @@ async function main() {
     };
     const { ctx } = world;
     ui.setLoading(0, false, 'Building the houses…');
-    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS, MAP.id === 'ruda'), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
+    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS, MAP.id === 'ruda'), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildTrucks(ctx, MAP.trucks ? TRUCKS : 0), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
       (part) => world!.add(part));
-    [cars, buses, others] = made;
+    [cars, buses, trucks, others] = made;
     const { humps, centre } = ctx.paving.info;
-    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, ...(MAP.id === 'ruda' && { yards: ligonine(route.length) }), buses: MAP.bus && !pocket });
+    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, ...(MAP.id === 'ruda' && { yards: ligonine(route.length) }), buses: MAP.bus && !pocket, ...(MAP.trucks && { trucks: MAP.trucks }) });
     land = await Land.of(world.data);
     verges = new Verges(ctx, (e, n, reach) => world!.forest.around(e, n, reach));
     ghost = new Rider(world.ctx, { ghost: true });

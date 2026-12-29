@@ -1,20 +1,20 @@
 /**
- * Everything that can be heard, made from noise and simple waves: tyres, wind, chain and freewheel, cars and the bus passing,
- * others on their bikes, leaves and birds. No recordings, but for the dog: a real cocker spaniel. Quiet on purpose: this is what a ride sounds like, not a film.
+ * Everything that can be heard, made from noise and simple waves: tyres, wind, chain and freewheel, cars, trucks and the bus passing,
+ * others on their bikes, leaves and birds. No recordings, but for the dog, a real cocker spaniel, and what the two lads by the flats say. Quiet on purpose: this is what a ride sounds like, not a film.
  */
 import { VOICE, type Word } from '../ride/lads';
 import { LINES } from '../ride/lines';
 import type { Away } from '../ride/stop';
 import { PUSH } from '../ride/nose';
 import { HABITS, song, whichBird, type Bird } from './birds';
-import { bicycle, doppler, heard, motor, type Ear } from './levels';
+import { bicycle, doppler, heard, HORN, motor, type Ear } from './levels';
 import { BPM, LONG, tune } from './tune';
 
 export interface Scene {
   ear: Ear;
   /** The rider's own bike, or null while nobody rides. */
   own: { v: number; cadence: number; power: number; draft: number; brake: number; foot: number; away: Away | null; blow: number } | null;
-  cars: { id: string; kind: 'car' | 'bus'; x: number; z: number; v: number; doors: number }[];
+  cars: { id: string; kind: 'car' | 'bus' | 'truck'; x: number; z: number; v: number; doors: number; /** Counts how often the horn has sounded. */ horns: number }[];
   bikes: { id: string; x: number; z: number; v: number; cadence: number; power: number; blow: number }[];
   /** `barks` counts them, one more each time. */
   dog?: { x: number; z: number; barks: number };
@@ -65,7 +65,7 @@ export class Soundscape {
   private now = 0;
   private rider: { road: Voice; wind: Voice; chain: Voice; ratchet: Voice; brake: Voice; patter: Voice };
   private leaves: Voice;
-  private cars = new Map<string, { road: Voice; engine: Voice; d: number; doors: number; v: number; seen: boolean }>();
+  private cars = new Map<string, { road: Voice; engine: Voice; d: number; doors: number; v: number; horns: number; horn: Voice | null; seen: boolean }>();
   private bikes = new Map<string, { road: Voice; ratchet: Voice; blow: number; seen: boolean }>();
   private birds: { bird: Bird; x: number; z: number; next: number; left: number; gain: GainNode; pan: StereoPannerNode; air: BiquadFilterNode }[] = [];
   private foot = 1;
@@ -195,10 +195,10 @@ export class Soundscape {
 
   private traffic(dt: number, { ear, cars }: Scene) {
     for (const v of this.cars.values()) v.seen = false;
-    const near = cars.map((c) => ({ c, at: heard(ear, c.x, c.z, c.kind === 'bus' ? 6 : 5) })).filter((q) => q.at.d < FAR.car).sort((a, b) => a.at.d - b.at.d).slice(0, MOST.car);
+    const near = cars.map((c) => ({ c, at: heard(ear, c.x, c.z, { car: 5, bus: 6, truck: 7 }[c.kind]) })).filter((q) => q.at.d < FAR.car).sort((a, b) => a.at.d - b.at.d).slice(0, MOST.car);
     for (const { c, at } of near) {
       let v = this.cars.get(c.id);
-      if (!v) this.cars.set(c.id, (v = { road: this.stream('pink', 'bandpass', 600, 0.5), engine: this.drone(), d: at.d, doors: c.doors, v: c.v, seen: true }));
+      if (!v) this.cars.set(c.id, (v = { road: this.stream('pink', 'bandpass', 600, 0.5), engine: this.drone(), d: at.d, doors: c.doors, v: c.v, horns: c.horns, horn: null, seen: true }));
       v.seen = true;
       const shift = doppler(v.d, at.d, dt), m = motor(c.kind, c.v, dt > 0 ? (c.v - v.v) / dt : 0), side = { pan: at.pan, top: at.top };
       v.road.set({ gain: m.road.gain * at.gain, hz: m.road.hz * shift, rate: shift, ...side });
@@ -208,9 +208,31 @@ export class Soundscape {
         const was = v.doors, air = (gain: number, fall: number, hz: number) => this.puff({ gain: gain * at.gain, hz, q: 0.6, rise: 0.03, fall, pan: at.pan, echo: 0.3 });
         if (was < 0.03 && c.doors >= 0.03) air(0.075, 0.7, 2600); else if (was > 0.97 && c.doors <= 0.97) air(0.055, 0.55, 2300); else if (v.v < 0.05 && c.v >= 0.05) air(0.07, 0.35, 3000);
       }
+      if (c.horns > v.horns) { v.horn?.stop(); v.horn = this.horn(); }
+      v.horns = c.horns;
+      v.horn?.set({ gain: (0.4 * 16) / (16 + at.d), hz: shift, ...side });
       v.d = at.d; v.v = c.v; v.doors = c.doors;
     }
-    for (const [id, v] of this.cars) if (!v.seen) { v.road.stop(); v.engine.stop(); this.cars.delete(id); }
+    for (const [id, v] of this.cars) if (!v.seen) { v.road.stop(); v.engine.stop(); v.horn?.stop(); this.cars.delete(id); }
+  }
+
+  /** The air horn of a truck: harsh brass notes that take a moment to find their pitch. `hz` moves both, for the change as it comes and goes. The woods answer. */
+  private horn(): Voice {
+    const { ctx } = this, t = this.now + 0.01, call = HORN.calls[Math.floor(this.random() * HORN.calls.length)]!, end = t + call.at(-1)![0] + call.at(-1)![1] + 0.3;
+    const press = ctx.createGain(), bite = ctx.createWaveShaper(), bell = ctx.createBiquadFilter(), air = ctx.createBiquadFilter(), loud = ctx.createGain(), pan = ctx.createStereoPanner(), back = ctx.createGain(), notes: { o: OscillatorNode; hz: number }[] = [];
+    bite.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 3.8));
+    bell.type = 'peaking'; bell.frequency.value = 1150; bell.Q.value = 0.8; bell.gain.value = 9; air.type = 'lowpass'; air.frequency.value = 5200; loud.gain.value = 0; back.gain.value = 0.5; press.gain.value = 0;
+    for (const hz of HORN.hz) for (const off of [-8, 10]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.detune.value = off; o.connect(press); o.start(t); o.stop(end); notes.push({ o, hz }); }
+    for (const [from, long] of call) {
+      press.gain.setTargetAtTime(0.3, t + from, 0.018); press.gain.setTargetAtTime(0, t + from + long, 0.035);
+      for (const { o } of notes) { const flat = o.detune.value; o.detune.setValueAtTime(flat - 130, t + from); o.detune.setTargetAtTime(flat, t + from, 0.03); }
+    }
+    press.connect(bite).connect(bell).connect(air).connect(loud).connect(pan).connect(this.out); pan.connect(back).connect(this.wood);
+    notes[0]!.o.onended = () => { pan.disconnect(); back.disconnect(); };
+    return {
+      set: (o) => { if (o.gain !== undefined) this.to(loud.gain, o.gain, 0.03); if (o.hz !== undefined) for (const n of notes) this.to(n.o.frequency, n.hz * o.hz, 0.05); if (o.pan !== undefined) this.to(pan.pan, o.pan, 0.04); if (o.top !== undefined) this.to(air.frequency, Math.min(o.top, 3400), 0.05); },
+      stop: () => { this.to(loud.gain, 0, 0.05); },
+    };
   }
 
   private company({ ear, bikes }: Scene) {
