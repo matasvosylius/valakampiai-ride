@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Runner } from '../src/ride/dog';
-import { DOWN, HOMES, Lads, LIES, SHOW, SPOT, TOP, UP, WORDS, type Act, type Mood, type Word } from '../src/ride/lads';
+import { DOWN, HOMES, Lads, lasts, LIES, SHOW, SPOT, TOP, UP, type Act, type Mood, type Word } from '../src/ride/lads';
+import { LINES } from '../src/ride/lines';
 
 const L = 31788.5, seeded = (a: number) => () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
 const along = (a: number, b: number) => { const d = (((b - a) % L) + L) % L; return d > L / 2 ? d - L : d; };
@@ -31,7 +32,7 @@ describe('the two lads by the flats', () => {
       // Not even a look from farther away than a few steps.
       expect(looks.filter((g) => g.gap > 9.1), what).toEqual([]);
       // But they are off as soon as the bike is level with them, and the first thing is a shout.
-      const run = log.find((q) => q.mood === 'run')!; expect(run.out, what).toBeLessThan(0.5); expect(words[0]!.word, what).toBe('ei'); expect(words[0]!.t - run.t, what).toBeLessThan(0.3);
+      const run = log.find((q) => q.mood === 'run')!; expect(run.out, what).toBeLessThan(0.5); expect(['timpom', 'eisport', 'girdi', 'skubi'], what).toContain(words[0]!.word); expect(words[0]!.t - run.t, what).toBeLessThan(0.3);
     }
   });
   it('run a few steps along the pavement after somebody too fast for them', () => {
@@ -40,7 +41,7 @@ describe('the two lads by the flats', () => {
       expect(chase.length / 30, what).toBeGreaterThan(2); expect(chase.length / 30, what).toBeLessThan(5);
       expect(Math.min(...log.flatMap((q) => q.men.map((l) => l.x))), what).toBeGreaterThan(3.9);
       expect(words.length, what).toBeGreaterThan(1); expect(words.length, what).toBeLessThan(5);
-      expect(words.at(-1)!.word, what).toBe('varyk');
+      expect(['greitas', 'sportas'], what).toContain(words.at(-1)!.word);
       expect(log.at(-1)!.mood === 'back' || log.at(-1)!.mood === 'dance', what).toBe(true);
     }
   });
@@ -50,7 +51,7 @@ describe('the two lads by the flats', () => {
       expect(chase.length / 30, `${v} km/h, ${dir}`).toBeGreaterThan(5);
       expect(Math.min(...chase.map((q) => q.men[0]!.gap))).toBeLessThan(1.8);
       expect(words.length).toBeGreaterThan(3);
-      expect(words.at(-1)!.word).toBe('varyk');
+      expect(['greitas', 'sportas']).toContain(words.at(-1)!.word);
       expect(log.at(-1)!.men.every((l) => l.mood === 'back' || l.mood === 'dance')).toBe(true);
       expect(Math.max(...log.flatMap((q) => q.men.map((l) => l.v)))).toBeLessThan(TOP + 0.01);
     }
@@ -75,15 +76,17 @@ describe('the two lads by the flats', () => {
       // He walks a step or two to where there is room for push-ups, and back. Otherwise they stand close, still, with their eyes on the rider.
       const upright = calm.flatMap((q) => q.men).filter((l) => l.act !== 'push' && l.down === 0);
       expect(upright.filter((l) => l.faces > 0.95 && l.v < 0.4 && l.gap < 1.9).length / upright.length, what).toBeGreaterThan(0.85);
-      const heard = new Set(words.filter((w) => w.t > there[0]!.t && w.t < still.at(-1)!.t).map((w) => w.word));
-      expect([...heard].sort(), what).toEqual(['a', 'atiduok', 'ei', 'nori', 'stovi', 'varyk']);
+      const heard = words.filter((w) => w.t > there[0]!.t && w.t < still.at(-1)!.t);
+      // Something new all the time, from both of them.
+      expect(new Set(heard.map((w) => w.word)).size, what).toBeGreaterThan(7); expect(new Set(heard.map((w) => w.who)).size, what).toBe(2);
+      for (const [i, w] of heard.entries()) if (i) expect(w.word, what).not.toBe(heard[i - 1]!.word);
       expect(log.at(-1)!.mood === 'back' || log.at(-1)!.mood === 'dance', what).toBe(true);
     }
   });
   it('never talk at the same time, nor go through the bike or each other', () => {
     for (const dir of [1, -1] as const) for (const at of [-20, 5, 30]) {
       const { log, words } = ride(stops(at), 70, { dir, seed: at + 40 });
-      for (let i = 1; i < words.length; i++) expect(words[i]!.t - words[i - 1]!.t).toBeGreaterThan(WORDS[words[i - 1]!.word].long - 0.05);
+      for (let i = 1; i < words.length; i++) expect(words[i]!.t - words[i - 1]!.t).toBeGreaterThan(lasts(words[i - 1]!.word, words[i - 1]!.who as 0 | 1) - 0.05);
       for (const [i, q] of log.entries()) {
         const [a, b] = q.men as [Shot['men'][0], Shot['men'][0]];
         expect(Math.hypot(along(a.s, b.s), a.x - b.x)).toBeGreaterThan(0.45);
@@ -92,6 +95,15 @@ describe('the two lads by the flats', () => {
         if (i) for (const [k, l] of q.men.entries()) expect(Math.hypot(along(log[i - 1]!.men[k]!.s, l.s), l.x - log[i - 1]!.men[k]!.x)).toBeLessThan(0.45);
       }
     }
+  });
+  it('say everything they have to say sooner or later, both of them', () => {
+    const heard = new Set<string>();
+    for (let seed = 0; seed < 24; seed++) for (const w of ride(seed % 3 ? stops(8, 0, 45) : kmh(seed % 2 ? 15 : 34), 75, { seed: seed * 7 + 1 }).words) heard.add(`${w.word} ${w.who}`);
+    expect(Object.keys(LINES).flatMap((w) => [0, 1].map((k) => `${w} ${k}`)).filter((w) => !heard.has(w))).toEqual([]);
+  });
+  it('answer each other', () => {
+    const { words } = ride(stops(5, 0, 60), 80), at = words.findIndex((w) => w.word === 'kiek');
+    expect(at).toBeGreaterThan(0); expect(words[at + 1]!.word).toBe('atimsiu'); expect(words[at + 1]!.who).toBe(1 - words[at]!.who);
   });
   it('do not run in front of a car', () => {
     let near = 9;

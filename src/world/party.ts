@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { strideOf, WORDS, type Lad as Man, type Lads } from '../ride/lads';
+import { lasts, strideOf, type Lad as Man, type Lads } from '../ride/lads';
 import { BPM } from '../sound/tune';
 import { footing } from './footing';
 import { F, PI, V, clamp, ease, lerp, smooth, type V3 } from './skeleton';
@@ -350,9 +350,11 @@ export function runs(me: 0 | 1, at: number, v: number, gaze: number): Pose {
   };
 }
 
+/** What goes with a wave down the road, and what with a hand held out for the bike. */
+const AWAY = new Set<Man['word']>(['sportas', 'greitas', 'stabdziai', 'rajonas']), GIVE = new Set<Man['word']>(['duok', 'eiduok', 'atimsiu', 'rukyt', 'nulipk']);
 /** Standing in front of somebody and wanting to know. `since`: seconds since he began to say `word`. */
 export function asks(me: 0 | 1, t: number, word: Man['word'], since: number, gaze: number): Pose {
-  const { long } = WORDS[word], say = smooth(0, 0.12, since) * smooth(long + 0.45, long * 0.8, since), jab = Math.max(0, Math.sin((since / long) * PI * (long < 0.5 ? 1 : 2))) * (since < long ? 1 : 0), sway = Math.sin(t * 1.7 + me * 2), look = clamp(gaze, -1.15, 1.15), away = word === 'varyk' ? say : 0, give = word === 'atiduok' ? say : 0, open = away || give ? 0 : say;
+  const long = lasts(word, me), say = smooth(0, 0.12, since) * smooth(long + 0.45, long * 0.8, since), jab = Math.max(0, Math.sin((since / long) * PI * Math.max(1, Math.round(long / 0.55)))) * (since < long ? 1 : 0), sway = Math.sin(t * 1.7 + me * 2), look = clamp(gaze, -1.15, 1.15), away = AWAY.has(word) ? say : 0, give = GIVE.has(word) ? say : 0, open = away || give ? 0 : say;
   const fist = (k: number): V3 => {
     const rest = F(0.05 + 0.02 * sway, 0.99, 0.31 * k), wide = F(0.27 + 0.05 * jab, 1.13 + 0.1 * jab, 0.45 * k), off = k > 0 ? F(0.32 + 0.16 * jab, 1.38 + 0.1 * jab, 0.5) : F(0.3 + 0.12 * jab, 1.34 + 0.08 * jab, -0.52);
     // The free hand shows the way out, or reaches for the bike.

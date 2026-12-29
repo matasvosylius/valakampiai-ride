@@ -6,13 +6,13 @@
  * Distances are metres along the map's own route, `x` is metres right of the centre line, both whichever way round the rider goes. They change nothing about the ride.
  */
 import type { Runner } from './dog';
+import { LINES } from './lines';
 
-export type Word = 'a' | 'ei' | 'nori' | 'stovi' | 'varyk' | 'atiduok';
-/** What it is in full, and how long it takes to say it, seconds. */
-export const WORDS: Record<Word, { text: string; long: number }> = {
-  a: { text: 'A?!', long: 0.42 }, ei: { text: 'Ei!', long: 0.46 }, nori: { text: 'Ko nori?', long: 0.8 }, stovi: { text: 'Ko stovi?', long: 0.9 },
-  varyk: { text: 'Varyk iš čia!', long: 1.08 }, atiduok: { text: 'Atiduok dviratį!', long: 1.18 },
-};
+export type Word = keyof typeof LINES;
+/** How fast each of them is played: the one with the speaker a little slower, which makes his voice the deeper one. */
+export const VOICE = [0.94, 1] as const;
+/** How long it takes him to say it, seconds. */
+export const lasts = (word: Word, who: 0 | 1) => LINES[word].at[who][1] / VOICE[who];
 export type Mood = 'dance' | 'run' | 'face' | 'watch' | 'back';
 /** What they do on the pavement, and at the bike of whoever stops: there `dance` means that they just stand and ask. */
 export type Act = 'dance' | 'flex' | 'box' | 'push';
@@ -38,8 +38,18 @@ const BEHIND = 75, LEASH = 130, LOST = 13, DASH = 2.4, PATIENCE = 30;
 const GLANCE = 9;
 /** Right of here they are off the road, and here they wait for a car to go by. */
 const KERB = 3.9, WAIT = 4.35, WALK = 1.55;
-/** One after the other, again and again. The first of them has the speaker. */
-const TALK: readonly (readonly [who: 0 | 1, word: Word, pause: number])[] = [[0, 'ei', 0.15], [1, 'a', 0.25], [0, 'stovi', 0.3], [1, 'atiduok', 0.35], [0, 'ei', 0.1], [0, 'varyk', 0.3], [1, 'nori', 0.25], [1, 'ei', 0.2], [0, 'atiduok', 0.4], [1, 'varyk', 0.2], [0, 'varyk', 0.9]];
+/** What belongs together: which of them says it, 0 for the one who begins, and the pause after it. */
+type Chat = readonly (readonly [who: 0 | 1, word: Word, pause: number])[];
+/** The first thing that anybody who passes gets to hear, what they shout while they run, what they talk about at the bike, and what they call after somebody who gets away. One after the other, so that nothing comes twice. */
+const TALK: Record<'call' | 'run' | 'face' | 'last', readonly Chat[]> = {
+  call: [[[0, 'timpom', 0.1], [0, 'privaz', 1]], [[0, 'eisport', 1]], [[0, 'girdi', 0.1], [0, 'svilpiu', 1]], [[0, 'skubi', 1]]],
+  run: [[[0, 'davai', 0.15], [0, 'pescias', 1.5]], [[0, 'eiduok', 1.4]], [[0, 'stabdziai', 1.5]], [[0, 'eikiek', 1.4]], [[0, 'trecias', 1.5]]],
+  face: [
+    [[0, 'ziuri', 0.2], [1, 'nulipk', 0.6]], [[0, 'kiek', 0.25], [1, 'atimsiu', 0.7]], [[0, 'salma', 0.25], [1, 'dantis', 0.7]], [[0, 'rajonas', 0.3], [1, 'ieskai', 0.7]],
+    [[0, 'duok', 0.25], [1, 'gaili', 0.6]], [[0, 'grazus', 0.3], [1, 'mano', 0.35], [1, 'kol', 0.8]], [[0, 'rukyt', 0.8]],
+  ],
+  last: [[[0, 'greitas', 1]], [[0, 'sportas', 1]]],
+};
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), short = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Lad {
@@ -53,7 +63,7 @@ export class Lad {
   /** Which way the head turns against the body, + = right, or null while it is free to look around. */
   gaze: number | null = null;
   /** What he said last, how many seconds ago he began, and how often he has said something. */
-  word: Word = 'a'; since = 99; said = 0;
+  word: Word = 'timpom'; since = 99; said = 0;
   act: Act = 'dance';
   /** 0 on his feet, 1 on his hands and toes, and how many push-ups he has done since he got there. */
   down = 0; pushed = 0;
@@ -64,7 +74,12 @@ export class Lad {
 
 export class Lads {
   readonly both: readonly [Lad, Lad] = [new Lad(0), new Lad(1)];
-  private turn = 0;
+  /** What they are talking about, how far they have got with it, which of them began, and what comes next of each kind. */
+  private chat: Chat = [];
+  private line = 0;
+  private first: 0 | 1 = 0;
+  private kind: keyof typeof TALK = 'call';
+  private next = new Map<keyof typeof TALK, number>();
   private quiet = 0;
   private left = 0;
   private rest = 0;
@@ -77,7 +92,7 @@ export class Lads {
   private part: number;
   private more: number;
   private there = false;
-  constructor(private length: number, private random: () => number = Math.random) { this.part = Math.floor(random() * SHOW.length) % SHOW.length; this.more = SHOW[this.part]![2]; }
+  constructor(private length: number, private random: () => number = Math.random) { this.part = Math.floor(random() * SHOW.length) % SHOW.length; this.more = SHOW[this.part]![2]; this.first = random() < 0.5 ? 0 : 1; }
 
   /** The shorter way from `a` to `b` along the loop. */
   private along(a: number, b: number) { const d = (((b - a) % this.length) + this.length) % this.length; return d > this.length / 2 ? d - this.length : d; }
@@ -91,7 +106,17 @@ export class Lads {
   /** Back to dancing at once: the view has jumped to another place. */
   reset() { for (const l of this.both) { const h = HOMES[l.me]; l.s = h.s; l.x = h.x; l.v = 0; l.heading = h.look; l.mood = 'dance'; l.gaze = null; l.since = 99; l.down = 0; l.act = 'dance'; } this.rest = 0; }
 
-  private say(who: 0 | 1, word: Word, pause: number) { const l = this.both[who]; l.word = word; l.since = 0; l.said++; this.quiet = WORDS[word].long + pause; }
+  /** The next line of this kind. */
+  private say(kind: keyof typeof TALK) {
+    if (kind !== this.kind || this.line >= this.chat.length) {
+      const all = TALK[kind], n = this.next.get(kind) ?? Math.floor(this.random() * all.length); this.next.set(kind, n + 1);
+      this.kind = kind; this.chat = all[n % all.length]!; this.line = 0; this.first = this.first ? 0 : 1;
+    }
+    const [whose, word, pause] = this.chat[this.line++]!, who = whose ? (this.first ? 0 : 1) : this.first, l = this.both[who];
+    l.word = word; l.since = 0; l.said++; this.quiet = lasts(word, who) + pause * (0.8 + 0.5 * this.random());
+  }
+  /** Whether somebody is in the middle of a line. */
+  private get talks() { return this.both.some((l) => l.since < lasts(l.word, l.me)); }
 
   private move(dt: number, r: Runner | null, cars: readonly Runner[]) {
     this.quiet -= dt; this.left -= dt; this.rest -= dt; this.dash -= dt;
@@ -100,23 +125,23 @@ export class Lads {
     if (r && Math.abs(out) > 500) { if (this.mood !== 'dance') this.reset(); return; }
     const was = this.mood, slow = !!r && r.v < SLOW, comes = !!r && (out < 0 ? out > -SHORT - SOON * r.v || (r.v < 1.5 && out > -NEXT) : out < (slow ? BEHIND : 4));
     if (slow) this.bold = true;
-    if ((was === 'dance' || was === 'back') && comes && this.rest < 0) { this.left = PATIENCE; this.dash = DASH; this.bold = slow; this.quiet = 0.1; this.turn = -1; for (const l of this.both) l.mood = 'run'; }
+    if ((was === 'dance' || was === 'back') && comes && this.rest < 0) { this.left = PATIENCE; this.dash = DASH; this.bold = slow; this.quiet = 0.1; this.kind = 'last'; for (const l of this.both) l.mood = 'run'; }
     else if (was === 'run' || was === 'face') {
       const [a, b] = this.both, behind = r ? Math.min(...[a, b].map((l) => this.along(l.s, r.s) * r.dir)) : 0, far = Math.max(...[a, b].map((l) => Math.abs(this.along(SPOT.s, l.s))));
       // Enough is enough: they stop where they are, and the last word is theirs.
       if (!r || far > LEASH || (this.dash < 0 && ((behind > LOST && r.v > 1) || (r.v > SLOW + 0.8 && behind > 3))) || (was === 'run' && this.left < 0)) {
         for (const l of this.both) if (l.mood !== 'dance') l.mood = r ? 'watch' : 'back';
-        this.left = 2.8; this.rest = 6; this.owed = !!r;
+        this.left = 3.4; this.rest = 6; this.owed = !!r;
       }
     } else if (was === 'watch' && this.left < 0) for (const l of this.both) l.mood = 'back';
     this.perform(dt);
     for (const l of this.both) this.walk(l, dt, r, cars);
-    // They never talk at the same time, and hardly while they are still on the way.
+    // They never talk at the same time, and what is being said is said to the end.
+    const mood = this.mood; if (this.owed && !this.talks) this.quiet = 0;
     if (this.quiet > 0 || !r) return;
-    const mood = this.mood;
-    if (this.owed && mood === 'watch') { this.owed = false; this.say(this.random() < 0.5 ? 0 : 1, 'varyk', 1); }
-    else if (mood === 'face') { this.turn = Math.max(this.turn, 0); const [who, word, pause] = TALK[this.turn++ % TALK.length]!; this.say(who, word, pause * (0.7 + 0.8 * this.random())); }
-    else if (mood === 'run') { const who = this.random() < 0.5 ? 0 : 1, first = this.turn < 0; this.say(who, first || this.random() < 0.45 ? 'ei' : 'atiduok', first ? 0.15 : 0.5 + 0.8 * this.random()); this.turn = 0; }
+    if (this.owed && mood === 'watch') { this.owed = false; this.say('last'); }
+    else if (mood === 'face') this.say('face');
+    else if (mood === 'run') this.say(this.kind === 'last' || (this.kind === 'call' && this.line < this.chat.length) ? 'call' : 'run');
   }
 
   /** Whose turn it is for what. Whatever comes up, somebody on the ground has to get up first. */

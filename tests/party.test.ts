@@ -1,12 +1,12 @@
+import { existsSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { WORDS, type Word } from '../src/ride/lads';
+import { LINES } from '../src/ride/lines';
 import { MAPS } from '../src/maps';
-import { shout } from '../src/sound/shout';
 import { BEATS, BPM, LONG, tune } from '../src/sound/tune';
 import { boxes, dance, Figure, figure, flexes, floor, LADS, reach, strap, type Pose } from '../src/world/party';
 
-const RATE = 32000, most = (a: Float32Array) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0), loud = (a: Float32Array) => Math.sqrt(a.reduce((m, v) => m + v * v, 0) / a.length);
+const RATE = 32000, most = (a: Float32Array) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 
 describe('the party music', () => {
   const all = new Float32Array(Math.round(LONG * RATE));
@@ -27,11 +27,10 @@ describe('the party music', () => {
 });
 
 describe('what they shout', () => {
-  for (const word of Object.keys(WORDS) as Word[]) it(`"${WORDS[word].text}" can be heard from both, and each has his own voice`, () => {
-    const [a, b] = [shout(word, 0, RATE), shout(word, 1, RATE)];
-    for (const v of [a, b]) { expect(v.every(Number.isFinite)).toBe(true); expect(most(v)).toBeLessThan(1); expect(loud(v)).toBeGreaterThan(0.05); expect(v.length / RATE).toBeGreaterThan(WORDS[word].long * 0.75); expect(v.length / RATE).toBeLessThan(WORDS[word].long * 1.25); expect(Math.abs(v.at(-1)!)).toBeLessThan(0.02); }
-    let off = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) off = Math.max(off, Math.abs(a[i]! - b[i]!));
-    expect(off).toBeGreaterThan(0.1);
+  it('lies in one file, one line after the other', () => {
+    const all = Object.values(LINES).flatMap((l) => l.at.map(([from, long]) => ({ from, long })));
+    expect(existsSync('public/assets/sound/shouts.m4a')).toBe(true); expect(all.length).toBeGreaterThan(50);
+    for (const [i, l] of all.entries()) { expect(l.long).toBeGreaterThan(0.4); expect(l.long).toBeLessThan(3); expect(l.from).toBeGreaterThan(i ? all[i - 1]!.from + all[i - 1]!.long + 0.1 : 0.05); }
   });
 });
 
