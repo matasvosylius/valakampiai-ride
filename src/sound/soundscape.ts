@@ -1,25 +1,32 @@
 /**
- * Everything that can be heard, made from noise and simple waves: tyres, wind, chain and freewheel, cars and the bus passing,
- * others on their bikes, leaves and birds. No recordings, but for the dog: a real cocker spaniel. Quiet on purpose: this is what a ride sounds like, not a film.
+ * Everything that can be heard, made from noise and simple waves: tyres, wind, chain and freewheel, cars, trucks and the bus passing,
+ * others on their bikes, leaves and birds. No recordings, but for the dog, a real cocker spaniel, and what the two lads by the flats say. Quiet on purpose: this is what a ride sounds like, not a film.
  */
+import { VOICE, type Word } from '../ride/lads';
+import { LINES } from '../ride/lines';
 import type { Away } from '../ride/stop';
 import { PUSH } from '../ride/nose';
 import { HABITS, song, whichBird, type Bird } from './birds';
-import { bicycle, diesel, doppler, heard, motor, type Ear } from './levels';
+import { bicycle, diesel, doppler, heard, HORN, motor, type Ear } from './levels';
+import { BPM, LONG, tune } from './tune';
 
 export interface Scene {
   ear: Ear;
   /** The rider's own bike, or null while nobody rides. */
   own: { v: number; cadence: number; power: number; draft: number; brake: number; foot: number; away: Away | null; blow: number } | null;
-  cars: { id: string; kind: 'car' | 'bus'; x: number; z: number; v: number; doors: number; diesel?: boolean }[];
+  cars: { id: string; kind: 'car' | 'bus' | 'truck'; x: number; z: number; v: number; doors: number; /** Counts how often the horn has sounded. */ horns: number; diesel?: boolean }[];
   bikes: { id: string; x: number; z: number; v: number; cadence: number; power: number; blow: number }[];
   /** `barks` counts them, one more each time. */
   dog?: { x: number; z: number; barks: number };
+  /** A speaker by the road, which beat of its music the two with it are dancing to, and what each of them shouts. `said` counts it, one more each time. */
+  party?: { x: number; z: number; beat: number; men: { x: number; z: number; word: Word; said: number }[] };
   /** 0 among houses or in the open, 1 deep in the woods. */
   woods: number;
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** The speaker: how loud right beside it, and how loud the two shout, from where on it is heard and got ready, metres, its samples a second and how many of them are worked out at once. */
+const MUSIC = { gain: 0.36, voice: 0.95, far: 280, ready: 560, rate: 32000, piece: 4000 };
 /** Seconds from one bark to the next in bark.wav (tools/bark.py). Cars and other bikes are heard no farther than this, metres, and only the nearest few. */
 const BARK = 0.4, FAR = { car: 150, bike: 22 }, MOST = { car: 5, bike: 3 };
 
@@ -58,7 +65,7 @@ export class Soundscape {
   private now = 0;
   private rider: { road: Voice; wind: Voice; chain: Voice; ratchet: Voice; brake: Voice; patter: Voice };
   private leaves: Voice;
-  private cars = new Map<string, { road: Voice; engine: Voice; d: number; doors: number; v: number; seen: boolean; old: { growl: Voice; knock: Voice; turbo: Voice; pulls: number } | null }>();
+  private cars = new Map<string, { road: Voice; engine: Voice; d: number; doors: number; v: number; horns: number; horn: Voice | null; seen: boolean; old: { growl: Voice; knock: Voice; turbo: Voice; pulls: number } | null }>();
   private bikes = new Map<string, { road: Voice; ratchet: Voice; blow: number; seen: boolean }>();
   private birds: { bird: Bird; x: number; z: number; next: number; left: number; gain: GainNode; pan: StereoPannerNode; air: BiquadFilterNode }[] = [];
   private foot = 1;
@@ -69,6 +76,12 @@ export class Soundscape {
   private barks: number | null = null;
   private barking?: AudioBuffer | null;
   private last = 0;
+  /** The music as far as it has been worked out, and what plays it. */
+  private song: { buffer: AudioBuffer; made: number } | null = null;
+  /** Everything the two can say, in one piece: undefined before it is asked for, null while it is not there. */
+  private shouts?: AudioBuffer | null;
+  private shouted: number[] = [];
+  private playing: { src: AudioBufferSourceNode; from: number; fade: GainNode; air: BiquadFilterNode; loud: GainNode; pan: StereoPannerNode } | null = null;
 
   constructor(private ctx: BaseAudioContext, to: AudioNode, private random: () => number = Math.random) {
     this.noise = { white: hiss(ctx, 'white', 3, 11), pink: hiss(ctx, 'pink', 5, 23), brown: hiss(ctx, 'brown', 6, 37) };
@@ -164,6 +177,7 @@ export class Soundscape {
     this.traffic(dt, scene);
     this.company(scene);
     this.dog(scene);
+    this.party(scene);
     // The wind in the trees comes and goes.
     this.breeze += dt;
     const b = this.breeze, gust = 0.55 + 0.25 * Math.sin(b * 0.23) + 0.2 * Math.sin(b * 0.61 + 1) * Math.sin(b * 0.17);
@@ -196,10 +210,10 @@ export class Soundscape {
 
   private traffic(dt: number, { ear, cars }: Scene) {
     for (const v of this.cars.values()) v.seen = false;
-    const near = cars.map((c) => ({ c, at: heard(ear, c.x, c.z, c.kind === 'bus' ? 6 : 5) })).filter((q) => q.at.d < FAR.car).sort((a, b) => a.at.d - b.at.d).slice(0, MOST.car);
+    const near = cars.map((c) => ({ c, at: heard(ear, c.x, c.z, { car: 5, bus: 6, truck: 7 }[c.kind]) })).filter((q) => q.at.d < FAR.car).sort((a, b) => a.at.d - b.at.d).slice(0, MOST.car);
     for (const { c, at } of near) {
       let v = this.cars.get(c.id);
-      if (!v) this.cars.set(c.id, (v = { road: this.stream('pink', 'bandpass', 600, 0.5), engine: this.drone(), d: at.d, doors: c.doors, v: c.v, seen: true, old: c.diesel ? { growl: this.growl(), knock: this.ticks(1500, 0.8), turbo: this.stream('white', 'bandpass', 3400, 14), pulls: 0 } : null }));
+      if (!v) this.cars.set(c.id, (v = { road: this.stream('pink', 'bandpass', 600, 0.5), engine: this.drone(), d: at.d, doors: c.doors, v: c.v, horns: c.horns, horn: null, seen: true, old: c.diesel ? { growl: this.growl(), knock: this.ticks(1500, 0.8), turbo: this.stream('white', 'bandpass', 3400, 14), pulls: 0 } : null }));
       v.seen = true;
       const shift = doppler(v.d, at.d, dt), m = motor(c.kind, c.v, dt > 0 ? (c.v - v.v) / dt : 0), side = { pan: at.pan, top: at.top };
       v.road.set({ gain: m.road.gain * at.gain, hz: m.road.hz * shift, rate: shift, ...side });
@@ -217,9 +231,31 @@ export class Soundscape {
         const was = v.doors, air = (gain: number, fall: number, hz: number) => this.puff({ gain: gain * at.gain, hz, q: 0.6, rise: 0.03, fall, pan: at.pan, echo: 0.3 });
         if (was < 0.03 && c.doors >= 0.03) air(0.075, 0.7, 2600); else if (was > 0.97 && c.doors <= 0.97) air(0.055, 0.55, 2300); else if (v.v < 0.05 && c.v >= 0.05) air(0.07, 0.35, 3000);
       }
+      if (c.horns > v.horns) { v.horn?.stop(); v.horn = this.horn(); }
+      v.horns = c.horns;
+      v.horn?.set({ gain: (0.4 * 16) / (16 + at.d), hz: shift, ...side });
       v.d = at.d; v.v = c.v; v.doors = c.doors;
     }
-    for (const [id, v] of this.cars) if (!v.seen) { v.road.stop(); v.engine.stop(); v.old?.growl.stop(); v.old?.knock.stop(); v.old?.turbo.stop(); this.cars.delete(id); }
+    for (const [id, v] of this.cars) if (!v.seen) { v.road.stop(); v.engine.stop(); v.horn?.stop(); v.old?.growl.stop(); v.old?.knock.stop(); v.old?.turbo.stop(); this.cars.delete(id); }
+  }
+
+  /** The air horn of a truck: harsh brass notes that take a moment to find their pitch. `hz` moves both, for the change as it comes and goes. The woods answer. */
+  private horn(): Voice {
+    const { ctx } = this, t = this.now + 0.01, call = HORN.calls[Math.floor(this.random() * HORN.calls.length)]!, end = t + call.at(-1)![0] + call.at(-1)![1] + 0.3;
+    const press = ctx.createGain(), bite = ctx.createWaveShaper(), bell = ctx.createBiquadFilter(), air = ctx.createBiquadFilter(), loud = ctx.createGain(), pan = ctx.createStereoPanner(), back = ctx.createGain(), notes: { o: OscillatorNode; hz: number }[] = [];
+    bite.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 3.8));
+    bell.type = 'peaking'; bell.frequency.value = 1150; bell.Q.value = 0.8; bell.gain.value = 9; air.type = 'lowpass'; air.frequency.value = 5200; loud.gain.value = 0; back.gain.value = 0.5; press.gain.value = 0;
+    for (const hz of HORN.hz) for (const off of [-8, 10]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.detune.value = off; o.connect(press); o.start(t); o.stop(end); notes.push({ o, hz }); }
+    for (const [from, long] of call) {
+      press.gain.setTargetAtTime(0.3, t + from, 0.018); press.gain.setTargetAtTime(0, t + from + long, 0.035);
+      for (const { o } of notes) { const flat = o.detune.value; o.detune.setValueAtTime(flat - 130, t + from); o.detune.setTargetAtTime(flat, t + from, 0.03); }
+    }
+    press.connect(bite).connect(bell).connect(air).connect(loud).connect(pan).connect(this.out); pan.connect(back).connect(this.wood);
+    notes[0]!.o.onended = () => { pan.disconnect(); back.disconnect(); };
+    return {
+      set: (o) => { if (o.gain !== undefined) this.to(loud.gain, o.gain, 0.03); if (o.hz !== undefined) for (const n of notes) this.to(n.o.frequency, n.hz * o.hz, 0.05); if (o.pan !== undefined) this.to(pan.pan, o.pan, 0.04); if (o.top !== undefined) this.to(air.frequency, Math.min(o.top, 3400), 0.05); },
+      stop: () => { this.to(loud.gain, 0, 0.05); },
+    };
   }
 
   private company({ ear, bikes }: Scene) {
@@ -262,6 +298,59 @@ export class Soundscape {
     src.connect(air).connect(loud).connect(pan).connect(this.out); pan.connect(back).connect(this.wood); loud.connect(wall).connect(dull).connect(far).connect(this.out);
     src.start(t, this.last * BARK, BARK - 0.005);
     src.onended = () => { pan.disconnect(); back.disconnect(); if ('close' in ctx) setTimeout(() => far.disconnect(), 400); };
+  }
+
+  // ---- the loudspeaker
+  private party({ ear, party }: Scene) {
+    const at = party && heard(ear, party.x, party.z, 11), { ctx } = this;
+    if (!party || !at || at.d > MUSIC.ready) { this.hush(); this.shouted = []; return; }
+    this.voices(ear, party.men);
+    // Worked out a little at a time on the way there, so that nothing stutters.
+    const rate = MUSIC.rate;
+    if (!this.song) this.song = { buffer: ctx.createBuffer(1, Math.round(LONG * rate), rate), made: 0 };
+    const { song } = this, all = song.buffer.length;
+    if (song.made < all) { const to = Math.min(all, song.made + MUSIC.piece); tune(song.buffer.getChannelData(0), rate, song.made, to); song.made = to; }
+    if (song.made < all || at.d > MUSIC.far) { this.hush(); return; }
+    const due = ((party.beat * 60) / BPM) % LONG, off = this.playing ? ((this.now - this.playing.from - due + LONG * 1.5) % LONG + LONG) % LONG - LONG / 2 : 1;
+    // They dance on the beat: when the picture has stood still, the music takes up again where they are.
+    if (Math.abs(off) > 0.06) {
+      this.hush();
+      const src = ctx.createBufferSource(), fade = ctx.createGain(), air = ctx.createBiquadFilter(), loud = ctx.createGain(), pan = ctx.createStereoPanner(), back = ctx.createGain();
+      src.buffer = song.buffer; src.loop = true; air.type = 'lowpass'; air.frequency.value = at.top; loud.gain.value = 0; pan.pan.value = at.pan; back.gain.value = 0.16;
+      fade.gain.setValueAtTime(0, this.now); fade.gain.linearRampToValueAtTime(1, this.now + 0.05);
+      src.connect(fade).connect(air).connect(loud).connect(pan).connect(this.out); pan.connect(back).connect(this.wood);
+      src.start(this.now, due); src.onended = () => { pan.disconnect(); back.disconnect(); };
+      this.playing = { src, from: this.now - due, fade, air, loud, pan };
+    }
+    const p = this.playing!;
+    // The last metres before it is out of earshot fade away.
+    this.to(p.loud.gain, MUSIC.gain * at.gain * Math.min(1, (MUSIC.far - at.d) / 60)); this.to(p.air.frequency, at.top); this.to(p.pan.pan, at.pan, 0.04);
+  }
+  /** What the two have to say (tools/shouts.py), fetched a while before anybody can hear it. */
+  private voices(ear: Ear, men: NonNullable<Scene['party']>['men']) {
+    const { ctx } = this;
+    if (this.shouts === undefined) {
+      this.shouts = null;
+      fetch('/assets/sound/shouts.m4a').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((q) => ctx.decodeAudioData(q)).then((q) => { this.shouts = q; }).catch(() => { /* then they only wave their arms */ });
+    }
+    men.forEach((m, k) => {
+      const again = this.shouted[k] !== undefined && m.said > this.shouted[k]!, at = heard(ear, m.x, m.z, 9), buffer = this.shouts;
+      this.shouted[k] = m.said;
+      if (!again || !buffer || at.d > 120) return;
+      const src = ctx.createBufferSource(), air = ctx.createBiquadFilter(), loud = ctx.createGain(), pan = ctx.createStereoPanner(), back = ctx.createGain(), wall = ctx.createDelay(0.3), dull = ctx.createBiquadFilter(), far = ctx.createGain();
+      src.buffer = buffer; src.playbackRate.value = VOICE[k as 0 | 1]; air.type = 'lowpass'; air.frequency.value = at.top; loud.gain.value = MUSIC.voice * at.gain; pan.pan.value = at.pan; back.gain.value = 0.22;
+      // The flats give it back.
+      wall.delayTime.value = 0.09; dull.type = 'lowpass'; dull.frequency.value = 1700; far.gain.value = 0.16;
+      src.connect(air).connect(loud).connect(pan).connect(this.out); pan.connect(back).connect(this.wood); loud.connect(wall).connect(dull).connect(far).connect(this.out);
+      // A little before and after it, or a browser that counts the start of the file otherwise would cut a sound off.
+      const [from, long] = LINES[m.word].at[k as 0 | 1]; src.start(this.now + 0.01, from - 0.04, long + 0.1); src.onended = () => { pan.disconnect(); back.disconnect(); if ('close' in ctx) setTimeout(() => far.disconnect(), 400); };
+    });
+  }
+  private hush() {
+    if (!this.playing) return;
+    const { src, fade } = this.playing;
+    fade.gain.cancelScheduledValues(this.now); fade.gain.setTargetAtTime(0, this.now, 0.03); src.stop(this.now + 0.2);
+    this.playing = null;
   }
 
   // ---- birds

@@ -37,6 +37,7 @@
       #loader .l-of { font-size: 19px; font-weight: 550; fill: #5d6361; }
       #loader h1 { margin: 1.5rem 0 0; font-size: 1.75rem; line-height: 1.15; font-weight: 750; letter-spacing: -.02em; }
       #loader p { margin: .45rem 0 0; min-height: 1.45em; max-width: 24rem; padding: 0 1.2rem; color: #5d6361; }
+      #loader .version { position: absolute; bottom: calc(.9rem + env(safe-area-inset-bottom)); font-size: .75rem; color: #5d6361; }
       #loader.failed [role=progressbar] { display: none; }
       #loader.failed p { color: #101312; }
       #loader button { display: block; margin: 18px auto 0; font: inherit; font-weight: 650; padding: 10px 22px; border: 0; border-radius: 10px; background: #101312; color: #fff; cursor: pointer; }
@@ -65,6 +66,7 @@
       </div>
       <h1>Valakampių žiedas</h1>
       <p class="note" role="status">Reading the map…</p>
+      <small class="version">v%VERSION%</small>
     </div>
     <script type="module" src="/src/start.ts"></script>
   </body>

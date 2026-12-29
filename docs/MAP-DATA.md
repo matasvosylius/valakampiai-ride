@@ -15,6 +15,7 @@
 | Buildings | Outlines from OpenStreetMap. 26 have walls, roofs and colours matched by eye. The rest are invented in the local style |
 | Gardens, fences and parked cars | Invented. Fence types follow Street View where a fence could be seen |
 | Moving cars | Invented: how many there are, when they come and how fast they drive. They follow the lanes and lines of the road. The black BMW M5 near Kazlų Rūda is drawn in code after photos; its number plate can't be read. Its diesel engine, its driver and the smoke are invented |
+| Trucks with logs on road 2602 | The road and its number are real; the trucks are invented: how many, when they come, what they look like and how they sound. Modelled in code, no maker's badge, and the number plate can't be read |
 | City bus 15 | Its way along the loop, its stops and its times are real: the weekend timetable on stops.lt, looked up in December 2026. The times count from the first stop on the loop, and between stops the bus can run up to about three minutes late when it has to wait behind you |
 | The look of the bus | A red Solaris Urbino 12. Since October 2026 line 15 is really driven by small electric Altas Novus Cityline buses. Its fleet number, plate, driver and passengers are invented |
 | Trolleybus 3 | Left out, because no usable times were found |
@@ -26,8 +27,9 @@
 | The meeting place | The real bus stop by Lizdeikos g. 14, and the real Ligoninė stop in Kazlų Rūda |
 | The rider and their bike | Drawn in code after a photo of the author: green and blue MAAP jersey, white helmet, and the white Trek Madone SLR 7 Gen 8, its proportions measured from that photo and from the maker's picture of the bike, without its lettering. A likeness, not a scan |
 | The dog at 16.3 km near Kazlų Rūda | One does run out at cyclists there. This one is made up: a small mongrel, modelled in code. It runs 25 km/h at most, so whoever rides faster gets away. It changes nothing about your speed |
+| The two guys with a speaker at 31.0 km near Kazlų Rūda | The street, the pavement and the flats are real, the two men are made up and look like nobody in particular. Their music, in the style of 2006, is made in code too. Their voices are a computer voice made with [elevenlabs.io](https://elevenlabs.io), cut by `tools/shouts.py`: nobody really said any of it. They change nothing about your speed |
 | Riding in the wind shadow | Calculated. The savings are typical published values for riding close behind others, not measured on this loop |
-| Sounds | Invented in code: tyres, wind, freewheel, cars, the bus, leaves and birds. Only the dog is real: ten barks of a [cocker spaniel recorded by rsn267](https://freesound.org/people/rsn267/sounds/275590/), free for any use (CC0), cut by `tools/bark.py`. Leaves and birds are heard only on three stretches without houses: 0.68–1.06, 3.19–3.76 and 4.66–4.93 km. The birds are kinds that live in such a forest, their songs only imitated |
+| Sounds | Invented in code: tyres, wind, freewheel, cars, the bus, leaves and birds. The dog is real: ten barks of a [cocker spaniel recorded by rsn267](https://freesound.org/people/rsn267/sounds/275590/), free for any use (CC0), cut by `tools/bark.py`. Leaves and birds are heard only on three stretches without houses: 0.68–1.06, 3.19–3.76 and 4.66–4.93 km. The birds are kinds that live in such a forest, their songs only imitated |
 | Time of day and weather | Invented, but they fit together: the sun stands where it does in Vilnius on a July evening a little after 19:00. The colour of the air is calculated for that sun, and the clouds are made up |
 
 **Street View** was only looked at. No pictures were saved, copied or traced into the game.

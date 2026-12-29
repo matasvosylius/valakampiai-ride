@@ -28,7 +28,8 @@ export type Who = (typeof WHO)[number];
 export const isWho = (w: unknown): w is Who => WHO.includes(w as Who);
 
 export interface Vehicle extends Moving {
-  kind: 'car' | 'bus';
+  /** A truck is one that carries logs, with a trailer. */
+  kind: 'car' | 'bus' | 'truck';
   braking: boolean;
   /** The black BMW: an old diesel in the hands of somebody in a hurry. */
   diesel?: boolean;
@@ -36,6 +37,8 @@ export interface Vehicle extends Moving {
   doors: number;
   /** Which indicator blinks, seen from the driver's seat: -1 left, 1 right. */
   signal: -1 | 0 | 1;
+  /** Trucks: how often the horn has sounded, one more each time. */
+  horns: number;
   /** Buses: what the display says, the number of the line first, such as "15 Turniškės". */
   sign: string;
 }

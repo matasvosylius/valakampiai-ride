@@ -24,6 +24,7 @@ export function mirroredFacts(f: RoadFacts, L: number): RoadFacts {
     ...(f.limits && { limits: f.limits.map(([, v], i): [number, number] => [L - (f.limits![i + 1]?.[0] ?? L), v]).sort((a, b) => a[0] - b[0]) }),
     ...(f.yards && { yards: f.yards }),
     ...(f.buses === false && { buses: false }),
+    ...(f.trucks && { trucks: [L - f.trucks[1], L - f.trucks[0]] as const }),
     ...(f.diesel && { diesel: true }),
   };
 }

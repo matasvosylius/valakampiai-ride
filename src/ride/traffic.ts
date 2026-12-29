@@ -1,5 +1,5 @@
 /**
- * Everybody else on the loop: a few cars, city bus 15 and some cyclists. No drawing here.
+ * Everybody else on the loop: a few cars, city bus 15, trucks with logs on one country road, and some cyclists. No drawing here.
  *
  * Drivers keep right, slow down for bends and humps, wait behind a bike until there is room, and then pass it on the other
  * side of the road. They join and leave the loop only where the rider can't see it. Distances are metres along the loop,
@@ -34,6 +34,9 @@ interface Driven extends Vehicle {
   start: number;
   stop: number;
   halt: number;
+  /** Trucks only: seconds until the horn may sound again, and whether it has already while the cab went past the rider. */
+  hush: number;
+  beside: boolean;
 }
 
 /** What the drivers need to know about the loop. */
@@ -54,12 +57,14 @@ export interface RoadFacts {
   yards?: readonly [Yard, Yard];
   /** Whether bus 15 comes along. Only in Vilnius, and not on a phone. */
   buses?: boolean;
+  /** From where to where trucks with logs come past, if they do. */
+  trucks?: readonly [number, number];
   /** Whether one car in eight is a certain black BMW. */
   diesel?: boolean;
 }
 
 /** One bus at a time is enough: with more of them, groups and buses only get in each other's way. */
-export const CARS = 6, BUSES = 1;
+export const CARS = 6, BUSES = 1, TRUCKS = 1;
 /** The black BMW: its share of the cars, how much faster than others it wants to go, how much harder it pulls away, m/s², by how much it comes past at first, m/s, and how many metres ahead of the rider its middle is when the driver floors it. */
 export const DIESEL = { share: 1 / 8, hurry: 0.16, kick: 2.3, creep: 5, floors: 1.5 };
 /** A bus at its stop lets everybody pass first who gets there within so many seconds. */
@@ -67,12 +72,14 @@ const STAYS = 4.5;
 /** Seconds from the last bus that went the rider's way until another one sets out besides the timetable. */
 const EXTRA = 600;
 export { CYCLISTS };
-const SIZE = { car: { len: 4.6, wide: 1.86 }, bus: { len: 12, wide: 2.55 } } as const;
+const SIZE = { car: { len: 4.6, wide: 1.86 }, bus: { len: 12, wide: 2.55 }, truck: { len: 19.6, wide: 2.55 } } as const;
 export const sizeOf = (c: Vehicle) => SIZE[c.kind];
 /** Most cars on the loop at once, by direction. */
 const TOWARDS = 3, ALONG = 2;
 /** Between a car and the middle of a bike, side by side. */
 const ROOM = 1.45;
+/** The fastest a loaded truck goes, m/s, how it picks up speed on the way past somebody, m/s², and seconds from one to the next. */
+const LADEN = 22.8, HEAVY = 1.5, NEXT_TRUCK: [number, number] = [75, 170];
 /** 50 km/h between these two places, 30 km/h elsewhere. */
 const FAST: [number, number] = [2548, 3204];
 /** The bridge and its junction have several lanes, so nobody overtakes there. */
@@ -109,6 +116,8 @@ export class Traffic {
   /** Metres of approach until the next car comes the other way, and seconds until the next one from behind. */
   private nextTowards = 0;
   private nextAlong = 0;
+  /** Seconds on that road until the next truck. */
+  private nextTruck = 0;
   /** Fastest sensible speed at each route point, driving with and against the lap. */
   private readonly pace: [Float32Array, Float32Array];
   private readonly solid: Uint8Array;
@@ -200,7 +209,7 @@ export class Traffic {
   private limit(s: number) { return this.limits[this.index(s)]!; }
   /** What somebody in that mood drives there. On an open road nobody goes much beyond the limit. */
   private likes(s: number, mood: number) { const v = this.limit(s); return v > 17 ? Math.min(v * mood, v + 1.7) : v * mood; }
-  private wish(c: Driven) { return Math.min(this.likes(c.s, c.mood), this.pace[c.dir > 0 ? 0 : 1][this.index(c.s)]! * (c.kind === 'bus' ? 0.85 : 1), this.teases(c) ? this.speed + DIESEL.creep : Infinity); }
+  private wish(c: Driven) { return Math.min(this.likes(c.s, c.mood), c.kind === 'truck' ? LADEN : Infinity, this.pace[c.dir > 0 ? 0 : 1][this.index(c.s)]! * (c.kind === 'car' ? 1 : 0.85), this.teases(c) ? this.speed + DIESEL.creep : Infinity); }
   /** The driver of the black BMW comes up beside the rider slowly and floors it only then. */
   private teases(c: Driven) { const gap = c.s - this.me; return !!c.diesel && c.dir > 0 && gap > -45 && gap < DIESEL.floors; }
   /** Middle of the lane, wider on the bridge. */
@@ -247,7 +256,7 @@ export class Traffic {
   /** Where the bike began to swing round. */
   private pivot = 0;
   private around(): Around[] {
-    return [...this.cars.map((o) => ({ o, half: sizeOf(o).len / 2, wide: sizeOf(o).wide / 2, hard: o.kind === 'bus' ? 6 : 7.5 })),
+    return [...this.cars.map((o) => ({ o, half: sizeOf(o).len / 2, wide: sizeOf(o).wide / 2, hard: o.kind === 'car' ? 7.5 : 6 })),
       ...this.bunch.riders.filter((r) => Math.abs(r.x) < 4.2).map((o) => ({ o, half: 0.9, wide: 0.25, hard: 7 }))];
   }
   /** Metres until somebody has to stand still for the turn; null for those it doesn't concern, who are past or drive away. */
@@ -310,6 +319,7 @@ export class Traffic {
     this.bunch.adopt(o.bunch, o.me, flip);
     this.nextTowards = 150 + this.random() * 500;
     this.nextAlong = 40 + this.random() * 80;
+    this.nextTruck = o.nextTruck;
     this.rider.x = x;
     o.clear(o.clock);
   }
@@ -333,6 +343,7 @@ export class Traffic {
       this.fresh = false;
       this.nextTowards = 60 + this.random() * 250;
       this.nextAlong = 25 + this.random() * 60;
+      if (this.facts.trucks) this.nextTruck = 15 + this.random() * 35;
       this.bunch.clear();
       this.served.clear();
       this.rider.reset(); this.ghost.reset();
@@ -386,9 +397,34 @@ export class Traffic {
     this.nextTowards -= (Math.max(speed, 4) + 11) * dt;
     this.nextAlong -= dt;
     if (this.nextTowards <= 0) this.nextTowards = this.count(-1) < TOWARDS && !this.cars.some((c) => c.passing) && this.join(-1, bikes) ? 1000 + this.random() * 1400 : 40;
-    if (!alone && this.nextAlong <= 0) this.nextAlong = this.count(1) < ALONG && this.join(1, bikes) ? 80 + this.random() * 130 : 6;
+    if (!alone && this.nextAlong <= 0) this.nextAlong = this.count(1) < ALONG && !this.cars.some((c) => c.passing && c.dir < 0) && this.join(1, bikes) ? 80 + this.random() * 130 : 6;
+    if (this.facts.trucks && !alone) this.sendTruck(dt, speed, bikes, this.facts.trucks);
     this.retry -= dt;
     if (this.retry <= 0) { this.retry = 1; this.sendBuses(bikes, alone); }
+  }
+
+  /** On that road a truck with logs comes up from behind every few minutes, early enough to be past before the road ends. */
+  private sendTruck(dt: number, speed: number, bikes: Seen[], [from, to]: readonly [number, number]) {
+    const s = this.route.wrap(this.me);
+    if (s < from || s > to - 900 || speed < 3 || this.offRoad || this.cars.some((c) => c.kind === 'truck' || (c.dir < 0 && c.passing))) return;
+    this.nextTruck -= dt;
+    if (this.nextTruck > 0) return;
+    this.nextTruck = 3;
+    for (let back = 130; back < 1000; back += 30) {
+      const at = this.me - back;
+      if (!this.unseen(at) || this.occupied(at, 60, 60, bikes)) continue;
+      this.cars.push(this.vehicle('truck', 0, 1, at, 1));
+      this.nextTruck = NEXT_TRUCK[0] + this.random() * (NEXT_TRUCK[1] - NEXT_TRUCK[0]);
+      return;
+    }
+  }
+  /** Its driver has no patience: the horn sounds on the way up to the rider, again beside them, and over and over while there is no room to pass. */
+  private hoot(c: Driven, dt: number, nose: number) {
+    const gap = this.me - nose, blow = () => { c.horns++; c.hush = 2.8 + Math.min(9, 1.3 * c.horns) * (0.7 + 0.6 * this.random()); };
+    c.hush -= dt;
+    if (this.offRoad || this.speed < 1) return;
+    if (gap > 0) { c.beside = false; if (c.hush <= 0 && gap < Math.max(36, (c.v - this.speed) * 4.6)) blow(); }
+    else if (!c.beside) { c.beside = true; if (gap > -2) blow(); }
   }
 
   private join(dir: 1 | -1, bikes: Seen[]): boolean {
@@ -406,8 +442,8 @@ export class Traffic {
     return false;
   }
   private occupied(s: number, cars: number, room: number, bikes: readonly Seen[]) { return this.cars.some((c) => Math.abs(c.s - s) < cars + sizeOf(c).len / 2) || bikes.some((b) => Math.abs(b.s - s) < room); }
-  private vehicle(kind: 'car' | 'bus', slot: number, dir: 1 | -1, s: number, mood: number): Driven {
-    const c: Driven = { kind, slot, dir, s, x: dir * this.lane(s), v: 0, drift: 0, mood, passing: false, past: -1, stuck: 0, creeps: false, heard: 0, waits: false, braking: false, look: this.random(), doors: 0, signal: 0, sign: '', start: 0, stop: 0, halt: 0 };
+  private vehicle(kind: Vehicle['kind'], slot: number, dir: 1 | -1, s: number, mood: number): Driven {
+    const c: Driven = { kind, slot, dir, s, x: dir * this.lane(s), v: 0, drift: 0, mood, passing: false, past: -1, stuck: 0, creeps: false, heard: 0, waits: false, braking: false, look: this.random(), doors: 0, signal: 0, horns: 0, sign: '', start: 0, stop: 0, halt: 0, hush: 0, beside: false };
     c.v = this.wish(c);
     return c;
   }
@@ -580,7 +616,7 @@ export class Traffic {
     const there = (list: Seen[]) => list.filter((b) => b.dir === d).sort((a, b) => at(a) - at(b)), known = there(everyone), withRider = beside ? there([beside, ...everyone]) : known, meeting = everyone.filter((b) => b.dir !== d);
     for (const c of this.cars) {
       if (c.dir !== d) continue;
-      const bikes = c.kind === 'bus' ? withRider : known, { len, wide } = sizeOf(c), half = len / 2, nose = at(c) + half, wish = this.wish(c), bus = c.kind === 'bus';
+      const bikes = c.kind === 'bus' ? withRider : known, { len, wide } = sizeOf(c), half = len / 2, nose = at(c) + half, wish = this.wish(c), bus = c.kind === 'bus', truck = c.kind === 'truck', big = bus || truck;
       let v = wish, want = this.lane(c.s), free = true;
       // The speed from which there is still room to slow down to `speed` and stay `keep` metres behind.
       const follow = (gap: number, speed: number, keep: number) => { v = Math.min(v, gap > keep ? Math.sqrt(speed * speed + 2 * BRAKE * (gap - keep)) : speed * clamp(gap / keep, 0, 1) ** 2); };
@@ -607,7 +643,7 @@ export class Traffic {
         } }
       }
       // Whoever stands at the edge leaves room: slowly past them, still in the lane. A bus needs a little of the other one. Not while somebody comes along there.
-      const beside = (b: Seen) => right(b) - (bus ? 1.16 : 0.97) - wide / 2, stands = (b: Seen) => b.v < (c.creeps ? 4 : 0.3) && beside(b) - wide / 2 > (!c.creeps && this.oncoming(c) ? -0.1 : bus ? -1.46 : -0.5);
+      const beside = (b: Seen) => right(b) - (big ? 1.16 : 0.97) - wide / 2, stands = (b: Seen) => b.v < (c.creeps ? 4 : 0.3) && beside(b) - wide / 2 > (!c.creeps && this.oncoming(c) ? -0.1 : big ? -1.46 : -0.5);
       c.creeps = !c.passing && bikes.some((b) => { const gap = at(b) - nose; return gap < 3 && gap > -len - 2 && stands(b); });
       if (!c.passing) for (const b of bikes) {
         const gap = at(b) - nose;
@@ -619,9 +655,9 @@ export class Traffic {
         if (right(c) > beside(b) + 0.3 && gap > -1) { follow(gap, 0, 2); if (gap > 1.5 && room > 4) v = Math.max(v, 1.2); }
       }
       // Nor back towards the middle while somebody comes past on that side.
-      if (!c.passing && !c.halt) for (const b of bikes) if (right(b) < right(c) - 0.6 && at(b) < nose + 1 && at(b) > nose - len - 2 - Math.max(0, b.v - c.v) * 2.5) want = Math.max(want, Math.min(right(c), right(b) + (bus ? 1.16 : 0.97) + wide / 2));
+      if (!c.passing && !c.halt) for (const b of bikes) if (right(b) < right(c) - 0.6 && at(b) < nose + 1 && at(b) > nose - len - 2 - Math.max(0, b.v - c.v) * 2.5) want = Math.max(want, Math.min(right(c), right(b) + (big ? 1.16 : 0.97) + wide / 2));
       // The same for somebody who still comes towards them, out round a bus.
-      if (!c.passing && !c.halt) for (const b of meeting) if (right(b) < right(c) - 0.6 && at(b) > nose - len - 1 && at(b) < nose + 25) want = Math.max(want, Math.min(right(c), right(b) + (bus ? 1.16 : 0.97) + wide / 2));
+      if (!c.passing && !c.halt) for (const b of meeting) if (right(b) < right(c) - 0.6 && at(b) > nose - len - 1 && at(b) < nose + 25) want = Math.max(want, Math.min(right(c), right(b) + (big ? 1.16 : 0.97) + wide / 2));
       // A bus that is kept from its lane like this, where the road gets narrower, lets them go ahead first.
       if (bus && !c.halt && this.facts.right && right(c) > this.lane(c.s) + 0.05 && want > right(c) - 0.05) {
         const edge = d > 0 ? this.facts.right : this.facts.left!, reach = 3 + c.v * c.v / 2.4;
@@ -634,7 +670,7 @@ export class Traffic {
         // Whoever is behind already needs no more room.
         const still = group.filter((b) => at(b) > nose - len - 1.5), side = Math.min(...(still.length ? still : group).map(right)) - ROOM - wide / 2;
         const fits = side - wide / 2 > -3.05;
-        if (!c.passing && fits && !this.swing && at(first) - nose < 34 && !this.stopsSoon(c, 170) && this.clearAhead(c, first, last, slow, meeting)) { c.passing = true; c.past = last.id; }
+        if (!c.passing && fits && !this.swing && at(first) - nose < (truck ? 88 : 34) && !this.stopsSoon(c, 170) && this.clearAhead(c, first, last, slow, meeting)) { c.passing = true; c.past = last.id; }
         // They sped up and there is no longer time before the next car: drop back in behind.
         else if (c.passing && at(first) > nose + 3 && (!fits || shut || room < at(first) - nose || !this.roomFor(c, last, slow, 8, meeting))) c.passing = false;
         if (c.passing) {
@@ -667,7 +703,7 @@ export class Traffic {
         v = Math.max(v, Math.min(push!.v, front ? behind(front.v, room) : Infinity, bike ? behind(bike.v, at(bike) - nose - 0.9) : Infinity));
       }
       const before = c.v;
-      c.v += clamp(v - c.v, -(v < c.v - 3 ? 5.5 : 2.8) * dt, (rush || c.passing ? 3.4 : bus ? 1.3 : 1.6) * dt);
+      c.v += clamp(v - c.v, -(v < c.v - 3 ? 5.5 : 2.8) * dt, (rush ? 3.4 : truck ? (c.passing ? HEAVY : 0.8) : c.passing ? 3.4 : bus ? 1.3 : 1.6) * dt);
       if (c.diesel && c.v > before) c.v = Math.min(v, c.v + DIESEL.kick * dt);
       c.v = Math.max(0, c.v);
       c.braking = before - c.v > 0.5 * dt || (c.v < 0.3 && v < 0.3);
@@ -676,6 +712,7 @@ export class Traffic {
       const slide = clamp((want - right(c)) * 1.2, -1.25, 1.25) * clamp(c.v / 3, 0, 1);
       c.drift = d * slide;
       c.x += d * slide * dt;
+      if (truck && d > 0) this.hoot(c, dt, d * c.s + half);
     }
   }
 
@@ -769,10 +806,10 @@ export class Traffic {
     if (d > 0 && c.kind === 'bus' && this.training && last.s > this.me - 12) return false;
     // Nobody waits for ever behind people who just stand there, whatever is painted on the road.
     const late = c.stuck > 8 && slow < 0.5;
-    if (!late && fast > this.limit(c.s) + (c.kind === 'bus' ? 12 : 17) / 3.6) return false;
+    if (!late && fast > this.limit(c.s) + (c.kind === 'car' ? 17 : 12) / 3.6) return false;
     const time = this.timeFor(c, last, fast, slow), end = me + fast * time + 10;
     // Moving over takes time: whoever comes up fast needs more room to start.
-    if (time > (c.kind === 'bus' ? 19 : 16) || d * first.s - me < len / 2 + Math.max(7, (c.v - first.v) * 2.4 + 2)) return false;
+    if (time > (c.kind === 'car' ? 16 : 19) || d * first.s - me < len / 2 + Math.max(7, (c.v - first.v) * 2.4 + 2)) return false;
     if (!late) for (let p = me; p < end; p += this.route.ds * 2) if (this.solid[this.index(d * p)] || this.pace[d > 0 ? 0 : 1][this.index(d * p)]! < fast - 0.5) return false;
     return this.roomFor(c, last, slow, 25, meeting) && !this.cars.some((o) => {
       if (o === c || o.dir !== d) return false;
@@ -782,12 +819,17 @@ export class Traffic {
     });
   }
 
-  private timeFor(c: Driven, last: Bike, fast: number, slow: number) { return ((last.s - c.s) * c.dir + sizeOf(c).len + 14) / (fast - slow) + 2 + Math.max(0, fast - c.v) * 0.15; }
+  private timeFor(c: Driven, last: Bike, fast: number, slow: number) {
+    const more = Math.max(0, fast - c.v), late = c.kind === 'truck' ? more ** 2 / (2 * HEAVY * (fast - slow)) : more * 0.15;
+    return ((last.s - c.s) * c.dir + sizeOf(c).len + 14) / (fast - slow) + 2 + late;
+  }
 
   /** Will it be back in its lane before the next one comes the other way, with `spare` metres left? */
   private roomFor(c: Driven, last: Seen, slow: number, spare: number, meeting: Seen[]): boolean {
-    const d = c.dir, me = d * c.s, fast = Math.max(this.wish(c), slow + 3.6), time = this.timeFor(c, last, fast, slow), end = me + fast * time + 10, clear = (from: number, v: number) => from < me - 10 || from - v * time > end + spare;
-    return this.cars.every((o) => o.dir === d || clear(d * o.s - sizeOf(o).len / 2 + 2.3, Math.max(o.v, this.likes(o.s, o.mood), this.likes(d * end, o.mood))))
+    const d = c.dir, me = d * c.s, fast = Math.max(this.wish(c), slow + 3.6), time = this.timeFor(c, last, fast, slow), end = me + fast * time + 10, half = sizeOf(c).len / 2;
+    // Past is only who has the whole of this one behind them, with their own tail too.
+    const clear = (front: number, v: number, tail = front) => tail < me - half - 7.7 || front - v * time > end + spare;
+    return this.cars.every((o) => o.dir === d || clear(d * o.s - sizeOf(o).len / 2 + 2.3, Math.max(o.v, this.likes(o.s, o.mood), this.likes(d * end, o.mood)), d * o.s + sizeOf(o).len / 2 - 2.3))
       && meeting.every((b) => clear(d * b.s, b.blind ? Math.max(b.v + 3, 8) : b.v + 1));
   }
 
@@ -797,13 +839,13 @@ export class Traffic {
     return { behind: any(-7.5, -1.2, -1.2, 1.2), beside: any(-1.6, 1.8, -3, -0.5) };
   }
 
-  /** Is anyone in the other lane beside the spot `ahead` metres in front of the rider, or there soon? An overtaker closes in slowly, so it is announced earlier. 1 = a car, 2 = a bus. */
+  /** Is anyone in the other lane beside the spot `ahead` metres in front of the rider, or there soon? An overtaker closes in slowly, so it is announced earlier. 1 = a car, 2 = a bus or a truck. */
   near(ahead: number, speed: number): 0 | 1 | 2 {
     let found: 0 | 1 | 2 = 0;
     for (const c of this.cars) {
       if (c.dir > 0 && c.x > 0.9) continue;
       const off = c.s - (this.me + ahead), closing = c.dir < 0 ? c.v + speed : speed - c.v;
-      if (Math.abs(off) < sizeOf(c).len / 2 + 3.7 || (off * closing > 0 && off / closing < (c.dir > 0 ? 4 : 2))) { if (c.kind === 'bus') return 2; found = 1; }
+      if (Math.abs(off) < sizeOf(c).len / 2 + 3.7 || (off * closing > 0 && off / closing < (c.dir > 0 ? 4 : 2))) { if (c.kind !== 'car') return 2; found = 1; }
     }
     return found;
   }
