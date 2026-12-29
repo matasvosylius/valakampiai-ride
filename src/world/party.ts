@@ -466,7 +466,7 @@ export class Party {
   drive(eye: V3, dt: number) {
     this.beat += (dt * BPM) / 60; this.t += dt;
     const p = this.ctx.route.at(this.lads.both[0].s);
-    this.object.visible = Math.hypot(eye.x - p.x, eye.z + p.n) < SEEN;
+    this.object.visible = this.lads.here && Math.hypot(eye.x - p.x, eye.z + p.n) < SEEN;
     if (this.object.visible) this.show(eye, dt); else { const x = this.lads.both[0].x; this.at.set(p.x + p.dn * x, p.z + 1, -(p.n - p.dx * x)); }
   }
   private show(eye: V3 | null, dt: number) {
