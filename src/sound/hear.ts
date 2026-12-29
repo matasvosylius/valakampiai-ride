@@ -15,7 +15,7 @@ export function hear(camera: THREE.Object3D, way: Route, cars: readonly Vehicle[
   if (wild > 0) for (const [e, n] of [[18, 0], [-18, 0], [0, 18], [0, -18], [40, 0], [-40, 0], [0, 40], [0, -40]] as const) woods += (wild * forest(x + e, -z + n)) / 8;
   return {
     ear: { x, z, fx: f.x / flat, fz: f.z / flat }, own, woods,
-    cars: cars.map((c) => ({ id: c.kind + c.slot, kind: c.kind, ...spot(c.s, c.x), v: c.v, doors: c.doors })),
+    cars: cars.map((c) => ({ id: c.kind + c.slot, kind: c.kind, ...spot(c.s, c.x), v: c.v, doors: c.doors, horns: c.horns })),
     bikes: bikes.map((c) => ({ id: `bike${c.slot}`, ...spot(c.s, c.x), v: c.v, cadence: c.cadence, power: c.power, blow: c.blow })),
     ...(dog && { dog: { ...spot(dog.of.s, dog.of.x, dog.along), barks: dog.of.barks } }),
   };

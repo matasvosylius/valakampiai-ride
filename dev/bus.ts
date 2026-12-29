@@ -20,14 +20,14 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.0
 const e0 = q.x + q.dn * 40, n0 = q.n - q.dx * 40, y0 = q.z;
 let heading = 190;
 const route = { at(s: number) { const a = THREE.MathUtils.degToRad(heading), dx = Math.sin(a), dn = Math.cos(a); return { x: e0 + dx * s, n: n0 + dn * s, z: y0, dx, dn }; } };
-const ctx = { scene, renderer, route, meta: data.meta, heightAt: () => y0, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky: env.air, paving: data.paving, patch: (m: THREE.Material) => env.patch(m), texture: () => new THREE.Texture() } as unknown as WorldContext;
+const ctx = { scene, renderer, route, way: route, meta: data.meta, heightAt: () => y0, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky: env.air, paving: data.paving, patch: (m: THREE.Material) => env.patch(m), texture: () => new THREE.Texture() } as unknown as WorldContext;
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), env.patch(new THREE.MeshStandardMaterial({ color: 0x4b4a48, roughness: 0.92 })));
 ground.position.set(e0, y0, -n0);
 ground.receiveShadow = true;
 scene.add(ground);
 const t0 = performance.now(), buses = await buildBuses(ctx, 2), built = Math.round(performance.now() - t0);
 scene.add(buses.object);
-const bus: Vehicle = { kind: 'bus', slot: 0, dir: 1, s: 0, x: 0, v: 0, drift: 0, look: 0.37, braking: false, doors: 0, signal: 0, sign: '15 Turniškės' };
+const bus: Vehicle = { kind: 'bus', slot: 0, dir: 1, s: 0, x: 0, v: 0, drift: 0, look: 0.37, braking: false, doors: 0, signal: 0, horns: 0, sign: '15 Turniškės' };
 const focus = new THREE.Vector3(e0, y0, -n0);
 const draw = () => { camera.updateMatrixWorld(); env.update(focus); buses.update?.(camera, 0, 0); renderer.render(scene, camera); };
 const set = (o: Partial<Vehicle>, dt = 0.2) => { Object.assign(bus, o); buses.drive([bus], dt); draw(); };
