@@ -1,16 +1,17 @@
-"""The crossroads of Kazlų Rūda, corner by corner, from tools/ruda/junctions.json.
+"""The crossroads that were looked at corner by corner, from the junctions.json of the loop.
 
 Every junction there is a small plan of its own, in metres from a point on the loop: x to the right of the ride, y ahead. Where the crossings and
 footpaths lie comes from the open map; widths, corner radii, paint, tactile paving and signs were noted by eye. Used by streets.py and roadside.py.
 """
-import json, math
+import math
 import numpy as np
 import shapely
+from common import facts
 from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-KINDS = ['pavers', 'slabs', 'tar', 'setts', 'yellow', 'red', 'rubber', 'turf', 'chips']
+KINDS = ['pavers', 'slabs', 'tar', 'setts', 'yellow', 'red', 'rubber', 'turf', 'chips', 'red tar', 'pale setts', 'new tar', 'white stone']
 flat = lambda g: [q for q in getattr(g, 'geoms', [g]) if not q.is_empty]
 parts = lambda g: [q for q in flat(g) if q.geom_type == 'Polygon']
 lines_in = lambda g: [q for q in flat(shapely.line_merge(g) if g.geom_type == 'MultiLineString' else g) if q.geom_type == 'LineString']
@@ -27,7 +28,7 @@ class Junction:
     def poly(self, p): return Polygon([self.xy(v) for v in p]).buffer(0)
     def compass(self, deg): return round((self.deg + deg) % 360, 1)
 
-def load(R, D, at): return [Junction(q, R, D, at) for q in json.load(open('tools/ruda/junctions.json'))]
+def load(R, D, at): return [Junction(q, R, D, at) for q in facts('junctions.json', [])]
 def loop_crossings(js, length): return sorted((j.q['s'] + z[0]) % length for j in js for z in j.q.get('across', []))
 
 def asphalt_of(j, loop, others):
@@ -133,8 +134,16 @@ def build(js, asphalt, noted, other, wide_open, side_of):
         kerbs += lines_in(asphalt.boundary.intersection(j.zone.buffer(-.05)).difference(bare))
     # What lies on top cuts what is below, so that no two kinds share a place.
     top = Polygon(); out = {}
-    for k in ('yellow', 'red', 'rubber', 'turf', 'setts', 'slabs', 'tar', 'pavers', 'chips'): g = unary_union(by[k]).difference(top); out[k] = unary_union([p for p in parts(g.buffer(-.02).buffer(.02)) if p.area > .12]); top = unary_union([top, out[k].buffer(.005)])
+    for k in ('yellow', 'red', 'red tar', 'rubber', 'turf', 'setts', 'pale setts', 'slabs', 'tar', 'new tar', 'pavers', 'chips', 'white stone'):
+        if not by[k] and k in KINDS[9:]: out[k] = Polygon(); continue  # not on every loop
+        g = unary_union(by[k]).difference(top); out[k] = unary_union([p for p in parts(g.buffer(-.02).buffer(.02)) if p.area > .12]); top = unary_union([top, out[k].buffer(.005)])
+        if k == 'white stone': out[k] = ragged(out[k])
     return {'paint': paint, 'by': out, 'kerbs': kerbs, 'drops': drops, 'covers': covers, 'drains': drains, 'zones': zones}
+
+def ragged(shape):
+    """Loose stones have no straight edge."""
+    rng = np.random.default_rng(5); rough = lambda ring: (lambda p: np.vstack([p, p[:1]]))(np.array(ring.segmentize(.22).coords)[:-1] + rng.normal(0, .05, (len(ring.segmentize(.22).coords) - 1, 2)))
+    return unary_union([Polygon(rough(p.exterior), [rough(q) for q in p.interiors]).buffer(0) for p in parts(shape)])
 
 def side_strip(j): return LineString([j.xy((0, -40)), j.xy((0, 40))]).buffer(3.6)  # the loop itself stays asphalt
 

@@ -1,6 +1,6 @@
-"""Public junctions + the open road map + open terrain -> the closed centre line of the Kazlų Rūda loop.
+"""Public junctions + the open road map + open terrain -> the closed centre line of a loop.
 
-Nobody's ride is in here: the way round is given by the corners it goes through. Writes public/data/ruda/route.json.
+Nobody's ride is in here: the way round is given by the corners it goes through. Writes public/data/<loop>/route.json.
 """
 import heapq, json, math, os
 from common import *
@@ -9,11 +9,8 @@ from scipy.spatial import cKDTree
 from shapely.geometry import LineString
 
 DS = 2.0  # metres between output points
-# From the middle of Kazlų Rūda north past Jūrė, west to Judrarūdė, down through Bagotoji to Bartininkai, and back east.
-VIA = [(54.75394, 23.49707), (54.75618, 23.49658), (54.76656, 23.48941), (54.77933, 23.49006), (54.79439, 23.49274), (54.80676, 23.4718), (54.81012, 23.45352), (54.81276, 23.43468),
-       (54.79917, 23.41368), (54.78333, 23.3757), (54.76094, 23.35526), (54.7459, 23.34626), (54.73288, 23.34087), (54.73495, 23.36426), (54.74167, 23.41041), (54.75003, 23.45687),
-       (54.75053, 23.48684), (54.75152, 23.49176), (54.75254, 23.49572), (54.75355, 23.49556)]
-WEIGHT = {'secondary': 1, 'tertiary': 1, 'residential': 1.3, 'unclassified': 1.6}
+VIA = ABOUT['via']
+WEIGHT = {'secondary': 1, 'tertiary': 1, 'residential': 1.3, 'unclassified': 1.6, **ABOUT.get('weight', {})}
 
 adj = {}
 for r in load('segment'):
@@ -43,6 +40,11 @@ def resample(xy, ds):
     c = np.vstack([xy, xy[:1]]); s = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]; q = np.linspace(0, s[-1], int(round(s[-1] / ds)), endpoint=False)
     return np.c_[np.interp(q, s, c[:, 0]), np.interp(q, s, c[:, 1])], s[-1]
 R, _ = resample(np.array(line), 1.0)
+for la, lo, radius in ABOUT.get('rounded', []):  # corners the map draws as a point, where the real road turns in a wider arc
+    i = int(np.hypot(*(R - to_xy(la, lo)).T).argmin()); far = lambda k: R[(i + k) % len(R)]; a, b = (v / np.hypot(*v) for v in (far(0) - far(-25), far(25) - far(0))); half = np.arccos(np.clip(a @ b, -1, 1)) / 2; k = int(round(radius * np.tan(half)))
+    p, q = far(-k), far(k); c = p + a * np.dot(q - p, a - b * (a @ b)) / (1 - (a @ b) ** 2); u = np.linspace(0, 1, 2 * k + 1)[1:-1, None]; w = np.cos(half)
+    arc = ((1 - u) ** 2 * p + 2 * w * u * (1 - u) * c + u * u * q) / ((1 - u) ** 2 + 2 * w * u * (1 - u) + u * u); R = np.roll(np.vstack([np.roll(R, k - 1 - i, 0)[2 * k - 1:], arc]), i + k, 0)
+    print(f'rounded at {la}, {lo}: turns {math.degrees(2 * half):.0f} degrees, the corner is cut by {np.hypot(*(arc - c).T).min():.1f} m')
 # The map draws a bend as a few straight pieces. A driver's line through it is round: by a few metres at a corner in town, more on the open road.
 soft = [np.c_[[gaussian_filter1d(R[:, k], w, mode='wrap') for k in (0, 1)]].T for w in (4, 14)]
 tight = gaussian_filter1d((np.hypot(*(soft[1] - R).T) > .9).astype(float), 25, mode='wrap')[:, None]
@@ -54,7 +56,7 @@ z = gaussian_filter1d(Ground()(*R.T), 80, mode='wrap')
 grade = np.gradient(np.r_[z[-1], z, z[0]], length / len(R))[1:-1] * 100
 
 os.makedirs(OUT, exist_ok=True)
-json.dump({'name': 'Kazlųrūdietiškas', 'origin': [LAT0, LON0], 'length': round(length, 2), 'ds': length / len(R), 'x': np.round(R[:, 0], 2).tolist(), 'n': np.round(R[:, 1], 2).tolist(),
+json.dump({'name': ABOUT['name'], 'origin': [LAT0, LON0], 'length': round(length, 2), 'ds': length / len(R), 'x': np.round(R[:, 0], 2).tolist(), 'n': np.round(R[:, 1], 2).tolist(),
            'z': np.round(z, 3).tolist(), 'ghost': []}, open(OUT + 'route.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 off = LineString(line + line[:1]); o = shapely.distance(off, shapely.points(R))
 turn = np.abs(np.diff(np.unwrap(np.arctan2(*np.diff(np.vstack([R, R[:6]]), axis=0)[:, ::-1].T)))); r_ = 5 * DS / np.convolve(turn, np.ones(5), 'same').clip(1e-6)

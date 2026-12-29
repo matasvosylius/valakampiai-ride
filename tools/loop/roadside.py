@@ -1,7 +1,7 @@
-"""What stands beside the Kazlų Rūda loop: signs, lamps, stops, guard rails, guide posts, power lines.
+"""What stands beside a loop: signs, lamps, stops, guard rails, guide posts, power lines.
 
-Taken from the open map as far as it says so; what it leaves out comes from tools/ruda/seen.json (notes taken by eye), or from the usual rules for
-signs. Runs in seconds, after world.py and streets.py, and fills in what those two leave open in public/data/ruda/world.json and streets.json.
+Taken from the open map as far as it says so; what it leaves out comes from its seen.json (notes taken by eye), or from the usual rules for
+signs. Runs in seconds, after world.py and streets.py, and fills in what those two leave open in its world.json and streets.json.
 """
 import json, math
 import crossroads
@@ -10,7 +10,7 @@ from PIL import Image
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point
 
-world, streets, NOTES = (json.load(open(p)) for p in (OUT + 'world.json', OUT + 'streets.json', 'tools/ruda/seen.json'))
+world, streets = (json.load(open(OUT + p)) for p in ('world.json', 'streets.json')); NOTES = facts('seen.json', {})
 route = json.load(open(OUT + 'route.json')); R = np.c_[route['x'], route['n']]; L = route['length']; ds = L / len(R); rtree = cKDTree(R); line = LineString(np.vstack([R, R[:1]])); K = line.length / L
 D = np.roll(R, -1, 0) - np.roll(R, 1, 0); D /= np.hypot(*D.T)[:, None]; LEFT = np.c_[-D[:, 1], D[:, 0]]
 HALF = {1: world['roadLeft'], -1: world['roadRight']}; MORE = Noted(L)
@@ -27,7 +27,7 @@ CAR = ('primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'livin
 # ---------- large buildings that the map has no word for: farm sheds in the country, workshops and offices in town
 for b in world['buildings']:
     ring = shapely.Polygon(b['p']); s = along(ring.centroid.coords[0])
-    if b.get('use') in (None, 'barn', 'hall') and ring.area >= 330: b['use'] = 'hall' if s < 1000 or s > 30100 or 1480 < s < 2845 else 'barn'
+    if b.get('use') in (None, 'barn', 'hall') and ring.area >= 330: b['use'] = 'hall' if within_spans('halls', s) else 'barn'
 for o in load('building'):
     if o['class'] == 'garages':
         for b in world['buildings']:
@@ -37,7 +37,7 @@ for o in load('building'):
 own = []
 for o in segments:
     g = o['g']
-    if o['class'] not in ('secondary', 'tertiary', 'residential') or g.distance(line) > 2 or not OWN(g): continue
+    if o['class'] not in CLASSES or g.distance(line) > 2 or not OWN(g): continue
     f = lambda t, g=g: along(shapely.line_interpolate_point(g, t, normalized=True)); go = wrap(f(.5 + min(.02, 5 / g.length)) - f(.5)) > 0
     own.append((o, f, go))
 limits = {1: [], -1: []}  # by direction: with the ride, against it
@@ -62,6 +62,7 @@ corners, posts, taken = [], [], []
 JUNCTIONS = crossroads.load(R, D, at); signs, corners, own_rails, own_things, own_cars = crossroads.beside_the_road(JUNCTIONS); taken += [np.array(q[:2]) for q in signs + corners + own_things]; own_signs = len(signs)
 PLANS = [(j.disc, j.q.get('kept', False), bool(j.q.get('signs'))) for j in JUNCTIONS]
 planned_crossings = crossroads.loop_crossings(JUNCTIONS, L)
+told = lambda s: ABOUT.get('signs') == 'seen' and MORE.covers(s % L)  # on this loop nothing is added by rule where somebody looked
 def planned(p, keys=()): q = Point(p); return any(disc.contains(q) and (not kept or has and 'crossing' in keys) for disc, kept, has in PLANS)
 def clear(p, r=1.5): return all(math.hypot(p[0] - q[0], p[1] - q[1]) > r for q in taken)
 def sign(s, side, keys, off=None, height=2.9, face=None, seen=False):
@@ -97,7 +98,7 @@ for t in things:
     if t['class'] not in ('give_way', 'stop') or t['g'].distance(line) > 40: continue
     p = t['g']; o = min((q for q in segments if q['class'] in CAR + ('service',)), key=lambda q: q['g'].distance(p)); g = o['g']; m = g.project(p); a, b = (np.array(shapely.line_interpolate_point(g, x).coords[0]) for x in (max(0, m - 3), min(g.length, m + 3)))
     dir_ = (b - a) / (np.hypot(*(b - a)) or 1) * (1 if t['tags'].get('direction') != 'backward' else -1); right = np.array([dir_[1], -dir_[0]]); q = clear_of_road(np.array(p.coords[0]) + right * 4.2 - dir_ * 2.5, 1.2)
-    if planned(q) or not clear(q, 6): continue
+    if planned(q) or told(along(p)) or not clear(q, 6): continue
     signs.append([round(float(q[0]), 2), round(float(q[1]), 2), round(math.degrees(math.atan2(-dir_[0], -dir_[1])) % 360, 1), 2.85, ['stop' if t['class'] == 'stop' else 'yield']]); taken.append(q); ways[round(along(p))] = 1
 joins = []
 for o in segments:
@@ -107,6 +108,7 @@ for o in segments:
     if np.hypot(*v) < 4: continue
     v /= np.hypot(*v); side = 1 if v @ LEFT[at(s)] > 0 else -1; joins.append((s, side, v, o))
 for s, side, v, o in joins:
+    if told(s): continue
     out = LEFT[at(s)] * side; u = v / max(.4, v @ out); base = R[at(s)] + u * (HALF[side][at(s)] + 3.6); q = clear_of_road(base + np.array([-v[1], v[0]]) * 4, 1.2)  # on the right of whoever comes out of the side road
     if not any(abs(wrap(s - w)) < 25 for w in ways) and not any(q[5][0] in ('yield', 'stop') and abs(wrap(s - q[0])) < 25 for q in MORE('signs')) and clear(q, 5) and not planned(q): signs.append([round(float(q[0]), 2), round(float(q[1]), 2), round(math.degrees(math.atan2(v[0], v[1])) % 360, 1), 2.85, ['yield']]); taken.append(q)
     if o['name'] and speed(s) <= 50:
@@ -165,18 +167,19 @@ for a, b, step, only in NOTES['posts']:  # on one side, or 0 for both
         if MORE.covers(s) or any(abs(wrap(s - q[0])) < 9 for q in joins): continue
         for side in (only,) if only else (1, -1): spots.append([s + (side < 0) * .5, side, .95, 'marker'])
 for a, b, way in bends:
-    if speed(a) < 70: continue
+    if speed(a) < 70 or told(a): continue
     for s in np.arange(a - 20, b + 20, 14): spots.append([s, -1 if way > 0 else 1, .95, 'marker'])
 spots += NOTES['things']
+POSTS = {'marker': 'marker', 'red-white': 'striped post', 'grey-white': 'grey post', 'stone': 'stone'}
 for a, b, step, only, kind in MORE('posts'):
     for k in range(int((b - a) % L // step) + 1):
         s = (a + k * step) % L
         if any(abs(wrap(s - q[0])) < 6 for q in joins): continue
-        for side in (only,) if only else (1, -1): spots.append([s, side, .95, {'marker': 'marker', 'red-white': 'striped post', 'stone': 'stone'}[kind]])
-SHELTER = {'glass': 'steel shelter', 'steel': 'grey shelter', 'wood': 'wood shelter', 'brick': 'brick shelter'}
+        for side in (only,) if only else (1, -1): spots.append([s, side, .95, POSTS[kind]])
+SHELTER = {'glass': 'steel shelter', 'steel': 'grey shelter', 'wood': 'wood shelter', 'brick': 'brick shelter', 'panels': 'panel shelter'}
 spots += [[s % L, side, max(off, 1) + .8, SHELTER[kind], *colour] for s, side, off, kind, *colour in MORE('shelters') if kind != 'none']
 NAMES = {'big bin': 'container', 'tyre': 'tyres', 'logs': 'logs', 'log pile': 'logs', 'bus shelter': 'steel shelter', 'notice board': 'board', 'roadside cross': 'cross', 'letterbox': 'letterboxes', 'post box': 'letterboxes', 'car': 'parked car'}
-KNOWN = 'bench bin container recycling board billboard cross shrine boulder stone well transformer cabinet flag mirror bales logs tractor trailer swings greenhouse mast tyres stump carving letterboxes'.split() + ['water tower', 'wheelie bin', 'stork nest', 'picnic table', 'climbing frame', 'parked car', 'grey box', 'transformer tower', 'dark containers', 'satellite dish', 'fountain', 'statue', 'flower bed', 'pallets', 'silo', 'chimney', 'gas box', 'beehives', 'low post', 'statue small', 'flower bowl', 'grave', 'camera pole', 'gazebo', 'washing line', 'trampoline', 'ball bush', 'oak pillars', 'price tower', 'pumps', 'direction board', 'brushwood', 'heap', 'pole barrier', 'culvert', 'bare trunk', 'war memorial', 'pine shrine', 'striped mast', 'pollard', 'factory chimney', 'steel chimney', 'tank', 'steel box', 'wood chips', 'log wall', 'info pillar', 'advertising pillar', 'gantry', 'silos', 'cyclones', 'conveyor', 'lattice pylon', 'substation', 'steep hut', 'hydrant', 'cable drums', 'portable toilet']
+KNOWN = 'bench bin container recycling board billboard cross shrine boulder stone well transformer cabinet flag mirror bales logs tractor trailer swings greenhouse mast tyres stump carving letterboxes'.split() + ['water tower', 'wheelie bin', 'stork nest', 'picnic table', 'climbing frame', 'parked car', 'grey box', 'transformer tower', 'dark containers', 'satellite dish', 'fountain', 'statue', 'flower bed', 'pallets', 'field stone', 'black bin', 'half tyre', 'silo', 'chimney', 'gas box', 'beehives', 'low post', 'statue small', 'flower bowl', 'grave', 'camera pole', 'gazebo', 'washing line', 'trampoline', 'ball bush', 'oak pillars', 'price tower', 'pumps', 'direction board', 'brushwood', 'heap', 'pole barrier', 'culvert', 'bare trunk', 'war memorial', 'pine shrine', 'striped mast', 'pollard', 'factory chimney', 'steel chimney', 'tank', 'steel box', 'wood chips', 'log wall', 'info pillar', 'advertising pillar', 'gantry', 'silos', 'cyclones', 'conveyor', 'lattice pylon', 'substation', 'steep hut', 'hydrant', 'cable drums', 'portable toilet']
 cars, odd = own_cars, {}; mouths = [a['short'] for j in JUNCTIONS for a in j.arms]
 for s, side, off, what, *colour in MORE('things'):
     what = NAMES.get(what, what)
@@ -198,6 +201,7 @@ for s, side, off, what, *colour in spots:
 for t in things:
     if t['subtype'] == 'pedestrian' and t['class'] in ('artwork', 'information') and t['g'].distance(line) < 30 or t['class'] in ('water_tower', 'communication_tower') and t['g'].geom_type == 'Point' and t['g'].distance(line) < 200:
         p = clear_of_road(t['g'].coords[0], 1.5); q = R[at(along(t['g']))] - p
+        if t['class'] == 'water_tower' and any(q[3] == 'water tower' and math.dist(p, beside(q[0] % L, q[1], q[2])) < 30 for q in MORE('things')): continue
         if t['class'] == 'artwork' and any(math.dist(p, beside(s % L, side, off)) < 14 for s, side, off, *_ in MORE('sculptures')): continue  # somebody looked at it more closely
         out.append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.degrees(math.atan2(q[0], q[1])) % 360, 1), {'artwork': 'carving', 'information': 'board', 'water_tower': 'water tower', 'communication_tower': 'mast'}[t['class']]])
 # One-off things put together from simple parts (src/world/made.ts). They look the way they were seen to: degrees from the way of the ride.
@@ -247,7 +251,7 @@ for row in MORE('poles'):  # each as [distance, side, metres off, lamp, strut], 
     last = None
     if row['kind'] not in ('wood', 'concrete', 'stub'): odd_word('poles', row['kind']); row['kind'] = 'wood'
     for s, side, off, lamp, strut, *own_kind in row['at']:  # one pole of another kind than the rest of its line can say so
-        i = at(s % L); p = np.array(off, float) if isinstance(off, list) else beside(s % L, side, off); to = -LEFT[i] * side; o = {'p': np.round(p, 2).tolist(), 'kind': (own_kind or [row['kind']])[0], 'high': row.get('height', 9), 'wires': row.get('wires', 4)}
+        i = at(s % L); p = np.array(off, float) if isinstance(off, list) else beside(s % L, side, off); to = -LEFT[i] * side; o = {'p': np.round(p, 2).tolist(), 'kind': (own_kind or [row['kind']])[0], 'high': row.get('height', 9), 'wires': row.get('wires', 4), **({'colour': row['colour']} if row.get('colour') and (own_kind or [row['kind']])[0] == 'concrete' else {})}
         if lamp: o['lamp'] = round(math.degrees(math.atan2(to[0], to[1])) % 360, 1)
         if strut == 2: o['legs'] = 2
         elif strut: o['strut'] = np.round(p - to * .4 + D[i] * 2.6 if strut == 1 else p + D[i] * strut[0] - to * strut[1], 2).tolist()  # or as it was seen: metres along the ride, and away from the road
@@ -255,9 +259,11 @@ for row in MORE('poles'):  # each as [distance, side, metres off, lamp, strut], 
         if k == len(poles): poles.append(o); taken.append(p)
         if last is not None and math.dist(poles[last]['p'], p) < 95: wires.append([last, k])
         last = k
-lamps = []
+lamps, twins = [], []
 for s, side, off, kind, *_ in MORE('lamps') + [[a + k * step, side, off, kind] for a, b, step, side, off, kind, *_ in MORE('lamp rows') for k in range(int((b - a) % L // step) + 1)]:
-    p = beside(s % L, side, off); i = at(s % L); to = -LEFT[i] * side; taken.append(p); lamps.append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.degrees(math.atan2(to[0], to[1])) % 360, 1), kind])
+    p = beside(s % L, side, off); i = at(s % L); to = -LEFT[i] * side; taken.append(p)
+    if kind == 'twin': twins.append([round(float(p[0]), 2), round(float(p[1]), 2), 11]); continue  # an arm to each side, between two carriageways
+    lamps.append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.degrees(math.atan2(to[0], to[1])) % 360, 1), kind])
 for a, b, step, side, off, kind in NOTES['lit']:
     if MORE.covers((a + b) / 2): continue
     for s in np.arange(a, b, step):
@@ -291,7 +297,7 @@ def pieces(a, b, side, off, step, most):
         n = max(1, round(run.length / step)); p = [np.array(run.interpolate(k / n, normalized=True).coords[0]) for k in range(n + 1)]; k = 0
         while k < n:
             m = n if n - k < most * 1.4 else k + most; yield p[k:m + 1], (k == 0) + 2 * (m == n); k = m
-FENCES = ('mesh', 'chain', 'pickets', 'boards', 'slats', 'pillars', 'iron', 'sheet', 'concrete', 'wall', 'rail', 'churchyard', 'pillar boards', 'gabion')
+FENCES = ('mesh', 'chain', 'pickets', 'boards', 'slats', 'pillars', 'iron', 'sheet', 'concrete', 'wall', 'rail', 'churchyard', 'pillar boards', 'gabion', 'noise wall', 'blinds')
 for a, b, side, off, kind, high, colour, *second in MORE('fences'):
     if kind not in FENCES: odd_word('fences', kind); kind = 'boards'
     for p, ends in pieces(a, b, side, off, 2 if kind in ('concrete', 'wall') else 3 if kind in ('pillars', 'pillar boards') else 3.7 if kind == 'churchyard' else 2.5, 10): front['fences'].append([kind, high, colour, ends, [r2(q) for q in p], *second[:1]])
@@ -306,6 +312,7 @@ for s, side, width, _, long, gate in MORE('drives'):
 for s, side, off, kind, high, wide in MORE('trees'):
     if bushy(kind, high): front['plants'].append([*r2(beside(s % L, side, off)), bushy(kind, high), high, wide])
     elif kind in ('thuja', 'apple', 'ball'): p = beside(s % L, side, off); front['plants'].append([*r2(p), 'bush' if kind == 'ball' else kind, high, wide])
+    elif FIELD_PINES and kind == 'pine': continue
     elif high < {'pine': 4.5, 'spruce': 4.5, 'young': 2.5}.get(kind, 0): p = beside(s % L, side, off); front['plants'].append([*r2(p), kind, high, wide])  # too small for the wood
 for a, b, side, off, step, kind, high in MORE('rows'):
     if kind in ('thuja', 'apple'): front['plants'] += [[*r2(beside((a + k * step) % L, side, off)), kind, high, round(high * (.32 if kind == 'thuja' else .9), 1)] for k in range(int((b - a) % L // step) + 1)]
@@ -315,6 +322,7 @@ for a, b, side, off, kinds, tall, thick in MORE('woods'):
     if tall > 8: continue
     if sum(v for k, v in kinds.items() if k in ('pine', 'spruce')) >= .5 * sum(kinds.values()):
         step = max(1.6, tall * .55); kind = max(kinds, key=kinds.get)
+        if FIELD_PINES and kind == 'pine': continue
         for row in range(3): front['plants'] += [[*r2(beside((a + (k + .5 * (row % 2)) * step) % L, side, off + .3 * tall + row * step * .9)), kind, round(tall * (.8 + .08 * ((k * 7 + row * 3) % 5)), 1), round(tall * .75, 1)] for k in range(int((b - a) % L // step))]
     elif thick >= .6:
         for deep in (2.5, 8.5, 15.5):
@@ -325,14 +333,22 @@ for b in world['buildings']:
     lines = [q[3] for q in MORE('fences') + MORE('hedges') if q[2] == side and ((s - q[0] + 5) % L) <= ((q[1] - q[0]) % L) + 10 and q[3] < b['d']]
     at_house = lambda list_: [q for q in list_ if q[2] == side and ((s - q[0]) % L) <= ((q[1] - q[0]) % L)]
     free = max([.8] + [q[3] + q[4] + .3 for q in at_house(MORE('walks')) if q[3] < 6] + [q[4] for q in at_house(MORE('verge')) if q[3] in ('sand', 'gravel', 'chips', 'paved') and q[4] < 9])  # behind the footpath and the sand
-    if lines or b['d'] < 42 or 30150 < s < 30830: b['yard'] = [round(min(lines), 1), 1] if lines else [round(min(free, max(.8, b['d'] - HALF[side][at(s)] - .5)), 1), 0]
+    if ABOUT.get('signs') == 'seen' and not lines and any(q[3] in ('fallow', 'ploughed', 'pasture') for q in at_house(MORE('fields'))): free = max(free, b['d'] - HALF[side][at(s)] - 6)  # a field was seen before the house, no garden
+    if lines or b['d'] < 42 or within_spans('yards', s): b['yard'] = [round(min(lines), 1), 1] if lines else [round(min(free, max(.8, b['d'] - HALF[side][at(s)] - .5)), 1), 0]
 crossroads.yard_fronts(JUNCTIONS, front)
 # Where a fence was noted on a wall of the map, that wall is only its foot.
 seen_ = shapely.union_all([LineString(f[4]).buffer(6) for f in front['fences'] if len(f[4]) > 1])
 gone_ = shapely.union_all([shapely.convex_hull(shapely.MultiPoint([beside(s % L, side, d) for s in np.arange(s0, s1 + 1, 10) for d in (d0, d1)])) for s0, s1, side, d0, d1 in MORE('no fences')])  # the open map has one there, but nobody saw it
 world['fences'] = [f for f in world['fences'] if gone_.intersection(LineString(f['p'])).length < 5]
+if ABOUT.get('signs') == 'seen':  # every fence near the road was noted by eye, so the map only tells of those behind the houses
+    near_road = shapely.LineString(np.r_[R, R[:1]]).buffer(20); parts_ = []
+    for f in world['fences']:
+        rest = LineString(f['p']).difference(near_road)
+        parts_ += [{**f, 'p': [r2(q) for q in g.coords]} for g in (getattr(rest, 'geoms', None) or [rest]) if g.length > 3]
+    world['fences'] = parts_
 for f in world['fences']:
     if f['k'] == 'wall' and seen_.intersection(LineString(f['p'])).length > 15: f['h'] = .45
+front['fences'] = [f for f in front['fences'] if LineString(f[4]).length > .05]; front['gates'] = [g for g in front['gates'] if math.dist(g[3], g[4]) > .05]
 print('front', {k: len(v) for k, v in front.items()})
 
 # ---------- writing on shops and boards, carved figures, heaps, stacks of wood
@@ -415,17 +431,25 @@ def cleared(list_, points, wide):
             run = []
 cleared(front['fences'], 4, lambda q: 0); cleared(front['hedges'], 3, lambda q: q[2] / 2 * .8); print('stepped aside', moved)
 # Trees too: a planted one moves a little, and none grows through a car park.
-trees = np.fromfile(OUT + 'trees.bin', [('e', '<i2'), ('n', '<i2'), ('y', '<u2'), ('h', 'u1'), ('k', 'u1'), ('f', 'u1'), ('w', 'u1')]); at_ = np.c_[trees['e'], trees['n']] / 5.; keep = np.ones(len(trees), bool); felled = [(j.xy(q[:2]), q[2]) for j in JUNCTIONS for q in j.q.get('felled', [])]; own = cKDTree([j.xy(q[:2]) for j in JUNCTIONS for q in j.q.get('trees', [])])
+on_sand = shapely.union_all([j.poly(p).buffer(1.4) for j in JUNCTIONS for p in j.q.get('soil', [])]) if ABOUT.get('signs') == 'seen' else Point(1e9, 1e9)  # nor on the bare sand of a side road
+trees = np.fromfile(OUT + 'trees.bin', [('e', '<i2'), ('n', '<i2'), ('y', '<u2'), ('h', 'u1'), ('k', 'u1'), ('f', 'u1'), ('w', 'u1')]); at_ = np.c_[trees['e'], trees['n']] / 5.; keep = np.ones(len(trees), bool); felled = [(j.xy(q[:2]), q[2]) for j in JUNCTIONS for q in j.q.get('felled', [])]; own = cKDTree([j.xy(q[:2]) for j in JUNCTIONS for q in j.q.get('trees', [])] or [[1e9, 1e9]])
 for i in sorted({int(i) for j in JUNCTIONS for i in np.flatnonzero(np.hypot(*(at_ - j.o).T) < 60)}):
     p = at_[i]; car = any(math.hypot(p[0] - q[0], p[1] - q[1]) < 3 for q in cars)
     if not car and under.clear(p, .7, .25): continue
     to = None if car or trees['w'][i] == 0 and trees['k'][i] not in (7, 12, 13) and under(p)[0] > .5 else under.aside(p, .7, .25, 2.6)
     if to is None: keep[i] = False
     else: trees['e'][i], trees['n'][i] = np.round(np.array(to) * 5)
-keep &= ~np.any([np.hypot(*(at_ - p).T) < r for p, r in felled] + [np.zeros(len(trees), bool)], axis=0) | (own.query(at_)[0] < 1) | (trees['w'] > 0) & (trees['h'] >= 90); trees = trees[keep]; trees[by_square(trees['e'], trees['n'])].tofile(OUT + 'trees.bin'); print('trees taken away', int((~keep).sum()))
+keep &= ~np.any([np.hypot(*(at_ - p).T) < r for p, r in felled] + [np.zeros(len(trees), bool)], axis=0) | (own.query(at_)[0] < 1) | (trees['w'] > 0) & (trees['h'] >= 90); keep &= ~shapely.contains_xy(on_sand, at_) | (own.query(at_)[0] < 1)
+if ABOUT.get('signs') == 'seen':  # a single tree that was seen there stands at its edge instead
+    for i in np.flatnonzero(~keep & (trees['w'] > 0)):
+        if any(math.dist(at_[i], p) < r for p, r in felled): continue
+        spots = [at_[i] + d * np.array([math.cos(t), math.sin(t)]) for d in np.arange(.4, 4.6, .4) for t in np.arange(0, 6.28, .4)]
+        to = next((p for p in spots if not on_sand.contains(Point(p)) and under.clear(p, .7, .25)), None)
+        if to is not None: trees['e'][i], trees['n'][i] = np.round(np.array(to) * 5); keep[i] = True
+trees = trees[keep]; trees[by_square(trees['e'], trees['n'])].tofile(OUT + 'trees.bin'); print('trees taken away', int((~keep).sum()))
 
 world.update({'crossings': sorted([round(s, 1) for s in planned_crossings] + [s for s in world['crossings'] if all(abs(wrap(s - q)) > 14 for q in planned_crossings)]), 'streets': names, 'limits': limits[1], 'stops': stops, 'lamps': [], 'wild': wild, 'shelters': shelter, 'benches': bench, 'bins': bins})
-streets.update({'signs': signs, 'corners': corners, 'things': out, 'made': made, 'rails': rails, 'barriers': barriers, 'pylons': pylons, 'poles': poles, 'wires': wires, 'lamps': lamps, 'front': front, 'bays': cars, 'names': names_, 'sculptures': sculptures, 'mounds': mounds, 'stacks': stacks})
+streets.update({'signs': signs, 'corners': corners, 'things': out, 'made': made, 'rails': rails, 'barriers': barriers, 'pylons': pylons, 'poles': poles, 'wires': wires, 'lamps': lamps, **({'masts': twins} if twins else {}), 'front': front, 'bays': cars, 'names': names_, 'sculptures': sculptures, 'mounds': mounds, 'stacks': stacks})
 for name, o in (('world', world), ('streets', streets)): json.dump(o, open(f'{OUT}{name}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 print('signs', len(signs), 'corners', len(corners), 'things', len(out), 'rails', len(rails), 'barriers', len(barriers), sum(len(q) for q in barriers) * 4, 'pylons', [(k, len(p)) for k, _, p in pylons], 'lamps', len(lamps), 'stops', stops, 'bends', [(round(a), round(b)) for a, b, _ in bends], 'wild', sum(b - a for a, b in wild))
 print('streets', names); print('limits', limits[1])

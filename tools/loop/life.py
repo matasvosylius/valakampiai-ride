@@ -1,15 +1,15 @@
-"""What people and animals leave in the fields beside the Kazlų Rūda loop: hay bales, cows, storks, crows, a tractor, hunting towers, heaps of stones.
+"""What people and animals leave in the fields beside a loop: hay bales, cows, storks, crows, a tractor, hunting towers, heaps of stones.
 
-The fields and what grows in them were noted from the road (tools/ruda/notes.json, `fields`). Where a cow or a bale stands in them is made up, but always
+The fields and what grows in them were noted from the road (notes.json, `fields`). Where a cow or a bale stands in them is made up, but always
 the same. The game leaves out whatever would stand in a tree, a house or another crop (src/world/life.ts). Runs in a second, after roadside.py:
 
-    PYTHONPATH=tools/ruda tools/.venv/bin/python tools/ruda/life.py
+    tools/.venv/bin/python tools/loop/life.py ruda
 """
 import json, math, random
+from common import OUT, facts
 
-OUT = 'public/data/ruda/'
 route = json.load(open(OUT + 'route.json')); X, N, L = route['x'], route['n'], route['length']; ds = L / len(X)
-world, streets, notes = (json.load(open(p)) for p in (OUT + 'world.json', OUT + 'streets.json', 'tools/ruda/notes.json'))
+world, streets = (json.load(open(OUT + p)) for p in ('world.json', 'streets.json')); notes = facts('notes.json', {})
 HALF = {1: world['roadLeft'], -1: world['roadRight']}; out = []
 
 def beside(s, side, off):
@@ -18,7 +18,7 @@ def beside(s, side, off):
     return X[i] - dn * d, N[i] + dx * d, math.degrees(math.atan2(dx, dn))
 def put(what, s, side, off, turn): e, n, way = beside(s, side, off); out.append([round(e, 1), round(n, 1), round((way + turn) % 360), what])
 
-fields = sorted((f for f in notes['fields'] if f[1] - f[0] >= 40), key=lambda f: f[0]); mown = 0
+fields = sorted((f for f in notes.get('fields', []) if f[1] - f[0] >= 40), key=lambda f: f[0]); mown = 0
 for a, b, side, what in fields:
     r = random.Random(f'{a}{side}{what}'); long = b - a
     if what in ('grass', 'clover') and long >= 80:
