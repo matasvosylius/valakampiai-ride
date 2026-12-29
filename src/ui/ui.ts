@@ -441,7 +441,9 @@ export class Ui implements UiApi {
     // Close to the line means the line itself.
     this.startAt = s < 15 || s > this.route.length - 15 ? 0 : Math.round(s);
     const { place, street, height, flag, flagDot, profile } = this.start, name = this.loop.streetAt(this.startAt), p = this.route.at(this.startAt);
-    place.textContent = `${this.km(this.startAt)} km`;
+    // The place itself is on the flag. Here it says how far it is to the line where every lap begins.
+    const ahead = this.route.wrap(MAP.line - this.startAt);
+    place.textContent = ahead < 5 ? 'at the line' : `${ahead > 990 ? `${(ahead / 1000).toFixed(1)} km` : `${Math.round(ahead / 10) * 10} m`} to the line`;
     street.textContent = `Start on ${name}`;
     height.textContent = `${Math.round(p.z)} m`;
     flag.move(this.startAt / this.route.length, 0);
@@ -449,7 +451,6 @@ export class Ui implements UiApi {
     profile.box.setAttribute('aria-valuenow', String(this.startAt));
     profile.box.setAttribute('aria-valuetext', `${this.km(this.startAt)} km, ${name}`);
     this.pins.setStart(this.startAt, `Start · ${this.km(this.startAt)} km`);
-    if (this.hud) this.hud.map.setStart(this.startAt);
     if (this.look) this.renderStart();
   }
 
@@ -476,7 +477,7 @@ export class Ui implements UiApi {
   // ---------------------------------------------------------------- Looking around the loop
 
   private buildLook() {
-    const map = this.loop.map(), profile = this.loop.profile();
+    const map = this.loop.map(MAP.line), profile = this.loop.profile();
     const dots = { map: new Marker('rider'), line: new Marker('line'), profile: new Marker('rider') };
     map.box.append(dots.map.el);
     profile.box.append(dots.line.el, dots.profile.el);
@@ -762,7 +763,7 @@ export class Ui implements UiApi {
       return b;
     };
 
-    const map = this.loop.map();
+    const map = this.loop.map(MAP.line);
     const profile = this.loop.profile();
     const dots = {
       mapGhost: new Marker('ghost'), mapRider: new Marker('rider'),
@@ -890,7 +891,7 @@ export class Ui implements UiApi {
     }
 
     r.lapTime.set(Math.floor(state.lapTime));
-    const news = lapNews(state.lap, state.lapTime, state.race.metres, this.route.length, state.race.returns);
+    const news = lapNews(state.lap, state.lapTime, state.race.metres, this.route.length, state.race.returns, state.race.ahead);
     if (this.hud.lapLine.textContent !== news) { this.hud.lapLine.textContent = news; this.hud.lapLine.hidden = !news; }
     r.lap.set(state.lap);
     r.riding.set(Math.floor(state.riding));

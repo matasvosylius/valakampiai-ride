@@ -94,6 +94,37 @@ describe('the lap for the list', () => {
     expect(clock[230]! - clock[began]!).toBeCloseTo(230 - began, 6);
     expect([s.laps.length, s.best, s.returns, s.lapMarks().length]).toEqual([0, null, true, 2]);
   });
+  it('begins at the same line for everybody, wherever they set off', () => {
+    const line = 2780, L = route.length;
+    for (const from of [2680, 2780, 4000, 100]) {
+      const s = new Session(route, DEFAULT_RIDER, null, null, 0, from, line), lead = route.wrap(line - from), clock: number[] = []; let t = 0;
+      expect([s.leads, s.ahead, s.lapBegan]).toEqual([lead > 0, lead, line]);
+      while (!s.laps.length && t < 3000) {
+        s.reading({ power: 200, cadence: 85 }, true); s.advance(1, ++t); clock.push(s.lapTime);
+        if (s.leads) { expect([s.lapTime, s.lapMetres, s.lapCounted]).toEqual([0, 0, false]); expect(s.ahead).toBeCloseTo(lead - s.distance, 6); } else expect(s.ahead).toBe(0);
+        expect(s.lapBegan).toBeCloseTo(line, 6);
+      }
+      // One lap is the loop once round, from the line to the line, without the way there.
+      expect(s.laps.length, `${from}`).toBe(1); expect(s.lapCounted).toBe(true); expect(Math.abs(s.distance - lead - L)).toBeLessThan(12); expect(Math.abs(s.lapS - line)).toBeLessThan(12);
+      const began = clock.findIndex((c) => c > 0); expect(clock[began]).toBeLessThan(1.01); expect(clock[began + 60]! - clock[began]!).toBeCloseTo(60, 6);
+      expect(s.best!.parts.reduce((a, p) => a + p, 0)).toBeCloseTo(s.best!.seconds, 3); expect(s.best!.watts).toBeCloseTo(200, 0); expect(wrongWith(s.summary().best!)).toBeNull();
+      // The way there has a mark of its own in the file, so that laps in it are as long as in the game.
+      expect(s.lapMarks().length).toBeLessThanOrEqual(lead > 0 ? 3 : 2);
+    }
+    // Two who set off at different places have the same lap: only the speed they bring to the line tells them apart.
+    const time = (from: number) => { const s = new Session(route, DEFAULT_RIDER, null, null, 0, from, line); for (let t = 0; !s.laps.length; t++) { s.reading({ power: 200, cadence: 85 }, true); s.advance(1, t); } return s.laps[0]!; };
+    expect(Math.abs(time(2680) - time(4000))).toBeLessThan(3);
+  });
+  it('waits for the line from the other side when they turn round before the first lap', () => {
+    const other = mirrored(route), line = 2780, s = new Session(route, DEFAULT_RIDER, null, null, 0, 2500, line); let t = 0;
+    const go = (seconds: number) => { for (let k = 0; k < seconds; k++) { s.reading({ power: 200, cadence: 85 }, true); s.advance(1, ++t); } };
+    go(25); const left = s.ahead; expect(left).toBeGreaterThan(80); expect(left).toBeLessThan(270);
+    s.reverse(other); expect(s.leads).toBe(true); expect(s.ahead).toBeCloseTo(route.length - left, 6); expect(route.length - s.lapBegan).toBeCloseTo(line, 6);
+    go(10); s.reverse(route); expect(s.ahead).toBeGreaterThan(left); expect(s.ahead).toBeLessThan(left + 120); expect(s.lapBegan).toBeCloseTo(line, 6); expect(s.returns).toBe(false);
+    // All the way round the other way: a lap from line to line.
+    s.reverse(other); while (!s.laps.length && t < 4000) go(1);
+    expect([s.laps.length, s.lapCounted, s.back]).toEqual([1, true, true]); expect(Math.abs(route.length - s.lapS - line)).toBeLessThan(12);
+  });
   it('is the whole loop, however often and wherever they turn round', () => {
     const other = mirrored(route), plain = ride(() => 200, { from: 2680 }), turns = [100, 160, 300, 380, 420, 440];
     const s = ride(() => 200, { from: 2680, at: (q, t) => { if (turns.includes(t)) q.reverse(q.back ? route : other); } });

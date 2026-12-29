@@ -279,9 +279,9 @@ async function main() {
       if (mode === 'flight' || taking) return;
       // Friends ride on while the camera flies down, so it goes to where they will be by then.
       const among = (later: number) => (beside ? friends?.beside(later)?.s : undefined) ?? from;
-      if (mode === 'menu') { from = among(overview && !reduced ? FLIGHT : 0); await fly(from, false, () => { standAt(from); lapLine?.put(from); }); }
+      if (mode === 'menu') { from = among(overview && !reduced ? FLIGHT : 0); await fly(from, false, () => { standAt(from); lapLine?.put(MAP.line); }); }
       from = among(0);
-      const g = settings.ghostLap === null ? null : route.data.ghost[settings.ghostLap] ?? null, s = new Session(route, riderOf(settings.riderKg, settings.bikeKg), g, workout, Date.now() / 1000, from);
+      const g = settings.ghostLap === null ? null : route.data.ghost[settings.ghostLap] ?? null, s = new Session(route, riderOf(settings.riderKg, settings.bikeKg), g, workout, Date.now() / 1000, from, MAP.line);
       if (steady !== null) {
         if (trainer instanceof SimulatedTrainer) trainer.watts = steady;
         else { s.erg.hold(steady, 0); localStorage.setItem(ERG, String(held = steady)); }
@@ -604,7 +604,7 @@ async function main() {
     return {
       speed: s.speed, power: s.power, average: s.average, cadence: s.cadence, heartRate: s.heartRate, grade: s.grade, elevation: route.elevation(lapS),
       distance: s.distance, lapS, lap: s.laps.length + 1, lapTime: s.lapTime, riding: s.riding, lastLap: s.last,
-      race: { from: s.lapBegan, metres: s.lapMetres, back: s.back, returns: s.returns, counted: s.lapCounted },
+      race: { from: s.lapBegan, metres: s.lapMetres, back: s.back, returns: s.returns, ahead: s.ahead, counted: s.lapCounted },
       ghostGap: s.ghostGap(), ghostLapS: g === null ? null : route.wrap(g), street,
       mode: s.workoutWatts !== null || erg !== null ? 'target' : 'hills', erg,
       workout: p && s.workout ? { workout: s.workout, t: s.elapsed, index: p.index, target: p.target, left: p.left, done: p.done } : null,
@@ -799,7 +799,7 @@ async function main() {
     if (!world || !cameras) return false;
     friends?.step(dt);
     if (friends) void others?.prepare(friends.figures);
-    if (mode === 'menu' || mode === 'explore') lapLine?.put(null); else if (mode !== 'flight' && session && !ways?.turn.busy) lapLine?.put(onMap(session.lapBegan));
+    if (mode === 'menu' || mode === 'explore') lapLine?.put(MAP.line); else if (mode !== 'flight' && session && !ways?.turn.busy) lapLine?.put(onMap(session.lapBegan));
     if (mode === 'menu' && overview) return overview.frame(dt);
     if (mode === 'flight' && flight) {
       const f = flight;

@@ -132,6 +132,18 @@ describe('a ride that is taken up again', () => {
     expect(o.returns).toBe(false); expect(o.lapMetres).toBeCloseTo(0.25 * route.length, 6); expect(o.lapBegan).toBeCloseTo(100, 6);
   });
 
+  it('on the way to the first lap still has that way before it, whichever way round, and a finished lap after it', async () => {
+    for (const turn of [false, true]) {
+      const s = new Session(route, DEFAULT_RIDER, null, null, T0, 1000, 2780), { again, kept } = await cut(s, 120, (t) => { if (turn && t === 60) s.reverse(ways[1]); }), b = again();
+      expect(kept.ride.leads).toBe(true); expect([b.leads, b.ahead, b.lapTime]).toEqual([true, s.ahead, 0]); expect(b.ahead).toBeGreaterThan(500);
+      const left = b.ahead, from = b.distance; let t = Math.round(b.elapsed); while (b.leads && t < 3000) { b.reading({ power: 200, cadence: 85 }, true); b.advance(1, ++t); }
+      expect(Math.abs(b.distance - from - left)).toBeLessThan(12); expect(b.lapTime).toBeLessThan(1.01);
+    }
+    // Rides from before there was one line for everybody keep their own.
+    const s = fresh({ from: 1000 }), { kept } = await cut(s, 200), { leads: _, ...older } = kept.ride, o = Session.again(ways, older, kept.samples, T0 + 5000);
+    expect([o.leads, o.lapBegan, o.lapTime]).toEqual([false, 1000, s.lapTime]);
+  });
+
   it('goes on from a stand, as after a pause: the time away is in no clock, and the lap still counts', async () => {
     const s = fresh(), { again } = await cut(s, 900), b = again(T0 + 4000), { elapsed, riding, distance, lapTime } = b, count = b.samples.length;
     expect([b.speed, b.laps.length]).toEqual([0, 1]);

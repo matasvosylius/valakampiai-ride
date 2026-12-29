@@ -108,7 +108,8 @@ export class LoopDrawing {
     return { here, set: (street: string) => here.setAttribute('d', parts.get(street) ?? '') };
   }
 
-  map() {
+  /** `start`: where laps begin. */
+  map(start: number) {
     const full = `${this.mapPath(0, this.route.length)}Z`;
     const { here, set } = this.highlight('way', (a, b) => this.mapPath(a, b));
     /** The start line, drawn across the road. The drawing is stretched, so directions are stretched with it. */
@@ -117,13 +118,13 @@ export class LoopDrawing {
       const nx = (p.dn / this.w) * 1000 * 60, ny = (p.dx / this.h) * 1000 * 60;
       return `M${x - nx} ${y - ny}L${x + nx} ${y + ny}`;
     };
-    const line = svg('path', { class: 'line', d: across(0) });
+    const line = svg('path', { class: 'line', d: across(start) });
     const el = svg('svg', { viewBox: '0 0 1000 1000', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
       svg('path', { class: 'way', d: full }), here, line);
     const box = h('div', { className: 'map' });
     box.style.aspectRatio = `${this.w} / ${this.h}`;
     box.append(el);
-    return { box, setStreet: set, setStart: (s: number) => line.setAttribute('d', across(s)) };
+    return { box, setStreet: set };
   }
 
   profile() {
@@ -164,11 +165,12 @@ export class LoopDrawing {
 
 /** Metres before the end of a lap from which it is announced, and the seconds for which its beginning is. */
 const NEAR = 500, FRESH = 8;
-/** What there is to say about the line across the road: that a lap has begun there, or how far it is to its end. `returns`: they ride back to where it began. Else nothing. */
-export function lapNews(lap: number, seconds: number, metres: number, length: number, returns = false): string {
+/** What there is to say about the line across the road: that a lap has begun there, or how far it is to its end. `returns`: they ride back to where it began. `ahead`: metres to go before the first lap. Else nothing. */
+export function lapNews(lap: number, seconds: number, metres: number, length: number, returns = false, ahead = 0): string {
   const left = length - metres, tens = (m: number) => Math.max(10, Math.ceil(m / 10) * 10);
+  if (ahead > 0) return `Lap ${lap} starts in ${ahead > 990 ? `${(ahead / 1000).toFixed(1)} km` : `${tens(ahead)} m`}`;
   if (returns) return metres <= NEAR ? `New lap in ${tens(metres)} m` : '';
-  if (seconds < FRESH && metres < length / 2) return lap === 1 ? 'Lap 1 starts here' : `Lap ${lap} starts`;
+  if (seconds < FRESH && metres < length / 2) return `Lap ${lap} starts`;
   return left > 0 && left <= NEAR ? `Lap ${lap} ends in ${tens(left)} m` : '';
 }
 
