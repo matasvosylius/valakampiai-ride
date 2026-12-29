@@ -514,7 +514,8 @@ export interface HousePlan {
   ground: { low: number; high: number };
   floor: number;
   top: number;
-  door?: { edge: number; col: number; u: number; w: number; e: number; n: number; outE: number; outN: number };
+  /** `colour`: of its leaves, once it is built. */
+  door?: { edge: number; col: number; u: number; w: number; e: number; n: number; outE: number; outN: number; colour?: RGB };
   garage?: { edge: number; u: number; w: number; e: number; n: number; outE: number; outN: number };
 }
 
@@ -1180,6 +1181,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
 
     function doorway(f: Frame, o: Opening, ground: number, dep: number): void {
       const { u0, u1, y0, y1 } = o, plain = buf('plain'), c = pick(rnd(), DOORS), w = -dep + 0.05, W = u1 - u0;
+      if (h.door && Math.abs((u0 + u1) / 2 - h.door.u) < 0.01) h.door.colour = c;
       box(plain, f, u0, u0 + 0.07, y0, y1, -dep, w + 0.03, frameCol, 'bltd');
       box(plain, f, u1 - 0.07, u1, y0, y1, -dep, w + 0.03, frameCol, 'brtd');
       box(plain, f, u0 + 0.07, u1 - 0.07, y1 - 0.07, y1, -dep, w + 0.03, frameCol, 'blrt');

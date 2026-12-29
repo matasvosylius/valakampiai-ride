@@ -20,6 +20,6 @@ export function hear(camera: THREE.Object3D, way: Route, cars: readonly Vehicle[
     cars: cars.map((c) => ({ id: c.kind + c.slot, kind: c.kind, ...spot(c.s, c.x), v: c.v, doors: c.doors, horns: c.horns, ...(c.diesel && { diesel: true }) })),
     bikes: bikes.map((c) => ({ id: `bike${c.slot}`, ...spot(c.s, c.x), v: c.v, cadence: c.cadence, power: c.power, blow: c.blow })),
     ...(dog && { dog: { ...spot(dog.of.s, dog.of.x, dog.along), barks: dog.of.barks } }),
-    ...(party?.are.here && { party: { x: party.figures.at.x, z: party.figures.at.z, beat: party.figures.beat, men: party.are.both.map((l) => ({ ...spot(l.s, l.x, party.figures.route), word: l.word, said: l.said })) } }),
+    ...(party && { party: { out: party.are.here, x: party.figures.at.x, z: party.figures.at.z, beat: party.figures.beat, men: party.are.both.map((l) => ({ ...spot(l.s, l.x, party.figures.route), word: l.word, said: l.said })) } }),
   };
 }

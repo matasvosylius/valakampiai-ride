@@ -7,7 +7,7 @@ import { asks, boxes, dance, flexes, floor, Party, runs, type Pose } from '../sr
 const { look, scene, camera, renderer, controls } = await devStage((ctx) => {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6d7a4c, roughness: 0.95 }));
   floor.receiveShadow = true;
-  const start = performance.now(), party = new Party(ctx, new Lads(ctx.route.length, Math.random, 1), !location.search.includes('low'));
+  const start = performance.now(), party = new Party(ctx, new Lads(ctx.route.length), !location.search.includes('low'));
   Object.assign(window, { party, ms: Math.round(performance.now() - start) });
   party.object.visible = true;
   party.object.children.forEach((o, i) => { o.position.set(i ? 0.85 : -0.85, 0, 0); o.rotation.y = Math.PI; });

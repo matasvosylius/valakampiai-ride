@@ -31,7 +31,7 @@ export interface RideMap {
   bus: boolean;
   /** Whether a dog comes running out of a farm (ride/dog.ts). */
   dog: boolean;
-  /** Two lads with a loudspeaker by the road (world/party.ts). */
+  /** Two lads with a loudspeaker, who come out of the flats to whoever stops there (ride/lads.ts, world/party.ts). */
   party: boolean;
   /** From where to where trucks with logs overtake, metres along the lap. */
   trucks?: readonly [number, number];

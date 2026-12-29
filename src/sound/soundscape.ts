@@ -19,7 +19,7 @@ export interface Scene {
   /** `barks` counts them, one more each time. */
   dog?: { x: number; z: number; barks: number };
   /** A speaker by the road, which beat of its music the two with it are dancing to, and what each of them shouts. `said` counts it, one more each time. */
-  party?: { x: number; z: number; beat: number; men: { x: number; z: number; word: Word; said: number }[] };
+  party?: { out: boolean; x: number; z: number; beat: number; men: { x: number; z: number; word: Word; said: number }[] };
   /** 0 among houses or in the open, 1 deep in the woods. */
   woods: number;
 }
@@ -310,14 +310,14 @@ export class Soundscape {
     if (!this.song) this.song = { buffer: ctx.createBuffer(1, Math.round(LONG * rate), rate), made: 0 };
     const { song } = this, all = song.buffer.length;
     if (song.made < all) { const to = Math.min(all, song.made + MUSIC.piece); tune(song.buffer.getChannelData(0), rate, song.made, to); song.made = to; }
-    if (song.made < all || at.d > MUSIC.far) { this.hush(); return; }
+    if (song.made < all || at.d > MUSIC.far || !party.out) { this.hush(); return; }
     const due = ((party.beat * 60) / BPM) % LONG, off = this.playing ? ((this.now - this.playing.from - due + LONG * 1.5) % LONG + LONG) % LONG - LONG / 2 : 1;
     // They dance on the beat: when the picture has stood still, the music takes up again where they are.
     if (Math.abs(off) > 0.06) {
       this.hush();
       const src = ctx.createBufferSource(), fade = ctx.createGain(), air = ctx.createBiquadFilter(), loud = ctx.createGain(), pan = ctx.createStereoPanner(), back = ctx.createGain();
       src.buffer = song.buffer; src.loop = true; air.type = 'lowpass'; air.frequency.value = at.top; loud.gain.value = 0; pan.pan.value = at.pan; back.gain.value = 0.16;
-      fade.gain.setValueAtTime(0, this.now); fade.gain.linearRampToValueAtTime(1, this.now + 0.05);
+      fade.gain.setValueAtTime(0, this.now); fade.gain.linearRampToValueAtTime(1, this.now + 0.8);
       src.connect(fade).connect(air).connect(loud).connect(pan).connect(this.out); pan.connect(back).connect(this.wood);
       src.start(this.now, due); src.onended = () => { pan.disconnect(); back.disconnect(); };
       this.playing = { src, from: this.now - due, fade, air, loud, pan };
