@@ -177,7 +177,7 @@ export function layPlots(ctx: WorldContext): Plot[] {
 
     const r = rnd(), g = rnd();
     const fence: FenceKind = noted ? (noted[1] && h.fact?.fence !== 'none' ? 'mesh' : 'none') : h.fact?.fence ?? (big ? (r < 0.4 ? 'iron' : 'none') : h.look === 'modern' ? (r < 0.45 ? 'slats' : r < 0.8 ? 'mesh' : 'pillars') : h.look === 'cottage' ? (r < 0.6 ? 'timber' : 'mesh') : r < 0.42 ? 'mesh' : r < 0.6 ? 'timber' : r < 0.78 ? 'pillars' : r < 0.9 ? 'hedge' : 'slats');
-    plots.push({ house: h, poly, edges, ways, fence, front: noted ? 'lawn' : h.fact?.front ?? (g < 0.32 ? 'thuja' : g < 0.44 ? 'hedge' : g < 0.62 ? 'pines' : 'lawn'), round: !big, ...(noted && { noted: true }) });
+    plots.push({ house: h, poly, edges, ways, fence, front: noted || MAP.wild ? 'lawn' : h.fact?.front ?? (g < 0.32 ? 'thuja' : g < 0.44 ? 'hedge' : g < 0.62 ? 'pines' : 'lawn'), round: !big, ...(noted && { noted: true }) });
   }
   laid.set(ctx.meta, plots);
   return plots;
@@ -298,10 +298,11 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
     const taken: [number, number, number][] = [];
     const room = (e: number, n: number, r: number, wall = 0.4) => within(poly, e, n) > r && offRoad(e, n) > r + 1 && site.paved(e, n) > r + 0.25 && site.wall(e, n) > r + wall && wayGap(e, n) > r + 0.2 && site.trunk(e, n) > r * 0.6 + 0.3 && !taken.some((t) => Math.hypot(t[0] - e, t[1] - n) < t[2] + r);
     const claim = (e: number, n: number, r: number) => { taken.push([e, n, r]); };
+    const behind = MAP.wild ? h.p.reduce((m, q) => m + offRoad(q[0], q[1]), 0) / h.p.length + 2 : -1e9; // where every garden was looked at from the road, what one sees in it was noted; only behind the house something is made up
     const spot = (tries: number, r: number, want: (e: number, n: number) => number): P2 | undefined => {
       const x0 = Math.min(...poly.map((q) => q[0])), x1 = Math.max(...poly.map((q) => q[0])), y0 = Math.min(...poly.map((q) => q[1])), y1 = Math.max(...poly.map((q) => q[1]));
       let best = -Infinity, at: P2 | undefined;
-      for (let k = 0; k < tries; k++) { const e = x0 + rnd() * (x1 - x0), n = y0 + rnd() * (y1 - y0); if (!room(e, n, r)) continue; const v = want(e, n) + rnd() * 2; if (v > best) { best = v; at = [e, n]; } }
+      for (let k = 0; k < tries; k++) { const e = x0 + rnd() * (x1 - x0), n = y0 + rnd() * (y1 - y0); if (!room(e, n, r) || r > 1 && offRoad(e, n) < behind) continue; const v = want(e, n) + rnd() * 2; if (v > best) { best = v; at = [e, n]; } }
       return at;
     };
     const along = (e: Edge, back: number, step: number, r: number, put: (e: number, n: number, k: number) => void) => {
@@ -322,10 +323,10 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
       for (let u = 0.7; u + 1 < L - 0.5; u += 1) { const x = e.a[0] + du * (u + 0.5) - dn * 0.8, y = e.a[1] + dn * (u + 0.5) + du * 0.8; if (!room(x, y, 0.45) || !room(x - du * 0.5, y - dn * 0.5, 0.15)) { cut(); continue; } if (GROWN) { if (!line.length) line.push([x - du * 0.5, y - dn * 0.5]); line.push([x + du * 0.5, y + dn * 0.5]); taken.push([x, y, 0.3]); continue; } const a = ground(x - du * 0.5, y - dn * 0.5), b = ground(x + du * 0.5, y + dn * 0.5); hedge(buf, new Frame(a, [b[0] - a[0], b[1] - a[1], b[2] - a[2]], [0, 1, 0]), 1, 1.65, 0.36, dark + 0.2, rnd, 'lr'); taken.push([x, y, 0.3]); }
       cut();
     }
-    if (!big && plot.front !== 'wood' && !(plot.front === 'lawn' && plot.fence === 'none')) for (const e of edges) if (e.tag === 'side' && rnd() < 0.3) { const high = 1.9 + rnd() * 1.4; along(e, 0.9, 1.02, 0.45, (x, y) => thuja(x, y, high * (0.92 + rnd() * 0.16), 0.55)); }
+    if (!big && !MAP.wild && plot.front !== 'wood' && !(plot.front === 'lawn' && plot.fence === 'none')) for (const e of edges) if (e.tag === 'side' && rnd() < 0.3) { const high = 1.9 + rnd() * 1.4; along(e, 0.9, 1.02, 0.45, (x, y) => thuja(x, y, high * (0.92 + rnd() * 0.16), 0.55)); }
     yield;
     // mountain pines on the front lawn
-    for (let k = 0, m = plot.front === 'pines' ? 4 + Math.floor(rnd() * 4) : rnd() < 0.4 ? 2 : 0; k < m; k++) { const r = 0.6 + rnd() * 0.55, at = spot(14, r, (e, n) => -offRoad(e, n) * 0.25); if (at) { bush(at[0], at[1], 0, r, r * (0.8 + rnd() * 0.35), 1, [0.62, 0.74, 0.55], Math.round(r * r * 90)); claim(at[0], at[1], r); } }
+    if (!MAP.wild) for (let k = 0, m = plot.front === 'pines' ? 4 + Math.floor(rnd() * 4) : rnd() < 0.4 ? 2 : 0; k < m; k++) { const r = 0.6 + rnd() * 0.55, at = spot(14, r, (e, n) => -offRoad(e, n) * 0.25); if (at) { bush(at[0], at[1], 0, r, r * (0.8 + rnd() * 0.35), 1, [0.62, 0.74, 0.55], Math.round(r * r * 90)); claim(at[0], at[1], r); } }
     // low shrubs against the walls
     for (let k = 0, m = big ? 12 : 5 + Math.floor(rnd() * 5); k < m; k++) { const r = 0.4 + rnd() * 0.4, at = spot(16, r, (e, n) => -site.wall(e, n) * 1.6 - offRoad(e, n) * 0.08); if (at) { const kind = rnd() < 0.3 ? 3 : 2; bush(at[0], at[1], 0, r, r * (0.85 + rnd() * 0.5), kind, pick(rnd(), [[0.8, 0.95, 0.6], [0.95, 1, 0.7], [0.7, 0.85, 0.62], [1.1, 0.8, 0.6]] as RGB[]), Math.round(r * r * 110)); claim(at[0], at[1], r); } }
     // apple trees, and a spruce now and then
@@ -672,7 +673,7 @@ function lawnTexture(): THREE.Texture {
 
 function wireTexture(): THREE.Texture {
   const [c, g] = canvas(256, 256); // 0.4 m of 50 x 200 mm welded mesh, coloured by the vertices
-  g.fillStyle = 'rgba(255,255,255,.01)';
+  g.fillStyle = MAP.wild ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.01)'; // rusty netting looks like a thin veil from afar
   g.fillRect(0, 0, 256, 256);
   g.fillStyle = '#ffffff';
   for (let x = 0; x < 256; x += 32) g.fillRect(x, 0, 4, 256);

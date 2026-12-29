@@ -19,7 +19,7 @@ self.onmessage = ({ data }: MessageEvent<Order>) => {
     canvas = data.canvas; canvas.width = data.w; canvas.height = data.h;
     // Drawn without the graphics chip, which is busy with the forest.
     g = canvas.getContext('2d', { alpha: false, willReadFrequently: true })!;
-    laying = new Laying(data.calm); picture = new Picture(data.path, data.km);
+    laying = new Laying(data.calm); picture = new Picture(data.path, data.km, data.spot);
     last = performance.now(); frame(last);
   } else if ('share' in data) laying.to(data.share, data.done);
   else { canvas.width = data.w; canvas.height = data.h; picture.draw(g, data.w, data.h, laying.at); }

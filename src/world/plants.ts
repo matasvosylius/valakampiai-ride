@@ -35,7 +35,7 @@ function grow(shader: THREE.WebGLProgramParametersWithUniforms, sway: number, fi
       transformed.x += (sin(uTime * 1.6 + root.x * 0.7 + root.z * 0.5) + 0.5 * sin(uTime * 3.7 + root.x * 2.1)) * ${sway.toFixed(3)} * position.y * up_;
       float patch_ = fbm(root.xz * 0.037 + 11.0), wood = ${fields ? 'mod(floor(instanceColor.g), 20.0)' : 'floor(instanceColor.g)'} * 0.1;
       vec3 meadow = mix(vec3(0.151, 0.206, 0.071), vec3(0.197, 0.216, 0.090), smoothstep(0.45, 0.75, patch_))${fields ? ' * vec3(0.92, 1.05, 0.52)' : ''};
-      vGround = vec4(mix(meadow, vec3(0.152, 0.136, 0.063), wood) * (0.82 + 0.36 * patch_) * uMatch, max(smoothstep(10.0, 55.0, away) * 0.85, 1.0 - up_));
+      vGround = vec4(mix(meadow, vec3(0.152, 0.136, 0.063), wood) * (0.82 + 0.36 * patch_) * uMatch, max(${MAP.wild ? '0.66 + 0.26 * smoothstep(8.0, 45.0, away)' : 'smoothstep(10.0, 55.0, away) * 0.85'}, 1.0 - up_));
       ${fields ? /* glsl */ `int crop = int(instanceColor.g / 20.0); vCrop = crop == 3 ? 2.0 : crop > 0 ? 1.0 : 0.0;
       if (crop > 0) { float n2 = fbm(root.xz * 0.037 + 11.0); vGround.rgb = uCrops[crop] * (0.80 + 0.40 * n2) * (0.82 + 0.36 * n2) * uMatch; }` : ''}`)
     // Colour needs only brightness and warmth; the rest of the two numbers carries the woods overhead, and the third the reach.
@@ -188,7 +188,9 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
         if (edge < 4 && land.atStop(e, n, 7.5)) s *= lerp(0.4, 1, smoothstep(edge, 1.8, 3.8));
         s *= lerp(0.46, lerp(0.7, 1.25, lush), verge) * lerp(0.85, 1.15, hills) * lerp(1, 0.5, mown);
         if (data.long && mown > 0.5) { if (roll > 0.42) continue; small = true; } // few tufts stand up from a mown verge
-        kind = mown > 0.5 ? lawn[i & 1]! : pick < 0.06 + 0.16 * smoothstep(drift, 0.5, 0.8) * verge ? herbs : pick > 0.985 - (data.long ? 0.36 : 0.17) * verge * lush * smoothstep(hills, 0.35, 0.8) ? seeds : lawn[i & 1]!;
+        // Round Bezdonys the meadows are short and even, with few weeds.
+        if (MAP.wild && mown <= 0.5) s *= 0.62;
+        kind = mown > 0.5 ? lawn[i & 1]! : pick < (0.06 + 0.16 * smoothstep(drift, 0.5, 0.8) * verge) * (MAP.wild ? 0.07 : 1) ? herbs : pick > 0.985 - (MAP.wild ? 0.14 : data.long ? 0.36 : 0.17) * verge * lush * smoothstep(hills, 0.35, 0.8) ? seeds : lawn[i & 1]!;
         if (data.long && !small && edge < 7) s *= kind === herbs ? 0.7 : 1.4; // a country verge is mown once a year
       }
       if (roll > p) continue;

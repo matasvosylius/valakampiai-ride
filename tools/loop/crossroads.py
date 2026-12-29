@@ -57,6 +57,12 @@ class Paint:
     def run(self, pts, w, *tone): [self.line(a, b, w, *tone) for a, b in zip(pts, pts[1:])]
     def dashes(self, g, t0, t1, mark, gap, w=.11):
         for t in np.arange(t0, t1 - .3, mark + gap): self.line(np.array(g.interpolate(t).coords[0]), np.array(g.interpolate(min(t1, t + mark)).coords[0]), w)
+    def big(self, c, f, turn=0):
+        """The long arrow of a lane on a main road: straight on, or to the right (1) or left (-1)."""
+        q = np.array([f[1], -f[0]]); p = lambda x, y: c + q * x + f * y
+        if not turn: self.line(p(0, -2.5), p(0, .8), .15); [self.line(p(-w, .8 + k * .12), p(w, .8 + k * .12), .13) for k in range(9) for w in [.42 * (1 - k / 9)]]; return
+        self.line(p(0, -2.5), p(0, .5), .15); self.line(p(0, .5), p(.35 * turn, 1.1), .24); [self.line(p(.35 * turn + d * turn, 1.1 - w), p(.35 * turn + d * turn, 1.1 + w), .12) for d, w in ((.06, .75), (.17, .6), (.28, .42), (.39, .26), (.5, .1))]
+    def right(self, c, f): self.big(c, f, 1)
     def stripes(self, c, f, long, inset, half):
         q = np.array([-f[1], f[0]])
         for o in np.arange(-14.5, 15, 1.0):
@@ -221,6 +227,6 @@ def yard_fronts(js, front):
                     front[what].remove(f); left = [p for p in f[points] if not same(p)]
                     if len(left) > 1: front[what].append([*f[:points], left, *f[points + 1:]])
             for f in q.get(what, []):
-                line = LineString([j.xy(p) for p in f[3]]); n = max(1, round(line.length / (2.5 if what == 'fences' else 1))); p = [np.round(line.interpolate(k / n, normalized=True).coords[0], 2).tolist() for k in range(n + 1)]; most = 10 if what == 'fences' else 16
+                line = LineString([j.xy(p) for p in f[3]]); n = max(1, round(line.length / (f[5] if len(f) > 5 else 2.5 if what == 'fences' else 1))); p = [np.round(line.interpolate(k / n, normalized=True).coords[0], 2).tolist() for k in range(n + 1)]; most = 10 if what == 'fences' else 16
                 for k in range(0, n, most): front[what].append([*f[:3], *([3] if what == 'fences' else []), p[k:k + most + 1], *(f[4:5] if what == 'fences' else [])])
         front['plants'] += [[*np.round(j.xy((x, y)), 2).tolist(), kind, high, wide] for x, y, kind, high, wide in q.get('plants', [])]

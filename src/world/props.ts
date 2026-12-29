@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Buf, Frame, box, canvas, canvasTexture, hex, procedural, rect, seeded, tube, type RGB } from './buildings';
 import { countrySigns, signSize, sizeOfPlate } from './country-signs';
-import { inValakampiai } from '../maps';
+import { inValakampiai, MAP } from '../maps';
 import { LAMPS_BLACK, LAMPS_LEFT, LAMPS_SEEN, PYLONS, RAILINGS, SEEN, SIGNS_SEEN, type Thing } from './roadside';
 import { mappedTrees } from './data';
 import { Pieces } from './pieces';
@@ -340,15 +340,15 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
 
   // ================================================================ signs
   /** A printed plate with a grey back and a thin rim, centred on the frame. */
-  const plate = (f: Frame, outline: P2[], w: number, h: number, key: string) => {
+  const plate = (f: Frame, outline: P2[], w: number, h: number, key: string, behind = GREY) => {
     const c = atlas.cell(key), at = (q: P2, d: number) => f.p((q[0] - 0.5) * w, (q[1] - 0.5) * h, d), m = 3;
     const uv = (q: P2): P2 => [(c.x + m + q[0] * (c.w - 2 * m)) / SIZE, 1 - (c.y + m + (1 - q[1]) * (c.h - 2 * m)) / atlas.high];
     faces.poly(outline.map((q) => at(q, 0.012)), f.w, outline.map(uv), [1, 1, 1]);
     const back = [...outline].reverse();
-    paint.poly(back.map((q) => at(q, -0.008)), [-f.w[0], -f.w[1], -f.w[2]], back, GREY);
+    paint.poly(back.map((q) => at(q, -0.008)), [-f.w[0], -f.w[1], -f.w[2]], back, behind);
     outline.forEach((q, i) => {
       const r = outline[(i + 1) % outline.length]!, nx = (r[1] - q[1]) * h, ny = -(r[0] - q[0]) * w, l = Math.hypot(nx, ny) || 1;
-      paint.poly([at(q, -0.008), at(r, -0.008), at(r, 0.012), at(q, 0.012)], [(f.u[0] * nx + f.v[0] * ny) / l, (f.u[1] * nx + f.v[1] * ny) / l, (f.u[2] * nx + f.v[2] * ny) / l], [[0, 0], [1, 0], [1, 1], [0, 1]], GREY);
+      paint.poly([at(q, -0.008), at(r, -0.008), at(r, 0.012), at(q, 0.012)], [(f.u[0] * nx + f.v[0] * ny) / l, (f.u[1] * nx + f.v[1] * ny) / l, (f.u[2] * nx + f.v[2] * ny) / l], [[0, 0], [1, 0], [1, 1], [0, 1]], behind);
     });
   };
   type Plate = { shape: keyof typeof OUTLINE; w: number; h: number; key: string; y: number; both?: boolean; flag?: number };
@@ -356,11 +356,11 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   const signPost = (e: number, n: number, outE: number, outN: number, height: number, plates: Plate[], tone = GALV) => {
     const y = heightAt(e, n), f = Frame.facing(e, n, y, outE, outN), lean = (rnd() - 0.5) * 0.02, lean2 = (rnd() - 0.5) * 0.02;
     const up = new Frame(f.o, f.u, [lean, 1, lean2]);
-    const wide = Math.max(...plates.map((p) => p.w)) > 1.2 ? [-0.45, 0.45] : [0]; // a big one stands on two legs
+    const wide = Math.max(...plates.map((p) => (MAP.wild && /^(town|end):/.test(p.key) ? 1 : p.w))) > 1.2 ? [-0.45, 0.45] : [0]; // a big one stands on two legs
     for (const u of wide) tube(metal, [up.p(u, -0.3, 0), up.p(u, height, 0)], tone === GALV ? 0.03 : 0.036, 9, tone, true);
     for (const p of plates) {
       const flag = p.flag ?? 0;
-      plate(up.at(flag, p.y, 0.045), OUTLINE[p.shape], p.w, p.h, p.key);
+      plate(up.at(flag, p.y, 0.045), OUTLINE[p.shape], p.w, p.h, p.key, MAP.wild && tone === BLACK ? BLACK : GREY);
       if (p.both) {
         const b = Frame.facing(e, n, y, -outE, -outN);
         plate(new Frame(b.o, b.u, up.v).at(-flag, p.y, 0.045), OUTLINE[p.shape], p.w, p.h, p.key);

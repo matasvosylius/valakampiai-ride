@@ -22,6 +22,7 @@ export function sizeOfPlate(key: string): PlateSize {
   if (key.startsWith('street:')) return ['plate', 1, 0.2];
   if (key === 'zone parking' || key === 'end zone parking') return ['plate', 0.6, 0.8];
   if (key === 'one way') return ['plate', 1, 0.33];
+  if (key === 'one way ahead') return ['square', 0.6, 0.6];
   if (key === 'lanes merge') return ['plate', 0.62, 0.95];
   if (key === 'stripes up' || key === 'stripes left' || key === 'stripes right') return ['plate', 0.24, 0.62];
   if (key.startsWith('long chevron')) return ['plate', 1.9, 0.5];
@@ -185,6 +186,7 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     stroke(15, 34, 236, 34, 204, 52, 180, 96, 158); arrow(92, 160, 0.86, -0.5, 36);
   });
   put('one way', 384, 128, () => { g.fillStyle = PALE; g.fillRect(0, 0, 384, 128); g.fillStyle = BLUE; g.fillRect(6, 6, 372, 116); g.fillStyle = g.strokeStyle = PALE; stroke(26, 60, 64, 280, 64); arrow(270, 64, 1, 0, 52); });
+  put('one way ahead', 192, 192, () => { g.fillStyle = PALE; g.fillRect(0, 0, 192, 192); g.fillStyle = BLUE; g.fillRect(5, 5, 182, 182); g.fillStyle = g.strokeStyle = PALE; stroke(24, 96, 164, 96, 70); arrow(96, 74, 0, -1, 48); });
   for (const key of ['zone parking', 'end zone parking']) put(key, 192, 256, () => {
     g.fillStyle = PALE; g.fillRect(0, 0, 192, 256); g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(5, 5, 182, 246);
     g.fillStyle = key === 'zone parking' ? BLUE : '#8a8d8e'; g.fillRect(44, 24, 104, 104); g.fillStyle = PALE; fitted('P', 96, 79, 90, 92); g.fillStyle = INK; fitted('ZONA', 96, 166, 150, 46);

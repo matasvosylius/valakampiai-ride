@@ -8,8 +8,12 @@ export interface Pen extends CanvasPathDrawingStyles, CanvasTransform, CanvasRec
 /** The part of the drawing that is shown, as in the viewBox of index.html. */
 export const VIEW = { x: 22, y: 6, w: 356, h: 384 } as const;
 
+/** Where the number stands: the middle of its foot, in the frame of the drawing. Inside the loop of Valakampiai by default. */
+export type Spot = readonly [number, number];
+export const SPOT: Spot = [192, 196];
+
 /** What the page tells the picture. */
-export type Order = { canvas: OffscreenCanvas; path: string; km: number; w: number; h: number; calm: boolean } | { w: number; h: number } | { share: number; done: boolean };
+export type Order = { canvas: OffscreenCanvas; path: string; km: number; spot: Spot; w: number; h: number; calm: boolean } | { w: number; h: number } | { share: number; done: boolean };
 
 /** Turns `M x y C …` into a line of points with their distance along it, 0 to 1. */
 export function trace(path: string, cut = 14): { x: number[]; y: number[]; at: number[] } {
@@ -59,7 +63,7 @@ export class Laying {
 export class Picture {
   private readonly line: ReturnType<typeof trace>;
   private readonly length: number;
-  constructor(path: string, private km: number) {
+  constructor(path: string, private km: number, private spot: Spot = SPOT) {
     this.line = trace(path);
     const { x, y } = this.line;
     this.length = x.reduce((sum, px, i) => (i ? sum + Math.hypot(px - x[i - 1]!, y[i]! - y[i - 1]!) : 0), 0);
@@ -83,7 +87,7 @@ export class Picture {
     const [x, y] = this.run(g, at);
     if (at > 0) { stroke('#101312', 17); g.setLineDash([this.length * 0.0075, this.length * 0.0125]); stroke('#f3efe4', 1.8); g.setLineDash([]); }
     for (const [r, ink] of [[17, '#f3efe4'], [11.5, '#ff6a1f']] as const) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = ink; g.fill(); }
-    this.number(g, (at * this.km).toFixed(1), 192, 196);
+    this.number(g, (at * this.km).toFixed(1), ...this.spot);
   }
   /** Every figure gets the same room, so the number stands still while it counts. */
   private number(g: Pen, text: string, x: number, y: number) {

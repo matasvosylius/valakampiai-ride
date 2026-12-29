@@ -1,6 +1,6 @@
 /** The loading screen as the page sees it: tell it how far things are, and it does the rest. */
 import { MAP } from '../maps';
-import { Laying, Picture, type Order } from './lap';
+import { Laying, Picture, SPOT, type Order } from './lap';
 
 const box = document.getElementById('loader');
 const bar = box?.querySelector<HTMLElement>('[role=progressbar]') ?? null;
@@ -12,9 +12,10 @@ if (box && bar && MAP.outline) {
   box.querySelector('.l-of')!.textContent = `of ${MAP.km} km`;
   bar.dataset.km = MAP.km;
   set('path', { d: MAP.outline }); set('circle', { cx: x!, cy: y! });
+  if (MAP.count) { const [cx, foot] = MAP.count; set('.km', { x: `${cx}`, y: `${foot}` }); set('.l-of', { x: `${cx}`, y: `${foot + 30}` }); }
 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const path = bar?.querySelector('path')?.getAttribute('d') ?? '', km = Number(bar?.dataset.km ?? 0);
+const path = bar?.querySelector('path')?.getAttribute('d') ?? '', km = Number(bar?.dataset.km ?? 0), spot = MAP.count ?? SPOT;
 let share = 0, done = false, send: (o: { share: number; done: boolean }) => void = () => {}, arrived: () => void = () => {};
 const there = new Promise<void>((r) => { arrived = r; });
 
@@ -28,7 +29,7 @@ function sheet(): { canvas: HTMLCanvasElement; size: () => { w: number; h: numbe
 
 /** For browsers that can't hand a canvas to another thread: the same picture, moved by the page itself. */
 function byPage() {
-  const { canvas, size } = sheet(), g = canvas.getContext('2d', { alpha: false }), laying = new Laying(calm), picture = new Picture(path, km);
+  const { canvas, size } = sheet(), g = canvas.getContext('2d', { alpha: false }), laying = new Laying(calm), picture = new Picture(path, km, spot);
   if (!g) { arrived(); return; }
   laying.to(share, done); send = (o) => laying.to(o.share, o.done);
   let last = performance.now();
@@ -45,7 +46,7 @@ function byPage() {
 function byWorker() {
   const { canvas, size } = sheet(), worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   const off = canvas.transferControlToOffscreen(), tell = (o: Order, give: Transferable[] = []) => worker.postMessage(o, give);
-  tell({ canvas: off, path, km, calm, ...size() }, [off]);
+  tell({ canvas: off, path, km, spot, calm, ...size() }, [off]);
   send = (o) => tell(o);
   const watch = new ResizeObserver(() => tell(size()));
   watch.observe(canvas);

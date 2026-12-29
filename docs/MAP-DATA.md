@@ -65,7 +65,7 @@ The newest Street View pictures show the end of the bike path at Judrarūdė sti
 | What stands along the road, how wide and worn it is, which trees grow there | Noted by eye along the whole loop in Street View, in both directions and to both sides, in `tools/bezdonys/notes.json`. Places are good to a few metres, heights, widths and slopes are estimates |
 | The junctions: the start, the turn-off to Balžio g., the stops, Balžio žiedas, the sharp corner in Bezdonys and the mouths of the side roads | Noted one by one in `tools/bezdonys/junctions.json`, good to a metre or two |
 | Balžio g. from Nemenčinės plentas | One way only for cars at its very end, as in reality: nobody comes towards you on that bit |
-| Cars, cyclists, cows, storks and hay bales | Invented, as on the other loops. There are no buses, log trucks, dog or men with a speaker here |
+| Cars, cyclists, storks, crows, and where a cow stands in a pasture that is one | Invented, as on the other loops. Hay bales, tractors and the like are left out here, because none were seen. There are no buses, log trucks, dog or men with a speaker here |
 
 What could not be seen from the road is a guess:
 
@@ -106,12 +106,12 @@ A few words in `loop.json` change how the tools work, because the Bezdonys loop 
 
 | Word | What it does |
 |---|---|
-| `"signs": "seen"` | no give-way sign, street name or marker post is added by rule where somebody has looked |
+| `"signs": "seen"` | no give-way sign, street name or marker post is added by rule where somebody has looked, and no hay bales, tractors or hunting towers in the fields. Signs stand exactly where they were noted, two on one post if they hang back to back |
 | `"woods": "full"` | a noted wood goes on some 20 m behind its first trees, as far as it was seen to go or as the map of tree heights knows of trees |
 | `"sand": "bare"`, `"mouths": "loose"` | sand and gravel stays bare where cars turn, and a gravel road meets the asphalt without a paved strip |
 | `"paved": [names]` | side streets of which the open map does not tell the surface are of sand, but for these; without it they are paved |
 | `"banks": "slopes"` | the `banks` of the notes climb as steep as grass lies and the land behind goes on at their height; without it they are low walls of earth, for a dam beside a ditch |
-| `"pines": "field"` | young pines that seeded themselves on old fields are trees of their own kind (15 in `trees.bin`): broad, light, with boughs down to the grass. Without it a low pine stands among the garden bushes |
+| `"pines": "field"` | young pines that seeded themselves on old fields are trees of their own kind (15 in `trees.bin`): broad, light, with boughs down to the grass. Without it a low pine stands among the garden bushes. Spruces that stand alone are of a broad kind too (16), and the young trees under a wood are of the same kinds as the wood |
 | `yards`, `town`, `halls` | stretches, in metres along the loop: where yards get no fence or hedge by rule, where streets have pavements, where large buildings are blocks of flats or halls |
 
 What was noted by eye is in two files of that folder: `seen.json` for what holds over long stretches, and `notes.json` for single things. Where both speak of the same place, `notes.json` wins. Change it there, then run the last six again.

@@ -99,7 +99,7 @@ class Noted:
 
 def bushy(kind, tall):
     """The kind of a spruce or a pine that has branches down to the grass: those noted so, and lone ones that are still young. They stand among the bushes, not among the trees."""
-    if FIELD_PINES and kind in ('pine', 'dense pine'): return None  # there they are trees, of a kind of their own
+    if FIELD_PINES and (kind in ('pine', 'dense pine') or kind in ('spruce', 'dense spruce') and tall >= 3.5): return None  # there they are trees, of a kind of their own
     if kind.startswith('dense '): return kind[6:]
     return kind if kind == 'spruce' and 4.5 <= tall <= 12 or kind == 'pine' and 4.5 <= tall <= 8 else None
 

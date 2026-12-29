@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { Laying, trace } from '../src/loading/lap';
+import { Laying, SPOT, VIEW, trace } from '../src/loading/lap';
+import { MAPS } from '../src/maps';
 
 const page = readFileSync('index.html', 'utf8');
 
@@ -10,6 +11,15 @@ describe('the loading screen', () => {
     expect(at[0]).toBe(0); expect(at.at(-1)).toBeCloseTo(1);
     for (let i = 1; i < at.length; i++) expect(at[i]!).toBeGreaterThanOrEqual(at[i - 1]!);
     expect(Math.hypot(x.at(-1)! - x[0]!, y.at(-1)! - y[0]!)).toBeLessThan(2);
+  });
+  it('counts the kilometres where the road does not run through them', () => {
+    const first = /<path[^>]* d="(M[^"]+)"/.exec(page)![1]!;
+    for (const map of Object.values(MAPS)) {
+      const { x, y } = trace(map.outline ?? first), [mid, foot] = map.count ?? SPOT, wide = map.km.replace('.', '').slice(0, 3).length * 41 + 20;
+      const near = Math.min(...x.map((px, i) => Math.hypot(Math.max(0, Math.abs(px - mid) - wide / 2), Math.max(0, foot - 53 - y[i]!, y[i]! - foot - 35))));
+      expect(near, map.name).toBeGreaterThan(8); // half the width of the road
+      expect(mid - wide / 2).toBeGreaterThan(VIEW.x); expect(mid + wide / 2).toBeLessThan(VIEW.x + VIEW.w); expect(foot + 36).toBeLessThan(VIEW.y + VIEW.h);
+    }
   });
   it('never goes back and never stands still while it waits', () => {
     const l = new Laying();
