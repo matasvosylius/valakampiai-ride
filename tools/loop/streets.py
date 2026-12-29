@@ -131,7 +131,9 @@ def square(rc):
         d = np.minimum(cKDTree(c).query(P, distance_upper_bound=RANGE)[0], RANGE) if len(c) else np.full(len(P), RANGE); d = np.where(inside, d, -d); any_ |= d.max() > -RANGE + .1
         out[..., k] = np.round((d.reshape(FULL, FULL) / RANGE / 2 + .5) * 255).clip(0, 255)
     return (rc, out) if any_ else None
-near_ = [(r_, c_) for r_ in range(grid_n) for c_ in range(grid_n) if rtree.query([(c_ + .5) * SIZE - HALF, HALF - (r_ + .5) * SIZE])[0] < 78]
+seen_far = unary_union([a['short'] for j in JUNCTIONS for a in j.arms if a.get('far')] + [Polygon()])  # a street that one looks along, further than the loop's own surroundings reach
+mid = lambda r_, c_: ((c_ + .5) * SIZE - HALF, HALF - (r_ + .5) * SIZE)
+near_ = [(r_, c_) for r_ in range(grid_n) for c_ in range(grid_n) if rtree.query(mid(r_, c_))[0] < 78 or not seen_far.is_empty and seen_far.distance(Point(mid(r_, c_))) < 24]
 with ProcessPoolExecutor(**HELPERS) as ex: got = [q for q in ex.map(square, near_, chunksize=32) if q]
 down = math.ceil(len(got) / ACROSS); im = np.zeros((down * FULL, ACROSS * FULL, 3), 'u1')
 for i, (_, px) in enumerate(got): r_, c_ = divmod(i, ACROSS); im[r_ * FULL:(r_ + 1) * FULL, c_ * FULL:(c_ + 1) * FULL] = px

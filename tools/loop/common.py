@@ -39,6 +39,10 @@ def load(kind):
     if kind == 'segment' and 'paved' in ABOUT:  # the map says nothing of most side streets there: those are of sand, but for the ones named here
         for o in out:
             if o['subtype'] == 'road' and o['class'] in ('residential', 'unclassified') and not ((o['road_surface'] or [{}])[0] or {}).get('value') and (o.get('names') or {}).get('primary') not in ABOUT['paved']: o['road_surface'] = [{'value': 'gravel'}]
+    if kind == 'segment':  # seen to be of sand or gravel, whatever the map says
+        loose = set(facts('notes.json', {}).get('loose roads', []))
+        for o in out:
+            if o['id'] in loose: o['road_surface'] = [{'value': 'gravel'}]
     for o in out:
         o['g'] = transform(lambda lon, lat, *_: ((np.asarray(lon) - LON0) * KX, (np.asarray(lat) - LAT0) * KY), wkb.loads(o['geometry']))
         o['name'] = (o.get('names') or {}).get('primary')
@@ -71,12 +75,36 @@ class Ground:
         with rasterio.open(RAW + 'copernicus.tif') as d: self.c, self.bb, self.res = d.read(1).astype('f8'), d.bounds, d.res
         self.t = t = Canopy(); k = self.CELL; a, b = (v // k for v in t.h.shape); m = np.stack([np.asarray(t.h[i * k:i * k + k, :b * k], 'f4').reshape(k, b, k).mean((0, 2)) for i in range(a)]) / 4
         self.trees = [gaussian_filter(m, 45 / 20), gaussian_filter(m, 22 / 20)]
-    def __call__(self, x, n):
+    def surveys(self, x, n):
+        """What each survey says, the older one first, and the trees round about, looked at widely and closely."""
         x, n = np.asarray(x, float), np.asarray(n, float); la, lo = to_ll(x, n); k = 2.0 ** self.z; mx, my = merc(x, n); c = self.t.px * self.CELL
         first = map_coordinates(self.h, [((1 - np.arcsinh(np.tan(np.radians(la))) / math.pi) / 2 * k - self.y0) * 256 - .5, ((lo + 180) / 360 * k - self.x0) * 256 - .5], order=1, mode='nearest')
         second = map_coordinates(self.c, [(self.bb.top - la) / self.res[1] - .5, (lo - self.bb.left) / self.res[0] - .5], order=1, mode='nearest')
         a, b = (map_coordinates(q, [(self.t.t - my) / c - .5, (mx - self.t.l) / c - .5], order=1, mode='nearest') for q in self.trees)
-        return (first - .5 * a + second - b) / 2
+        return first, second, a, b
+    def __call__(self, x, n): first, second, a, b = self.surveys(x, n); return (first - .5 * a + second - b) / 2
+
+class Land:
+    """The same for a loop with "hills": "sharp" in its loop.json: small hills stay hills.
+
+    Evening out what the surveys get wrong takes the short hills away as well. But they get different things wrong: the newer one takes stands of trees for hills, the older one
+    is coarse. So the land is taken apart into hills of like length, and one is believed as far as both surveys show it. Where it is open the newer one says how high it is, and
+    a little is added again to the short ones, which both of them blur; under trees the older one counts for more. Held against 47 places looked at along the Bezdonys loop.
+    """
+    STEP = 10  # metres from point to point
+    LONG, AGAIN = (15, 30, 60, 120, 240), (1.6, 1.5, 1.3, 1.05)  # half the length of the hills, more or less, and how much the open ones are blurred
+    def __init__(self):
+        g = Ground(); self.half = ABOUT['half'] + 300; a = np.arange(-self.half, self.half + 1, self.STEP); X, N = np.meshgrid(a, -a); old, new, wide, near = g.surveys(X, N); even = lambda q, m: gaussian_filter(q, m / self.STEP)
+        p_, q_ = ([even(v, m) for m in self.LONG] for v in (old - .5 * wide, new - near)); self.h = q_[-1]
+        for k, (m, again) in enumerate(zip(self.LONG[1:], self.AGAIN)):
+            p, q = p_[k] - p_[k + 1], q_[k] - q_[k + 1]; t = np.clip((even(near, m) - 1.5) / 6.5, 0, 1); t = t * t * (3 - 2 * t); by, look = .85 * (1 - t) + .35 * t, 1.7 * m
+            alike = np.clip(2.8 * even(p * q, look) / (even(p * p, look) + even(q * q, look) + 1e-3), 0, 1); self.h = self.h + (q * by + p * (1 - by)) * alike * (again * (1 - t) + t)
+    def __call__(self, x, n): return map_coordinates(self.h, [(self.half - np.asarray(n, float)) / self.STEP, (np.asarray(x, float) + self.half) / self.STEP], order=1, mode='nearest')
+def seen_hills(x, n, R, ds):
+    """What the surveys miss of a hollow, or put there too much, where the road was seen to climb otherwise: `hills` in the notes, as [place, metres, reach]. In metres, to be added."""
+    at = [(R[int(s / ds) % len(R)], up, reach) for s, up, reach in facts('notes.json', {}).get('hills', [])]
+    return sum((up * np.exp(-((x - q[0]) ** 2 + (n - q[1]) ** 2) / 2 / reach ** 2) for q, up, reach in at), np.zeros(np.shape(x)))
+SHARP = ABOUT.get('hills') == 'sharp'
 
 class Away(float):
     """A distance from the road that changes along it: [[metres along the loop, distance], ...]. Counts as its middle value wherever one number is enough."""

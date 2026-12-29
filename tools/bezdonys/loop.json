@@ -23,5 +23,6 @@
  "mouths": "loose",
  "paved": ["Girinaičių g."],
  "pines": "field",
- "banks": "slopes"
+ "banks": "slopes",
+ "hills": "sharp"
 }

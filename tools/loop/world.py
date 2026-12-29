@@ -54,14 +54,14 @@ dirt_ = [(s['g'].buffer(1.5 if s['class'] == 'track' else .8 if s['class'] == 'p
 lakes = [w for w in water if w['g'].geom_type in ('Polygon', 'MultiPolygon') and w['g'].area > 120]; lake = unary_union([w['g'].buffer(0) for w in lakes])
 
 # ---------- height: bare land, evened out, pulled onto the road
-n_ = 2 * HALF // STEP + 1; ax = np.arange(n_) * STEP - HALF; X, N = np.meshgrid(ax, -ax); land_at = Ground()
-H = gaussian_filter(land_at(X, N), 55 / STEP); k = np.arange(0, len(R), 10); away = Z[k] - map_coordinates(H, [(HALF - R[k, 1]) / STEP, (R[k, 0] + HALF) / STEP], order=1)
+n_ = 2 * HALF // STEP + 1; ax = np.arange(n_) * STEP - HALF; X, N = np.meshgrid(ax, -ax); land_at = Land() if SHARP else Ground()
+H = land_at(X, N) + seen_hills(X, N, R, ds) if SHARP else gaussian_filter(land_at(X, N), 55 / STEP); k = np.arange(0, len(R), 10); away = Z[k] - map_coordinates(H, [(HALF - R[k, 1]) / STEP, (R[k, 0] + HALF) / STEP], order=1)
 dist, idx = rtree.query(np.c_[X.ravel(), N.ravel()], workers=4); dist, idx = dist.reshape(X.shape).astype('f4'), idx.reshape(X.shape)
 fix = np.zeros(X.shape); wt = np.full(X.shape, 1e-3)
 i, j = np.round((HALF - R[k, 1]) / STEP).astype(int), np.round((R[k, 0] + HALF) / STEP).astype(int); np.add.at(fix, (i, j), away); np.add.at(wt, (i, j), 1.)
 H += gaussian_filter(fix, 90 / STEP) / (gaussian_filter(wt - 1e-3, 90 / STEP) + 1e-5)
 # The road lies a little above the land beside it, with a shallow ditch at its foot.
-f = np.clip((dist - 9) / 40, 0, 1); f = f * f * (3 - 2 * f)
+f = np.clip((dist - 9) / (28 if SHARP else 40), 0, 1); f = f * f * (3 - 2 * f)
 level = np.full(X.shape, 5.)  # metres from the middle of the road where the ditch begins: farther out where a path runs along
 for s0, s1, side, i_, o_ in NOTES['paths']: q = idx * ds; level[(q > s0) & (q < s1) & (((X - R[idx, 0]) * LEFT[idx, 0] + (N - R[idx, 1]) * LEFT[idx, 1]) * side > 0)] = 4 + o_
 H = Z[idx] * (1 - f) + H * f - .35 * np.clip((dist - level) / 5, 0, 1) * np.clip((60 - dist) / 40, 0, 1)

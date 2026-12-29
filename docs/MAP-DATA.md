@@ -61,7 +61,7 @@ The newest Street View pictures show the end of the bike path at Judrarūdė sti
 | Part | Where it comes from |
 |---|---|
 | The way of the loop | The paved roads in the open map, 20.3 km: from Nemenčinės plentas past Juodegliai and Baronai to Bezdonys, south through Ąžuolinė, west past Balžis and Tapeliai. A popular Strava segment gave the idea; no recording of a ride is in the game or was used to draw it. The segment ends 300 m short of its start, and the game closes that gap along Nemenčinės plentas |
-| Hills | The two open surveys, with the trees taken off and evened out along the road. No recording was at hand to check them against, so short steep bits may be rounder than in reality |
+| Hills | The two open surveys, with the trees taken off. A hill is believed as far as both of them show it, so that a wood does not become one, and the road is evened out over 20 m only. The slopes were compared with 47 places looked at in Street View, ahead and back: they are off by 1 % on average and 2.5 % at most. Three spots where the surveys miss a hollow or a crest are put right in the notes (`hills`). No recording was at hand to check them against |
 | What stands along the road, how wide and worn it is, which trees grow there | Noted by eye along the whole loop in Street View, in both directions and to both sides, in `tools/bezdonys/notes.json`. Places are good to a few metres, heights, widths and slopes are estimates |
 | The junctions: the start, the turn-off to Balžio g., the stops, Balžio žiedas, the sharp corner in Bezdonys and the mouths of the side roads | Noted one by one in `tools/bezdonys/junctions.json`, good to a metre or two |
 | Balžio g. from Nemenčinės plentas | One way only for cars at its very end, as in reality: nobody comes towards you on that bit |
@@ -113,6 +113,7 @@ A few words in `loop.json` change how the tools work, because the Bezdonys loop 
 | `"woods": "full"` | a noted wood goes on some 20 m behind its first trees, as far as it was seen to go or as the map of tree heights knows of trees |
 | `"sand": "bare"`, `"mouths": "loose"` | sand and gravel stays bare where cars turn, and a gravel road meets the asphalt without a paved strip |
 | `"paved": [names]` | side streets of which the open map does not tell the surface are of sand, but for these; without it they are paved |
+| `"hills": "sharp"` | short hills stay: the two surveys are weighed against each other for every length of hill, and the land beside the road is levelled only 28 m wide. Without it hills shorter than some 150 m are evened out |
 | `"banks": "slopes"` | the `banks` of the notes climb as steep as grass lies and the land behind goes on at their height; without it they are low walls of earth, for a dam beside a ditch |
 | `"pines": "field"` | young pines that seeded themselves on old fields are trees of their own kind (15 in `trees.bin`): broad, light, with boughs down to the grass. Without it a low pine stands among the garden bushes. Spruces that stand alone are of a broad kind too (16), tall ones in a wood are bare below (14), and the young trees under a wood are of the same kinds as the wood |
 | `yards`, `town`, `halls` | stretches, in metres along the loop: where yards get no fence or hedge by rule, where streets have pavements, where large buildings are blocks of flats or halls |
@@ -147,6 +148,8 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `names` | writing on shops and boards: place, side, distance, lower edge above the ground, width, height, which way it looks (180 towards the rider coming, 90 right, 270 left), and `{kind, lines: [[text, colour, size]], bg, logo, font, stripe}`. `kind` is `letters`, `board`, `totem`, `post` or `banner`. What hangs higher than 0.4 m is moved onto the nearest wall that looks the same way |
 | `fields` | from, to, side, what grows there. Where two reach the same land, the nearer one wins |
 | `no fences` | from, to, side, from and to in metres off the asphalt: fences of the open map that nobody saw there |
+| `hills` | place, metres up (below 0 for down), how far it reaches: where the surveys miss a crest or a hollow that was seen. Only with `"hills": "sharp"` |
+| `loose roads` | the number in the open map of a side road or drive that is of gravel or sand there, though the map calls it paved |
 | `no roads` | the number in the open map of a road that is not there |
 | `no street signs` | place of a street sign that is not there |
 | `sculptures` | place, side, distance, a sentence that says what it is, height, colour, which way it looks. `src/world/sculptures.ts` picks the shape from the words and reads details from them (hat, sun, stones, plate, fence) |
@@ -159,7 +162,7 @@ The crossroads are small plans in `junctions.json`, one for each place, read by 
 
 | Part | What it is |
 |---|---|
-| `arms` | the side streets: line, width, surface, crossings, centre line, pavements |
+| `arms` | the side streets: line, width, surface, crossings, centre line, pavements. `until` says how many metres of it are drawn (45 without it); with `far` it is drawn as sharp as the ridden road all that way |
 | `corners` | a corner and its radius |
 | `across`, `teeth`, `lines`, `blocks`, `marks` | crossings over the ridden road, give-way teeth, other paint |
 | `walks`, `hug`, `paved`, `along` | pavements: with a line of their own, or following the kerb. The kinds are `pavers`, `slabs`, `tar`, `setts`, `yellow`, `red`, `rubber`, `turf`, `chips`, `red tar`, `pale setts`, `new tar` and `white stone`. An arm can have one of them as its `surface`; `tar` gives it old pale asphalt |

@@ -14,10 +14,10 @@ import { coarser, places, type Tiles } from '../src/world/tiles';
 import type { WorldMeta } from '../src/world/types';
 import { byUse } from '../src/world/house-facts';
 
-/** What the two long loops have, at least: a table that is empty by mistake would pass most tests. */
+/** What the two long loops have, at least: a table that is empty by mistake would pass most tests. `steep` is the most a road there climbs. */
 const LOOPS = {
-  ruda: { limits: [30, 40, 50, 70, 90], fences: 200, plans: 15, paving: 5000, faces: 8, thickets: 12, lone: 50, deep: 5 },
-  bezdonys: { limits: [30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 20, deep: 1 },
+  ruda: { limits: [30, 40, 50, 70, 90], fences: 200, plans: 15, paving: 5000, faces: 8, thickets: 12, lone: 50, deep: 5, steep: 0.07 },
+  bezdonys: { limits: [30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 20, deep: 1, steep: 0.11 },
 } as const;
 
 describe('which map a page shows', () => {
@@ -68,12 +68,12 @@ describe.each(['ruda', 'bezdonys'] as const)('the long loop: %s', (loop) => {
     expect(data.name).toBe(MAPS[loop].name);
     for (let i = 0; i < route.count; i++) {
       const j = (i + 1) % route.count, step = Math.hypot(data.x[j]! - data.x[i]!, data.n[j]! - data.n[i]!);
-      if (step < 1.7 || step > 2.3 || Math.abs(data.z[j]! - data.z[i]!) > 0.2) throw new Error(`Broken near ${i * route.ds} m: ${step} m on, ${data.z[j]! - data.z[i]!} m up`);
+      if (step < 1.7 || step > 2.3 || Math.abs(data.z[j]! - data.z[i]!) > 2.2 * LEAST.steep) throw new Error(`Broken near ${i * route.ds} m: ${step} m on, ${data.z[j]! - data.z[i]!} m up`);
     }
   });
   it('holds nobody’s ride', () => { expect(data.ghost).toEqual([]); });
   it('has hills that a road can have', () => {
-    for (let s = 0; s < route.length; s += 10) expect(Math.abs(route.grade(s))).toBeLessThan(0.07);
+    for (let s = 0; s < route.length; s += 10) expect(Math.abs(route.grade(s))).toBeLessThan(LEAST.steep);
   });
   it('has the outline that the loading screen draws', () => {
     const { x, y } = trace(MAPS[loop].outline!), n = x.length;
@@ -103,6 +103,23 @@ describe.each(['ruda', 'bezdonys'] as const)('the long loop: %s', (loop) => {
     for (const [what, points] of [['fence', fences.flatMap((f) => f[4])], ['gate', gates.flatMap((g) => [g[3], g[4]])], ['hedge', hedges.flatMap((h) => h[3])], ['plant', plants.map((q): [number, number] => [q[0], q[1]])]] as const) for (const [e, n] of points) if (near(e, n) < 0.3) bad.push(`${what} ${e} ${n}`);
     expect(bad).toEqual([]);
     expect(fences.length).toBeGreaterThan(LEAST.fences);
+  });
+  it('has no fence, gate or hedge across a street that meets the ridden road', () => {
+    const plans = facts<{ s: number; name: string; arms?: { line: [number, number][]; until?: number }[] }[]>('junctions.json'), { fences, gates, hedges } = streets.front!, bad: string[] = [];
+    type At = readonly [number, number];
+    const side = (a: At, b: At, c: At) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), meet = (a: At, b: At, c: At, d: At) => side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+    const stands: [what: string, points: readonly At[]][] = [];
+    for (const f of fences) stands.push(['fence', f[4]]); for (const g of gates) stands.push(['gate', [g[3], g[4]]]); for (const h of hedges) stands.push(['hedge', h[3]]);
+    let streetsSeen = 0;
+    for (const j of plans) for (const { line, until = 45 } of j.arms ?? []) {
+      const i = Math.round(j.s / route.ds) % route.count, a = route.wrapIndex(i - 1), b = route.wrapIndex(i + 1), l = Math.hypot(data.x[b]! - data.x[a]!, data.n[b]! - data.n[a]!), dx = (data.x[b]! - data.x[a]!) / l, dn = (data.n[b]! - data.n[a]!) / l;
+      const way = line.map(([x, y]): At => [data.x[i]! + dn * x + dx * y, data.n[i]! - dx * x + dn * y]); let gone = 0; streetsSeen++;
+      for (let k = 1; k < way.length && gone < until; k++) {
+        const p = way[k - 1]!, long = Math.hypot(way[k]![0] - p[0], way[k]![1] - p[1]), f = Math.min(1, (until - gone) / long), q: At = [p[0] + (way[k]![0] - p[0]) * f, p[1] + (way[k]![1] - p[1]) * f]; gone += long;
+        for (const [what, points] of stands) for (let v = 1; v < points.length; v++) if (meet(p, q, points[v - 1]!, points[v]!)) bad.push(`${what} at ${points[v]} across a street of ${j.name}`);
+      }
+    }
+    expect(bad).toEqual([]); expect(streetsSeen).toBeGreaterThan(LEAST.plans);
   });
   it('has crossroads where the zebras lead from one pavement to another', () => {
     const plans = facts<{ s: number; name: string; across?: [number, string][]; signs?: [number, number, number, number, string[]][] }[]>('junctions.json');
