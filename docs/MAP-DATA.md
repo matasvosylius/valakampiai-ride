@@ -67,7 +67,15 @@ The newest Street View pictures show the end of the bike path at Judrarūdė sti
 | Balžio g. from Nemenčinės plentas | One way only for cars at its very end, as in reality: nobody comes towards you on that bit |
 | Cars, cyclists, cows, storks and hay bales | Invented, as on the other loops. There are no buses, log trucks, dog or men with a speaker here |
 
-What could not be seen from the road is a guess, above all houses behind woods and hedges, the backs of yards, and writing that was too small or faded to read. Signs that could not be read are left out.
+What could not be seen from the road is a guess:
+
+- about 60 houses behind woods and hedges, above all in the garden colonies and in Vilkiškės. They stand where the open map has them, their looks are made up;
+- about ten yards on Karačiūnų g. that their owners had blurred in Street View. They are plain gardens here;
+- how high banks and tall trees are, and the power lines where they leave the road;
+- the summer. Many pictures were taken in April, so leaves, high grass and what grows in the fields were filled in;
+- which side lanes are sand. The open map often doesn't say, so those are sand that were seen to be so where they meet the road, and the rest as well.
+
+Signs that could not be read are left out. A few places were pictured long ago, one of them on Pušų g. about 2012, and may look different by now.
 
 ## Rebuilding the scenery
 
@@ -141,7 +149,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `mounds` | place, side, distance of the middle, length, width, height, kind (`earth`, `sand`, `chips`, `gravel`, `manure`, `rubble`), colour. `grass` is part of the land |
 | `stacks` | from, to, side, distance, height, kind (`logs`, `planks`, `pallets`, `firewood`), colour |
 
-A fence of `pillar boards` has a second colour, for its pillars; one of `iron` stands between pillars if it has one. `noise wall` is the high wall of boards beside a main road, `blinds` a fence of level slats that overlap. Lamps of the kind `twin` have an arm to each side. `posts` can be `marker`, `red-white`, `grey-white` or `stone`. A row of `humps` in `notes.json` is place, whether it is painted, and half its length in metres. A pole of the kind `stub` stands on a foot of concrete; 2 in place of its strut makes an A of two legs. One pole of another kind than the rest of its line has its own kind as a sixth value. The big things of the furniture works are `silos`, `cyclones`, `conveyor`, `steel chimney`, `substation` and `lattice pylon`, and `hall` and `docks` among the extras of a house give it ribbed sheets, bands of windows and doors for lorries. A word nobody can draw is printed by `roadside.py` and left out, or drawn as the plainest of its kind.
+A fence of `pillar boards` has a second colour, for its pillars; one of `iron` stands between pillars if it has one. `noise wall` is the high wall of boards beside a main road, `blinds` a fence of level slats that overlap. Lamps of the kind `twin` have an arm to each side. `posts` can be `marker`, `red-white`, `grey-white` or `stone`. Of the `shelters`, `glass` has glazed walls and `panels` solid ones of painted sheet, `none` is a stop without one. A row of `humps` in `notes.json` is place, whether it is painted, and half its length in metres. A pole of the kind `stub` stands on a foot of concrete; 2 in place of its strut makes an A of two legs. One pole of another kind than the rest of its line has its own kind as a sixth value. The big things of the furniture works are `silos`, `cyclones`, `conveyor`, `steel chimney`, `substation` and `lattice pylon`, and `hall` and `docks` among the extras of a house give it ribbed sheets, bands of windows and doors for lorries. A word nobody can draw is printed by `roadside.py` and left out, or drawn as the plainest of its kind.
 
 The crossroads are small plans in `junctions.json`, one for each place, read by `tools/loop/crossroads.py`. `s` is the middle in metres along the loop. All other places are metres from there: to the right of the ride, then ahead. Directions are degrees, `0` ahead and `90` right; for a sign it is the way its face looks. The game draws them in `src/world/crossroads.ts`. What a plan can hold:
 

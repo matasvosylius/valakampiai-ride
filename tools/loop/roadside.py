@@ -348,7 +348,8 @@ if ABOUT.get('signs') == 'seen':  # every fence near the road was noted by eye, 
     world['fences'] = parts_
 for f in world['fences']:
     if f['k'] == 'wall' and seen_.intersection(LineString(f['p'])).length > 15: f['h'] = .45
-front['fences'] = [f for f in front['fences'] if LineString(f[4]).length > .05]; front['gates'] = [g for g in front['gates'] if math.dist(g[3], g[4]) > .05]
+front['fences'] = [f for f in front['fences'] if LineString(f[4]).length > .05]
+if ABOUT.get('signs') == 'seen': front['gates'] = [g for g in front['gates'] if math.dist(g[3], g[4]) > .05]  # Kazlų Rūda has five gates without width, which nobody sees
 print('front', {k: len(v) for k, v in front.items()})
 
 # ---------- writing on shops and boards, carved figures, heaps, stacks of wood
