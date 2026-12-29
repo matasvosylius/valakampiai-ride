@@ -114,7 +114,7 @@ for o in segments:
 for s, side, v, o in joins:
     if told(s): continue
     out = LEFT[at(s)] * side; u = v / max(.4, v @ out); base = R[at(s)] + u * (HALF[side][at(s)] + 3.6); q = clear_of_road(base + np.array([-v[1], v[0]]) * 4, 1.2)  # on the right of whoever comes out of the side road
-    if not any(abs(wrap(s - w)) < 25 for w in ways) and not any(q[5][0] in ('yield', 'stop') and abs(wrap(s - q[0])) < 25 for q in MORE('signs')) and clear(q, 5) and not planned(q): signs.append([round(float(q[0]), 2), round(float(q[1]), 2), round(math.degrees(math.atan2(v[0], v[1])) % 360, 1), 2.85, ['yield']]); taken.append(q)
+    if not any(abs(wrap(s - w)) < 25 for w in ways) and not any(q[5][0] in ('yield', 'stop') and abs(wrap(s - q[0])) < 25 for q in MORE('signs')) and clear(q, 5) and not planned(q) and not any(j.disc.contains(Point(q)) and any({'yield', 'stop'} & set(g[4]) for g in j.q.get('signs', [])) for j in JUNCTIONS): signs.append([round(float(q[0]), 2), round(float(q[1]), 2), round(math.degrees(math.atan2(v[0], v[1])) % 360, 1), 2.85, ['yield']]); taken.append(q)
     if o['name'] and speed(s) <= 50:
         main = [n for a, n in names if a <= s + 1][-1]; q = R[at(s)] + u * (HALF[side][at(s)] + 1.8) + np.array([v[1], -v[0]]) * 4.6; q = clear_of_road(q, .9)
         if clear(q, 3) and not planned(q) and not any(abs(wrap(s - k)) < 30 for k in MORE('no street signs')): corners.append([round(float(q[0]), 2), round(float(q[1]), 2), [[round(float(v[0]), 3), round(float(v[1]), 3), o['name']]] + ([] if main.startswith('Road') else [[round(float(D[at(s)][0]), 3), round(float(D[at(s)][1]), 3), main]])]); taken.append(q)
