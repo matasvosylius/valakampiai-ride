@@ -1,7 +1,7 @@
 /**
  * Two lads on the pavement by the flats in Kazlų Rūda, both made up. They dance to the speaker that one of them carries, flex, shadow box and do push-ups, and take no notice of who
  * is still on the way. Whoever goes past has them after the bike: a few steps along the pavement if it is too fast for them, down the road if it is slow. And whoever stops has them beside it at once, wanting to know
- * what this is about, boxing the air and showing off, until they ride on.
+ * what this is about, boxing the air and showing off, until they ride on. They are not there every time: chance decides, out of sight.
  *
  * Distances are metres along the map's own route, `x` is metres right of the centre line, both whichever way round the rider goes. They change nothing about the ride.
  */
@@ -34,6 +34,9 @@ export const TOP = 24 / 3.6, SLOW = 25 / 3.6;
 const SHORT = 2, SOON = 0.45, NEXT = 25;
 /** Behind the spot they still go for somebody slow up to here, follow no farther than that from it, and give up this far behind. Seconds that they run at least, and at most. */
 const BEHIND = 75, LEASH = 130, LOST = 13, DASH = 2.4, PATIENCE = 30;
+/** How often they are there when somebody comes by, and how far away the rider is, metres, when that is decided for the next time: nobody sees or hears them from there. */
+export const CHANCE = 0.5;
+const AWAY = 500;
 /** From this near they glance at who comes, metres. */
 const GLANCE = 9;
 /** Right of here they are off the road, and here they wait for a car to go by. */
@@ -74,6 +77,10 @@ export class Lad {
 
 export class Lads {
   readonly both: readonly [Lad, Lad] = [new Lad(0), new Lad(1)];
+  /** Whether they are out today at all. */
+  here: boolean;
+  /** Somebody has been near since that was decided. */
+  private met = false;
   /** What they are talking about, how far they have got with it, which of them began, and what comes next of each kind. */
   private chat: Chat = [];
   private line = 0;
@@ -92,8 +99,9 @@ export class Lads {
   private part: number;
   private more: number;
   private there = false;
-  constructor(private length: number, private random: () => number = Math.random) { this.part = Math.floor(random() * SHOW.length) % SHOW.length; this.more = SHOW[this.part]![2]; this.first = random() < 0.5 ? 0 : 1; }
+  constructor(private length: number, private random: () => number = Math.random, private chance = CHANCE) { this.here = this.out(); this.part = Math.floor(random() * SHOW.length) % SHOW.length; this.more = SHOW[this.part]![2]; this.first = random() < 0.5 ? 0 : 1; }
 
+  private out() { return this.chance >= 1 || this.random() < this.chance; }
   /** The shorter way from `a` to `b` along the loop. */
   private along(a: number, b: number) { const d = (((b - a) % this.length) + this.length) % this.length; return d > this.length / 2 ? d - this.length : d; }
   /** The one that others would call their mood: what the one who is most upset does. */
@@ -122,7 +130,9 @@ export class Lads {
     this.quiet -= dt; this.left -= dt; this.rest -= dt; this.dash -= dt;
     for (const l of this.both) l.since += dt;
     const out = r ? this.along(SPOT.s, r.s) * r.dir : 1e6;
-    if (r && Math.abs(out) > 500) { if (this.mood !== 'dance') this.reset(); return; }
+    if (r && Math.abs(out) > AWAY) { if (this.met) { this.met = false; this.here = this.out(); } if (this.mood !== 'dance') this.reset(); return; }
+    if (r) this.met = true;
+    if (!this.here) return;
     const was = this.mood, slow = !!r && r.v < SLOW, comes = !!r && (out < 0 ? out > -SHORT - SOON * r.v || (r.v < 1.5 && out > -NEXT) : out < (slow ? BEHIND : 4));
     if (slow) this.bold = true;
     if ((was === 'dance' || was === 'back') && comes && this.rest < 0) { this.left = PATIENCE; this.dash = DASH; this.bold = slow; this.quiet = 0.1; this.kind = 'last'; for (const l of this.both) l.mood = 'run'; }

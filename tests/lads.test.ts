@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Runner } from '../src/ride/dog';
-import { DOWN, HOMES, Lads, lasts, LIES, SHOW, SPOT, TOP, UP, type Act, type Mood, type Word } from '../src/ride/lads';
+import { CHANCE, DOWN, HOMES, Lads, lasts, LIES, SHOW, SPOT, TOP, UP, type Act, type Mood, type Word } from '../src/ride/lads';
 import { LINES } from '../src/ride/lines';
 
 const L = 31788.5, seeded = (a: number) => () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
@@ -8,7 +8,7 @@ const along = (a: number, b: number) => { const d = (((b - a) % L) + L) % L; ret
 interface Shot { t: number; out: number; v: number; mood: Mood; men: { s: number; x: number; v: number; gap: number; at: number; side: number; faces: number; mood: Mood; act: Act; down: number; steps: boolean }[]; said: number }
 /** Somebody comes along, as fast as `speed` says for so many metres past their spot and so many seconds. */
 function ride(speed: (out: number, t: number) => number, seconds: number, o: { dir?: 1 | -1; seed?: number; cars?: (t: number) => Runner[] } = {}) {
-  const dir = o.dir ?? 1, lads = new Lads(L, seeded(o.seed ?? 3)), r: Runner = { s: SPOT.s - dir * 80, x: dir * 1.25, v: 0, dir }, log: Shot[] = [], words: { who: number; word: Word; t: number }[] = [], looks: { t: number; gap: number }[] = [];
+  const dir = o.dir ?? 1, lads = new Lads(L, seeded(o.seed ?? 3), 1), r: Runner = { s: SPOT.s - dir * 80, x: dir * 1.25, v: 0, dir }, log: Shot[] = [], words: { who: number; word: Word; t: number }[] = [], looks: { t: number; gap: number }[] = [];
   for (let t = 0, had = [0, 0]; t < seconds; t += 1 / 30) {
     r.v = speed(along(SPOT.s, r.s) * dir, t); r.s = (((r.s + (dir * r.v) / 30) % L) + L) % L;
     lads.step(1 / 30, r, o.cars?.(t));
@@ -23,6 +23,22 @@ const kmh = (v: number) => () => v / 3.6;
 const stops = (at: number, from = 10, to = 40) => { let since = -1; return (out: number, t: number) => { if (since < 0 && out > at - 0.5) since = t; if (since >= 0) return t - since < to - from ? 0 : Math.min(9, (t - since - (to - from)) * 2); return Math.min(25 / 3.6, Math.max(0.6, Math.sqrt(2 * 1.6 * Math.max(0, at - out)))); }; };
 
 describe('the two lads by the flats', () => {
+  it('are there about every other time, and that is settled long before anybody can see or hear them', () => {
+    const lads = new Lads(L, seeded(5)), r: Runner = { s: SPOT.s - 900, x: 1.25, v: 9, dir: 1 }, came: boolean[] = [];
+    for (let lap = 0; lap < 400; lap++) {
+      const first = lads.here, said = lads.both.map((l) => l.said).join();
+      for (r.s = SPOT.s - 900; r.s < SPOT.s + 499; r.s += 9 / 10) { lads.step(1 / 10, r); expect(lads.here).toBe(first); if (!first) expect(`${lads.mood} ${lads.both.map((l) => l.said).join()}`).toBe(`dance ${said}`); }
+      came.push(first); r.s = SPOT.s + 900; lads.step(1 / 10, r);
+    }
+    const share = came.filter(Boolean).length / came.length; expect(Math.abs(share - CHANCE)).toBeLessThan(0.08);
+    // Neither by turns nor for hours on end.
+    const changes = came.filter((c, i) => i && c !== came[i - 1]).length / came.length; expect(changes).toBeGreaterThan(0.35); expect(changes).toBeLessThan(0.65);
+  });
+  it('leave whoever stops there in peace when they are not out', () => {
+    const lads = new Lads(L, () => 0.99), r: Runner = { s: SPOT.s - 3, x: 1.25, v: 0, dir: 1 }; expect(lads.here).toBe(false);
+    for (let t = 0; t < 60; t += 1 / 30) lads.step(1 / 30, r);
+    expect(lads.here).toBe(false); expect(lads.mood).toBe('dance'); expect(lads.both.map((l) => l.said)).toEqual([0, 0]);
+  });
   it('take no notice of anybody who is still on the way, fast or slow', () => {
     for (const dir of [1, -1] as const) for (const v of [6, 12, 20, 27, 45]) {
       const { log, words, looks } = ride(kmh(v), 70, { dir }), on = log.filter((q) => q.out < -2 - (0.45 * v) / 3.6 - 0.3), what = `${v} km/h, ${dir}`;
@@ -128,7 +144,7 @@ describe('the two lads by the flats', () => {
   it('dance, flex, box and do push-ups by turns, one of them on the ground at most', () => {
     const all = SHOW.reduce((a, [, , t]) => a + t, 0);
     for (const seed of [1, 2, 3, 4]) {
-      const lads = new Lads(L, seeded(seed)), done = [new Set<Act>(), new Set<Act>()], most = [0, 0];
+      const lads = new Lads(L, seeded(seed), 1), done = [new Set<Act>(), new Set<Act>()], most = [0, 0];
       for (let t = 0; t < all + 12; t += 1 / 30) {
         const was = lads.both.map((l) => [l.down, l.heading, l.s] as const); lads.step(1 / 30, null);
         expect(lads.mood).toBe('dance'); expect(lads.both.filter((l) => l.down > 0).length).toBeLessThan(2);
@@ -163,7 +179,7 @@ describe('the two lads by the flats', () => {
   it('get up from the ground before they run', () => {
     let tried = 0;
     for (let seed = 0; seed < 12; seed++) {
-      const lads = new Lads(L, seeded(seed)), r: Runner = { s: SPOT.s - 3, x: 1.25, v: 3, dir: 1 };
+      const lads = new Lads(L, seeded(seed), 1), r: Runner = { s: SPOT.s - 3, x: 1.25, v: 3, dir: 1 };
       for (let t = 0; t < 90 && !lads.both.some((l) => l.down === 1); t += 1 / 30) lads.step(1 / 30, null);
       const i = lads.both.findIndex((l) => l.down === 1), l = lads.both[i]!, from = l.s; let t = 0; tried++;
       for (; l.down > 0 && t < 3; t += 1 / 30) { lads.step(1 / 30, r); if (l.down > 0) expect(l.s).toBe(from); }
