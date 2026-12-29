@@ -1,11 +1,14 @@
 /**
  * Everything that can be heard, made from noise and simple waves: tyres, wind, chain and freewheel, cars, trucks and the bus passing,
- * others on their bikes, leaves and birds. No recordings, but for the dog: a real cocker spaniel. Quiet on purpose: this is what a ride sounds like, not a film.
+ * others on their bikes, leaves and birds. No recordings, but for the dog, a real cocker spaniel, and what the two lads by the flats say. Quiet on purpose: this is what a ride sounds like, not a film.
  */
+import { VOICE, type Word } from '../ride/lads';
+import { LINES } from '../ride/lines';
 import type { Away } from '../ride/stop';
 import { PUSH } from '../ride/nose';
 import { HABITS, song, whichBird, type Bird } from './birds';
 import { bicycle, doppler, heard, HORN, motor, type Ear } from './levels';
+import { BPM, LONG, tune } from './tune';
 
 export interface Scene {
   ear: Ear;
@@ -15,11 +18,15 @@ export interface Scene {
   bikes: { id: string; x: number; z: number; v: number; cadence: number; power: number; blow: number }[];
   /** `barks` counts them, one more each time. */
   dog?: { x: number; z: number; barks: number };
+  /** A speaker by the road, which beat of its music the two with it are dancing to, and what each of them shouts. `said` counts it, one more each time. */
+  party?: { x: number; z: number; beat: number; men: { x: number; z: number; word: Word; said: number }[] };
   /** 0 among houses or in the open, 1 deep in the woods. */
   woods: number;
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** The speaker: how loud right beside it, and how loud the two shout, from where on it is heard and got ready, metres, its samples a second and how many of them are worked out at once. */
+const MUSIC = { gain: 0.36, voice: 0.95, far: 280, ready: 560, rate: 32000, piece: 4000 };
 /** Seconds from one bark to the next in bark.wav (tools/bark.py). Cars and other bikes are heard no farther than this, metres, and only the nearest few. */
 const BARK = 0.4, FAR = { car: 150, bike: 22 }, MOST = { car: 5, bike: 3 };
 
@@ -69,6 +76,12 @@ export class Soundscape {
   private barks: number | null = null;
   private barking?: AudioBuffer | null;
   private last = 0;
+  /** The music as far as it has been worked out, and what plays it. */
+  private song: { buffer: AudioBuffer; made: number } | null = null;
+  /** Everything the two can say, in one piece: undefined before it is asked for, null while it is not there. */
+  private shouts?: AudioBuffer | null;
+  private shouted: number[] = [];
+  private playing: { src: AudioBufferSourceNode; from: number; fade: GainNode; air: BiquadFilterNode; loud: GainNode; pan: StereoPannerNode } | null = null;
 
   constructor(private ctx: BaseAudioContext, to: AudioNode, private random: () => number = Math.random) {
     this.noise = { white: hiss(ctx, 'white', 3, 11), pink: hiss(ctx, 'pink', 5, 23), brown: hiss(ctx, 'brown', 6, 37) };
@@ -149,6 +162,7 @@ export class Soundscape {
     this.traffic(dt, scene);
     this.company(scene);
     this.dog(scene);
+    this.party(scene);
     // The wind in the trees comes and goes.
     this.breeze += dt;
     const b = this.breeze, gust = 0.55 + 0.25 * Math.sin(b * 0.23) + 0.2 * Math.sin(b * 0.61 + 1) * Math.sin(b * 0.17);
@@ -261,6 +275,59 @@ export class Soundscape {
     src.connect(air).connect(loud).connect(pan).connect(this.out); pan.connect(back).connect(this.wood); loud.connect(wall).connect(dull).connect(far).connect(this.out);
     src.start(t, this.last * BARK, BARK - 0.005);
     src.onended = () => { pan.disconnect(); back.disconnect(); if ('close' in ctx) setTimeout(() => far.disconnect(), 400); };
+  }
+
+  // ---- the loudspeaker
+  private party({ ear, party }: Scene) {
+    const at = party && heard(ear, party.x, party.z, 11), { ctx } = this;
+    if (!party || !at || at.d > MUSIC.ready) { this.hush(); this.shouted = []; return; }
+    this.voices(ear, party.men);
+    // Worked out a little at a time on the way there, so that nothing stutters.
+    const rate = MUSIC.rate;
+    if (!this.song) this.song = { buffer: ctx.createBuffer(1, Math.round(LONG * rate), rate), made: 0 };
+    const { song } = this, all = song.buffer.length;
+    if (song.made < all) { const to = Math.min(all, song.made + MUSIC.piece); tune(song.buffer.getChannelData(0), rate, song.made, to); song.made = to; }
+    if (song.made < all || at.d > MUSIC.far) { this.hush(); return; }
+    const due = ((party.beat * 60) / BPM) % LONG, off = this.playing ? ((this.now - this.playing.from - due + LONG * 1.5) % LONG + LONG) % LONG - LONG / 2 : 1;
+    // They dance on the beat: when the picture has stood still, the music takes up again where they are.
+    if (Math.abs(off) > 0.06) {
+      this.hush();
+      const src = ctx.createBufferSource(), fade = ctx.createGain(), air = ctx.createBiquadFilter(), loud = ctx.createGain(), pan = ctx.createStereoPanner(), back = ctx.createGain();
+      src.buffer = song.buffer; src.loop = true; air.type = 'lowpass'; air.frequency.value = at.top; loud.gain.value = 0; pan.pan.value = at.pan; back.gain.value = 0.16;
+      fade.gain.setValueAtTime(0, this.now); fade.gain.linearRampToValueAtTime(1, this.now + 0.05);
+      src.connect(fade).connect(air).connect(loud).connect(pan).connect(this.out); pan.connect(back).connect(this.wood);
+      src.start(this.now, due); src.onended = () => { pan.disconnect(); back.disconnect(); };
+      this.playing = { src, from: this.now - due, fade, air, loud, pan };
+    }
+    const p = this.playing!;
+    // The last metres before it is out of earshot fade away.
+    this.to(p.loud.gain, MUSIC.gain * at.gain * Math.min(1, (MUSIC.far - at.d) / 60)); this.to(p.air.frequency, at.top); this.to(p.pan.pan, at.pan, 0.04);
+  }
+  /** What the two have to say (tools/shouts.py), fetched a while before anybody can hear it. */
+  private voices(ear: Ear, men: NonNullable<Scene['party']>['men']) {
+    const { ctx } = this;
+    if (this.shouts === undefined) {
+      this.shouts = null;
+      fetch('/assets/sound/shouts.m4a').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((q) => ctx.decodeAudioData(q)).then((q) => { this.shouts = q; }).catch(() => { /* then they only wave their arms */ });
+    }
+    men.forEach((m, k) => {
+      const again = this.shouted[k] !== undefined && m.said > this.shouted[k]!, at = heard(ear, m.x, m.z, 9), buffer = this.shouts;
+      this.shouted[k] = m.said;
+      if (!again || !buffer || at.d > 120) return;
+      const src = ctx.createBufferSource(), air = ctx.createBiquadFilter(), loud = ctx.createGain(), pan = ctx.createStereoPanner(), back = ctx.createGain(), wall = ctx.createDelay(0.3), dull = ctx.createBiquadFilter(), far = ctx.createGain();
+      src.buffer = buffer; src.playbackRate.value = VOICE[k as 0 | 1]; air.type = 'lowpass'; air.frequency.value = at.top; loud.gain.value = MUSIC.voice * at.gain; pan.pan.value = at.pan; back.gain.value = 0.22;
+      // The flats give it back.
+      wall.delayTime.value = 0.09; dull.type = 'lowpass'; dull.frequency.value = 1700; far.gain.value = 0.16;
+      src.connect(air).connect(loud).connect(pan).connect(this.out); pan.connect(back).connect(this.wood); loud.connect(wall).connect(dull).connect(far).connect(this.out);
+      // A little before and after it, or a browser that counts the start of the file otherwise would cut a sound off.
+      const [from, long] = LINES[m.word].at[k as 0 | 1]; src.start(this.now + 0.01, from - 0.04, long + 0.1); src.onended = () => { pan.disconnect(); back.disconnect(); if ('close' in ctx) setTimeout(() => far.disconnect(), 400); };
+    });
+  }
+  private hush() {
+    if (!this.playing) return;
+    const { src, fade } = this.playing;
+    fade.gain.cancelScheduledValues(this.now); fade.gain.setTargetAtTime(0, this.now, 0.03); src.stop(this.now + 0.2);
+    this.playing = null;
   }
 
   // ---- birds

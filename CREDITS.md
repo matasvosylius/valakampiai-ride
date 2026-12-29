@@ -5,6 +5,7 @@
 | The code, and the sounds, sky, people, bikes and vehicles it draws | [MIT](LICENSE) |
 | Map data: `public/data/`, `public/assets/overview/`, `tools/places.json`, `tools/roadsides.json`, `tools/ruda/seen.json`, `tools/ruda/notes.json` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/), because it is made from OpenStreetMap. The sources below keep their own terms |
 | Textures, plant models, street lamp and the dog's bark in `public/assets/` | [CC0](https://polyhaven.com/license) |
+| The voices of the two guys near Kazlų Rūda, `public/assets/sound/shouts.m4a` | Not under a licence of this project: made with [elevenlabs.io](https://elevenlabs.io), whose terms apply |
 | Names, logos and kits of teams and brands | Not part of any licence here, see below |
 
 ## Sources
@@ -16,6 +17,7 @@
 - **Terrain around Kazlų Rūda, besides that:** Copernicus DEM GLO-30, accessed in December 2026 from https://registry.opendata.aws/copernicus-dem. Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Changed here: the trees taken off, evened out and pulled onto the road.
 - **Bus 15, its stops and times:** looked up at [stops.lt](https://www.stops.lt/vilnius/) in December 2026.
 - **Sounds:** made in code by `src/sound/`, without recordings, except the dog near Kazlų Rūda: `public/assets/sound/bark.wav` is cut from [dog barking](https://freesound.org/people/rsn267/sounds/275590/) by rsn267, CC0. No credit required, given with thanks. Birds and leaves are heard only in three stretches of deep wood, listed as `WILD` in `src/sound/levels.ts`.
+- **Voices of the two guys near Kazlų Rūda:** a computer voice made with [elevenlabs.io](https://elevenlabs.io) in December 2026, cut by `tools/shouts.py`. Nobody really said any of it.
 - **Sky and clouds:** made for this game by `src/world/sky.ts` and `tools/clouds.mjs`, not from a photo.
 - **Textures, plant models and street lamp:** [Poly Haven](https://polyhaven.com/license), CC0. No credit required, given with thanks.
 

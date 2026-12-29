@@ -38,7 +38,7 @@ Then open http://localhost:5173, in Chrome or Edge if you want to connect a trai
 
 ## Where things are
 
-Written in TypeScript with [three.js](https://threejs.org), without a game engine. People, bikes, vehicles, sky and sounds are made in code.
+Written in TypeScript with [three.js](https://threejs.org), without a game engine. People, bikes, vehicles, sky and most sounds are made in code.
 
 | Folder | What it holds |
 |---|---|
@@ -57,6 +57,6 @@ If you ride this loop and something looks wrong, tell us. [CONTRIBUTING.md](CONT
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Pictures and models are CC0. Team and brand names and kits belong to their owners, who have nothing to do with this project. All sources: [CREDITS.md](CREDITS.md).
+The code is under the [MIT licence](LICENSE). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Pictures and models are CC0. The voices of the two guys were made with [elevenlabs.io](https://elevenlabs.io) and are not under the MIT licence. Team and brand names and kits belong to their owners, who have nothing to do with this project. All sources: [CREDITS.md](CREDITS.md).
 
 Made by [Matas Vosylius](https://github.com/matasvosylius), with [Claude Code](https://claude.com/claude-code).
