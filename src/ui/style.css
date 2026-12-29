@@ -167,8 +167,8 @@
 .z2 { background: var(--z2); } .z3 { background: var(--z3); } .z4 { background: var(--z4); } .z5 { background: var(--z5); } .z6 { background: var(--z6); }
 
 /* How hard and how fast */
-.effort { top: var(--rim); left: var(--rim); width: max(calc(21 * var(--u)), 16.5em); }
-.effort .main { display: flex; justify-content: space-between; align-items: baseline; }
+.effort { top: var(--rim); left: var(--rim); width: max(calc(24.5 * var(--u)), 18em); }
+.effort .main { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; }
 .watts, .speed { display: flex; align-items: baseline; gap: .3em; }
 .watts > span { font: 700 calc(1.9 * var(--u))/1 var(--sign); color: var(--bark); }
 .speed > span { color: var(--bark); }

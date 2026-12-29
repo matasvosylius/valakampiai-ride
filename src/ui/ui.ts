@@ -730,6 +730,7 @@ export class Ui implements UiApi {
     const whole = (k: number) => String(k);
     const r = {
       power: new Readout('v-power', whole),
+      average: new Readout('', whole),
       cadence: new Readout('', whole),
       heart: new Readout('', whole),
       speed: new Readout('v-big', tenth),
@@ -788,7 +789,7 @@ export class Ui implements UiApi {
 
     const effort = h('section', { className: 'plate effort', attrs: { 'aria-label': 'Effort' } },
       h('div', { className: 'main' }, h('div', { className: 'watts', title: 'Your watts, the mean of the last 3 seconds' }, r.power.el, h('span', {}, way, 'W')), h('div', { className: 'speed' }, r.speed.el, h('span', {}, 'km/h'))),
-      erg, zones.el, h('div', { className: 'side' }, zones.name, cell('', r.cadence, 'rpm'), heartCell, cell('', r.grade, '%')), wind, strip);
+      h('div', { className: 'cell average', title: 'The mean of your watts on this ride so far' }, h('span', {}, 'Average'), r.average.el, h('span', {}, 'W')), erg, zones.el, h('div', { className: 'side' }, zones.name, cell('', r.cadence, 'rpm'), heartCell, cell('', r.grade, '%')), wind, strip);
 
     // ---- top right: where on the loop, and how long it takes
     const gapLabel = document.createTextNode('');
@@ -878,6 +879,7 @@ export class Ui implements UiApi {
       this.nextSlow = now + 250;
       const watts = Math.round(this.recent.mean(now));
       r.power.set(watts);
+      r.average.set(Math.round(state.average));
       r.cadence.set(Math.round(state.cadence));
       r.heart.set(state.heartRate === null ? null : Math.round(state.heartRate));
       this.hud.heartCell.hidden = state.heartRate === null && !this.heartRateName;
