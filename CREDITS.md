@@ -3,7 +3,7 @@
 | What | Licence |
 |---|---|
 | The code, and the sounds, sky, people, bikes and vehicles it draws | [MIT](LICENSE) |
-| Map data: `public/data/`, `public/assets/overview/`, `tools/places.json`, `tools/roadsides.json`, the notes in `tools/ruda/` and `tools/bezdonys/` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/), because it is made from OpenStreetMap. The sources below keep their own terms |
+| Map data: `public/data/`, `public/assets/overview/`, `tools/places.json`, `tools/roadsides.json`, the notes in `tools/ruda/`, `tools/ruda-plus/` and `tools/bezdonys/` | [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/), because it is made from OpenStreetMap. The sources below keep their own terms |
 | Textures, plant models, street lamp and the dog's bark in `public/assets/` | [CC0](https://polyhaven.com/license) |
 | The voices of the two guys near Kazlų Rūda, `public/assets/sound/shouts.m4a` | Not under a licence of this project: made with [elevenlabs.io](https://elevenlabs.io), whose terms apply |
 | Names, logos and kits of teams and brands | Not part of any licence here, see below |

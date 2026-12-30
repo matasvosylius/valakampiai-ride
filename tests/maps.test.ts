@@ -19,7 +19,7 @@ import { byUse } from '../src/world/house-facts';
 const LOOPS = {
   ruda: { limits: [30, 40, 50, 70, 90], fences: 200, plans: 15, paving: 5000, faces: 8, thickets: 12, lone: 50, deep: 5, steep: 0.07 },
   bezdonys: { limits: [30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 20, deep: 1, steep: 0.11 },
-  'ruda-plus': { limits: [30, 40, 50, 70, 90], fences: 200, plans: 15, paving: 5000, faces: 8, thickets: 12, lone: 50, deep: 5, steep: 0.09 },
+  'ruda-plus': { limits: [30, 40, 50, 60, 70, 90], fences: 200, plans: 15, paving: 5000, faces: 8, thickets: 12, lone: 50, deep: 5, steep: 0.09 },
 } as const;
 
 describe('which map a page shows', () => {
@@ -72,7 +72,7 @@ describe.each(['ruda', 'bezdonys', 'ruda-plus'] as const)('the long loop: %s', (
     const a = more as Record<string, unknown[]>, b = mine as Record<string, unknown[]>;
     return Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, [...(a[k] ?? []), ...(b[k] ?? [])]])) as T;
   };
-  const data = json<RouteData>('route.json'), route = new Route(data), world = json<WorldMeta>('world.json'), streets = json<StreetData>('streets.json');
+  const data = json<RouteData>('route.json'), route = new Route(data), world = json<WorldMeta>('world.json'), streets = json<StreetData>('streets.json'), PER = world.per ?? 5; // steps to a metre in trees.bin
   it('is as long as the start page says, closed, and without a break', () => {
     expect((route.length / 1000).toFixed(1)).toBe(MAPS[loop].km);
     expect(data.name).toBe(MAPS[loop].name);
@@ -204,7 +204,7 @@ describe.each(['ruda', 'bezdonys', 'ruda-plus'] as const)('the long loop: %s', (
     }
     // In the open loop round Bezdonys they stand among the trees, as kinds 3 and 16; one noted in a wall or on paving has stepped out of it.
     const stock = new DataView(new Uint8Array(readFileSync(file('trees.bin'))).buffer), known: [number, number][] = [];
-    for (let i = 0; i < stock.byteLength; i += 10) if ((stock.getUint8(i + 7) === 3 || stock.getUint8(i + 7) === 16) && stock.getUint8(i + 9) > 0) known.push([stock.getInt16(i, true) / 5, stock.getInt16(i + 2, true) / 5]);
+    for (let i = 0; i < stock.byteLength; i += 10) if ((stock.getUint8(i + 7) === 3 || stock.getUint8(i + 7) === 16) && stock.getUint8(i + 9) > 0) known.push([stock.getInt16(i, true) / PER, stock.getInt16(i + 2, true) / PER]);
     for (const [s, side, off, kind, high] of notes.trees) if (kind === 'spruce' && high >= 4.5 && high <= 12) {
       const [e, n] = place(s, side, off); lone++;
       expect(plants.some((p) => p[2] === 'spruce' && near(e, n, p[0], p[1], 2.5)) || loop === 'bezdonys' && known.some((p) => near(e, n, p[0], p[1], 6.5)), `spruce at ${s}`).toBe(true);
@@ -212,14 +212,14 @@ describe.each(['ruda', 'bezdonys', 'ruda-plus'] as const)('the long loop: %s', (
     expect(low).toBeGreaterThanOrEqual(LEAST.thickets); expect(lone).toBeGreaterThan(LEAST.lone);
   });
   it('keeps the trees of every square together, so that none of them is missed', () => {
-    const raw = readFileSync(file('trees.bin')), trees = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), done = new Set<number>(), across = (v: number) => Math.floor((v / 5 + 8192) / 64);
+    const raw = readFileSync(file('trees.bin')), trees = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), done = new Set<number>(), across = (v: number) => Math.floor((v / PER + 9216) / 64);
     let last = -1;
     for (let i = 0; i < trees.length; i += 5) { const square = across(-trees[i + 1]!) * 1000 + across(trees[i]!); if (square !== last) { expect(done.has(square), `tree ${i / 5} is away from its square`).toBe(false); done.add(square); last = square; } }
   });
   it('has deep woods behind its clearings, not just their first trees', () => {
     const trees = new DataView(new Uint8Array(readFileSync(file('trees.bin'))).buffer), squares = new Set<string>();
     const notes = facts<{ woods: [from: number, to: number, side: number, off: number, kinds: Record<string, number>, tall: number, thick: number][] }>('notes.json');
-    for (let k = 0; k < trees.byteLength; k += 10) if (trees.getUint8(k + 8)) squares.add(`${Math.floor(trees.getInt16(k, true) / 40)} ${Math.floor(trees.getInt16(k + 2, true) / 40)}`); // those that are seen from the road, in squares of 8 m
+    for (let k = 0; k < trees.byteLength; k += 10) if (trees.getUint8(k + 8)) squares.add(`${Math.floor(trees.getInt16(k, true) / PER / 8)} ${Math.floor(trees.getInt16(k + 2, true) / PER / 8)}`); // those that are seen from the road, in squares of 8 m
     let seen = 0;
     for (const [s0, s1, side, d, kinds, tall] of notes.woods) if (d >= 20 && tall >= 17 && (kinds.pine ?? 0) + (kinds.spruce ?? 0) >= 0.5) {
       let full = 0, all = 0;

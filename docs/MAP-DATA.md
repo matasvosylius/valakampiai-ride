@@ -90,11 +90,12 @@ PYTHONPATH=tools tools/.venv/bin/python tools/streets.py
 PYTHONPATH=tools tools/.venv/bin/python tools/overview.py
 ```
 
-For the two long loops, with `tools/.venv/bin/python` and the folder of the loop at the end, `ruda` or `bezdonys`:
+For the long loops, with `tools/.venv/bin/python` and the folder of the loop at the end, `ruda`, `ruda-plus` or `bezdonys`:
 
 ```
 tools/loop/fetch.py ruda       the open data, into data/raw/ruda
 tools/loop/route.py ruda       the way of the loop and its hills
+tools/loop/carry.py ruda-plus  only for a loop that shares its road with another one: takes over what was noted there
 tools/loop/world.py ruda       land, trees, houses, and what can be seen from where: about 2 minutes
 tools/loop/streets.py ruda     side roads, pavements, lines
 tools/loop/roadside.py ruda    signs, lamps, poles, rails
@@ -120,7 +121,9 @@ A few words in `loop.json` change how the tools work, because the Bezdonys loop 
 | `"woods": "full"` | a noted wood goes on some 20 m behind its first trees, as far as it was seen to go or as the map of tree heights knows of trees |
 | `"sand": "bare"`, `"mouths": "loose"` | sand and gravel stays bare where cars turn, and a gravel road meets the asphalt without a paved strip |
 | `"paved": [names]` | side streets of which the open map does not tell the surface are of sand, but for these; without it they are paved |
-| `also` | single ways the loop takes whatever their class, by their number in the open map: a bike path, and the few metres that lead onto it |
+| `also` | single ways the loop takes whatever their class, by their number in the open map: a bike path, and the few metres that lead onto it. Where it follows such a path for more than 300 m, `route.py` looks for the road beside it (`beside` in `route.json`): cars drive there, bikes on the path. How wide that road is and how it is painted is `beside` in `seen.json`: half its width, centre line, edge lines |
+| `shared` | from where to where this loop runs on the road of another one. `carry.py` moves all of that one's notes for it to the metres of this one and writes them to `shared.json`, which nobody edits by hand. Change them in the folder of the other loop, then run `carry.py` and the rest again |
+| `turned` | junctions that both loops pass, but each its own way: the plan of the other loop is turned round, so that the street this loop takes is the ridden one and the other a side street |
 | `"hills": "sharp"` | short hills stay: the two surveys are weighed against each other for every length of hill, and the land beside the road is levelled only 28 m wide. Without it hills shorter than some 150 m are evened out. `[[from, to], …]` in metres instead of `"sharp"` does it only there |
 | `"banks": "slopes"` | the `banks` of the notes climb as steep as grass lies and the land behind goes on at their height; without it they are low walls of earth, for a dam beside a ditch |
 | `"pines": "field"` | young pines that seeded themselves on old fields are trees of their own kind (15 in `trees.bin`): broad, light, with boughs down to the grass. Without it a low pine stands among the garden bushes. Spruces that stand alone are of a broad kind too (16), tall ones in a wood are bare below (14), and the young trees under a wood are of the same kinds as the wood |
@@ -159,6 +162,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `hills` | place, metres up (below 0 for down), how far it reaches: where the surveys miss a crest or a hollow that was seen. Only with `"hills": "sharp"` |
 | `loose roads` | the number in the open map of a side road or drive that is of gravel or sand there, though the map calls it paved |
 | `no roads` | the number in the open map of a road that is not there |
+| `tracks` | place, and how far round it: a level crossing. The tracks of the open map are laid there with rails, sleepers and stones (`src/world/railway.ts`) |
 | `no street signs` | place of a street sign that is not there |
 | `sculptures` | place, side, distance, a sentence that says what it is, height, colour, which way it looks. `src/world/sculptures.ts` picks the shape from the words and reads details from them (hat, sun, stones, plate, fence) |
 | `mounds` | place, side, distance of the middle, length, width, height, kind (`earth`, `sand`, `chips`, `gravel`, `manure`, `rubble`), colour. `grass` is part of the land |

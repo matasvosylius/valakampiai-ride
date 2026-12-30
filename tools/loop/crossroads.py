@@ -82,13 +82,15 @@ class Paint:
         """The yellow triangle painted on the lane ahead of a crossing, drawn out so that a driver sees it right."""
         q = np.array([f[1], -f[0]]); p = lambda x, y: c + q * x + f * y; self.run([p(-.85, 0), p(.85, 0), p(1, .22), p(.12, 3.1), p(-.12, 3.1), p(-1, .22), p(-.85, 0)], .17, 3); self.line(p(0, 1.05), p(0, 2.15), .24, 3); self.line(p(0, .5), p(0, .78), .24, 3)
 
+def exact(cut, a, b):
+    """Some shapes are too fine to be cut exactly. Those are cut to the millimetre."""
+    try: return cut(a, b)
+    except shapely.errors.GEOSException: return cut(a, b, grid_size=.001)
+
 def beside_noted(paths, noted, asphalt):
     """The footpaths of the map that were not noted already: what runs along a noted one is the same path, what leads away from it joins it."""
-    left = unary_union([p for p in parts(paths.difference(noted.buffer(3.2)).buffer(-.35).buffer(.35)) if p.area > 9]); near = left.buffer(9)
-    try: along = noted.intersection(near)
-    except shapely.errors.GEOSException: along = shapely.intersection(noted, near, grid_size=.001)  # some shapes are too fine to be cut exactly
-    joint = unary_union([left, along]).buffer(1.75).buffer(-1.75)
-    return unary_union([left, joint.intersection(paths).intersection(left.buffer(4))]).difference(noted).difference(asphalt)
+    left = unary_union([p for p in parts(paths.difference(noted.buffer(3.2)).buffer(-.35).buffer(.35)) if p.area > 9]); joint = unary_union([left, exact(shapely.intersection, noted, left.buffer(9))]).buffer(1.75).buffer(-1.75)
+    return exact(shapely.difference, unary_union([left, joint.intersection(paths).intersection(left.buffer(4))]), noted).difference(asphalt)
 
 def pads(end, out, wide, paved, blind, asphalt, reach=6.5):
     """What lies between the kerb at the end of a crossing and the pavement behind it: paving, and strips one can feel underfoot."""

@@ -285,7 +285,7 @@ describe('the list', () => {
     expect(await counts()).toEqual([3, Math.round(6300 + L)]);
     expect((await ask('POST', { rode: true, metres: 500, first: true }, { origin: 'https://evil.test' })).status).toBe(403);
     expect((await ask('POST', { rode: 'yes' })).status).toBe(400);
-    for (const metres of [0, -5, 1.5, 35_001, '900', null]) expect((await ask('POST', { rode: true, metres, first: true })).status).toBe(400);
+    for (const metres of [0, -5, 1.5, 55_001, '900', null]) expect((await ask('POST', { rode: true, metres, first: true })).status).toBe(400);
     expect(await counts()).toEqual([3, Math.round(6300 + L)]);
     const codes: number[] = [];
     for (let n = 0; n < 14; n++) codes.push((await ask('POST', { rode: true, metres: 100, first: false })).status);
