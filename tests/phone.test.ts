@@ -54,9 +54,22 @@ describe('the lists the shapes are made of', () => {
     const a = decimals(), b: number[] = [], c = counts();
     for (let i = 0; i < 5000; i++) { a.push(i / 3, -i, 0.1); b.push(i / 3, -i, 0.1); c.push(i, i + 1, i + 2, i, i + 2, i + 3); }
     expect(a.length).toBe(15000);
-    expect(a.all).toEqual(new Float32Array(b));
-    expect(c.all.length).toBe(30000);
-    expect([...c.all.slice(-6)]).toEqual([4999, 5000, 5001, 4999, 5001, 5002]);
+    expect(a.take()).toEqual(new Float32Array(b));
+    const corners = c.take();
+    expect(corners.length).toBe(30000);
+    expect([...corners.slice(-6)]).toEqual([4999, 5000, 5001, 4999, 5001, 5002]);
+  });
+  it('go on over many sheets, whatever comes at a time, can be changed anywhere, and are empty once taken', () => {
+    const a = decimals(), b: number[] = [];
+    for (let i = 0; i < 40_000; i++) {
+      if (i % 3) { a.push(i, i + 0.5); b.push(i, i + 0.5); } else { a.push(i); b.push(i); }
+      if (i % 7 === 0) { a.push(1, 2, 3, 4, i); b.push(1, 2, 3, 4, i); }
+    }
+    for (const i of [0, 255, 256, 32_767, 32_768, 65_535, 65_536, b.length - 1]) { a.put(i, -i); b[i] = -i; }
+    expect(a.length).toBe(b.length);
+    expect(a.take()).toEqual(new Float32Array(b));
+    expect([a.length, a.take().length]).toEqual([0, 0]);
+    a.push(5, 6); expect([...a.take()]).toEqual([5, 6]);
   });
 });
 
