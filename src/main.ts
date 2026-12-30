@@ -764,7 +764,7 @@ async function main() {
   };
   /** Everything that is drawn along the road follows the way the rider goes. */
   // The usual way round has to be the world's own route: whoever asks what lies beside the road (footing.ts, verge.ts) tells by it which side that is.
-  const setWay = (soft: boolean) => { if (!ways || !world || !cameras) return; world.ctx.way = ways.back ? ways.route : world.ctx.route; if (soft) cameras.turned(ways.route); else cameras.way = ways.route; };
+  const setWay = (soft: boolean) => { if (!ways || !world || !cameras) return; world.ctx.way = ways.back ? ways.route : world.ctx.route; world.ctx.drive = ways.drive; if (soft) cameras.turned(ways.route); else cameras.way = ways.route; };
   /** Nobody on the road, and the clock of the bus timetable set to `clock`. `back`: the rider goes the other way round. */
   const emptyRoad = (clock?: number, back = false) => { ways?.clear(clock); if (ways) ways.back = back; setWay(false); showTraffic(0); };
 
@@ -802,7 +802,7 @@ async function main() {
     const { traffic, turn } = ways, legs = mode === 'ride' && session ? session : null, woods = land;
     const own = legs && { v: legs.speed, cadence: halt.away ? 0 : legs.legs, power: legs.power, draft: legs.draft, brake: turn.busy ? 1 : halt.brake, foot: halt.foot, away: halt.away, blow: nose.at };
     const { cars: driving, cyclists: riding } = traffic.shown;
-    sound.play(() => hear(world!.camera, ways!.route, driving, riding, own, (e, n) => woods.forest(e, n), wild(legs ? onMap(legs.at) : glide, meta.wild), dog && { of: dog.is, along: route }, party));
+    sound.play(() => hear(world!.camera, ways!.route, ways!.drive, driving, riding, own, (e, n) => woods.forest(e, n), wild(legs ? onMap(legs.at) : glide, meta.wild), dog && { of: dog.is, along: route }, party));
   };
   /** Draws one picture. False if the last one still stands. */
   const draw = (dt: number): boolean => {
@@ -922,7 +922,7 @@ async function main() {
       (part) => world!.add(part));
     [cars, buses, trucks, others] = made;
     const { humps, centre } = ctx.paving.info, yards = yardsOn(MAP.id, route.length);
-    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, ...(yards && { yards }), ...(MAP.oneWay && { oneWay: MAP.oneWay }), diesel: MAP.diesel, buses: MAP.bus && !pocket, ...(MAP.trucks && { trucks: MAP.trucks }) });
+    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, ...(yards && { yards }), ...(MAP.oneWay && { oneWay: MAP.oneWay }), diesel: MAP.diesel, buses: MAP.bus && !pocket, ...(MAP.trucks && { trucks: MAP.trucks }) }, Math.random, ctx.heightAt);
     land = await Land.of(world.data);
     verges = new Verges(ctx, (e, n, reach) => world!.forest.around(e, n, reach));
     ghost = new Rider(world.ctx, { ghost: true });

@@ -1,9 +1,11 @@
 /** Simulated rides among cars, buses and other cyclists, shared by the traffic tests. */
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
-import { MAPS } from '../src/maps';
+import { MAPS, type MapId } from '../src/maps';
+import { pathsOf, roadOf } from '../src/ride/beside';
 import { yardsOn } from '../src/ride/packs';
 import { DEFAULT_RIDER, stepSpeed } from '../src/ride/physics';
+import { mirrored, mirroredFacts } from '../src/ride/turning';
 import { Route, type RouteData } from '../src/ride/route';
 import type { Cyclist, Vehicle } from '../src/ride/road-users';
 import { sizeOf, Traffic, type Bike, type RoadFacts } from '../src/ride/traffic';
@@ -14,12 +16,17 @@ interface Edges { roadLeft: number[]; roadRight: number[]; crossings: number[]; 
 export let route: Route, streets: StreetData, facts: RoadFacts;
 let world: Edges, junctions: [number, number][], L: number;
 /** Every test file starts in Valakampiai; those about another loop go there first. */
-export function goTo(folder: '' | 'ruda/' | 'bezdonys/') {
+export function goTo(folder: '' | 'ruda/' | 'bezdonys/' | 'ruda-plus/') {
+  const map = (folder.slice(0, -1) || 'valakampiai') as MapId;
   route = new Route(read<RouteData>(`${folder}route.json`)); streets = read<StreetData>(`${folder}streets.json`); world = read<Edges>(`${folder}world.json`); L = route.length;
-  const { oneWay } = MAPS[folder === '' ? 'valakampiai' : folder === 'ruda/' ? 'ruda' : 'bezdonys'];
-  facts = { humps: streets.humps.map((h) => h[0]), centre: streets.centre, crossings: world.crossings, left: world.roadLeft, right: world.roadRight, ...(folder ? { limits: world.limits!, yards: yardsOn(folder === 'ruda/' ? 'ruda' : 'bezdonys', L)!, buses: false, ...(oneWay && { oneWay }) } : {}) };
+  const { oneWay } = MAPS[map];
+  facts = { humps: streets.humps.map((h) => h[0]), centre: streets.centre, crossings: world.crossings, left: world.roadLeft, right: world.roadRight, ...(folder ? { limits: world.limits!, yards: yardsOn(map, L)!, buses: false, ...(oneWay && { oneWay }), ...(route.data.beside && { paths: pathsOf(route), road: roadOf(route) }) } : {}) };
   // Lakštingalų g., the bridge, and the other places where the centre line announces a junction.
   junctions = streets.centre.flatMap(([a, kind], i): [number, number][] => (kind === 1 ? [[a, streets.centre[i + 1]?.[0] ?? route.length]] : []));
+}
+/** The same loop the other way round. */
+export function turnBack() {
+  [facts, route] = [mirroredFacts(facts, L), mirrored(route)]; [world.roadLeft, world.roadRight] = [facts.left!, facts.right!]; junctions = junctions.map(([a, b]) => [L - b, L - a]);
 }
 goTo('');
 export const apart = (a: number, b: number) => ((((a - b) % L) + L * 1.5) % L) - L / 2;
@@ -31,7 +38,16 @@ export function join(t: Traffic, seed: number) { const o = t.offer; if (!o || o.
 
 type Being = Vehicle | Cyclist;
 /** Metres right of the centre line to the edge of the asphalt, the bay at the teams' stop included. */
-const kerb = (i: number) => { const s = i * route.ds, bay = facts.yards?.[0].bay, k = bay ? bay.findIndex(([to]) => to > s) : 0; if (!bay || k < 1) return world.roadRight[i]!; const [a, from] = bay[k - 1]!, [b, to] = bay[k]!; return from + ((to - from) * (s - a)) / (b - a); };
+const kerb = (i: number, car = false) => { if (car && onPath(i * route.ds)) return facts.paths![0]!.half; const s = i * route.ds, bay = facts.yards?.[0].bay, k = bay ? bay.findIndex(([to]) => to > s) : 0; if (!bay || k < 1) return world.roadRight[i]!; const [a, from] = bay[k - 1]!, [b, to] = bay[k]!; return from + ((to - from) * (s - a)) / (b - a); };
+/** Is that place where the loop follows a path for bikes, and the cars drive on the road beside it? */
+const onPath = (s: number, more = 0) => !!facts.paths?.some((p) => s > p.from - more && s < p.to + more);
+/** Metres between a car and a bike as they really lie on the ground, each on its own way. */
+function between(c: Vehicle, b: { s: number; x: number }): number {
+  const { len, wide } = sizeOf(c), a = (facts.road ?? route).at(c.s), p = route.at(b.s), e = p.x + p.dn * b.x - (a.x + a.dn * c.x), n = p.n - p.dx * b.x - (a.n - a.dx * c.x);
+  let least = Infinity;
+  for (const k of [-0.9, 0, 0.9]) { const x = e + p.dx * k, y = n + p.dn * k, along = x * a.dx + y * a.dn, aside = x * a.dn - y * a.dx; least = Math.min(least, Math.hypot(Math.max(0, Math.abs(along) - len / 2), Math.max(0, Math.abs(aside) - wide / 2))); }
+  return least;
+}
 const isVehicle = (b: Being): b is Vehicle => 'kind' in b;
 
 /** Rides on for some minutes and writes down everything that matters. Distances are the smallest gaps seen, in metres. Three riders in four say yes to every group they come near. */
@@ -40,7 +56,7 @@ export function ride(seed: number, minutes: number, pace: (t: number, s: number)
   // These rides are remembered for what happened in them, and that depends on how fast the groups roll. So they keep the air they were first ridden in.
   t.legs(220, { ...DEFAULT_RIDER, cda: 0.375 });
   if (clock !== undefined) t.clear(clock);
-  const gap = { rider: Infinity, ghost: Infinity, cyclist: Infinity, bumper: Infinity, meeting: Infinity, elbow: Infinity, wheel: Infinity, edge: Infinity, squeeze: Infinity, pop: Infinity };
+  const gap = { rider: Infinity, ghost: Infinity, cyclist: Infinity, bumper: Infinity, meeting: Infinity, elbow: Infinity, wheel: Infinity, edge: Infinity, squeeze: Infinity, pop: Infinity, joint: Infinity };
   const out = { gap, met: 0, overtaken: 0, most: 0, jolt: 0, fastest: 0, junction: 0, cyclistsMet: 0, along: 0, company: 0, buses: 0, halts: 0, skipped: 0, crew: 0, draft: 0, teams: new Set<string>(), blows: 0, tris: 0, passed: 0, waited: 0, mostCyclists: 0 };
   let s = start, g = start + (ghost ?? 0), v = 0, before = new Map<Being, { off: number; v: number; doors: number; stop: number; open: boolean }>();
   const dt = 1 / 30;
@@ -79,14 +95,17 @@ export function ride(seed: number, minutes: number, pace: (t: number, s: number)
       }
       out.fastest = Math.max(out.fastest, c.v);
       // The crew waits on the pavement and rolls down from it where the road is widest.
-      if (isVehicle(c) || c.x < 3.4) note('edge', Math.min(kerb(i) - (c.x + half), world.roadLeft[i]! + (c.x - half)));
+      if (isVehicle(c) || c.x < 3.4) note('edge', Math.min(kerb(i, isVehicle(c)) - (c.x + half), (isVehicle(c) && onPath(i * route.ds) ? facts.paths![0]!.half : world.roadLeft[i]!) + (c.x - half)));
       if (isVehicle(c)) {
         // A bike is 1.8 m long; beside it only the gap to the side counts.
         const { len, wide } = sizeOf(c), side = (b: { s: number; x: number }) => (Math.abs(apart(c.s, b.s)) < len / 2 + 0.9 ? Math.abs(c.x - b.x) - wide / 2 : Infinity);
         // Somebody who couldn't wait any more creeps by along the edge while the rider is out beside a bus.
-        note(c.dir < 0 && c.v < 6 && c.x < -1.8 && bikes[0]!.x < 0.4 ? 'squeeze' : 'rider', side(bikes[0]!));
-        if (bikes[1]) note('ghost', side(bikes[1]));
-        for (const b of t.cyclists) note('cyclist', side(b));
+        if (onPath(route.wrap(c.s), 12)) for (const b of [bikes[0]!, ...t.cyclists]) { if (Math.abs(apart(b.s, c.s)) < 40) note('joint', between(c, b)); }
+        else {
+          note(c.dir < 0 && c.v < 6 && c.x < -1.8 && bikes[0]!.x < 0.4 ? 'squeeze' : 'rider', side(bikes[0]!));
+          if (bikes[1]) note('ghost', side(bikes[1]));
+          for (const b of t.cyclists) note('cyclist', side(b));
+        }
         for (const o of t.cars) if (o !== c) {
           const between = Math.abs(apart(o.s, c.s)) - (sizeOf(o).len + len) / 2, beside = Math.abs(o.x - c.x) - (sizeOf(o).wide + wide) / 2;
           if (o.dir === c.dir) { if (beside < 0.15) note('bumper', between); } else if (between < 0) note('meeting', beside);
@@ -106,7 +125,7 @@ export function ride(seed: number, minutes: number, pace: (t: number, s: number)
 }
 
 /** Nobody was touched or cut up. */
-export const LIMITS = { rider: 0.85, cyclist: 0.75, bumper: 1.3, meeting: 0.2, elbow: 0.75, wheel: 0.7, edge: 0.1, squeeze: 0.35 } as const;
+export const LIMITS = { rider: 0.85, cyclist: 0.75, bumper: 1.3, meeting: 0.2, elbow: 0.75, wheel: 0.7, edge: 0.1, squeeze: 0.35, joint: 0.75 } as const;
 export const safe = (r: ReturnType<typeof ride>, top = 80) => {
   for (const [what, least] of Object.entries(LIMITS)) expect(r.gap[what as keyof typeof LIMITS], what).toBeGreaterThan(least);
   expect(r.jolt).toBeLessThan(6);

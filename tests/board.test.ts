@@ -16,7 +16,7 @@ const { LOOPS, PARTS: SERVER_PARTS, ROAD, cleanName, createBoard, pretend, redis
   PARTS: number; ROAD: Record<string, number>; LOOPS: Record<string, { length: number }>; cleanName(s: unknown): string | null; weekOf(now: number): string; wrongWith(lap: object): string | null;
   createBoard(o: object): (r: Request) => Promise<Response>; pretend(now?: () => number): (c: unknown[][]) => Promise<unknown[]>; redis(url: string, token: string): (c: unknown[][]) => Promise<unknown[]>;
 };
-const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData), longOnes = (['ruda', 'bezdonys'] as const).map((map) => [map, new Route(JSON.parse(readFileSync(`public/data/${map}/route.json`, 'utf8')) as RouteData)] as const);
+const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData), longOnes = (['ruda', 'bezdonys', 'ruda-plus'] as const).map((map) => [map, new Route(JSON.parse(readFileSync(`public/data/${map}/route.json`, 'utf8')) as RouteData)] as const);
 
 const even = (seconds: number) => new Array<number>(PARTS).fill(seconds / PARTS);
 /** Rides `laps` laps with these watts at each second. */
@@ -348,10 +348,10 @@ describe('the list', () => {
     expect(net.sent[0]!.key).toBe(net.sent[1]!.key);
     expect(net.sent[1]!.key).not.toBe(net.sent[2]!.key);
     // More than the site takes in one go is told bit by bit.
-    rode(38_000);
+    rode(58_000);
     await rideDone();
-    expect(await all()).toEqual([1, 42_700, [42.7]]);
-    expect(net.sent.slice(3).map((b) => b.metres)).toEqual([35_000, 3000]);
+    expect(await all()).toEqual([1, 62_700, [62.7]]);
+    expect(net.sent.slice(3).map((b) => b.metres)).toEqual([55_000, 3000]);
   });
   it('counts a ride once when the page closes before the answer is there', async () => {
     const { at, ask } = start(), { net, kept } = browser(at, ask), all = async () => { at.now += 11 * 60_000; const b = (await ask('GET')).body; return [b.riders, Math.round(b.laps * ROAD.length!), b.most.map((r) => r.km)]; };

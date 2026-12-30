@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { countrySigns, signSize } from '../src/world/country-signs';
 
-describe.each(['ruda', 'bezdonys'])('the picture of the signs beside the country road: %s', (map) => {
+describe.each(['ruda', 'bezdonys', 'ruda-plus'])('the picture of the signs beside the country road: %s', (map) => {
   const info = JSON.parse(readFileSync(`public/data/${map}/streets.json`, 'utf8')) as { signs: [number, number, number, number, string[]][]; corners: [number, number, [number, number, string][]][] }, HIGH = 4096;
   const world = JSON.parse(readFileSync(`public/data/${map}/world.json`, 'utf8')) as { stops: [number, number, string][] };
   it('has room for every face, and none lies over another', () => {

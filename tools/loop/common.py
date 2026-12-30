@@ -136,6 +136,20 @@ class Noted:
         """Points from a to b along the loop, also across its start."""
         long = (b - a) % self.L; n = max(1, round(long / step)); return [(a + long * k / n) % self.L for k in range(n + 1)]
 
+def roads_beside(route):
+    """Where the loop follows a path for bikes: the road beside it, as route.py found it. Its middle point by point, half of its width, how its centre and its edges are painted."""
+    half, centre, sides = facts('seen.json', {}).get('beside', [3.5, 'long', 'none'])
+    return [{'from': q['from'], 'way': np.c_[q['x'], q['n']], 'half': half, 'centre': centre, 'edges': sides} for q in route.get('beside', [])]
+
+def tracks_across(route):
+    """The railway where the loop crosses it, as the open map has it: the middle of every track, a point every few metres, as far as it can be seen from the road. notes.json says where ("tracks")."""
+    spots = facts('notes.json', {}).get('tracks', [])
+    if not spots: return []
+    R = np.c_[route['x'], route['n']]; ds = route['length'] / len(R); round_ = shapely.unary_union([shapely.Point(R[int(s / ds)]).buffer(far) for s, far in spots]); out = []
+    for s in load('segment'):
+        if s['subtype'] == 'rail' and s['g'].distance(round_) < 1: out += [np.round(shapely.segmentize(g.simplify(.05), 12).coords, 2).tolist() for g in shapely.get_parts(shapely.line_merge(s['g'].intersection(round_))) if g.geom_type == 'LineString' and g.length > 8]
+    return out
+
 def bushy(kind, tall):
     """The kind of a spruce or a pine that has branches down to the grass: those noted so, and lone ones that are still young. They stand among the bushes, not among the trees."""
     if FIELD_PINES and (kind in ('pine', 'dense pine') or kind in ('spruce', 'dense spruce') and tall >= 3.5): return None  # there they are trees, of a kind of their own

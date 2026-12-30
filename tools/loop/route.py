@@ -13,21 +13,23 @@ VIA = ABOUT['via']
 WEIGHT = {'secondary': 1, 'tertiary': 1, 'residential': 1.3, 'unclassified': 1.6, **ABOUT.get('weight', {})}
 ALSO = set(ABOUT.get('also', []))  # single ways of the open map, whatever their class: a bike path, and the few metres that lead onto it
 
-adj = {}
+adj, ways = {}, {}  # `ways`: which of them a piece belongs to
 for r in load('segment'):
     if r['subtype'] != 'road' or r['class'] not in WEIGHT and r['id'] not in ALSO: continue
     g = [(round(x, 1), round(y, 1)) for x, y in r['g'].coords]
     for u, v in zip(g, g[1:]):
-        if u != v: w = math.dist(u, v) * (.9 if r['id'] in ALSO else WEIGHT[r['class']]); adj.setdefault(u, []).append((v, w)); adj.setdefault(v, []).append((u, w))
+        if u != v: w = math.dist(u, v) * (.9 if r['id'] in ALSO else WEIGHT[r['class']]); adj.setdefault(u, []).append((v, w)); adj.setdefault(v, []).append((u, w)); ways[u, v] = ways[v, u] = r['id']
 nodes = list(adj); near = cKDTree(nodes)
 
-def path(a, b):
+def path(a, b, roads=False):
+    """The shortest way; `roads`: without those single ones."""
     dist, prev, q = {a: 0}, {}, [(0, a)]
     while q:
         d, u = heapq.heappop(q)
         if u == b: break
         if d > dist[u]: continue
         for v, w in adj[u]:
+            if roads and ways[u, v] in ALSO: continue
             if d + w < dist.get(v, 1e18): dist[v] = d + w; prev[v] = u; heapq.heappush(q, (d + w, v))
     r = [b]
     while r[-1] != a: r.append(prev[r[-1]])
@@ -58,9 +60,25 @@ if sharp.max() > 0: z += sharp * gaussian_filter1d(Land()(*R.T) + seen_hills(*R.
 if sharp.min() < 1: z += (1 - sharp) * gaussian_filter1d(Ground()(*R.T), 80, mode='wrap')
 grade = np.gradient(np.r_[z[-1], z, z[0]], length / len(R))[1:-1] * 100
 
+# Where the loop follows a path for bikes: the road beside it, which the cars keep to, point by point beside those of the loop.
+def road_beside(a, b):
+    """The road from one end of a path to the other, `a` and `b` being places in `line`: where cars are while a bike is at each point of the loop. In between both get on evenly from one place to the next that lie side by side."""
+    n = len(line); road = LineString(path(line[a % n], line[b % n], True)); i0, i1 = (int(np.hypot(*(R - line[k % n]).T).argmin()) for k in (a, b)); i1 += len(R) * (i1 < i0)
+    k = np.arange(i0, i1 + 1); m = shapely.line_locate_point(road, shapely.points(R[k % len(R)])); m[0], m[-1] = 0, road.length; m = gaussian_filter1d(np.maximum.accumulate(m), 12, mode='nearest')
+    ends = np.minimum(np.arange(len(k)), np.arange(len(k))[::-1]); f = np.clip(ends / 40, 0, 1); m = m * f + np.linspace(0, road.length, len(k)) * (1 - f); m[0], m[-1] = 0, road.length; m = np.maximum.accumulate(m)
+    p = shapely.get_coordinates(shapely.line_interpolate_point(road, m)); p = gaussian_filter1d(p, 2, axis=0, mode='nearest'); p[0], p[-1] = R[i0 % len(R)], R[i1 % len(R)]
+    print(f'path from {i0 * DS:.0f} to {i1 * DS:.0f}: the road beside it is {road.length:.0f} m long, {np.median(np.hypot(*(p - R[k % len(R)]).T)):.1f} m away, at most {np.hypot(*(p - R[k % len(R)]).T).max():.1f}')
+    return {'from': int(i0), 'half': facts('seen.json', {}).get('beside', [3.5])[0], 'x': np.round(p[:, 0], 2).tolist(), 'n': np.round(p[:, 1], 2).tolist()}
+on = [ways[u, v] in ALSO for u, v in zip(line, line[1:] + line[:1])]; beside, k = [], 0
+while k < len(on):
+    e = k
+    while e < len(on) and on[e]: e += 1
+    if e > k and sum(math.dist(line[q], line[(q + 1) % len(line)]) for q in range(k, e)) > 300: beside.append(road_beside(k, e))
+    k = e + 1
+
 os.makedirs(OUT, exist_ok=True)
 json.dump({'name': ABOUT['name'], 'origin': [LAT0, LON0], 'length': round(length, 2), 'ds': length / len(R), 'x': np.round(R[:, 0], 2).tolist(), 'n': np.round(R[:, 1], 2).tolist(),
-           'z': np.round(z, 3).tolist(), 'ghost': []}, open(OUT + 'route.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+           'z': np.round(z, 3).tolist(), 'ghost': [], **({'beside': beside} if beside else {})}, open(OUT + 'route.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 off = LineString(line + line[:1]); o = shapely.distance(off, shapely.points(R))
 turn = np.abs(np.diff(np.unwrap(np.arctan2(*np.diff(np.vstack([R, R[:6]]), axis=0)[:, ::-1].T)))); r_ = 5 * DS / np.convolve(turn, np.ones(5), 'same').clip(1e-6)
 print(f'length {length:.0f} m, {len(R)} points, {z.min():.1f}-{z.max():.1f} m, climb {np.clip(np.diff(np.r_[z, z[0]]), 0, None).sum():.0f} m, grade {grade.min():.1f}..{grade.max():.1f} %, off the map line {o.mean():.2f} at most {o.max():.1f} m, tightest bend {r_.min():.0f} m at {r_.argmin() * DS:.0f}')

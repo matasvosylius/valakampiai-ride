@@ -61,6 +61,8 @@ export interface WorldContext {
   route: Route;
   /** The loop in the direction the rider goes just now: everybody on the road is placed along this one. */
   way: Route;
+  /** The same for the cars, who keep to the road where the loop follows a path for bikes. */
+  drive: Route;
   meta: WorldMeta;
   /** Ground height (y) at east/north. */
   heightAt(east: number, north: number): number;

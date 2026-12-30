@@ -16,6 +16,8 @@ export interface RouteData {
   n: number[]; // metres north of origin
   z: number[]; // metres above sea level
   ghost: GhostLap[];
+  /** Where the loop follows a path for bikes: the road beside it, from which point on, half as wide as this, a place for every point of the loop. */
+  beside?: { from: number; half: number; x: number[]; n: number[] }[];
 }
 
 export interface RoutePoint {

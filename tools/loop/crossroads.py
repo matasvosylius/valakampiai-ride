@@ -84,7 +84,10 @@ class Paint:
 
 def beside_noted(paths, noted, asphalt):
     """The footpaths of the map that were not noted already: what runs along a noted one is the same path, what leads away from it joins it."""
-    left = unary_union([p for p in parts(paths.difference(noted.buffer(3.2)).buffer(-.35).buffer(.35)) if p.area > 9]); joint = unary_union([left, noted.intersection(left.buffer(9))]).buffer(1.75).buffer(-1.75)
+    left = unary_union([p for p in parts(paths.difference(noted.buffer(3.2)).buffer(-.35).buffer(.35)) if p.area > 9]); near = left.buffer(9)
+    try: along = noted.intersection(near)
+    except shapely.errors.GEOSException: along = shapely.intersection(noted, near, grid_size=.001)  # some shapes are too fine to be cut exactly
+    joint = unary_union([left, along]).buffer(1.75).buffer(-1.75)
     return unary_union([left, joint.intersection(paths).intersection(left.buffer(4))]).difference(noted).difference(asphalt)
 
 def pads(end, out, wide, paved, blind, asphalt, reach=6.5):

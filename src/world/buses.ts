@@ -794,7 +794,7 @@ export async function buildBuses(ctx: WorldContext, count: number): Promise<Buse
   const fleet = Array.from({ length: count }, () => ({ on: false, look: -1, m: new THREE.Matrix4(), p: new THREE.Vector3(), roll: 0, steer: 0, brake: 0, doors: 0, signal: 0 as number, blink: 0 }));
   const F = new THREE.Vector3(), R = new THREE.Vector3(), S = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), flat = new THREE.Matrix4();
   /** A point on the road, `x` metres right of the centre line; the road falls away a little to both sides. */
-  const road = (out: THREE.Vector3, s: number, x: number) => { const p = ctx.way.at(s); return out.set(p.x + p.dn * x, p.z - Math.abs(x) * 0.018, -(p.n - p.dx * x)); };
+  const road = (out: THREE.Vector3, s: number, x: number) => { const p = ctx.drive.at(s); return out.set(p.x + p.dn * x, p.z - Math.abs(x) * 0.018, -(p.n - p.dx * x)); };
   const drive = (list: readonly Vehicle[], dt: number) => fleet.forEach((f, k) => {
     const c = list.find((o) => o.kind === 'bus' && o.slot === k);
     f.on = !!c;
@@ -812,7 +812,7 @@ export async function buildBuses(ctx: WorldContext, count: number): Promise<Buse
     // It kneels a little towards the kerb while the doors are open.
     const ease = c.doors * c.doors * (3 - 2 * c.doors);
     f.m.makeBasis(X, Y, Z).setPosition(f.p).multiply(flat.makeRotationX(0.014 * ease));
-    const t = ctx.way.at(c.s + c.dir * (front + 2)), side = t.dx * c.dir * X.z + t.dn * c.dir * X.x - c.dir * slip * 0.8;
+    const t = ctx.drive.at(c.s + c.dir * (front + 2)), side = t.dx * c.dir * X.z + t.dn * c.dir * X.x - c.dir * slip * 0.8;
     f.roll = (f.roll + Math.min(c.v / WHEEL, 15) * dt) % (PI * 2);
     f.steer = clamp(Math.asin(clamp(side, -1, 1)) * 1.6, -0.6, 0.6);
     f.brake += ((c.braking ? 1 : 0) - f.brake) * (1 - Math.exp(-dt * 22));

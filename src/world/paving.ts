@@ -26,6 +26,8 @@ export interface StreetData {
   paved?: { k: number; a: number; o: [number, number]; p: number[][] }[];
   /** White lines on what is laid for sports: [e0, n0, e1, n1, width]. */
   courts?: [number, number, number, number, number][];
+  /** Railway tracks that the loop crosses, a point every few metres: see railway.ts. */
+  tracks?: [number, number][][];
   /** Thin concrete borders of pavements. */
   edging?: [number, number][][];
   /** Where a kerb is let into the ground: [east, north, half length]. */

@@ -46,6 +46,15 @@ for o, f, go in own:
     for q in o.get('speed_limits') or []:
         a, b = q.get('between') or (0, 1); s0, s1 = f(a + 1e-4), f(b - 1e-4); v = q['max_speed']['value']; h = (q.get('when') or {}).get('heading'); s0, s1 = (s0, s1) if go else (s1, s0)
         for d in ((1, -1) if not h else (1,) if (h == 'forward') == go else (-1,)): limits[d].append([s0 if s0 < L - 3 else 0, v])
+for q in roads_beside(route):  # where the loop follows a path the cars keep to the road beside it, and to its limits
+    way = LineString(q['way'])
+    for o in segments:
+        g = o['g']
+        if o['class'] not in CLASSES or OWN(g) or g.intersection(way.buffer(1.5)).length < min(30, g.length * .8): continue
+        on = lambda t: (q['from'] + int(np.hypot(*(q['way'] - np.array(shapely.line_interpolate_point(g, t, normalized=True).coords[0])).T).argmin())) * ds; go = on(.55) > on(.45)
+        for v in o.get('speed_limits') or []:
+            a, b = v.get('between') or (0, 1); h = (v.get('when') or {}).get('heading')
+            for d in ((1, -1) if not h else (1,) if (h == 'forward') == go else (-1,)): limits[d].append([min(on(a), on(b)), v['max_speed']['value']])
 for d in limits:
     out = []
     for s, v in sorted(limits[d]):

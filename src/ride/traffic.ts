@@ -11,6 +11,7 @@ import type { Cueing } from './cue';
 import { shelter } from './draft';
 import { ahead, HALT, joins, LINES, planned, RIDE_FROM, ROLL, SHORT, type Line } from './bus15';
 import { within, Bunch, CYCLISTS, type Other, type Seen } from './bunch';
+import type { Path } from './beside';
 import { YARD, yardBack, type Yard } from './packs';
 import { owned, type Guests, type Owned } from './owned';
 import { GHOST_LINE, LINE, Passing, type Slow } from './passing';
@@ -65,6 +66,9 @@ export interface RoadFacts {
   oneWay?: readonly [number, number];
   /** Whether one car in eight is a certain black BMW. */
   diesel?: boolean;
+  /** Where the loop follows a path for bikes, and the way of the cars, who keep to the road beside it (see beside.ts). */
+  paths?: readonly Path[];
+  road?: Route;
 }
 
 /** Most there can be at once, those included that belong to friends. Of its own a computer has five cars at most, one bus and one truck: with more of them, groups and buses only get in each other's way. */
@@ -97,6 +101,8 @@ const LADEN = 22.8, HEAVY = 1.5, NEXT_TRUCK: [number, number] = [75, 170];
 const FAST: [number, number] = [2548, 3204];
 /** The bridge and its junction have several lanes, so nobody overtakes there. */
 const BRIDGE: [number, number] = [2640, 2830];
+/** Metres after the place where a path leaves the road until a bike is off it. */
+const JOINT = 8;
 const CLEAR_OF = 0.95, STEP = 1 / 30, GRIP = 2.1, EASE = 1.5, BRAKE = 2.2;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -142,19 +148,25 @@ export class Traffic {
   private readonly bridge: [number, number] | null;
   /** The way round that nobody drives where the traffic goes one way. */
   private readonly against: 1 | -1;
+  /** The way of the cars. */
+  readonly road: Route;
+  /** Metres of asphalt left and right of the centre line for the cars. */
+  private readonly wide: { left?: number[]; right?: number[] };
 
   constructor(private route: Route, private facts: RoadFacts, private random: () => number = Math.random, private lines: readonly Line[] = facts.buses === false ? [] : LINES) {
     const here = ([a, b]: [number, number]): [number, number] => (facts.mirrored ? [route.length - b, route.length - a] : [a, b]);
     const fast = here(FAST), own = facts.limits;
     this.bridge = own ? null : here(BRIDGE);
     this.against = facts.mirrored ? 1 : -1;
+    this.road = facts.road ?? route;
+    this.wide = { left: this.asphalt(facts.left), right: this.asphalt(facts.right) };
     this.limits = Float32Array.from({ length: route.count }, (_, i) => { const s = i * route.ds; return (own ? (own[own.findIndex(([from]) => from > s) - 1] ?? own.at(-1)!)[1] : s >= fast[0] && s < fast[1] ? 50 : 30) / 3.6; });
     const n = route.count, ds = route.ds, free = new Float32Array(n).fill(30);
     this.solid = new Uint8Array(n);
     const span = Math.round(8 / ds);
     for (let i = 0; i < n; i++) {
       // Bend over 16 m, from the turn between two straight pieces.
-      const a = route.at((i - span) * ds), b = route.at((i + span) * ds), turn = Math.abs(Math.asin(clamp(a.dx * b.dn - a.dn * b.dx, -1, 1))) / (2 * span * ds);
+      const a = this.road.at((i - span) * ds), b = this.road.at((i + span) * ds), turn = Math.abs(Math.asin(clamp(a.dx * b.dn - a.dn * b.dx, -1, 1))) / (2 * span * ds);
       if (turn > 1e-4) free[i] = Math.min(30, Math.sqrt(GRIP / turn));
       if (turn > 1 / 70) for (let k = -10; k <= 10; k++) this.solid[route.wrapIndex(i + k)] = 1;
     }
@@ -164,6 +176,8 @@ export class Traffic {
     // Short gaps in the centre line announce a junction, and across the junction itself the line stops.
     facts.centre.forEach(([from, kind], i) => { const to = facts.centre[i + 1]?.[0] ?? route.length; if (kind === 1 || kind === 2 || (kind === 3 && to - from < 60)) mark(from, to); });
     if (this.bridge) mark(...this.bridge);
+    // Nobody overtakes where bikes come from a path or turn off to it.
+    for (const p of facts.paths ?? []) for (const at of [p.from, p.to]) mark(at - 160, at + 160);
     // Braking starts in time for whatever comes next.
     const brakingFor = (sign: 1 | -1) => {
       const v = free.slice();
@@ -227,6 +241,33 @@ export class Traffic {
   /** The rider raises a palm, to everybody near or to one of them. Returns who saw it. */
   greet(slot: number | null = null) { return this.bunch.greet(this.me, slot); }
 
+  // ---- a path for bikes beside the road
+  /** Is that place on the path, for a bike, and on the road beside it for a car? There they have nothing to do with each other. */
+  private aside(s: number) { const w = this.route.wrap(s); return !!this.facts.paths?.some((p) => w > p.from + JOINT && w < p.to - JOINT); }
+  /** The cars that bikes have to do with. */
+  private get met(): Driven[] { return this.facts.paths ? this.cars.filter((c) => !this.aside(c.s)) : this.cars; }
+  private asphalt(edge?: number[]) {
+    const { paths } = this.facts, { ds } = this.route;
+    return paths && edge ? edge.map((v, i) => paths.find((p) => i * ds > p.from - 4 && i * ds < p.to + 4)?.half ?? v) : edge;
+  }
+  /** Where a path leaves the road or comes back to it, a car stops for whoever crosses the road there, and lets those go first who join its lane: how fast it may go. */
+  private gives(c: Driven, everyone: readonly Seen[]): number {
+    let v = Infinity;
+    const { len } = sizeOf(c);
+    for (const p of this.facts.paths ?? []) for (const joint of [p.from, p.to]) {
+      const at = this.close(joint, this.me), gap = (at - c.s) * c.dir - len / 2 - 5;
+      if (gap < -1.5 || gap > 170) continue;
+      for (const b of everyone) {
+        const to = (at - b.s) * b.dir, joins = (joint === p.to) === b.dir > 0;
+        if (to < -9 || to > 120 || (p.side * b.dir > 0 && !(joins && b.dir === c.dir)) || (b.v < 0.5 && to > 5)) continue;
+        // By before they get there, or too late to stop.
+        if ((gap + len + 14) / Math.max(c.v, 4) < (to - 7) / Math.max(b.v, 3) || c.v ** 2 / 12 > gap + 2) continue;
+        v = Math.min(v, Math.sqrt(2 * BRAKE * Math.max(0, gap)));
+      }
+    }
+    return v;
+  }
+
   private index(s: number) { return this.route.wrapIndex(Math.floor(this.route.wrap(s) / this.route.ds)); }
   private limit(s: number) { return this.limits[this.index(s)]!; }
   /** What somebody in that mood drives there. On an open road nobody goes much beyond the limit. */
@@ -235,7 +276,7 @@ export class Traffic {
   /** The driver of the black BMW comes up beside the rider slowly and floors it only then. */
   private teases(c: Driven) { const gap = c.s - this.me; return !!c.diesel && c.dir > 0 && gap > -45 && gap < DIESEL.floors; }
   /** Middle of the lane, wider on the bridge; closer to the middle of the road where it is so narrow that a wheel would leave the asphalt. */
-  private lane(s: number) { const w = this.route.wrap(s), { left, right } = this.facts, half = Math.min(...[-50, -25, 0, 25, 50].map((d) => { const i = this.index(s + d); return Math.min(left?.[i] ?? 9, right?.[i] ?? 9); })); return Math.min(1.58, half - SIZE.car.wide / 2 - 0.15) + (this.bridge ? 0.3 * clamp(Math.min(w - this.bridge[0] - 40, this.bridge[1] - 15 - w) / 25, 0, 1) : 0); }
+  private lane(s: number) { const w = this.route.wrap(s), { left, right } = this.wide, half = Math.min(...[-50, -25, 0, 25, 50].map((d) => { const i = this.index(s + d); return Math.min(left?.[i] ?? 9, right?.[i] ?? 9); })); return Math.min(1.58, half - SIZE.car.wide / 2 - 0.15) + (this.bridge ? 0.3 * clamp(Math.min(w - this.bridge[0] - 40, this.bridge[1] - 15 - w) / 25, 0, 1) : 0); }
 
   /** Nobody at all; they come back by themselves. Used at every start, `clock` being the time of day. */
   clear(clock = RIDE_FROM) { this.cars.length = 0; this.bunch.clear(); this.company.clear(); this.draft = 0; this.fresh = true; this.left = 0; this.clock = clock; this.offRoad = this.tame = false; this.swing = null; this.rider.reset(); this.ghost.reset(); }
@@ -246,7 +287,7 @@ export class Traffic {
   /** Could the rider wheel the bike back onto the edge of the road now? */
   roomToJoin(): boolean {
     const near = (s: number, v: number, half: number) => { const gap = this.me - s; return gap > -half - 3 && gap < half + 5 + v * 4; };
-    return !this.cars.some((c) => c.dir > 0 && near(c.s, Math.max(c.v, c.halt > 0 ? 4 : 0), sizeOf(c).len / 2)) && !this.bunch.riders.some((r) => r.dir > 0 && r.x > 1.6 && r.x < 4.2 && r.v > 0.5 && near(r.s, r.v, 1));
+    return !this.met.some((c) => c.dir > 0 && near(c.s, Math.max(c.v, c.halt > 0 ? 4 : 0), sizeOf(c).len / 2)) && !this.bunch.riders.some((r) => r.dir > 0 && r.x > 1.6 && r.x < 4.2 && r.v > 0.5 && near(r.s, r.v, 1));
   }
 
   // ---- pulling in at the bus stop
@@ -259,12 +300,12 @@ export class Traffic {
   private tame = false;
   /** Whoever goes the rider's way in front of them, `x` metres right of the centre line: metres up to them, and how fast they are. */
   before(x: number): { gap: number; v: number }[] {
-    const cars = this.cars.filter((c) => c.dir > 0).map((c) => ({ s: c.s, x: c.x, v: c.v, len: sizeOf(c).len, wide: sizeOf(c).wide })), bikes = this.bunch.packs.riders.map((r) => ({ s: r.s, x: r.x, v: r.v, len: 1.8, wide: 0.5 }));
+    const cars = this.met.filter((c) => c.dir > 0).map((c) => ({ s: c.s, x: c.x, v: c.v, len: sizeOf(c).len, wide: sizeOf(c).wide })), bikes = this.bunch.packs.riders.map((r) => ({ s: r.s, x: r.x, v: r.v, len: 1.8, wide: 0.5 }));
     return [...cars, ...bikes].filter((o) => Math.abs(o.x - x) < o.wide / 2 + 0.5).map((o) => ({ gap: o.s - o.len / 2 - this.me - 0.9, v: o.v })).filter((o) => o.gap > -1 && o.gap < 60);
   }
   /** Could everybody roll down from the pavement now? */
   roomToLeave(): boolean {
-    return this.roomToJoin() && !this.cars.some((c) => { const half = sizeOf(c).len / 2, off = c.s - this.me; return c.dir > 0 && ((off < 0 && -off < half + 8 + Math.max(c.v, 12) * 6.5) || (c.kind === 'bus' && off > -half - 45 && off < half + 34 && (c.halt > 0 || c.signal > 0 || c.v < 5)) || (off > 0 && off < 30 && c.v < 3)); });
+    return this.roomToJoin() && !this.met.some((c) => { const half = sizeOf(c).len / 2, off = c.s - this.me; return c.dir > 0 && ((off < 0 && -off < half + 8 + Math.max(c.v, 12) * 6.5) || (c.kind === 'bus' && off > -half - 45 && off < half + 34 && (c.halt > 0 || c.signal > 0 || c.v < 5)) || (off > 0 && off < 30 && c.v < 3)); });
   }
 
   // ---- turning round
@@ -278,7 +319,7 @@ export class Traffic {
   /** Where the bike began to swing round. */
   private pivot = 0;
   private around(): Around[] {
-    return [...this.cars.map((o) => ({ o, half: sizeOf(o).len / 2, wide: sizeOf(o).wide / 2, hard: o.kind === 'car' ? 7.5 : 6 })),
+    return [...this.met.map((o) => ({ o, half: sizeOf(o).len / 2, wide: sizeOf(o).wide / 2, hard: o.kind === 'car' ? 7.5 : 6 })),
       ...this.bunch.riders.filter((r) => Math.abs(r.x) < 4.2).map((o) => ({ o, half: 0.9, wide: 0.25, hard: 7 }))];
   }
   /** Metres until somebody has to stand still for the turn; null for those it doesn't concern, who are past or drive away. */
@@ -351,6 +392,7 @@ export class Traffic {
   /** True if trees and bends hide the loop at `b` from someone at `a`. */
   hidden(a: number, b: number, clear = 14): boolean {
     const p = this.route.at(a), q = this.route.at(b), l = Math.hypot(q.x - p.x, q.n - p.n) || 1, ux = (q.x - p.x) / l, un = (q.n - p.n) / l;
+    if (this.aside(a) || this.aside(b)) clear += 14; // the cars are that far beside the path
     const steps = Math.ceil(Math.abs(b - a) / 15);
     for (let i = 1; i < steps; i++) { const m = this.route.at(a + ((b - a) * i) / steps); if (Math.abs((m.x - p.x) * un - (m.n - p.n) * ux) > clear) return true; }
     return false;
@@ -395,7 +437,7 @@ export class Traffic {
       const was = this.swing && new Map(this.around().map(({ o }) => [o as object, { s: o.s, v: o.v, x: o.x }]));
       this.steer(STEP, here);
       this.bunch.packs.draft = this.draft;
-      this.bunch.move(STEP, this.me, here[0] ?? null, this.cars, sizeOf, this.rush, this.rider, this.company.riders.filter((c) => c.dir > 0 && c.x < 4.2));
+      this.bunch.move(STEP, this.me, here[0] ?? null, this.met, sizeOf, this.rush, this.rider, this.company.riders.filter((c) => c.dir > 0 && c.x < 4.2));
       // Beside the lane, on the wide part by the stop, only buses mind the rider. Whoever rolls back onto the road is seen in time.
       const x = this.rider.fixed ?? 0, off = this.offRoad || x > 6.9, aside = off || x > (this.tame ? 3.6 : 5.2), all = [...(aside ? here.slice(1) : here), ...this.company.seen(), ...this.bunch.seen()];
       this.push(all);
@@ -405,7 +447,7 @@ export class Traffic {
       // Whoever only looks around near friends who ride sees what is on their road, and brings nobody.
       this.quiet = alone && this.company.riders.some((c) => Math.abs(c.s - this.me) < 1500);
       this.come(STEP, speed, all, alone);
-      this.bunch.come(STEP, this.me, speed, this.cars, here, this.viewers(), this.quiet);
+      this.bunch.come(STEP, this.me, speed, this.met, here, this.viewers(), this.quiet);
     }
     this.me = me;
     this.company.at(this.left);
@@ -575,7 +617,7 @@ export class Traffic {
   private nextBus = Infinity;
   /** Metres right of the centre line, seen by the driver, where a bus stands at its stop: by the kerb, also where the road widens for it. */
   private kerb(c: Driven, s: number) {
-    const edge = c.dir > 0 ? this.facts.right : this.facts.left, half = SIZE.bus.wide / 2 + 0.3;
+    const edge = c.dir > 0 ? this.wide.right : this.wide.left, half = SIZE.bus.wide / 2 + 0.3;
     if (!edge) return this.lane(s) + 0.1;
     let room = Infinity;
     for (let k = -7; k <= 7; k += 2) room = Math.min(room, edge[this.index(s + k)]!);
@@ -593,10 +635,10 @@ export class Traffic {
         ...this.bunch.riders.filter((r) => r.dir > 0 && r.x < 4 && Math.abs(r.s - me.s) < 25).map((r) => ({ s: r.s + r.v * dt, x: r.x, v: r.v, own: this.bunch.packs.joined(r), gone: this.bunch.packs.leaving(r) }))], group = this.bunch.packs.together(me.s);
       this.rider.seat = this.bunch.packs.seat(me.s);
       this.rider.edge = this.bunch.packs.keep(me.s + me.v, 1);
-      this.rider.wall = Math.max(-Infinity, ...this.cars.filter((c) => c.dir > 0 && c.x < me.x && Math.abs(c.s - me.s) < sizeOf(c).len / 2 + 1.8 + Math.max(0, me.s > c.s ? c.v - me.v : me.v - c.v) * 0.8).map((c) => c.x + sizeOf(c).wide / 2 + 0.9));
-      this.rider.step(dt, me.s, me.v, this.slower(this.rider, me, group[1]), mates, (to) => this.free(to), this.cars.some((c) => this.squeezed(c)), ...group);
+      this.rider.wall = Math.max(-Infinity, ...this.met.filter((c) => c.dir > 0 && c.x < me.x && Math.abs(c.s - me.s) < sizeOf(c).len / 2 + 1.8 + Math.max(0, me.s > c.s ? c.v - me.v : me.v - c.v) * 0.8).map((c) => c.x + sizeOf(c).wide / 2 + 0.9));
+      this.rider.step(dt, me.s, me.v, this.slower(this.rider, me, group[1]), mates, (to) => this.free(to), this.met.some((c) => this.squeezed(c)), ...group);
       me.x = this.rider.x;
-      this.draft += (shelter(me, mates, this.cars.filter((c) => c.dir > 0 && c.s > me.s && c.s < me.s + 50).map((c) => ({ s: c.s, x: c.x, v: c.v, ...sizeOf(c) }))) - this.draft) * Math.min(1, dt * 1.6);
+      this.draft += (shelter(me, mates, this.met.filter((c) => c.dir > 0 && c.s > me.s && c.s < me.s + 50).map((c) => ({ s: c.s, x: c.x, v: c.v, ...sizeOf(c) }))) - this.draft) * Math.min(1, dt * 1.6);
     }
     if (!ghost) return;
     // Nobody waits for a ghost.
@@ -631,7 +673,7 @@ export class Traffic {
   private free(to: number) {
     // Somebody on a bike who passes them just then.
     if ([...this.company.riders, ...this.bunch.riders].some((r) => r.dir > 0 && r.x < this.rider.x - 0.4 && r.s > this.me - 4 - Math.max(0, r.v - this.speed) * 3 && r.s < this.me + 6)) return false;
-    return this.cars.every((o) => {
+    return this.met.every((o) => {
       const half = sizeOf(o).len / 2;
       if (o.dir > 0) return !o.passing || o.s - half > to || o.s + half < this.me - 30;
       const gap = o.s - half - this.me;
@@ -643,10 +685,10 @@ export class Traffic {
   private push(bikes: Seen[]) {
     this.floor.clear();
     this.rush.clear();
-    const pushers = bikes.filter((b) => b.blind).map((b) => ({ s: b.s, v: b.v, rider: b.id === 0, goes: b.id === 1 ? this.ghost : this.company.passing(b.id), keep: 15 })), first = pushers.find((p) => p.rider), nose = first && this.bunch.packs.together(first.s)[0];
+    const pushers = bikes.filter((b) => b.blind && !(this.aside(b.s) && this.aside(b.s + 40))).map((b) => ({ s: b.s, v: b.v, rider: b.id === 0, goes: b.id === 1 ? this.ghost : this.company.passing(b.id), keep: 15 })), first = pushers.find((p) => p.rider), nose = first && this.bunch.packs.together(first.s)[0];
     // Whoever rides in front of the rider in the same group needs the same room.
     if (first && nose! > first.s + 1) pushers.push({ ...first, s: nose! });
-    const line: { s: number; car?: Driven; bike?: Seen }[] = [...this.cars.filter((c) => c.dir > 0).map((car) => ({ s: car.s, car })), ...bikes.filter((b) => b.dir > 0 && !b.blind).map((bike) => ({ s: bike.s, bike }))].sort((a, b) => a.s - b.s);
+    const line: { s: number; car?: Driven; bike?: Seen }[] = [...this.met.filter((c) => c.dir > 0).map((car) => ({ s: car.s, car })), ...bikes.filter((b) => b.dir > 0 && !b.blind).map((bike) => ({ s: bike.s, bike }))].sort((a, b) => a.s - b.s);
     const cars: { s: number; v: number; keep: number; rider: boolean }[] = [];
     // The hindmost first.
     for (const { car: c, bike } of line) {
@@ -683,7 +725,8 @@ export class Traffic {
   private floor = new Map<Driven, { v: number; rider: boolean }>();
 
   /** Everybody who drives in direction `d`. */
-  private flow(d: 1 | -1, dt: number, everyone: Seen[], beside?: Seen) {
+  private flow(d: 1 | -1, dt: number, all: Seen[], beside?: Seen) {
+    const everyone = this.facts.paths ? all.filter((b) => !this.aside(b.s)) : all;
     const at = (o: { s: number }) => d * o.s, right = (o: { x: number }) => d * o.x;
     const there = (list: Seen[]) => list.filter((b) => b.dir === d).sort((a, b) => at(a) - at(b)), known = there(everyone), withRider = beside ? there([beside, ...everyone]) : known, meeting = everyone.filter((b) => b.dir !== d);
     for (const c of this.cars) {
@@ -731,8 +774,8 @@ export class Traffic {
       // The same for somebody who still comes towards them, out round a bus.
       if (!c.passing && !c.halt) for (const b of meeting) if (right(b) < right(c) - 0.6 && at(b) > nose - len - 1 && at(b) < nose + 25) want = Math.max(want, Math.min(right(c), right(b) + (big ? 1.16 : 0.97) + wide / 2));
       // A bus that is kept from its lane like this, where the road gets narrower, lets them go ahead first.
-      if (bus && !c.halt && this.facts.right && right(c) > this.lane(c.s) + 0.05 && want > right(c) - 0.05) {
-        const edge = d > 0 ? this.facts.right : this.facts.left!, reach = 3 + c.v * c.v / 2.4;
+      if (bus && !c.halt && this.wide.right && right(c) > this.lane(c.s) + 0.05 && want > right(c) - 0.05) {
+        const edge = d > 0 ? this.wide.right : this.wide.left!, reach = 3 + c.v * c.v / 2.4;
         for (let k = 0; k < reach; k += 2) if (edge[this.index(c.s + d * (half + k))]! < right(c) + wide / 2 + 0.14) { v = Math.min(v, Math.max(1.2, Math.sqrt(2.8 * k))); break; }
       }
       c.stuck = c.v < 0.3 && !c.halt ? c.stuck + dt : 0;
@@ -768,6 +811,7 @@ export class Traffic {
       // Or one of the friends is.
       else for (const { pass, c: { v: fast } } of this.company.passes) if (pass.out && pass.row.some((q) => q.c === c)) { if (fast > 1.5) v = Math.min(v, Math.max(1.5, fast - 3.6)); if (!c.passing) want = Math.max(want, this.verge(c)); }
       if (d > 0 && !c.halt) v = Math.max(v, this.tooClose(c));
+      if (this.facts.paths) v = Math.min(v, this.gives(c, all));
       c.signal = bus ? c.signal : c.passing ? -1 : 0;
       // Nobody is pushed into the rider. A car caught between the rider and the ghost gives way to the rider.
       const push = this.floor.get(c), rush = !!push && push.v > v && (free || push.rider) && c.doors < 0.5;
@@ -797,7 +841,7 @@ export class Traffic {
   }
   /** As far over as a driver goes without leaving the asphalt. */
   private verge(c: Driven) {
-    const edge = c.dir > 0 ? this.facts.right : this.facts.left, half = sizeOf(c).len / 2;
+    const edge = c.dir > 0 ? this.wide.right : this.wide.left, half = sizeOf(c).len / 2;
     if (!edge) return this.lane(c.s);
     let room = Infinity;
     // Being passed takes a while: where the road is narrower by then, the rider needs the room on the other side from the start.
@@ -807,9 +851,9 @@ export class Traffic {
     return Math.min(this.lane(c.s) + 0.6, room - sizeOf(c).wide / 2 - 0.13);
   }
   /** Coming the other way while the rider is out there beside somebody. */
-  private squeezed(c: Driven) { const gap = c.s - this.me; return c.dir < 0 && this.rider.x < LINE - 0.7 && gap > -4 && gap < 10 + (this.speed + c.v) * 3 && (!c.waits || c.s - sizeOf(c).len / 2 < (this.rider.claim?.to ?? Infinity)); }
+  private squeezed(c: Driven) { const gap = c.s - this.me; return c.dir < 0 && !this.aside(this.me) && !this.aside(c.s) && this.rider.x < LINE - 0.7 && gap > -4 && gap < 10 + (this.speed + c.v) * 3 && (!c.waits || c.s - sizeOf(c).len / 2 < (this.rider.claim?.to ?? Infinity)); }
   /** The same for a friend. */
-  private meets(c: Driven) { return this.company.passes.some(({ pass, c: f }) => { const gap = c.s - f.s; return f.x < LINE - 0.7 && !!pass.claim && gap > -4 && gap < 10 + (f.v + c.v) * 3 && (!c.waits || c.s - sizeOf(c).len / 2 < pass.claim.to); }); }
+  private meets(c: Driven) { return this.company.passes.some(({ pass, c: f }) => { const gap = c.s - f.s; return f.x < LINE - 0.7 && !!pass.claim && !this.aside(f.s) && !this.aside(c.s) && gap > -4 && gap < 10 + (f.v + c.v) * 3 && (!c.waits || c.s - sizeOf(c).len / 2 < pass.claim.to); }); }
   /** Does `o` stand far enough aside for `c` to drive by, or is it just rolling in there? */
   private inBay(o: Driven, c: Driven) { return (o.halt > 0 || o.signal > 0) && (o.x * o.dir - sizeOf(o).wide / 2) - (c.x * c.dir + sizeOf(c).wide / 2) > 0.35; }
   /** Metres to where the middle of the bus halts next. */
@@ -925,7 +969,7 @@ export class Traffic {
   /** Is anyone in the other lane beside the spot `ahead` metres in front of the rider, or there soon? An overtaker closes in slowly, so it is announced earlier. 1 = a car, 2 = a bus or a truck. */
   near(ahead: number, speed: number): 0 | 1 | 2 {
     let found: 0 | 1 | 2 = 0;
-    for (const c of this.cars) {
+    for (const c of this.met) {
       if (c.dir > 0 && c.x > 0.9) continue;
       const off = c.s - (this.me + ahead), closing = c.dir < 0 ? c.v + speed : speed - c.v;
       if (Math.abs(off) < sizeOf(c).len / 2 + 3.7 || (off * closing > 0 && off / closing < (c.dir > 0 ? 4 : 2))) { if (c.kind !== 'car') return 2; found = 1; }

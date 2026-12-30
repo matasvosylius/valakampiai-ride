@@ -206,7 +206,7 @@ function blades(): THREE.Texture {
 }
 
 /** Crushed stone as it lies beside a road: grey and buff chips with dark gaps, 1.5 m to a tile. */
-function chips(): THREE.Texture {
+export function chips(): THREE.Texture {
   const N = 1024, [c, g] = canvas(N, N), rnd = seeded(107);
   g.fillStyle = '#7d766a'; g.fillRect(0, 0, N, N);
   for (let i = 0; i < 15000; i++) {

@@ -49,8 +49,8 @@ land = load('land'); use = load('land_use'); cover = load('land_cover'); water =
 LOOSE = ('unpaved', 'gravel', 'dirt', 'ground', 'sand', 'grass', 'compacted')
 surface = lambda s: ((s['road_surface'] or [{}])[0] or {}).get('value')
 WIDTH = {'motorway': 12, 'primary': 9, 'secondary': 7, 'tertiary': 6.5, 'unclassified': 5.5, 'residential': 5.2, 'service': 3.4, 'living_street': 5, 'cycleway': 2.4, 'footway': 1.7, 'unknown': 3}
-paved_ = [(s['g'].buffer(WIDTH[s['class']] / 2, cap_style='flat'), 255) for s in roads if s['class'] in WIDTH and surface(s) not in LOOSE and not (s['class'] in ('unclassified', 'service', 'unknown') and surface(s) is None and s['g'].length > 160)] + [(g, 255) for g in paths]
-dirt_ = [(s['g'].buffer(1.5 if s['class'] == 'track' else .8 if s['class'] == 'path' else 2.4, cap_style='flat'), 255) for s in roads if s['class'] in ('track', 'path') or surface(s) in LOOSE or (s['class'] in ('unclassified', 'service', 'unknown') and surface(s) is None and s['g'].length > 160)]
+paved_ = [(s['g'].buffer(WIDTH[s['class']] / 2, cap_style='flat'), 255) for s in roads if s['class'] in WIDTH and surface(s) not in LOOSE and not (s['class'] in ('unclassified', 'service', 'unknown') and surface(s) is None and s['g'].length > 160)] + [(g, 255) for g in paths] + [(LineString(q['way']).buffer(q['half']), 255) for q in roads_beside(route)]
+dirt_ = [(s['g'].buffer(1.5 if s['class'] == 'track' else .8 if s['class'] == 'path' else 2.4, cap_style='flat'), 255) for s in roads if s['class'] in ('track', 'path') or surface(s) in LOOSE or (s['class'] in ('unclassified', 'service', 'unknown') and surface(s) is None and s['g'].length > 160)] + [(LineString(p).buffer(3, cap_style='flat'), 255) for p in tracks_across(route)]
 lakes = [w for w in water if w['g'].geom_type in ('Polygon', 'MultiPolygon') and w['g'].area > 120]; lake = unary_union([w['g'].buffer(0) for w in lakes])
 
 # ---------- height: bare land, evened out, pulled onto the road
@@ -66,7 +66,16 @@ H += gaussian_filter(fix, 90 / STEP) / (gaussian_filter(wt - 1e-3, 90 / STEP) + 
 f = np.clip((dist - 9) / (40 - 12 * sharp), 0, 1); f = f * f * (3 - 2 * f)
 level = np.full(X.shape, 5.)  # metres from the middle of the road where the ditch begins: farther out where a path runs along
 for s0, s1, side, i_, o_ in NOTES['paths']: q = idx * ds; level[(q > s0) & (q < s1) & (((X - R[idx, 0]) * LEFT[idx, 0] + (N - R[idx, 1]) * LEFT[idx, 1]) * side > 0)] = 4 + o_
+BESIDE = roads_beside(route)
 H = Z[idx] * (1 - f) + H * f - .35 * np.clip((dist - level) / 5, 0, 1) * np.clip((60 - dist) / 40, 0, 1)
+# The cars' road beside a path: level across, and even along. It begins and ends as high as the loop, which it leaves there.
+for q in BESIDE:
+    p = shapely.get_coordinates(shapely.segmentize(LineString(q['way']), 2)); z_ = gaussian_filter1d(map_coordinates(H, [(HALF - p[:, 1]) / STEP, (p[:, 0] + HALF) / STEP], order=1), 8, mode='nearest'); by, near_ = cKDTree(p).query(np.c_[X.ravel(), N.ravel()], distance_upper_bound=16)
+    on = np.isfinite(by); v_, u_ = np.divmod(np.nonzero(on)[0], n_); by = by[on]; t = np.clip((by - q['half'] - 1.5) / 7, 0, 1); much = (1 - t * t * (3 - 2 * t)) * np.clip((dist[v_, u_] - 2.5) / 5, 0, 1); H[v_, u_] += (z_[near_[on]] - H[v_, u_]) * much
+# So is a railway, up to where the road goes over it.
+for p in tracks_across(route):
+    p = shapely.get_coordinates(shapely.segmentize(LineString(p), 2)); z_ = gaussian_filter1d(map_coordinates(H, [(HALF - p[:, 1]) / STEP, (p[:, 0] + HALF) / STEP], order=1), 14, mode='nearest'); by, near_ = cKDTree(p).query(np.c_[X.ravel(), N.ravel()], distance_upper_bound=12)
+    on = np.isfinite(by); v_, u_ = np.divmod(np.nonzero(on)[0], n_); by = by[on]; t = np.clip((by - 2.4) / 7, 0, 1); much = (1 - t * t * (3 - 2 * t)) * np.clip((dist[v_, u_] - 5) / 14, 0, 1); H[v_, u_] += (z_[near_[on]] - H[v_, u_]) * much
 # Slopes, banks and mounds as somebody saw them. What is broad goes into the heights here, what is narrow and near the road into the finer strip beside it (src/world/relief.ts).
 WAY = idx * ds; OFF = ((X - R[idx, 0]) * LEFT[idx, 0] + (N - R[idx, 1]) * LEFT[idx, 1]); TO = np.where(OFF > 0, 1, -1); OFF = np.abs(OFF) - np.where(TO > 0, left[idx], right[idx])
 ease = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); within = lambda v, a, b, soft: np.minimum(ease(v, a - soft, a + soft), 1 - ease(v, b - soft, b + soft))

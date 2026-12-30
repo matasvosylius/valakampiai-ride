@@ -288,6 +288,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
   add(posts, solid, 'posts', true);
   add(wires, solid, 'wires', false);
   if (info.paved) for (const [b, m, name, reach] of (await import('./crossroads')).crossroads(env, data, surface, high)) add(b, m, name, false, reach);
+  if (info.tracks?.length) for (const layer of (await import('./railway')).railway(env, data, surface)) add(...layer);
   object.userData.stats = { kerbs: kerbs.triangles, walk: walk.triangles, paint: paint.triangles };
   return pieces;
 }

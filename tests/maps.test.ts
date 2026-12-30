@@ -15,10 +15,11 @@ import { coarser, places, type Tiles } from '../src/world/tiles';
 import type { WorldMeta } from '../src/world/types';
 import { byUse } from '../src/world/house-facts';
 
-/** What the two long loops have, at least: a table that is empty by mistake would pass most tests. `steep` is the most a road there climbs. */
+/** What the long loops have, at least: a table that is empty by mistake would pass most tests. `steep` is the most a road there climbs. */
 const LOOPS = {
   ruda: { limits: [30, 40, 50, 70, 90], fences: 200, plans: 15, paving: 5000, faces: 8, thickets: 12, lone: 50, deep: 5, steep: 0.07 },
   bezdonys: { limits: [30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 20, deep: 1, steep: 0.11 },
+  'ruda-plus': { limits: [30, 40, 50, 70, 90], fences: 200, plans: 15, paving: 5000, faces: 8, thickets: 12, lone: 50, deep: 5, steep: 0.09 },
 } as const;
 
 describe('which map a page shows', () => {
@@ -48,7 +49,7 @@ describe('friends on different maps', () => {
     expect(read(write(news({ map: 'valakampiai' }), stamp))!.news.map).toBe('valakampiai');
   });
   it('are told apart on every map', () => {
-    for (const map of ['valakampiai', 'ruda', 'bezdonys'] as const) expect(read(write(news({ map, s: 20_000 }), stamp))!.news).toEqual(news({ map, s: 20_000 }));
+    for (const map of ['valakampiai', 'ruda', 'bezdonys', 'ruda-plus'] as const) expect(read(write(news({ map, s: 20_000 }), stamp))!.news).toEqual(news({ map, s: 20_000 }));
   });
   it('do not show up on each other’s road', () => {
     const f = new Friend('a1b2c3', 5268.7);
@@ -60,9 +61,17 @@ describe('friends on different maps', () => {
   });
 });
 
-describe.each(['ruda', 'bezdonys'] as const)('the long loop: %s', (loop) => {
+describe.each(['ruda', 'bezdonys', 'ruda-plus'] as const)('the long loop: %s', (loop) => {
   const file = (name: string) => new URL(`../public/data/${loop}/${name}`, import.meta.url), json = <T>(name: string) => JSON.parse(readFileSync(file(name), 'utf8')) as T;
-  const facts = <T>(name: string) => JSON.parse(readFileSync(new URL(`../tools/${loop}/${name}`, import.meta.url), 'utf8')) as T, LEAST = LOOPS[loop];
+  const own = (name: string): unknown => JSON.parse(readFileSync(new URL(`../tools/${loop}/${name}`, import.meta.url), 'utf8')), LEAST = LOOPS[loop];
+  /** Together with what was taken over for a road that another loop uses too (tools/loop/carry.py). */
+  const facts = <T>(name: string): T => {
+    const mine = own(name); if (loop !== 'ruda-plus') return mine as T;
+    const more = (own('shared.json') as Record<string, unknown>)[name.replace('.json', '')];
+    if (Array.isArray(mine)) return [...more as unknown[], ...mine as unknown[]] as T;
+    const a = more as Record<string, unknown[]>, b = mine as Record<string, unknown[]>;
+    return Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, [...(a[k] ?? []), ...(b[k] ?? [])]])) as T;
+  };
   const data = json<RouteData>('route.json'), route = new Route(data), world = json<WorldMeta>('world.json'), streets = json<StreetData>('streets.json');
   it('is as long as the start page says, closed, and without a break', () => {
     expect((route.length / 1000).toFixed(1)).toBe(MAPS[loop].km);

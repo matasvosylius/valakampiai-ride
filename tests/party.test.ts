@@ -66,5 +66,5 @@ describe('the two of them', () => {
       for (const y of [up, down]) { expect(y.handR).toBeCloseTo(0.1, 1); expect(y.handL).toBeCloseTo(y.handR!, 3); if (!i) expect(y.bag).toBeLessThan(0.1); }
     });
   });
-  it('are only by the road in Kazlų Rūda', () => { expect(MAPS.ruda.party).toBe(true); expect(MAPS.valakampiai.party).toBe(false); });
+  it('are only by the road in Kazlų Rūda', () => { for (const map of [MAPS.ruda, MAPS['ruda-plus']]) expect(map.party).toBeGreaterThan(0); expect(MAPS.valakampiai.party).toBeUndefined(); expect(MAPS.bezdonys.party).toBeUndefined(); });
 });

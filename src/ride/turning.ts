@@ -2,6 +2,7 @@
  * Riding the loop the other way round. For the traffic the rider always rides forwards on the right-hand side: turning round
  * swaps the loop for its mirror image, where distances run the other way and left is right, and takes everybody along.
  */
+import { mirroredPaths, pathsOf, roadOf } from './beside';
 import { LINES, type Line } from './bus15';
 import { PullIn } from './pull-in';
 import { Route } from './route';
@@ -27,6 +28,7 @@ export function mirroredFacts(f: RoadFacts, L: number): RoadFacts {
     ...(f.trucks && { trucks: [L - f.trucks[1], L - f.trucks[0]] as const }),
     ...(f.oneWay && { oneWay: [L - f.oneWay[1], L - f.oneWay[0]] as const }),
     ...(f.diesel && { diesel: true }),
+    ...(f.paths && { paths: mirroredPaths(f.paths, L), road: mirrored(f.road!) }),
   };
 }
 export const mirroredLines = (L: number): Line[] => LINES.map((l) => ({ ...l, dir: l.dir > 0 ? -1 : 1, from: L - l.from, to: L - l.to, stops: l.stops.map(([s, t]): [number, number] => [L - s, t]) }));
@@ -76,14 +78,21 @@ export class Ways {
   readonly pull = new PullIn();
   back = false;
 
-  constructor(route: Route, facts: RoadFacts, random: () => number = Math.random) {
+  /** The same for the cars, who keep to the road where the loop follows a path for bikes. */
+  readonly drives: readonly [Route, Route];
+
+  /** `height`: how high the ground is at a place. */
+  constructor(route: Route, facts: RoadFacts, random: () => number = Math.random, height?: (e: number, n: number) => number) {
     const other = mirrored(route), L = route.length;
+    if (route.data.beside?.length) facts = { ...facts, paths: pathsOf(route), road: roadOf(route, height) };
     this.routes = [route, other];
     this.roads = [new Traffic(route, facts, random), new Traffic(other, mirroredFacts(facts, L), random, facts.buses === false ? [] : mirroredLines(L))];
+    this.drives = [facts.road ?? route, this.roads[1].road];
   }
 
   get route() { return this.routes[this.back ? 1 : 0]; }
   get traffic() { return this.roads[this.back ? 1 : 0]; }
+  get drive() { return this.drives[this.back ? 1 : 0]; }
   /** The place on the loop as the map counts it. */
   onMap(s: number) { const r = this.routes[0]; return r.wrap(this.back ? r.length - s : s); }
 

@@ -1633,7 +1633,7 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0,
     cast.mesh.setGeometryIdAt(n + k, cast.ids[f.kind]!);
   };
   /** A point on the road, `x` metres right of the centre line; the road falls away a little to both sides. */
-  const road = (out: THREE.Vector3, s: number, x: number) => { const p = ctx.way.at(s); return out.set(p.x + p.dn * x, p.z - Math.abs(x) * 0.018, -(p.n - p.dx * x)); };
+  const road = (out: THREE.Vector3, s: number, x: number) => { const p = ctx.drive.at(s); return out.set(p.x + p.dn * x, p.z - Math.abs(x) * 0.018, -(p.n - p.dx * x)); };
   const F = new THREE.Vector3(), R = new THREE.Vector3(), S = new THREE.Vector3(), smoke = own ? new Smoke() : null, pipes = [-1, 1].map((k) => new THREE.Vector3(-2.46, 0.25, 0.52 * k)), ends = pipes.map((q) => q.clone());
   if (smoke) group.add(smoke.object);
   const drive = (list: readonly Vehicle[], dt: number) => {
@@ -1667,7 +1667,7 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0,
         if (load > 0) { pipes.forEach((q, i) => ends[i]!.copy(q).applyMatrix4(m)); smoke.blow(dt, ends, X, c.v, load); }
       }
       // The front wheels point along the road where they stand.
-      const t = ctx.way.at(c.s + c.dir * (fa + 1.5)), side = (t.dx * c.dir * X.z + t.dn * c.dir * X.x) - c.dir * slip * 0.6;
+      const t = ctx.drive.at(c.s + c.dir * (fa + 1.5)), side = (t.dx * c.dir * X.z + t.dn * c.dir * X.x) - c.dir * slip * 0.6;
       const u = move.uMove.value[k]!;
       f.brake += ((c.braking ? 1 : 0) - f.brake) * (1 - Math.exp(-dt * 22));
       // Rolling any faster than this, the spokes would seem to jump about from picture to picture.

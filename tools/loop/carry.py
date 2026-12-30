@@ -7,11 +7,14 @@ Both roads come from the same open map, so every place is found again on the roa
 
 Outputs, in the folder of this loop: shared.json, the notes, plans of junctions and long stretches of the other loop, in this one's metres.
 common.py puts them together with this loop's own files each time a tool reads them, so what is changed there is changed for both after running this again.
-A plan of a junction is left out if this loop turns there where the other one doesn't: it needs a plan of its own.
+A plan of a junction is left out if this loop turns there where the other one doesn't. "turned" in loop.json lists those to turn round instead: {"loop", "s": the
+junction along the other loop, "off": what of the other loop becomes a side street, from the junction to so many metres on (below 0: back), "arm": how that street
+is painted and paved, "near": from where to where single things noted along the other loop are taken into the plan, as they are seen from here too}.
 """
 import json, math
 from common import *
 from scipy.spatial import cKDTree
+from shapely.geometry import LineString, Point
 
 here = json.load(open(OUT + 'route.json')); R = np.c_[here['x'], here['n']]; L = here['length']; ds = L / len(R); tree = cKDTree(R)
 SPAN = 'fences hedges rows woods open fields verge walks road lines rails posts banks stacks shores parks'.split() + ['lamp rows', 'no fences']  # from, to, ...
@@ -109,6 +112,51 @@ for loop, a, b in ABOUT['shared']:
         turned = max(abs(math.degrees(np.angle(way(sh.old, j['s'] + k, sh.d0) / way(R, s + k, ds)))) for k in (-26, 0, 26))
         if turned > 15: print(f"  left out: {j['name']} at {s} m, where the road goes another way ({turned:.0f} degrees)"); continue
         out['junctions'].append({**j, 's': s, **({'along': [[q[0], sh.to(q[1]), sh.to(q[2]), *q[3:]] for q in j['along']]} if 'along' in j else {})})
+def turned(about):
+    """A junction that both loops pass, but each its own way: the plan of the other one, seen from this one."""
+    loop, s0 = about['loop'], about['s']; facts_ = json.load(open(f'tools/{loop}/loop.json')); there = json.load(open(f'public/data/{loop}/route.json')); la0, lo0 = facts_['middle']; kx = 111320 * math.cos(math.radians(la0))
+    j = next(q for q in json.load(open(f'tools/{loop}/junctions.json')) if q['s'] == s0); old = np.column_stack(to_xy(la0 + np.array(there['n']) / KY, lo0 + np.array(there['x']) / kx)); d0 = there['length'] / len(old); n_ = len(old)
+    way = lambda P: (lambda d: d / np.hypot(*d.T)[:, None])(np.roll(P, -1, 0) - np.roll(P, 1, 0)); Do, Dn = way(old), way(R); i0 = int(round(s0 / d0)) % n_; o, h = old[i0], Do[i0]; r = np.array([h[1], -h[0]])
+    i1 = int(tree.query(o)[1]); O, H = R[i1], Dn[i1]; Q = np.array([H[1], -H[0]]); spin = math.degrees(math.atan2(*h) - math.atan2(*H))  # what is added to every direction
+    world = lambda p: o + r * p[0] + h * p[1]; here_ = lambda p: np.round([(p - O) @ Q, (p - O) @ H], 2).tolist(); P = lambda p: [*here_(world(p)), *p[2:]]; T = lambda deg: round((deg + spin + 180) % 360 - 180, 1); ring = lambda ps: [P(p) for p in ps]
+    blade = lambda b: [*(lambda v: np.round([v @ Q, v @ H], 3).tolist())(r * b[0] + h * b[1]), *b[2:]]; on = LineString(np.vstack([R, R[:1]])); q = {'s': round(i1 * ds, 1), 'name': j['name'], 'r': j.get('r', 20), 'own': [1, -1]}
+    # The side street that this loop rides now is no side street any more, and its crossings lie across the ridden road.
+    along = lambda p: round((p - O) @ H, 1) if abs((p - O) @ H) < 4 else round((float(tree.query(p)[1]) * ds - i1 * ds + L / 2) % L - L / 2, 1); q['arms'], q['across'] = [], []
+    for a in j.get('arms', []):
+        line = [world(p) for p in a['line']]
+        gaps = [on.distance(LineString(line).interpolate(k)) for k in range(12, int(min(60, LineString(line).length)), 6)]
+        if max(gaps) < 4.5: q['across'] += [[along(world(z[:2])), *z[2:]] for z in a.get('zebra', [])]; print('  ridden now:', {k: v for k, v in a.items() if k in ('width', 'mid', 'walks')}); continue
+        q['arms'].append({**a, 'line': ring(a['line']), **({'zebra': [P(z) for z in a['zebra']]} if 'zebra' in a else {})})
+    far, step = about['off'], 4 if about['off'] > 0 else -4; street = [old[int(round((s0 + k) / d0)) % n_] for k in range(0, far + step, step)]; street = [O] + [p for p in street if on.distance(Point(p)) > 3]; crossings = [(s0 + z[0], z[1:]) for z in j.get('across', [])]
+    mine = {'line': [here_(p) for p in street], 'until': abs(far), **about['arm']}; q['arms'].append(mine)
+    for s, more in crossings:
+        p = old[int(round(s / d0)) % n_]
+        if on.distance(Point(p)) < 3: q['across'].append([along(p), *more])
+        else: mine.setdefault('zebra', []).append([*here_(p), *more])
+    KNOWN = {'corners': P, 'covers': P, 'trees': P, 'plants': P, 'felled': P, 'posts': P, 'names': lambda e: [*here_(world(e)), [blade(b) for b in e[2]]], 'signs': lambda e: [*here_(world(e)), T(e[2]), *e[3:]], 'made': lambda e: [*here_(world(e)), T(e[2]), *e[3:]],
+             'cars': lambda e: [*here_(world(e)), T(e[2]), *e[3:]], 'drains': lambda e: [*here_(world(e)), T(e[2]), *e[3:]], 'marks': lambda e: [e[0], *here_(world(e[1:3])), T(e[3])], 'boards': lambda e: [*here_(world(e)), *e[2:5], T(e[5]), *e[6:]], 'teeth': lambda e: [*here_(world(e[:2])), *here_(world(e[2:4])), T(e[4])], 'blocks': lambda e: [*here_(world(e[:2])), *here_(world(e[2:4]))],
+             'walks': lambda e: [*e[:2], ring(e[2]), *e[3:]], 'hug': lambda e: [*e[:3], ring(e[3])], 'paved': lambda e: [e[0], ring(e[1])], 'lines': lambda e: {**e, 'p': ring(e['p'])}, 'fences': lambda e: [*e[:3], ring(e[3]), *e[4:]], 'hedges': lambda e: [*e[:3], ring(e[3]), *e[4:]], 'graves': None, **{k: ring for k in ('bare', 'tar', 'cut', 'over', 'lawn', 'soil', 'rails', 'zone')}}
+    for key, v in j.items():
+        if key in ('s', 'name', 'r', 'own', 'arms', 'across'): continue
+        if key == 'graves': q[key] = ring(v)
+        elif key in KNOWN: q[key] = [KNOWN[key](e) for e in v]
+        else: q[key] = v; assert isinstance(v, (int, bool)), key
+    # What was noted along the other loop round about, outside the plan.
+    if 'near' in about:
+        a, b = about['near']; notes_ = json.load(open(f'tools/{loop}/notes.json')); half = json.load(open(f'tools/{loop}/seen.json'))['half']; edge = lambda s, side: float(np.interp(s, [v[0] for v in half], [v[1 if side > 0 else 2] for v in half]))
+        def spot(s, side, off): i = int(round(s / d0)) % n_; return here_(old[i] + np.array([-Do[i][1], Do[i][0]]) * side * (edge(s, side) + off))
+        inside = [e for e in out['notes'].get('trees', [])]
+        for s, side, off, *more in notes_.get('trees', []):
+            if a <= s <= b: q.setdefault('trees' if more[1] >= 4.5 and more[0] not in ('thuja', 'apple', 'ball') else 'plants', []).append([*spot(s, side, off), *more])
+        for s, side, off, what, *colour in notes_.get('things', []):
+            if a <= s <= b and what not in ('parked car',) and not colour: q.setdefault('posts', []).append([*spot(s, side, off), what])
+        for key in ('fences', 'hedges'):
+            for s, e, side, off, *more in notes_.get(key, []):
+                if a <= s and e <= b and not isinstance(off, list): q.setdefault(key, []).append([*more[:3], [spot(k, side, off) for k in np.linspace(s, e, max(2, int((e - s) / 4)))][::side], *([more[3]] if len(more) > 3 else [])])
+    return q
+
+
+out['junctions'] += [turned(q) for q in ABOUT.get('turned', [])]; out['junctions'].sort(key=lambda j: j['s'])
 for part in ('notes', 'seen'):
     for key, v in out[part].items(): v.sort(key=lambda e: e[0] if isinstance(e, list) and isinstance(e[0], (int, float)) else 0) if key not in ('lays',) else None
 del out['names']

@@ -70,7 +70,7 @@ export class World {
     const roads = new RoadIndex(data), surface = new Surface(data, roads);
     data.heightAt = (e, n) => surface.at(e, n); // from here on, everything stands on the ground as it is drawn
     const ctx: WorldContext = {
-      scene, renderer, route: data.route, way: data.route, meta: data.meta, heightAt: data.heightAt, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky: env.air, paving: data.paving,
+      scene, renderer, route: data.route, way: data.route, drive: data.route, meta: data.meta, heightAt: data.heightAt, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky: env.air, paving: data.paving,
       patch: (m, o) => env.patch(m, o), texture, detail: { value: q.riders },
     };
     const garden = yardMask(ctx), seen = await data.seen; // nothing wild grows in a garden
