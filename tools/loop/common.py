@@ -104,7 +104,12 @@ def seen_hills(x, n, R, ds):
     """What the surveys miss of a hollow, or put there too much, where the road was seen to climb otherwise: `hills` in the notes, as [place, metres, reach]. In metres, to be added."""
     at = [(R[int(s / ds) % len(R)], up, reach) for s, up, reach in facts('notes.json', {}).get('hills', [])]
     return sum((up * np.exp(-((x - q[0]) ** 2 + (n - q[1]) ** 2) / 2 / reach ** 2) for q, up, reach in at), np.zeros(np.shape(x)))
-SHARP = ABOUT.get('hills') == 'sharp'
+def sharpness(s, L):
+    """How far the hills at some places along the loop are sharp ones, 0 to 1: all of them, or only those of the stretches that "hills" lists, with 100 m to either side in which one goes over into the other."""
+    if ABOUT.get('hills') == 'sharp': return np.ones(np.shape(s))
+    out = np.zeros(np.shape(s))
+    for a, b in ABOUT.get('hills', []): t = np.clip(((b - a) / 2 - np.abs((s - (a + b) / 2 + L / 2) % L - L / 2)) / 200 + .5, 0, 1); out = np.maximum(out, t * t * (3 - 2 * t))
+    return out
 
 class Away(float):
     """A distance from the road that changes along it: [[metres along the loop, distance], ...]. Counts as its middle value wherever one number is enough."""
@@ -132,6 +137,36 @@ def bushy(kind, tall):
     return kind if kind == 'spruce' and 4.5 <= tall <= 12 or kind == 'pine' and 4.5 <= tall <= 8 else None
 
 
+# trees.bin counts metres in steps of which this many make one, so that the farthest tree still fits into two bytes. All of them divide a square of 64 m evenly.
+PER = next(k for k in (5, 3.125, 2.5, 1.5625) if ABOUT['half'] * k < 32700)
+TREE = [('e', '<i2'), ('n', '<i2'), ('y', '<u2'), ('h', 'u1'), ('k', 'u1'), ('f', 'u1'), ('w', 'u1')]
 def by_square(e, n):
-    """The order of the trees in trees.bin: square by square, as src/world/stock.ts counts them, rows from the north. Takes fifths of a metre as they are written, for a tree on a border belongs to one square only."""
-    return np.lexsort((np.asarray(e, int) // 320, -np.asarray(n, int) // 320))
+    """The order of the trees in trees.bin: square by square, as src/world/stock.ts counts them, rows from the north. Takes steps as they are written, for a tree on a border belongs to one square only."""
+    plot = round(64 * PER); return np.lexsort((np.asarray(e, int) // plot, -np.asarray(n, int) // plot))
+
+LARGE = ABOUT['half'] > 6144  # so large that the heights of the land are kept in full only near the road, see Fine
+if ABOUT['half'] % 768: sys.exit('"half" in loop.json has to be a multiple of 768 m, so that every kind of square fits')
+class Fine:
+    """Heights of a large map: a point every 24 m, and near the road one every 6 m, in blocks of 384 m. src/world/heights.ts reads them. The ground far from the road is drawn no finer than that anyway."""
+    EVERY, SIDE, NEAR = 4, 64, 400
+    def __init__(self, n, at): self.n, self.at, self.cols = n, at, -(-n // self.SIDE)
+    @classmethod
+    def beside(cls, dist, step):
+        """The blocks of a map, from the distance of each of its points to the road."""
+        n = len(dist); return cls(n, [r * -(-n // cls.SIDE) + c for r in range(0, -(-n // cls.SIDE)) for c in range(0, -(-n // cls.SIDE)) if dist[r * cls.SIDE:(r + 1) * cls.SIDE + 1, c * cls.SIDE:(c + 1) * cls.SIDE + 1].min() < cls.NEAR])
+    def spots(self):
+        for q in self.at: r, c = divmod(q, self.cols); yield slice(r * self.SIDE, (r + 1) * self.SIDE), slice(c * self.SIDE, (c + 1) * self.SIDE)
+    def spread(self, coarse):
+        """All points from every fourth, on the same triangles as in the game."""
+        i = np.arange(self.n); a = np.minimum(i // self.EVERY, len(coarse) - 2); f = (i - a * self.EVERY) / self.EVERY; r, c, v, u = a[:, None], a[None], f[:, None], f[None]
+        nw, ne, sw, se = coarse[r, c], coarse[r, c + 1], coarse[r + 1, c], coarse[r + 1, c + 1]; return np.where(u + v <= 1, nw + (ne - nw) * u + (sw - nw) * v, se + (sw - se) * (1 - u) + (ne - se) * (1 - v))
+    def write(self, h):
+        """`h` in centimetres. A block at the edge of the map is filled up with its last row."""
+        h[::self.EVERY, ::self.EVERY].astype('<u2').tofile(OUT + 'height.bin'); np.concatenate([np.pad(q, [(0, self.SIDE - m) for m in q.shape], 'edge') for q in (h[a, b] for a, b in self.spots())]).astype('<u2').tofile(OUT + 'near.bin')
+    def read(self):
+        out = self.spread(np.fromfile(OUT + 'height.bin', '<u2').reshape((self.n - 1) // self.EVERY + 1, -1).astype(float)); near = np.fromfile(OUT + 'near.bin', '<u2').reshape(-1, self.SIDE, self.SIDE)
+        for q, (a, b) in zip(near, self.spots()): out[a, b] = q[:out[a, b].shape[0], :out[a, b].shape[1]]
+        return out
+def land_of(world):
+    """The heights of world.py as the game has them, in centimetres above the lowest point, one every six metres."""
+    return Fine(world['grid'], world['near']['at']).read() if 'near' in world else np.fromfile(OUT + 'height.bin', '<u2').reshape(world['grid'], world['grid'])

@@ -290,14 +290,14 @@ export class Surface {
       const i0 = Math.round((x[k]! + half) / step), j0 = Math.round((half - n[k]!) / step);
       for (let j = Math.max(0, j0 - reach); j <= Math.min(grid - 1, j0 + reach); j++) for (let i = Math.max(0, i0 - reach); i <= Math.min(grid - 1, i0 + reach); i++) {
         const o = j * grid + i;
-        if ((x[k]! - i * step + half) ** 2 + (n[k]! - half + j * step) ** 2 < UNDER ** 2) this.sunk.set(o, Math.fround(data.heights[o]! - 0.55));
+        if ((x[k]! - i * step + half) ** 2 + (n[k]! - half + j * step) ** 2 < UNDER ** 2) this.sunk.set(o, Math.fround(data.heights.at(i, j) - 0.55));
       }
     }
     if (this.relief) this.sink();
   }
 
-  /** How high point `o` of the terrain grid is drawn. */
-  drawn(o: number): number { return this.sunk.get(o) ?? this.data.heights[o]!; }
+  /** How high a point of the terrain grid is drawn: column from the west, row from the north. */
+  drawn(i: number, j: number): number { return this.sunk.get(j * this.data.meta.grid + i) ?? this.data.heights.at(i, j); }
 
   /** Under a ditch or a bank the grid goes down farther out and deeper still. */
   private sink(): void {
@@ -309,7 +309,7 @@ export class Surface {
       for (let j = Math.max(0, j0 - reach); j <= Math.min(grid - 1, j0 + reach); j++) for (let i = Math.max(0, i0 - reach); i <= Math.min(grid - 1, i0 + reach); i++) {
         const e = i * step - half - x[k]!, q = half - j * step - n[k]!, off = (q * p.dx - e * p.dn) * side;
         if (off < -1 || off > wide || Math.abs(e * p.dx + q * p.dn) > step) continue;
-        const o = j * grid + i; this.sunk.set(o, Math.min(this.drawn(o), low));
+        this.sunk.set(j * grid + i, Math.min(this.drawn(i, j), low));
       }
     }
   }
@@ -372,8 +372,8 @@ export class Surface {
   private terrain(e: number, n: number): number {
     const { half, step, grid } = this.data.meta;
     const u = Math.min(grid - 1.001, Math.max(0, (e + half) / step)), v = Math.min(grid - 1.001, Math.max(0, (half - n) / step));
-    const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, o = j * grid + i;
-    const a = this.drawn(o), b = this.drawn(o + 1), c = this.drawn(o + grid), d = this.drawn(o + grid + 1);
+    const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+    const a = this.drawn(i, j), b = this.drawn(i + 1, j), c = this.drawn(i, j + 1), d = this.drawn(i + 1, j + 1);
     return fu + fv <= 1 ? a + (b - a) * fu + (c - a) * fv : d + (c - d) * (1 - fu) + (b - d) * (1 - fv);
   }
 
@@ -416,11 +416,11 @@ export function buildGround(env: Environment, data: WorldData, surface: Surface)
   const { half, step, grid } = data.meta;
   const mat = groundMaterial(env, data, false);
   const H = data.heights;
-  const at = (i: number, j: number) => surface.drawn(Math.min(grid - 1, Math.max(0, j)) * grid + Math.min(grid - 1, Math.max(0, i)));
-  const smooth = (i: number, j: number) => H[Math.min(grid - 1, Math.max(0, j)) * grid + Math.min(grid - 1, Math.max(0, i))]!;
+  const at = (i: number, j: number) => surface.drawn(Math.min(grid - 1, Math.max(0, i)), Math.min(grid - 1, Math.max(0, j)));
+  const smooth = (i: number, j: number) => H.at(Math.min(grid - 1, Math.max(0, i)), Math.min(grid - 1, Math.max(0, j)));
   const v = new THREE.Vector3(), all = Math.floor((grid - 1) / CHUNK) * CHUNK;
   // Of the long loop only the ground around the rider is made, and given up again when it lies far behind.
-  const long = !!data.meta.tiles, low = data.meta.hmin, high = long ? H.reduce((a, b) => Math.max(a, b), low) : 0;
+  const long = !!data.meta.tiles, low = data.meta.hmin, high = long ? H.top(low) : 0;
   /** Metres from the loop to the nearest corner of a square of ground. */
   const road = (ci: number, cj: number, w: number, h: number) => {
     const x0 = ci * step - half, x1 = x0 + w * step, n1 = half - cj * step, n0 = n1 - h * step, { x, n } = data.route.data;

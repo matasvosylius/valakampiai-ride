@@ -10,7 +10,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerW
 document.getElementById('game')!.append(renderer.domElement); setAnisotropy(8);
 const [data, files] = await Promise.all([loadWorldData(), fetchOverview()]);
 const ctx = { scene: new THREE.Scene(), renderer, route: data.route, meta: data.meta, heightAt: data.heightAt, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky: await loadSky(renderer, data.meta.sun), paving: data.paving, patch: (m: THREE.Material) => m, texture } as unknown as WorldContext;
-const t0 = performance.now(), relief = await Relief.create(renderer, ctx, { half: data.meta.half, step: data.meta.step, grid: data.meta.grid, data: data.heights }, files), built = performance.now() - t0;
+const t0 = performance.now(), relief = await Relief.create(renderer, ctx, data.heights, files), built = performance.now() - t0;
 const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 10, 14000 * files.meta.reach);
 relief.setRoute(5);
 const look = (e = 20, n = -50, from = 180, tilt = 48, d = 2600 * files.meta.reach, stretch = files.meta.stretch) => {

@@ -5,10 +5,11 @@
 import type { Route } from '../ride/route';
 import type { Seen } from './seen';
 import type { Sheet } from './tiles';
+import type { WorldMeta } from './types';
 
 /** Metres along the side of a square and of one stretch of road: the same as in tools/loop/world.py. */
 export const PLOT = 64, LEG = 64;
-/** Bytes of one tree in trees.bin: east and north in fifths of a metre, height of the ground in centimetres, how tall in sixths of a metre, kind, 16 m steps it is seen from, and how wide its crown is in tenths of a metre if that was noted. */
+/** Bytes of one tree in trees.bin: east and north in fifths of a metre (or `per` steps to a metre on a large map), height of the ground in centimetres, how tall in sixths of a metre, kind, 16 m steps it is seen from, and how wide its crown is in tenths of a metre if that was noted. */
 export const TREE_BYTES = 10;
 /** Squares this many away from the rider are planted whatever can be seen: their trees throw shadows onto the road. */
 const CLOSE = 2;
@@ -22,21 +23,32 @@ export class Stock {
   /** First tree and number of trees by square. */
   private plots = new Map<number, [number, number]>();
   /** Squares to be seen from each stretch. */
-  private views: Uint16Array[] = [];
+  private views: (Uint16Array | Uint32Array)[] = [];
+  private readonly half: number;
+  private readonly hmin: number;
+  /** Steps to a metre in trees.bin. */
+  private readonly per: number;
   readonly across: number;
   /** Squares with hedges high enough to be seen from afar. The map of the trees, from which the views were worked out, does not know them. */
   private hedged = new Set<number>();
 
-  constructor(trees: ArrayBuffer, views: ArrayBuffer, private half: number, private hmin: number) {
+  constructor(trees: ArrayBuffer, views: ArrayBuffer, meta: Pick<WorldMeta, 'half' | 'hmin' | 'per'>, route: Route) {
     this.view = new DataView(trees);
-    this.across = (2 * half) / PLOT;
+    this.half = meta.half; this.hmin = meta.hmin; this.per = meta.per ?? 5;
+    this.across = (2 * meta.half) / PLOT;
+    const per = this.per;
     const n = trees.byteLength / TREE_BYTES;
     for (let i = 0; i < n; i++) {
-      const k = this.square(this.view.getInt16(i * TREE_BYTES, true) / 5, -this.view.getInt16(i * TREE_BYTES + 2, true) / 5), p = this.plots.get(k);
+      const k = this.square(this.view.getInt16(i * TREE_BYTES, true) / per, -this.view.getInt16(i * TREE_BYTES + 2, true) / per), p = this.plots.get(k);
       if (!p) this.plots.set(k, [i, 1]); else p[1] = i - p[0] + 1;
     }
     const v = new Uint16Array(views);
     for (let o = 0; o < v.length; o += v[o]! + 1) this.views.push(v.subarray(o + 1, o + 1 + v[o]!));
+    // A large map has more squares than two bytes can count, so the numbers begin again at 0. Which one is meant is clear from where the road is: all that can be seen from it is near.
+    if (this.across ** 2 > 65536) this.views = this.views.map((list, k) => {
+      const p = route.at((k + 0.5) * LEG), here = this.square(p.x, -p.n);
+      return Uint32Array.from(list, (q) => here + ((((q - here) % 65536) + 98304) % 65536) - 32768);
+    });
   }
 
   /** Lines of tall hedges, east and north. */
@@ -55,10 +67,10 @@ export class Stock {
 
   /** The trees of one square, six numbers each: east, north, height of the ground, how tall, kind (forest.ts) with a thousandth for each tenth of a metre of a noted crown, metres from which on nobody sees it. */
   trees(square: number): Float32Array {
-    const [from, n] = this.plots.get(square) ?? [0, 0], out = new Float32Array(n * 6), v = this.view;
+    const [from, n] = this.plots.get(square) ?? [0, 0], out = new Float32Array(n * 6), { view: v, per } = this;
     for (let i = 0; i < n; i++) {
       const o = (from + i) * TREE_BYTES;
-      out.set([v.getInt16(o, true) / 5, v.getInt16(o + 2, true) / 5, this.hmin + v.getUint16(o + 4, true) / 100, v.getUint8(o + 6) / 6, v.getUint8(o + 7) + v.getUint8(o + 9) / 1000, v.getUint8(o + 8) * 16], i * 6);
+      out.set([v.getInt16(o, true) / per, v.getInt16(o + 2, true) / per, this.hmin + v.getUint16(o + 4, true) / 100, v.getUint8(o + 6) / 6, v.getUint8(o + 7) + v.getUint8(o + 9) / 1000, v.getUint8(o + 8) * 16], i * 6);
     }
     return out;
   }

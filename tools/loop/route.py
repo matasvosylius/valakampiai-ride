@@ -11,16 +11,17 @@ from shapely.geometry import LineString
 DS = 2.0  # metres between output points
 VIA = ABOUT['via']
 WEIGHT = {'secondary': 1, 'tertiary': 1, 'residential': 1.3, 'unclassified': 1.6, **ABOUT.get('weight', {})}
+ALSO = set(ABOUT.get('also', []))  # single ways of the open map, whatever their class: a bike path, and the few metres that lead onto it
 
 def closed_ways(r):
     """Which way round a road may not be driven, so that the loop keeps to its own side of a road in two halves. With "ways": "driven"."""
     return {w.get('heading') for a in r['access_restrictions'] or [] if a['access_type'] == 'denied' for w in [a.get('when') or {}] if w.get('heading') and not w.get('mode') and not w.get('during')}
 adj = {}
 for r in load('segment'):
-    if r['subtype'] != 'road' or r['class'] not in WEIGHT: continue
+    if r['subtype'] != 'road' or r['class'] not in WEIGHT and r['id'] not in ALSO: continue
     g = [(round(x, 1), round(y, 1)) for x, y in r['g'].coords]; shut = closed_ways(r) if ABOUT.get('ways') == 'driven' else ()
     for u, v in zip(g, g[1:]):
-        if u != v: w = math.dist(u, v) * WEIGHT[r['class']]; adj.setdefault(u, []).extend([(v, w)] * ('forward' not in shut)); adj.setdefault(v, []).extend([(u, w)] * ('backward' not in shut))
+        if u != v: w = math.dist(u, v) * (.9 if r['id'] in ALSO else WEIGHT[r['class']]); adj.setdefault(u, []).extend([(v, w)] * ('forward' not in shut)); adj.setdefault(v, []).extend([(u, w)] * ('backward' not in shut))
 nodes = list(adj); near = cKDTree(nodes)
 for link in ABOUT.get('links', []):  # a crossing for bikes and the like, that is no road in the open map: from one of its points to another
     p = [nodes[near.query(to_xy(*link[0]))[1]], *[tuple(float(v) for v in np.round(to_xy(*q), 1)) for q in link[1:-1]], nodes[near.query(to_xy(*link[-1]))[1]]]
@@ -59,7 +60,9 @@ R, length = resample(R, DS)
 if 'start' in ABOUT: R = np.roll(R, -int(np.hypot(*(R - to_xy(*ABOUT['start'])).T).argmin()), 0)  # metre 0, wherever the list of places begins
 
 # Height: the surveys are coarse and a road is even, so nothing shorter than some 300 m is believed, or some 80 m where the land is known better.
-z = gaussian_filter1d(Land()(*R.T) + seen_hills(*R.T, R, DS), 20 / DS, mode='wrap') if SHARP else gaussian_filter1d(Ground()(*R.T), 80, mode='wrap')
+sharp = sharpness(np.arange(len(R)) * DS, length); z = np.zeros(len(R))
+if sharp.max() > 0: z += sharp * gaussian_filter1d(Land()(*R.T) + seen_hills(*R.T, R, DS), 20 / DS, mode='wrap')
+if sharp.min() < 1: z += (1 - sharp) * gaussian_filter1d(Ground()(*R.T), 80, mode='wrap')
 grade = np.gradient(np.r_[z[-1], z, z[0]], length / len(R))[1:-1] * 100
 
 os.makedirs(OUT, exist_ok=True)

@@ -5,6 +5,7 @@ import type { HouseFact } from './house-facts';
 import type { Paving } from './paving';
 import type { ReliefData } from './relief';
 import type { Sky } from './sky';
+import type { Near } from './heights';
 import type { Tiles } from './tiles';
 
 /** public/data/world.json, baked by tools/world.py. Horizontal positions are [east, north] metres from the route origin. */
@@ -21,6 +22,10 @@ export interface WorldMeta {
   ponds?: { level: number; ring: [number, number][] }[];
   /** Set where the ground, its light and its woods are kept in squares along the road (tools/loop/world.py). */
   tiles?: Tiles;
+  /** On a large map only the land near the road has a point every `step` metres (near.bin); height.bin has every fourth of them everywhere. */
+  near?: Near;
+  /** Steps to a metre in trees.bin, 5 if nothing is said. */
+  per?: number;
   /** Ditches, banks and small mounds close to the road, on the long loop. */
   relief?: ReliefData;
   /** p: footprint corners, h: wall height, z: lowest ground height (y), roof type, d: distance from the road, use: what the map says it is. */
