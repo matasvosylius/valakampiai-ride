@@ -22,6 +22,25 @@ export const budget = (step: number) => (calm(step) ? 27 : 15.5);
 /** Steps down for something that takes `ms` where `most` is allowed: straight to a much coarser one if it is far too slow. */
 export const down = (ms: number, most: number) => (ms <= most ? 0 : ms > most * 3 ? 4 : ms > most * 1.8 ? 2 : 1);
 
+/**
+ * Milliseconds a picture takes while somebody rides. `several` draws that many, waits until they are done and says how long it took.
+ * After loading the first pictures are slow, for a second or so, until everything has reached the graphics chip and the chip has woken up. So this
+ * goes on as long as pictures get faster, but not much longer than `most`, and stops as soon as one took no more than `enough`.
+ * During a ride the processor is at the next picture already while the chip still draws this one. So a few in a row tell the truth, and
+ * single ones take too long; those have to do where there is no time for more.
+ */
+export function timeOf(several: (n: number) => number, most: number, enough = 0): number {
+  several(1); // waits for all that has to be got ready, and counts for nothing
+  let best = Infinity;
+  for (let i = 0, spent = 0, same = 0; (i < 2 || spent < most) && best > enough && same < 3; i++) {
+    const n = best * 12 < most ? 4 : 1, took = several(n), ms = took / n;
+    spent += took;
+    same = ms < best * 0.93 ? 0 : same + 1;
+    best = Math.min(best, ms);
+  }
+  return best;
+}
+
 /** Watches the time between pictures. */
 export class Pace {
   private gaps: number[] = [];
