@@ -39,7 +39,7 @@ export const LOOPS = {
   valakampiai: { length: ROAD.length, seconds: [300, 3600], part: [8, 1800], legs: 7, lists: 'board' },
   ruda: { length: 31788.5, seconds: [1800, 21_600], part: [48, 10_800], legs: 6.6, lists: 'board:ruda' },
   bezdonys: { length: 20316.17, seconds: [1150, 14_400], part: [31, 7200], legs: 6.7, lists: 'board:bezdonys' },
-  treniruociu: { length: 42148, seconds: [2400, 28_800], part: [64, 14_400], legs: 6.5, drop: 14.4, lists: 'board:treniruociu' },
+  treniruociu: { length: 42148, seconds: [2400, 28_800], part: [64, 14_400], legs: 6.5, drop: 11.9, lists: 'board:treniruociu' },
 };
 /** The game names the loop, except for the first one. Null for one that doesn't exist. */
 const loopOf = (map = 'valakampiai') => (typeof map === 'string' && Object.hasOwn(LOOPS, map) ? LOOPS[map] : null);

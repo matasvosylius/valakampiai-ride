@@ -75,7 +75,7 @@ for a, b, *_ in SPANS: AIR[int(math.ceil(a / ds)):int(b / ds) + 1] = True
 n_ = 2 * HALF // STEP + 1; ax = np.arange(n_) * STEP - HALF; X, N = np.meshgrid(ax, -ax); dist, idx = rtree.query(np.c_[X.ravel(), N.ravel()], workers=4); dist, idx = dist.reshape(X.shape).astype('f4'), idx.reshape(X.shape)
 sharp = sharpness(idx * ds, L); sharp = float(sharp.flat[0]) if sharp.min() == sharp.max() else gaussian_filter(sharp, 60 / STEP); H = np.zeros(X.shape)  # where hills are sharp ones and where they are evened out, see common.py
 if np.max(sharp) > 0: H += sharp * (Land()(X, N) + seen_hills(X, N, R, ds))
-if np.min(sharp) < 1: H += (1 - sharp) * gaussian_filter(Ground()(X, N), 55 / STEP)
+if np.min(sharp) < 1: H += (1 - sharp) * (gaussian_filter(Ground()(X, N), 55 / STEP) + seen_hills(X, N, R, ds))
 k = np.arange(0, len(R), 10); k = k[~AIR[k]]; away = Z[k] - map_coordinates(H, [(HALF - R[k, 1]) / STEP, (R[k, 0] + HALF) / STEP], order=1)
 fix = np.zeros(X.shape); wt = np.full(X.shape, 1e-3)
 i, j = np.round((HALF - R[k, 1]) / STEP).astype(int), np.round((R[k, 0] + HALF) / STEP).astype(int); np.add.at(fix, (i, j), away); np.add.at(wt, (i, j), 1.)

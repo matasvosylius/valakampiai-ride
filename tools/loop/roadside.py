@@ -516,7 +516,7 @@ if LOOKED:  # a tree that was seen moves out of a wall, a pavement or the road; 
         p = np.array([trees['e'][i], trees['n'][i]]) / PER; k_ = int(trees['k'][i]); r = min(6.3, max(.65, trees['w'][i] / 20 * LOW.get(k_, 0) + .15))  # one with boughs lower than somebody on a bicycle keeps them off the paving
         if rtree.query(p)[0] > 60 or fits(p, r): continue
         seen_ = np.flatnonzero(keep & (trees['w'] > 0)); near = np.c_[trees['e'], trees['n']][seen_[seen_ != i]] / PER; near = near[np.hypot(*(near - p).T) < 9]; apart_ = lambda q: not len(near) or np.hypot(*(near - q).T).min() > 1.6
-        spots = [p + d * np.array([math.cos(a), math.sin(a)]) for d in np.arange(0, 9 if r > 2.5 else 6, .4) for a in (np.arange(0, 6.28, .35) if d else (0,))]
+        spots = [np.round((p + d * np.array([math.cos(a), math.sin(a)])) * PER) / PER for d in np.arange(0, 9 if r > 2.5 else 6, .4) for a in (np.arange(0, 6.28, .35) if d else (0,))]  # rounded as they are written
         to, r_ = next(((q, r_) for r_ in (r, r * .8, r * .6, .5) for q in spots if fits(q, r_) and apart_(q)), (None, .5))
         if r_ < r and k_ == 13: trees['k'][i] = 7; to = next((q for r_ in (2, 1.3, .5) for q in spots if fits(q, r_) and apart_(q)), to); trees['w'][i] = min(int(trees['w'][i]), max(int(trees['h'][i] * .55), 45) if trees['h'][i] < 95 else 255)  # no room for low boughs: the street tree, whose crown begins above people's heads, and a small one is slim
         elif r_ <= r * .6 and k_ in (3, 16) and trees['h'][i] >= 60: trees['k'][i] = 14  # nor for those of a spruce: one with a bare stem

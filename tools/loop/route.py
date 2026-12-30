@@ -68,7 +68,7 @@ def over(h):
 FLAT = bridges.flat(R, length)
 sharp = sharpness(np.arange(len(R)) * DS, length); z = np.zeros(len(R))
 if sharp.max() > 0: z += sharp * gaussian_filter1d(over(Land()(*R.T)) + seen_hills(*R.T, R, DS), 20 / DS, mode=ENDS)
-if sharp.min() < 1: z += (1 - sharp) * gaussian_filter1d(over(Ground()(*R.T)), 80, mode=ENDS)
+if sharp.min() < 1: z += (1 - sharp) * (gaussian_filter1d(over(Ground()(*R.T)), 80, mode=ENDS) + seen_hills(*R.T, R, DS))
 if 'like' in ABOUT:  # where another loop takes the same road, its heights have been held against the real road already
     q = json.load(open(f"public/data/{ABOUT['like']}/route.json")); la, lo = q['origin']; theirs = whole(np.c_[to_xy(la + np.array(q['n']) / KY, lo + np.array(q['x']) / (111320 * math.cos(math.radians(la))))])
     p = shapely.points(R); shared = shapely.distance(theirs, p) < 1.5; w = np.clip(distance_transform_edt(shared) * DS / 200, 0, 1); w = w * w * (3 - 2 * w)
