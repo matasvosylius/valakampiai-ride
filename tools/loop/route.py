@@ -55,7 +55,7 @@ R, length = resample(R, DS)
 # Height: the surveys are coarse and a road is even, so nothing shorter than some 300 m is believed, or some 80 m where the land is known better.
 sharp = sharpness(np.arange(len(R)) * DS, length); z = np.zeros(len(R))
 if sharp.max() > 0: z += sharp * gaussian_filter1d(Land()(*R.T) + seen_hills(*R.T, R, DS), 20 / DS, mode='wrap')
-if sharp.min() < 1: z += (1 - sharp) * gaussian_filter1d(Ground()(*R.T), 80, mode='wrap')
+if sharp.min() < 1: z += (1 - sharp) * (gaussian_filter1d(Ground()(*R.T), 80, mode='wrap') + seen_hills(*R.T, R, DS))
 grade = np.gradient(np.r_[z[-1], z, z[0]], length / len(R))[1:-1] * 100
 
 os.makedirs(OUT, exist_ok=True)
