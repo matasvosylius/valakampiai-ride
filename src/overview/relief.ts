@@ -223,14 +223,15 @@ function houses(air: Air, ctx: WorldContext, meta: OverviewMeta): THREE.Mesh {
     else { lid(wall, roof); for (const r of h.parts.length ? h.parts : [h.R]) pitched(face, h, r, wall, roof, y0); }
   }
   /** A deck between two points with a kerb of light concrete along each side. */
-  const deck = (a: [number, number], b: [number, number], half: number, za: number, zb: number, thick: number) => {
+  const deck = (a: [number, number], b: [number, number], half: number, za: number, zb: number, thick: number, rim = 3) => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), sx = (b[1] - a[1]) / l, sn = -(b[0] - a[0]) / l, y0 = Math.min(za, zb);
     const at = (p: [number, number], w: number, y: number): V3 => [p[0] + sx * w, y - y0, -(p[1] + sn * w)];
-    for (const [w0, w1, c] of [[-half, -half + 3, [0.40, 0.39, 0.36]], [-half + 3, half - 3, [0.17, 0.17, 0.17]], [half - 3, half, [0.40, 0.39, 0.36]]] as [number, number, RGB][]) face([at(a, w0, za), at(b, w0, zb), at(b, w1, zb), at(a, w1, za)], [0, 1, 0], c, y0);
+    for (const [w0, w1, c] of [[-half, -half + rim, [0.40, 0.39, 0.36]], [-half + rim, half - rim, [0.17, 0.17, 0.17]], [half - rim, half, [0.40, 0.39, 0.36]]] as [number, number, RGB][]) face([at(a, w0, za), at(b, w0, zb), at(b, w1, zb), at(a, w1, za)], [0, 1, 0], c, y0);
     for (const w of [-half, half]) face([at(a, w, za), at(b, w, zb), at(b, w, zb - thick), at(a, w, za - thick)], [sx * w, 0, -sn * w], [0.36, 0.35, 0.33], y0);
   };
   const b = ctx.paving.info.bridge, a: [number, number] = b ? [b.a[0] + b.dir[1] * b.shift, b.a[1] - b.dir[0] * b.shift] : [0, 0];
   if (b) deck([a[0] - b.dir[0] * 4, a[1] - b.dir[1] * 4], [a[0] + b.dir[0] * (b.len + 4), a[1] + b.dir[1] * (b.len + 4)], 10.3, b.top + 0.1, b.top + 0.1, 1.4);
+  for (const { p, wide } of ctx.meta.decks ?? []) { const [e0, n0, z0] = p[0]!, [e1, n1, z1] = p.at(-1)!; deck([e0, n0], [e1, n1], wide / 2, z0 + 0.3, z1 + 0.3, 1.2, 1); }
   const spans = meta.bridges.map((q) => [q[0]!, q.at(-1)!] as const).sort((p, q) => p[0][0] - q[0][0]);
   if (spans.length) {
     const from = spans[0]![0], to = spans.at(-1)![1], z0 = ctx.heightAt(...from), z1 = ctx.heightAt(...to), l = Math.hypot(to[0] - from[0], to[1] - from[1]);

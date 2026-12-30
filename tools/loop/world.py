@@ -6,7 +6,7 @@ Outputs: public/data/<loop>/world.json, height.bin (of a large map also near.bin
 """
 import ctypes, json, math, os, subprocess, tempfile, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-import crossroads
+import bridges, crossroads
 from common import *
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter1d, maximum_filter, uniform_filter, zoom
@@ -27,8 +27,14 @@ ELEVATION = 19.072265625  # as on the other loop, so both share one sky
 el, lat, dec = math.radians(ELEVATION), math.radians(LAT0), math.radians(23.3)  # end of June
 az = 2 * math.pi - math.acos((math.sin(dec) - math.sin(lat) * math.sin(el)) / (math.cos(lat) * math.cos(el))); sdir = np.array([math.sin(az), math.cos(az)])
 parts = lambda g: [q for q in getattr(g, 'geoms', [g]) if not q.is_empty and q.geom_type == 'Polygon']
+BY_CLASS = {'primary': 3.9, 'secondary': 3.4, 'tertiary': 3.2, 'unclassified': 2.8, 'residential': 2.6}
 def edges(which):
-    e = np.array(NOTES['half'], float); v = np.interp(np.arange(len(R)) * ds, e[:, 0], e[:, which]); return gaussian_filter1d(v, 6, mode=ENDS)
+    e = np.array(NOTES['half'], float); v = np.interp(np.arange(len(R)) * ds, e[:, 0], e[:, which])
+    if ABOUT.get('unseen') == 'map':  # where nobody has looked yet the road is as wide as the map says, or as its kind of road mostly is
+        by = [s for s in load('segment') if s['class'] in CLASSES and s['g'].distance(line) < 2]; k = shapely.STRtree([s['g'].intersection(line.buffer(3)) for s in by]).nearest(shapely.points(R)); w = np.array([(s['width_rules'] or [{'value': 2 * BY_CLASS[s['class']]}])[0]['value'] / 2 for s in by])[k]
+        for a, b, wide, _ in bridges.own(R, L): i_ = np.arange(len(R)) * ds; on = (i_ > a - 4) & (i_ < b + 4); w[on] = np.minimum(w[on], wide / 2 - .9)
+        v = np.where([MORE.covers(i * ds) for i in range(len(R))], v, w)
+    return gaussian_filter1d(v, 6, mode=ENDS)
 left, right = edges(1), edges(2)
 def beside(s, side, off): return spot(R, s, ds) + spot(LEFT, s, ds) * side * ((left if side > 0 else right)[int(round(s / ds)) % len(R)] + off)
 def patch(s0, s1, side, o0, o1):
@@ -52,18 +58,21 @@ WIDTH = {'motorway': 12, 'primary': 9, 'secondary': 7, 'tertiary': 6.5, 'unclass
 paved_ = [(s['g'].buffer(WIDTH[s['class']] / 2, cap_style='flat'), 255) for s in roads if s['class'] in WIDTH and surface(s) not in LOOSE and not (s['class'] in ('unclassified', 'service', 'unknown') and surface(s) is None and s['g'].length > 160)] + [(g, 255) for g in paths]
 dirt_ = [(s['g'].buffer(1.5 if s['class'] == 'track' else .8 if s['class'] == 'path' else 2.4, cap_style='flat'), 255) for s in roads if s['class'] in ('track', 'path') or surface(s) in LOOSE or (s['class'] in ('unclassified', 'service', 'unknown') and surface(s) is None and s['g'].length > 160)]
 lakes = [w for w in water if w['g'].geom_type in ('Polygon', 'MultiPolygon') and w['g'].area > 120]; lake = unary_union([w['g'].buffer(0) for w in lakes])
+LOOKS = facts('notes.json', {}).get('bridges', {}); SPANS, DECKS = bridges.own(R, L), bridges.others(R, L, Z); under = [d['g'].buffer(.3) for d in DECKS]; paved_ = [(g.difference(unary_union(under)), v) for g, v in paved_] if under else paved_
+AIR = np.zeros(len(R), bool)  # where the road runs over a long bridge the land lies far below it
+for a, b, *_ in SPANS: AIR[int(math.ceil(a / ds)):int(b / ds) + 1] = True
 
 # ---------- height: bare land, evened out, pulled onto the road
 n_ = 2 * HALF // STEP + 1; ax = np.arange(n_) * STEP - HALF; X, N = np.meshgrid(ax, -ax); dist, idx = rtree.query(np.c_[X.ravel(), N.ravel()], workers=4); dist, idx = dist.reshape(X.shape).astype('f4'), idx.reshape(X.shape)
 sharp = sharpness(idx * ds, L); sharp = float(sharp.flat[0]) if sharp.min() == sharp.max() else gaussian_filter(sharp, 60 / STEP); H = np.zeros(X.shape)  # where hills are sharp ones and where they are evened out, see common.py
 if np.max(sharp) > 0: H += sharp * (Land()(X, N) + seen_hills(X, N, R, ds))
 if np.min(sharp) < 1: H += (1 - sharp) * gaussian_filter(Ground()(X, N), 55 / STEP)
-k = np.arange(0, len(R), 10); away = Z[k] - map_coordinates(H, [(HALF - R[k, 1]) / STEP, (R[k, 0] + HALF) / STEP], order=1)
+k = np.arange(0, len(R), 10); k = k[~AIR[k]]; away = Z[k] - map_coordinates(H, [(HALF - R[k, 1]) / STEP, (R[k, 0] + HALF) / STEP], order=1)
 fix = np.zeros(X.shape); wt = np.full(X.shape, 1e-3)
 i, j = np.round((HALF - R[k, 1]) / STEP).astype(int), np.round((R[k, 0] + HALF) / STEP).astype(int); np.add.at(fix, (i, j), away); np.add.at(wt, (i, j), 1.)
 H += gaussian_filter(fix, 90 / STEP) / (gaussian_filter(wt - 1e-3, 90 / STEP) + 1e-5)
 # The road lies a little above the land beside it, with a shallow ditch at its foot.
-f = np.clip((dist - 9) / (40 - 12 * sharp), 0, 1); f = f * f * (3 - 2 * f)
+f = np.clip((dist - 9) / (40 - 12 * sharp), 0, 1); f = f * f * (3 - 2 * f); f[AIR[idx]] = 1
 level = np.full(X.shape, 5.)  # metres from the middle of the road where the ditch begins: farther out where a path runs along
 for s0, s1, side, i_, o_ in NOTES['paths']: q = idx * ds; level[(q > s0) & (q < s1) & (((X - R[idx, 0]) * LEFT[idx, 0] + (N - R[idx, 1]) * LEFT[idx, 1]) * side > 0)] = 4 + o_
 H = Z[idx] * (1 - f) + H * f - .35 * np.clip((dist - level) / 5, 0, 1) * np.clip((60 - dist) / 40, 0, 1)
@@ -111,12 +120,22 @@ for s0, s1, side, _, wide_, deep in MORE('verge'):  # the ditch runs where the v
     s1 += L * (s1 < s0)
     if deep >= .15: half_ = round(.8 + 1.1 * min(deep, 1.2), 2); relief['ditches'].append([s0, s1, side, round(max(half_ + .5, min(wide_ * .55, 4.6)), 2), half_, deep])
 log('slopes', {k_: len(v) for k_, v in relief.items()})
+if DECKS: H = bridges.banks(H, X, N, DECKS, (dist < 7) | AIR[idx])
+rivers = [bridges.River(q, Ground()) for q in ([w['g'] for w in water if w['class'] == 'river' and w['name'] == name and w['g'].geom_type.endswith('LineString')] for name in ABOUT.get('rivers', []))]
 ponds = []
 for s, side, d, long_, wide_ in MORE('ponds'):  # small ones that the map leaves out
     q = beside(s, side, d); i_ = int(round(s / ds)) % len(R); a_ = np.arange(0, 2 * np.pi, .25); k_ = 1 + .12 * np.sin(3 * a_ + s) + .07 * np.sin(5 * a_)
     lakes.append({'g': shapely.Polygon(q + D[i_] * (np.cos(a_) * k_ * long_ / 2)[:, None] + LEFT[i_] * (np.sin(a_) * k_ * wide_ / 2)[:, None]), 'small': True})
 for w in lakes:
     if w['g'].distance(line) > 420: continue
+    if rivers and w.get('class') == 'river':  # a wide river: its water falls with the land, and from a bridge one sees far along it
+        sight = unary_union([line.buffer(420)] + [Point(R[int((a + b) / 2 / ds)]).buffer(1300) for a, b, *_ in SPANS]).intersection(box(-HALF + 20, -HALF + 20, HALF - 20, HALF - 20)); g = w['g'].buffer(0).simplify(.8).intersection(sight); fall = min(rivers, key=lambda r: r.line.distance(g))
+        wet = paint([(q, 255) for q in parts(g)], -HALF - STEP / 2, HALF + STEP / 2, STEP, n_, n_) > 0; near_ = shapely.contains_xy(g.buffer(40), X, N) if not g.is_empty else wet; lv = fall(X[near_], N[near_]); H[near_] = np.where(wet[near_], np.minimum(H[near_], lv - 1.2), np.maximum(H[near_], lv + .25))
+        for e in np.arange(-HALF, HALF, 256):
+            for m in np.arange(-HALF, HALF, 256):
+                for q in parts(g.intersection(box(e, m, e + 256, m + 256))):
+                    c = np.array(shapely.segmentize(q, 60).exterior.coords)[:-1]; h_ = fall(*c.T); ponds.append({'level': round(float(h_.mean()), 2), 'ring': np.round(c, 1).tolist(), 'falls': np.round(h_ - round(float(h_.mean()), 2), 2).tolist()})
+        continue
     for q in parts(w['g'].buffer(0).simplify(.6).intersection(box(-HALF + 20, -HALF + 20, HALF - 20, HALF - 20))):
         for s0, s1, side, d in MORE('shores'): q = max(parts(q.difference(patch(s0, s1, side, -9, d))), key=lambda g: g.area)  # no nearer to the road than somebody saw it
         if q.area < 120 and 'small' not in w: continue
@@ -176,10 +195,10 @@ seams = unary_union([s['g'].buffer(3) for s in roads if s['class'] != 'footway']
 rng = np.random.default_rng(11); seeds = rng.uniform(-HALF, HALF, (1500, 2)); turn = np.array([[.8, .6], [-.6 * .45, .8 * .45]])
 free = (lay == 1) & (paint([(seams, 255)], -HALF, HALF, 2, W8 * 4, W8 * 4) == 0)
 from scipy.ndimage import label
-spot, count = label(free); sizes = np.bincount(spot.ravel()); X2 = np.arange(W8 * 4) * 2 - HALF + 1; order = cKDTree(seeds @ turn.T)
+plots, count = label(free); sizes = np.bincount(plots.ravel()); X2 = np.arange(W8 * 4) * 2 - HALF + 1; order = cKDTree(seeds @ turn.T)
 field = np.zeros(lay.shape, 'u1'); own = rng.integers(0, 1 << 30, count + 1)
 for a in range(0, W8 * 4, 512):
-    q = spot[a:a + 512]; m = q > 0; y, x = np.nonzero(m); P = np.c_[X2[x], -X2[y + a]]; part = order.query(P @ turn.T, workers=4)[1]; s = q[m]; big = sizes[s] * 4 > 9e4
+    q = plots[a:a + 512]; m = q > 0; y, x = np.nonzero(m); P = np.c_[X2[x], -X2[y + a]]; part = order.query(P @ turn.T, workers=4)[1]; s = q[m]; big = sizes[s] * 4 > 9e4
     roll = ((own[s] + np.where(big, part * 7919, 0)) % 100) / 100; field[a:a + 512][m] = np.select([roll < .40, roll < .56, roll < .74, roll < .86], [1, 2, 3, 4], 7)
 field[(lay == 1) & ~free] = 6; field[(lay != 1) & (np.repeat(np.repeat(trees8, 4, 0), 4, 1) < 1) & (lay == 2)] = 7  # 1 wheat, 2 barley, 3 rape, 4 maize, 5 bare soil, 6 the grassy seam between two fields, 7 meadow
 field[lay == 3] = 0
@@ -271,7 +290,7 @@ tiles = {'size': SIZE, 'px': PX, 'rim': RIM, 'across': ACROSS, 'down': rows_, 'c
 log('squares of ground', len(at), 'picture', ACROSS * FULL, rows_ * FULL)
 
 # ---------- trees: real tops of the tree map near the road, an even planting of the woods in sight farther off
-asphalt = unary_union([g for g, _ in paved_ if g.distance(line) < 260]); bare = unary_union([asphalt.buffer(.6), unary_union([g for g, _ in dirt_ if g.distance(line) < 260]), homes, lake.buffer(1)] + [Polygon([beside(s, side, 0) for s in (a, b)] + [beside(s, side, deep) for s in (b, a)]) for a, b, side, deep in NOTES['clearings']] + [patch(s0, s1, side, d0, d1) for s0, s1, side, d0, d1 in CLEARED] + [patch(s0, s1, side, 0, d) for s0, s1, side, d, *_ in MORE('woods') if d > 1.5]); bare_ = unary_union([asphalt.buffer(.5), homes])
+asphalt = unary_union([g for g, _ in paved_ if g.distance(line) < 260]); bare = unary_union([asphalt.buffer(.6), *[g.buffer(3) for g in under], *[LineString(R[int(a / ds):int(b / ds) + 1]).buffer(w_ / 2 + 3, cap_style='flat') for a, b, w_, _ in SPANS], unary_union([g for g, _ in dirt_ if g.distance(line) < 260]), homes, lake.buffer(1)] + [Polygon([beside(s, side, 0) for s in (a, b)] + [beside(s, side, deep) for s in (b, a)]) for a, b, side, deep in NOTES['clearings']] + [patch(s0, s1, side, d0, d1) for s0, s1, side, d0, d1 in CLEARED] + [patch(s0, s1, side, 0, d) for s0, s1, side, d, *_ in MORE('woods') if d > 1.5]); bare_ = unary_union([asphalt.buffer(.5), homes])
 taken, G_ = {}, 6.0
 def place(pts, gaps):
     ok = []
@@ -379,6 +398,6 @@ for i_ in range(1, len(name) + 1):
         i0 = i_
 log('names on the map', streets)
 fences = [{'k': t['class'], 'p': np.round(np.array(t['g'].simplify(.3).coords), 1).tolist()} for t in things if t['class'] in ('fence', 'hedge', 'wall') and t['g'].geom_type == 'LineString' and t['g'].distance(line) < 60]
-json.dump({'half': HALF, 'step': STEP, 'inner': 1024, 'grid': n_, **({'near': {'every': fine.EVERY, 'side': fine.SIDE, 'at': fine.at}} if LARGE else {}), **({'per': PER} if PER != 5 else {}), 'hmin': round(hmin, 3), 'hscale': .01, 'sun': {'azimuth': math.degrees(az), 'elevation': ELEVATION}, 'river': {'level': round(hmin - 6, 2), 'rings': []}, 'ponds': ponds, 'relief': relief, 'tiles': tiles, 'buildings': B,
+json.dump({'half': HALF, 'step': STEP, 'inner': 1024, 'grid': n_, **({'near': {'every': fine.EVERY, 'side': fine.SIDE, 'at': fine.at}} if LARGE else {}), **({'per': PER} if PER != 5 else {}), **({'decks': [{'p': [[*np.round(R[i_], 2).tolist(), round(float(Z[i_]), 2)] for i_ in (int(a / ds), int(b / ds))], 'wide': w_, 'own': [a, b], **LOOKS.get(name_, {})} for a, b, w_, name_ in SPANS] + [{'p': d['p'], 'wide': d['wide'], **LOOKS.get(d['name'], {})} for d in DECKS]} if SPANS or DECKS else {}), 'hmin': round(hmin, 3), 'hscale': .01, 'sun': {'azimuth': math.degrees(az), 'elevation': ELEVATION}, 'river': {'level': round(hmin - 6, 2), 'rings': []}, 'ponds': ponds, 'relief': relief, 'tiles': tiles, 'buildings': B,
            'roadHalf': np.maximum(left, right).round(2).tolist(), 'roadLeft': left.round(2).tolist(), 'roadRight': right.round(2).tolist(), 'streets': [], 'lamps': [], 'crossings': sorted([s for s in NOTES['crossings'] if not MORE.covers(s)] + MORE('crossings')), 'stops': [], 'fences': fences},  # streets, lamps and stops come from roadside.py
           open(OUT + 'world.json', 'w'), separators=(',', ':'), ensure_ascii=False); log('done', {q: os.path.getsize(OUT + q) // 1000 for q in sorted(os.listdir(OUT))})

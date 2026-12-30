@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP, mapFile } from '../maps';
 import type { WorldData } from './data';
+import { aloft } from './decks';
 import { onPhone } from './device';
 import type { Environment } from './environment';
 import { NOISE } from './noise.glsl';
@@ -369,6 +370,9 @@ export class Surface {
     return { d, y };
   }
 
+  /** The land itself, also where a bridge or the road lies above it. */
+  under(e: number, n: number): number { return this.terrain(e, n); }
+
   private terrain(e: number, n: number): number {
     const { half, step, grid } = this.data.meta;
     const u = Math.min(grid - 1.001, Math.max(0, (e + half) / step)), v = Math.min(grid - 1.001, Math.max(0, (half - n) / step));
@@ -389,6 +393,8 @@ export class Surface {
   at(e: number, n: number): number {
     const ground = this.terrain(e, n), at = this.locate(e, n);
     if (!at) return ground;
+    const deck = aloft(this.data.meta.decks, at.s);
+    if (deck) { const d = Math.abs(at.off); return d > deck.wide / 2 ? ground : this.data.route.elevation(at.s) + (d < this.data.roadHalfAt(at.s, at.off) ? -d * 0.018 : 0.16); }
     const { route } = this.data, off = Math.abs(at.off), f = route.wrap(at.s) / route.ds, i = Math.floor(f), side = at.off > 0 ? 1 : -1, fine = this.fine(route.wrapIndex(i), side);
     if (off >= (fine ? this.row(route.wrapIndex(i), side, true).d.at(-1)! : this.spread)) return ground;
     const hw = this.data.roadHalfAt(at.s, at.off);
@@ -519,7 +525,7 @@ function buildVerge(env: Environment, data: WorldData, surface: Surface): Pieces
             nor.push((-out * lx - on * p.dx) / l, 1 / l, (out * ln + on * p.dn) / l);
           } else nor.push(0, 1, 0);
           edge.push(Math.max(0, d - hw));
-          if (r < rows - 1 && c < cols - 1) {
+          if (r < rows - 1 && c < cols - 1 && !aloft(data.meta.decks, s + route.ds / 2)) {
             const a = r * cols + c, b = a + cols;
             if (side < 0) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1);
           }
@@ -552,7 +558,12 @@ function buildRiver(env: Environment, data: WorldData): THREE.Object3D {
 
 /** Each pond lies as high as the land around it. */
 function buildPonds(env: Environment, data: WorldData): THREE.Object3D {
-  const geo = mergeGeometries(data.meta.ponds!.map(({ level, ring }) => new THREE.ShapeGeometry(new THREE.Shape(ring.map(([x, n]) => new THREE.Vector2(x, n)))).rotateX(-Math.PI / 2).translate(0, level, 0)));
+  const geo = mergeGeometries(data.meta.ponds!.map(({ level, ring, falls }) => {
+    const flat = new THREE.ShapeGeometry(new THREE.Shape(ring.map(([x, n]) => new THREE.Vector2(x, n)))), at = flat.getAttribute('position');
+    // The corners come out in an order of their own.
+    if (falls) { const more = new Map(ring.map(([x, n], i) => [`${Math.fround(x)} ${Math.fround(n)}`, falls[i]!])); for (let i = 0; i < at.count; i++) at.setZ(i, more.get(`${at.getX(i)} ${at.getY(i)}`) ?? 0); }
+    return flat.rotateX(-Math.PI / 2).translate(0, level, 0);
+  }));
   const mesh = new THREE.Mesh(geo, water(env));
   mesh.onBeforeRender = () => { waterTime.value = performance.now() / 1000; };
   return mesh;

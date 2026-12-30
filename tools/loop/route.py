@@ -3,6 +3,7 @@
 Nobody's ride is in here: the way round is given by the corners it goes through. Writes public/data/<loop>/route.json.
 """
 import heapq, json, math, os
+import bridges
 from common import *
 from scipy.ndimage import distance_transform_edt, gaussian_filter1d
 from scipy.spatial import cKDTree
@@ -60,18 +61,11 @@ if 'start' in ABOUT: R = np.roll(R, -int(np.hypot(*(R - to_xy(*ABOUT['start'])).
 
 # Height: the surveys are coarse and a road is even, so nothing shorter than some 300 m is believed, or some 80 m where the land is known better.
 def over(h):
-    """The surveys look through a long bridge and see the river under it: from bank to bank the road goes straight across."""
+    """The surveys look through a long bridge and see the river under it, and they take one above the road for a hill: from bank to bank, or from side to side, the road goes straight."""
     s = np.arange(len(R)) * length / len(R)
-    for a, b in BRIDGES: k = (s > a - BANK) & (s < b + BANK); h[k] = np.interp(s[k], [a - BANK, b + BANK], np.interp([a - BANK, b + BANK], s, h))
+    for a, b in FLAT: k = (s > a - bridges.BANK) & (s < b + bridges.BANK); h[k] = np.interp(s[k], [a - bridges.BANK, b + bridges.BANK], np.interp([a - bridges.BANK, b + bridges.BANK], s, h))
     return h
-def long_bridges(least=60):
-    way = whole(R); near = way.buffer(3); k = per_metre(R, length); out = []
-    for r in load('segment'):
-        if r['subtype'] != 'road' or r['class'] not in WEIGHT or not r['road_flags'] or r['g'].distance(way) > 2 or r['g'].intersection(near).length < .7 * r['g'].length: continue
-        for f in r['road_flags']:
-            if 'is_bridge' in f['values']: out.append(sorted(way.project(r['g'].interpolate(t, normalized=True)) / k for t in f.get('between') or (0, 1)))
-    return [q for q in sorted(out) if q[1] - q[0] >= least]
-BRIDGES, BANK = long_bridges() if ABOUT.get('bridges') == 'level' else [], 35
+FLAT = bridges.flat(R, length)
 sharp = sharpness(np.arange(len(R)) * DS, length); z = np.zeros(len(R))
 if sharp.max() > 0: z += sharp * gaussian_filter1d(over(Land()(*R.T)) + seen_hills(*R.T, R, DS), 20 / DS, mode=ENDS)
 if sharp.min() < 1: z += (1 - sharp) * gaussian_filter1d(over(Ground()(*R.T)), 80, mode=ENDS)
@@ -87,4 +81,4 @@ json.dump({'name': ABOUT['name'], 'origin': [LAT0, LON0], 'length': round(length
            'z': np.round(z, 3).tolist(), 'ghost': []}, open(OUT + 'route.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 off = whole(np.array(line)); o = shapely.distance(off, shapely.points(R))
 turn = np.abs(np.diff(np.unwrap(np.arctan2(*np.diff(R if OPEN else np.vstack([R, R[:6]]), axis=0)[:, ::-1].T)))); r_ = 5 * DS / np.convolve(turn, np.ones(5), 'same').clip(1e-6)
-print(f'length {length:.0f} m, {len(R)} points, {z.min():.1f}-{z.max():.1f} m, climb {np.clip(np.diff(z if OPEN else np.r_[z, z[0]]), 0, None).sum():.0f} m, grade {grade.min():.1f}..{grade.max():.1f} %, off the map line {o.mean():.2f} at most {o.max():.1f} m, tightest bend {r_.min():.0f} m at {r_.argmin() * DS:.0f}', *([f"start line at {lines['open'][0]} m, finish line at {lines['open'][1]} m"] if OPEN else []), *[f'bridge {a:.0f}-{b:.0f} m, {np.interp(a, np.arange(len(R)) * DS, z):.1f} m to {np.interp(b, np.arange(len(R)) * DS, z):.1f} m high' for a, b in BRIDGES])
+print(f'length {length:.0f} m, {len(R)} points, {z.min():.1f}-{z.max():.1f} m, climb {np.clip(np.diff(z if OPEN else np.r_[z, z[0]]), 0, None).sum():.0f} m, grade {grade.min():.1f}..{grade.max():.1f} %, off the map line {o.mean():.2f} at most {o.max():.1f} m, tightest bend {r_.min():.0f} m at {r_.argmin() * DS:.0f}', *([f"start line at {lines['open'][0]} m, finish line at {lines['open'][1]} m"] if OPEN else []), *[f'bridge {a:.0f}-{b:.0f} m, {np.interp(a, np.arange(len(R)) * DS, z):.1f} m to {np.interp(b, np.arange(len(R)) * DS, z):.1f} m high' for a, b in FLAT])

@@ -330,6 +330,8 @@
   [42524.9, 1, 11, 6.4, 6, {"look": "shed", "storeys": 1, "storeyHeight": 2.6, "roof": "hip", "ridge": "along", "pitch": 28, "cover": "sheet", "roofColour": "#7a5448", "wall": "timber", "level": true, "colour": "#e8e7e2"}]
  ],
  "bays": [
+  [4017, 1, 3.1, 26, 9, 12],
+  [4116, -1, 3.1, 26, 9, 12],
   [43069.2, -1, 3.2, 26, 9, 12]
  ],
  "woods": [

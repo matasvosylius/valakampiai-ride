@@ -5,7 +5,7 @@ Outputs: public/data/<loop>/streets.png   distance to the edge of asphalt (R), f
 """
 import json, math, time
 from concurrent.futures import ProcessPoolExecutor
-import crossroads
+import bridges, crossroads
 from common import *
 from PIL import Image
 from scipy.spatial import cKDTree
@@ -101,7 +101,7 @@ main = fillet(unary_union([loop] + streets), [(9, 60), (5, 20), (2, 4)]); asphal
 # At a crossroads that was looked at corner by corner, only its own plan counts.
 off_disc = unary_union([j.disc for j in JUNCTIONS]); others = unary_union(bays + paths + lots + lanes_ + [unary_union(streets + drives).difference(unary_union([off_disc] + [a['short'].buffer(a['width'] / 2 + 2.5) for j in JUNCTIONS for a in j.arms]))]).buffer(0); near_loop = {id(j): loop.intersection(j.zone.buffer(30)) for j in JUNCTIONS}
 asphalt = unary_union([asphalt.difference(plans)] + [crossroads.asphalt_of(j, near_loop[id(j)], others.intersection(j.zone).difference(unary_union([j.poly(p) for p in j.q.get('cut', [])]))) for j in JUNCTIONS])
-asphalt = asphalt.difference(homes)
+asphalt = asphalt.difference(unary_union([homes] + [d['g'].buffer(.3) for d in bridges.others(R, L, np.array(route['z']))]).difference(loop.buffer(.3)))  # what lies on another bridge is drawn with that
 town = unary_union([line.buffer(48).intersection(Point(beside(s, 0)).buffer(70)) for a, b in ABOUT['town'] for s in range(a, int(L) if b is None else b, 40)])
 paths_ = unary_union(walks); wood_lawn = unary_union([band(*q) for q in MORE('parks')] + [Polygon()]); paths_ = paths_.difference(wood_lawn)  # every path through a park was noted by eye
 made = crossroads.build(JUNCTIONS, asphalt, noted, paths_.intersection(town).difference(homes), unary_union(over), lambda s: (beside(s % L, 0), D[at(s % L)]))

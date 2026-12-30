@@ -19,7 +19,8 @@ export interface WorldMeta {
   sun: { azimuth: number; elevation: number };
   river: { level: number; rings: [number, number][][] };
   /** Lakes and ponds, each with a level of its own. */
-  ponds?: { level: number; ring: [number, number][] }[];
+  ponds?: { level: number; ring: [number, number][]; /** Of a river, whose water falls: how much higher than `level` it stands at each corner. */ falls?: number[] }[];
+  decks?: Deck[];
   /** Set where the ground, its light and its woods are kept in squares along the road (tools/loop/world.py). */
   tiles?: Tiles;
   /** On a large map only the land near the road has a point every `step` metres (near.bin); height.bin has every fourth of them everywhere. */
@@ -50,6 +51,12 @@ export interface WorldMeta {
   wild?: [number, number][];
   fences: { k: 'fence' | 'hedge' | 'wall'; p: [number, number][]; h?: number }[];
 }
+
+/**
+ * A long bridge. p: its middle line as [east, north, height of the asphalt]; wide: all of it, railings and footways too; own: from where to where the road of the ride runs over it;
+ * piers: metres from its beginning, and the colour of the railing, where somebody has seen them.
+ */
+export interface Deck { p: [number, number, number][]; wide: number; own?: [number, number]; piers?: number[]; rail?: string }
 
 /**
  * Handed to every world builder.

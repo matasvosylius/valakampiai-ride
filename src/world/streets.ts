@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Buf, Frame, box, canvas, canvasTexture, hex, seeded, tube, type RGB } from './buildings';
 import { raiseBridge } from './bridge';
+import { raiseDecks } from './decks';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
 import { KERB_H, KERB_W, slabs } from './footing';
@@ -255,6 +256,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
   });
 
   const deck = info.bridge ? raiseBridge(info.bridge, { walk, posts, strip }, (e, n) => surface.at(e, n)) : new Buf();
+  if (data.meta.decks) raiseDecks(data.meta.decks, route, { deck, posts, strip }, (s, side) => data.roadHalfAt(s, side), (e, n) => surface.under(e, n));
 
   // ---------------------------------------------------------------- materials
   const add = (b: Buf, m: THREE.Material, name: string, cast: boolean, reach = 900) => {
