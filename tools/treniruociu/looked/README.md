@@ -19,3 +19,7 @@ Metres are those of `../checked.json`: 0 is the corner of Ožkinių g. and Grū�
 `verkiai/` holds the same files for the beginning, from the start of the ride on Verkių g. to the corner where the list above begins. Its metres are those of `../checked-verkiai.json`: 0 is the start of the ride, 5025 is 0 of the list above. `ruler` in its `looked-checked.json` gives the place on the map every 25 m.
 
 `answers.md` answers the first 17 rows of `../to-look-at.md`.
+
+## 19500 to 26200
+
+`19500-26200/` holds the same files, seen from near, for roads 5220 and 5206 and the village of Bezdonys. Its metres are those of the first list (0 = corner of Ožkinių g. and Grūšiakalnio g.); `ruler` in its `looked-checked.json` gives the place on the map every 25 m. It replaces what `pass-a.json` says there.
