@@ -15,7 +15,10 @@ WORST = 2.3  # how badly an outline may fit
 class List:
     """The metres of a list, and where they are on the way. Those of a whole lap may go on across its start."""
     def __init__(self, folder, way):
-        q = json.load(open(FACTS + folder + '/looked-checked.json')); p = q['places']; rows = [(v['s'], *v['at']) for v in p] + [tuple(v[:3]) for v in q.get('ruler', {}).get('rows', [])]; rows = sorted({v[0]: v for v in rows}.values()); at = [way.near(np.array(to_xy(*v[1:]))) for v in rows]; assert max(d for _, d in at) < 6, 'the list belongs to another road'
+        q = json.load(open(FACTS + folder + '/looked-checked.json')); p = q['places']; rule = q.get('ruler', []); rule = {'rows': rule} if isinstance(rule, list) else rule; arc = rule.get('ruler arc', [])
+        rows = [(v['s'], *v['at']) for v in p] + [tuple(v[:3]) for v in rule['rows']] if rule['rows'] else [(v['s'], *v['at']) for v in p]
+        if arc: rows = [v for v in rows if not arc[0][0] <= v[0] <= arc[-1][0]] + [tuple(v[:3]) for v in arc]  # round this bend the metres were counted along an arc
+        rows = sorted({v[0]: v for v in rows}.values()); at = [way.near(np.array(to_xy(*v[1:]))) for v in rows]; assert max(d for _, d in at) < 9, 'the list belongs to another road'  # a line straight from place to place cuts the bends
         s = np.array([v[0] for v in rows], float); lap = re.search(r'loop ([\d.]+) m', str(q.get('metres'))); self.L = float(lap[1]) if lap else s.max()
         self.s = np.where(s > self.L / 2, s - self.L, s) if lap else s; k = np.argsort(self.s, kind='stable'); self.s, self.mine = self.s[k], np.array([m for m, _ in at])[k]
         self.pieces = 'ruler' in q  # its line goes straight from place to place: right for metres along the road, not for what lies to the left and right of it
@@ -48,6 +51,10 @@ def houses(rows, way, wide, beside):
             shed = fact.get('look') == 'shed'; odd = shed != (b['area'] < 62) and (b['area'] < 45 or shed and b['area'] > 110)
             cost[i, k] = past / 5 + abs(b['s'] - s) / 14 + 1.3 * abs(math.log((max(b['off'], 1) + 4) / (off + 4))) + .8 * odd
     pairs = {i: k for i, k in zip(*linear_sum_assignment(np.minimum(cost, WORST))) if cost[i, k] < WORST}; found, new = [], []
+    for i, k in list(pairs.items()):  # a house that nobody noted cannot stand before the one that was seen: where hills make the measure too long, it is the one in front
+        far = lambda q: abs(math.log((max(B[q]['off'], 1) + 4) / (rows[i][2] + 4))); b = B[k]
+        front = [q for q, v in enumerate(B) if q not in pairs.values() and v['side'] == b['side'] and v['off'] < b['off'] - 4 and v['area'] >= (40 if rows[i][5].get('look') == 'shed' else 60) and max(0, v['from'] - rows[i][0], rows[i][0] - v['to']) <= 14 and min(v['to'], b['to']) - max(v['from'], b['from']) > .35 * min(v['to'] - v['from'], b['to'] - b['from'])]
+        if front and far(q := min(front, key=far)) < far(k) + .05: pairs[i] = q
     for i, q in enumerate(rows):
         s, side, off, w, deep, fact = q
         if i in pairs: found.append({'at': B[pairs[i]]['at'], **fact}); continue

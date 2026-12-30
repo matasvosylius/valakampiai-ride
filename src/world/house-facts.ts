@@ -47,13 +47,15 @@ export interface HouseFact {
   panels?: string;
   /** small: little ones high up, far apart, as a cowshed has them. */
   windows?: 'tall' | 'ribbon' | 'wide' | 'small';
-  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | 'church' | 'panels' | 'hall' | 'docks')[];
+  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | /** A cross on the ridge, at the end nearer to the road, or in the middle of a hipped roof. */ 'cross' | 'church' | 'panels' | 'hall' | 'docks')[];
   /** Compass directions that a wall without windows faces; a short one keeps a single window at its left end. */
   blind?: number[];
   parapet?: number;
   fence?: FenceKind;
   /** The ridge runs along the shorter side. */
   turn?: boolean;
+  /** [east, north] of the end where the tower or the cross stands, if it is not the one nearer to the road. */
+  end?: [number, number];
   /** What grows along the front. */
   front?: 'thuja' | 'hedge' | 'pines' | 'lawn' | 'wood';
 }

@@ -28,6 +28,7 @@ export function mirroredFacts(f: RoadFacts, L: number): RoadFacts {
     ...(f.buses === false && { buses: false }),
     ...(f.trucks && { trucks: [L - f.trucks[1], L - f.trucks[0]] as const }),
     ...(f.oneWay && { oneWay: [L - f.oneWay[1], L - f.oneWay[0]] as const }),
+    ...(f.islands && { islands: f.islands.map(([from, to, left, right]) => [L - to, L - from, -right, -left] as const) }),
     ...(f.roundabouts && { roundabouts: f.roundabouts.map(([a, b]) => [L - b, L - a] as const) }),
   };
 }

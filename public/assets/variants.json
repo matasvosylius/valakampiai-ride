@@ -232,40 +232,40 @@
   "phone": "/assets/phone/data/bezdonys/wide.webp"
  },
  "/data/treniruociu/streets.png": {
-  "of": "61726e10a2",
+  "of": "520b50a346",
   "high": "/assets/high/data/treniruociu/streets.webp",
   "medium": "/assets/medium/data/treniruociu/streets.webp",
   "low": "/assets/low/data/treniruociu/streets.webp"
  },
  "/data/treniruociu/ground.png": {
-  "of": "5b57c4a97b",
+  "of": "21ffce0a3c",
   "high": "/assets/high/data/treniruociu/ground.webp",
   "medium": "/assets/medium/data/treniruociu/ground.webp",
   "low": "/assets/low/data/treniruociu/ground.webp",
   "phone": "/assets/phone/data/treniruociu/ground.webp"
  },
  "/data/treniruociu/land.png": {
-  "of": "2d9237f1ef",
+  "of": "1a27b310ed",
   "high": "/assets/high/data/treniruociu/land.webp",
   "medium": "/assets/medium/data/treniruociu/land.webp",
   "low": "/assets/low/data/treniruociu/land.webp",
   "phone": "/assets/phone/data/treniruociu/land.webp"
  },
  "/data/treniruociu/sun.png": {
-  "of": "a2bfd1abdc",
+  "of": "4eae21b1f8",
   "high": "/assets/high/data/treniruociu/sun.webp",
   "medium": "/assets/medium/data/treniruociu/sun.webp",
   "low": "/assets/low/data/treniruociu/sun.webp",
   "phone": "/assets/phone/data/treniruociu/sun.webp"
  },
  "/data/treniruociu/wood.png": {
-  "of": "b7c30cedc9",
+  "of": "050754546f",
   "high": "/assets/high/data/treniruociu/wood.webp",
   "medium": "/assets/medium/data/treniruociu/wood.webp",
   "low": "/assets/low/data/treniruociu/wood.webp"
  },
  "/data/treniruociu/wide.png": {
-  "of": "1c4233acf3",
+  "of": "4b689fb34d",
   "high": "/assets/high/data/treniruociu/wide.webp",
   "medium": "/assets/medium/data/treniruociu/wide.webp",
   "low": "/assets/low/data/treniruociu/wide.webp",
@@ -301,11 +301,11 @@
   "low": "/assets/low/overview/bezdonys/far.webp"
  },
  "/assets/overview/treniruociu/ground.webp": {
-  "of": "fcbef87646",
+  "of": "a7629cc06d",
   "low": "/assets/low/overview/treniruociu/ground.webp"
  },
  "/assets/overview/treniruociu/far.webp": {
-  "of": "9ca51ed810",
+  "of": "f4fc1a8a16",
   "low": "/assets/low/overview/treniruociu/far.webp"
  }
 }

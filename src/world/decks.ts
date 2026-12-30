@@ -83,9 +83,12 @@ export function raiseDecks(decks: Deck[], route: Route, { deck, posts, strip }: 
       }
     }
     // Trusses: chords, uprights and slanting bars that lean towards the middle of the span, with plates where they meet. The upper chord is highest in the middle.
-    if (d.truss) for (let q = 0; q < d.truss.spans; q++) {
-      const { off, high, spans, colour } = d.truss, from = (q * long) / spans + 0.35, to = ((q + 1) * long) / spans - 0.35, n = 2 * Math.round((to - from) / 11), step = (to - from) / n, low = 0.42, steel = hex(colour);
-      const tone = (c: number): RGB => [steel[0] * c, steel[1] * c, steel[2] * c], top = (k: number) => (k <= 0 || k >= n ? low : high * (0.6 + 0.4 * Math.sin((k / n) * Math.PI)));
+    const flat = Array.isArray(d.truss?.spans), each: [number, number][] = !d.truss ? [] : Array.isArray(d.truss.spans) ? d.truss.spans : Array.from({ length: d.truss.spans }, (_, q, n = d.truss!.spans as number) => [(q * long) / n + 0.35, ((q + 1) * long) / n - 0.35]);
+    if (d.truss) for (const [q, [from, to]] of each.entries()) {
+      const { off, high, colour } = d.truss, n = flat ? 6 : 2 * Math.round((to - from) / 11), step = (to - from) / n, low = 0.42, steel = hex(colour);
+      const tone = (c: number): RGB => [steel[0] * c, steel[1] * c, steel[2] * c];
+      // Spans that were measured rise over the first third, run level and fall again; the others are a flat arch.
+      const top = (k: number) => (k <= 0 || k >= n ? low : flat ? low + (high - low) * Math.min(1, (3 * k) / n, (3 * (n - k)) / n) : high * (0.6 + 0.4 * Math.sin((k / n) * Math.PI)));
       for (const w of [-off, off]) for (let k = 0; k <= n; k++) {
         const node = (j: number, v: number, more = 0) => at(from + step * j + more, w, v);
         if (k < n) { member(node(k, low), node(k + 1, low), 0.42, 0.34, steel); member(node(k, top(k)), node(k + 1, top(k + 1)), 0.36, 0.36, steel); }
@@ -93,7 +96,7 @@ export function raiseDecks(decks: Deck[], route: Route, { deck, posts, strip }: 
         if (k && k < n - 1) { const [a, b] = k < n / 2 ? [k, k + 1] : [k + 1, k]; member(node(a, top(a)), node(b, low), 0.2, 0.14, tone(0.9)); }
         for (const v of k && k < n ? [low, top(k)] : [low]) member(node(k, v, k ? -0.42 : 0), node(k, v, k < n ? 0.42 : 0), 0.7, 0.38, tone(0.97));
       }
-      if (q) member(at((q * long) / spans, 1 - edge, 0.004), at((q * long) / spans, edge - 1, 0.004), 0.02, 0.16, hex('#5f5a55')); // a joint of steel across the road
+      if (q) { const u = (each[q - 1]![1] + from) / 2; member(at(u, 1 - edge, 0.004), at(u, edge - 1, 0.004), 0.02, 0.16, hex('#5f5a55')); } // a joint of steel across the road
     }
     // Piers in the water, and a wall under each end.
     const piers = d.piers ?? Array.from({ length: Math.max(0, Math.round(long / 32) - 1) }, (_, k, n = Math.round(long / 32)) => ((k + 1) * long) / n);
@@ -106,9 +109,9 @@ export function raiseDecks(decks: Deck[], route: Route, { deck, posts, strip }: 
       });
     };
     if (!d.columns) for (const u of piers) wall(u, 1.3, d.wide * 0.74);
-    for (const u of d.columns ?? []) { // rows of three slim round columns under a beam
+    for (const u of d.columns ?? []) { // rows of four slim round columns under a beam
       member(at(u, -edge * 0.8, -DEEP - 0.25), at(u, edge * 0.8, -DEEP - 0.25), 0.5, 0.7, concrete);
-      for (const w of [-edge * 0.62, 0, edge * 0.62]) { const foot = at(u, w, 0); tube(posts, [[foot[0], ground(foot[0], -foot[2]) - 0.5, foot[2]], at(u, w, -DEEP - 0.1)], 0.32, 14, concrete); }
+      for (const w of [-0.75, -0.25, 0.25, 0.75].map((k) => k * edge)) { const foot = at(u, w, 0); tube(posts, [[foot[0], ground(foot[0], -foot[2]) - 0.5, foot[2]], at(u, w, -DEEP - 0.1)], 0.32, 14, concrete); }
     }
     for (const u of [0.35, long - 0.35]) wall(u, 0.7, d.wide);
   }

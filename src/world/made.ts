@@ -59,7 +59,7 @@ export function build(bufs: Record<Skin, Buf>, f: Frame, parts: Part[], rough = 
     const b = bufs[p[1]], c = hex(p[2], p[1] === 'wood' ? 1.7 : p[1] === 'brick' ? 1.35 : 1);
     switch (p[0]) {
       case 'box': { const [, , , x, y, z, w, h, d, turn] = p; box(b, at(f, x, y, z, turn), -w / 2, w / 2, 0, h, -d / 2, d / 2, c); break; }
-      case 'post': { const [, , , x, y, z, r, h, top = r, dx = 0, dz = 0] = p; tube(b, [f.p(x, y, z), f.p(x + dx, y + h, z + dz)], [r, top], Math.max(6, Math.round((r > 0.3 ? 16 : 10) / rough)), c, true); break; }
+      case 'post': { const [, , , x, y, z, r, h, top = r, dx = 0, dz = 0] = p; tube(b, [f.p(x, y, z), f.p(x + dx, y + h, z + dz)], [r, top], Math.max(6, Math.round((r > 2 ? 32 : r > 0.3 ? 16 : 10) / rough)), c, true); break; }
       case 'bar': { const [, , , r, x0, y0, z0, x1, y1, z1] = p; tube(b, [f.p(x0, y0, z0), f.p(x1, y1, z1)], r, r > 0.05 ? 8 : 5, c, true); break; }
       case 'roof': {
         const [, , , x, y, z, w, rise, d] = p, g = at(f, x, y, z), long = Math.hypot(d / 2, rise), th = 0.06;

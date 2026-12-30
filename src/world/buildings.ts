@@ -857,7 +857,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     const longest = edges.reduce((m, e, i) => (e.L > edges[m]!.L ? i : m), 0);
     const barRail = modern ? rnd() < 0.5 : rnd() < 0.7, railCol = barRail ? DARK : pick(rnd(), [mul(wallCol, 0.95), hex('#b9b6ae'), hex('#7d5b41')]);
     // One balcony per house, two or three on bigger blocks.
-    const balconyWall = near && !shed && storeys > 1 && !extra('bays') && !extra('loggias') && (rnd() < (big ? 0.3 : 0.55) || extra('balcony')) ? (big ? longest : pick(rnd(), edges.map((e, i) => ({ e, i })).filter((q) => q.e.L > 5).map((q) => q.i))) : -1;
+    const balconyWall = near && !shed && storeys > 1 && !extra('cross') && !extra('bays') && !extra('loggias') && ((rnd() < (big ? 0.3 : 0.55) && !(fact?.windows === 'tall' && look === 'institution')) || extra('balcony')) ? (big ? longest : pick(rnd(), edges.map((e, i) => ({ e, i })).filter((q) => q.e.L > 5).map((q) => q.i))) : -1;
 
     // ================================================================ walls
     edges.forEach(({ a, b, L }, i) => {
@@ -1408,10 +1408,14 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         for (let k = 0; k < n; k++) { const u = ((k + 0.5) / n - 0.5) * 2 * R.la * 0.8, s = storeys >= 5 ? 2 : 0.8; if (inside(p, ...at2(f, u))) box(b, f, u - s, u + s, 0, tall, -s, s, mul(wallCol, 0.9), 'd'); }
       }
     }
+    /** Which end of the ridge is meant: the one named by `end`, or else the one nearer to the road. */
+    const facingEnd = () => { const o = fact?.end ? { x: fact.end[0], n: fact.end[1] } : ctx.route.at(ctx.route.nearest(R.cx, R.cy)); return Math.sign((o.x - R.cx) * R.ax + (o.n - R.cy) * R.ay) || 1; };
+    const crossOn = (e: number, n: number, y: number) => { const f = Frame.facing(e, n, 0, R.ax, R.ay); box(plain, f, -0.04, 0.04, y - 0.1, y + 1.5, -0.04, 0.04, DARK); box(plain, f, -0.36, 0.36, y + 0.95, y + 1.03, -0.04, 0.04, DARK); };
+    if (extra('cross')) { const u = h.roof === 'hip' ? 0 : facingEnd() * (R.la - 0.2); crossOn(R.cx + R.ax * u, R.cy + R.ay * u, peak); }
     // A church has its two towers at the end nearer to the road, or one in the middle of it if it is narrow or has only a `tower`.
     const single = extra('tower') && h.roof === 'gable';
     if (extra('towers') || single) {
-      const o = ctx.route.at(ctx.route.nearest(R.cx, R.cy)), to = Math.sign((o.x - R.cx) * R.ax + (o.n - R.cy) * R.ay) || 1, half = single ? Math.min(3, R.lb * 0.45) : Math.min(2.1, R.lb * 0.36), wide = R.lb > 5 && !single, tall = peak + (single ? 3 : 1.4);
+      const to = facingEnd(), half = single ? Math.min(3, R.lb * 0.45) : Math.min(2.1, R.lb * 0.36), wide = R.lb > 5 && !single, tall = peak + (single ? 3 : 1.4);
       for (const v of wide ? [R.lb - half + 0.3, half - R.lb - 0.3] : [0]) {
         const u = to * (R.la - half + 0.35), T: Rect = { ...R, cx: R.cx + R.ax * u + bx * v, cy: R.cy + R.ay * u + by * v, la: half, lb: half }, base = floor - 0.4;
         for (const [e, n] of [[R.ax, R.ay], [-R.ax, -R.ay], [bx, by], [-bx, -by]] as const) {
@@ -1424,8 +1428,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
           for (const y of [top + 0.9, tall - 0.25]) box(plain, f, -half - 0.1, half + 0.1, y, y + 0.2, 0, 0.1, single ? frameCol : mul(wallCol, 0.8), 'b');
         }
         hipped(T, tall + 0.05, 1.05, 0.28, false);
-        const y = tall + half * 1.05, f = Frame.facing(T.cx, T.cy, 0, R.ax, R.ay);
-        box(plain, f, -0.04, 0.04, y - 0.1, y + 1.5, -0.04, 0.04, DARK); box(plain, f, -0.36, 0.36, y + 0.95, y + 1.03, -0.04, 0.04, DARK);
+        crossOn(T.cx, T.cy, tall + half * 1.05);
       }
     }
 

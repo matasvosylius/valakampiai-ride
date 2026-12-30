@@ -3,10 +3,10 @@
 Every junction there is a small plan of its own, in metres from a point on the loop: x to the right of the ride, y ahead. Where the crossings and
 footpaths lie comes from the open map; widths, corner radii, paint, tactile paving and signs were noted by eye. Used by streets.py and roadside.py.
 """
-import math
+import math, sys
 import numpy as np
 import shapely
-from common import facts, spot
+from common import CODE, facts, spot
 from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -28,7 +28,21 @@ class Junction:
     def poly(self, p): return Polygon([self.xy(v) for v in p]).buffer(0)
     def compass(self, deg): return round((self.deg + deg) % 360, 1)
 
-def load(R, D, ds): return [Junction(q, R, D, ds) for q in facts('junctions.json', [])]
+def load(R, D, ds):
+    told = facts('junctions.json', [])
+    if odd := {f'{t[2]} at {q["s"]}' for q in told for t in q.get('trees', []) if t[2] not in CODE}: sys.exit(f'nobody can draw these trees yet, in junctions.json: {sorted(odd)}')
+    return [Junction(q, R, D, ds) for q in told]
+def islands(js, line, wide):
+    """The islands of stone in the ridden road itself: metres along it from and to, and how far right of its line their left and right edges are. The central island of a roundabout, which the road goes round, is none."""
+    out = []
+    for j in js:
+        for kind, p in j.q.get('paved', []):
+            if kind != 'setts': continue
+            g = Polygon([j.xy(v) for v in p]).buffer(0); v = np.array(LineString(g.exterior.coords).segmentize(.5).coords); s = shapely.line_locate_point(line, shapely.points(v)); s0, s1 = s.min(), s.max(); near = shapely.line_interpolate_point(line, s); ahead = shapely.line_interpolate_point(line, np.minimum(s + .5, line.length))
+            d = np.c_[shapely.get_x(ahead) - shapely.get_x(near), shapely.get_y(ahead) - shapely.get_y(near)]; e = np.c_[v[:, 0] - shapely.get_x(near), v[:, 1] - shapely.get_y(near)]; right = (e[:, 0] * d[:, 1] - e[:, 1] * d[:, 0]) / .5
+            if s1 - s0 > 3 and right.min() > -wide and right.max() < wide and right.max() - right.min() < 5: out.append([round(float(v), 1) for v in (s0, s1, right.min(), right.max())])
+    return sorted(out)
+
 def loop_crossings(js, length): return sorted((j.q['s'] + z[0]) % length for j in js for z in j.q.get('across', []))
 
 def asphalt_of(j, loop, others):
@@ -95,7 +109,7 @@ def pads(end, out, wide, paved, blind, asphalt, reach=6.5):
     if blind: feel = [slab(-.8, .75, wide - .4).difference(asphalt), slab(.75, max(1.4, min(far + 1.6, 4)), .45).difference(asphalt)]
     return pad, feel
 
-def build(js, asphalt, noted, other, wide_open, side_of):
+def build(js, asphalt, noted, other, wide_open, side_of, ridden):
     """Everything between the kerbs and the fences: kerb lines, paving by kind, dropped kerbs and paint. `noted` are the pavements along the loop
     as (kind, shape), `other` the footpaths of the map, `wide_open` the places where a drive crosses the pavement without breaking it."""
     paint = Paint(); by = {k: [] for k in KINDS}; drops, kerbs, covers, drains = [], [], [], []; zones = unary_union([j.zone for j in js])
@@ -108,7 +122,7 @@ def build(js, asphalt, noted, other, wide_open, side_of):
         hand = [(k, beside(a, side, gap, w, t0, t1)) for a in j.arms for side, gap, w, k, t0, t1 in a.get('walks', [])] + [edge(k, w, gap, clip) for k, w, gap, clip in q.get('hug', [])] + [('setts', g) for g in j.setts] + [(k, LineString([j.xy(p) for p in run_on(pts, q.get('r', 20) * .72)]).buffer(w / 2, cap_style='flat', join_style='round')) for k, w, pts in q.get('walks', [])] + [(k, j.poly(p)) for k, p in q.get('paved', [])]
         for k, g in hand: by[k].append(g if k == 'setts' else g.difference(asphalt))
         for a in j.arms:  # a street or a way in that is paved with stones itself
-            if 'surface' in a: by[a['surface']].append(a['short'].buffer(a['width'] / 2 + 3, cap_style='flat').intersection(asphalt).difference(shapely.ops.substring(a['g'], 0, a.get('from', 6)).buffer(9, cap_style='flat')).difference(side_strip(q['s'], side_of)))
+            if 'surface' in a: by[a['surface']].append(a['short'].buffer(a['width'] / 2 + 3, cap_style='flat').intersection(asphalt).difference(shapely.ops.substring(a['g'], 0, a.get('from', 6)).buffer(9, cap_style='flat')).difference(side_strip(q['s'], side_of)).difference(ridden))
         around = unary_union([g for k, g in hand if k != 'setts'] + [g for _, g in noted if g.intersects(j.zone)]).difference(asphalt)
         by['pavers'].append(beside_noted(other.intersection(j.zone), around, asphalt))
         zebras = [crossing(j, a, z) + (a,) for a in j.arms for z in a.get('zebra', [])] + [(j.o + j.h * 0, None, z[1] if len(z) > 1 else None, 4, z[0]) for z in q.get('across', [])]
@@ -151,7 +165,7 @@ def ragged(shape):
     rng = np.random.default_rng(5); rough = lambda ring: (lambda p: np.vstack([p, p[:1]]))(np.array(ring.segmentize(.22).coords)[:-1] + rng.normal(0, .05, (len(ring.segmentize(.22).coords) - 1, 2)))
     return unary_union([Polygon(rough(p.exterior), [rough(q) for q in p.interiors]).buffer(0) for p in parts(shape)])
 
-def side_strip(s, side_of): return LineString([side_of(s + d)[0] for d in range(-40, 41, 2)]).buffer(3.6)  # the loop itself stays asphalt, round a bend too
+def side_strip(s, side_of): return LineString([side_of(s + d)[0] for d in range(-40, 41, 2)]).buffer(3.6)  # the loop itself stays asphalt, round a bend too, and where it is wider than that (`ridden`)
 
 def noted_sides(j):
     """On which sides of the loop the plan replaces the pavements noted along it: wherever a street leaves, if it does not say so itself."""

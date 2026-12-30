@@ -89,7 +89,7 @@ Signs that could not be read are left out. A few places were pictured long ago, 
 | The way | Real roads in the open map: Verkių g., Ožkinių g., Kryžiokų g., Žaliųjų Ežerų g., Skirgiškės, Nemenčinė, the old bridge over the Neris, Bezdonys, and on along the Bezdonys loop. No recording of a ride is in the game or was used to draw it |
 | Start and finish | A ride begins on a straight piece of Verkių g. in the woods (54.74903, 25.31127), the start line lies 100 m on. The finish line is the start line of the Bezdonys loop on Nemenčinės plentas |
 | Hills | The same open surveys as round Bezdonys, evened out over 20 m only: 341 m of climbing from line to line, between 93 and 159 m above the sea |
-| Bridges | Where the open map has them, as long as they are there. The road runs level over the Neris, and the river lies as far below as the surveys say. The trusses, footways, guard rails and railings are as they were seen from the road; the piers, which cannot be seen from there, are a guess, and so is how wide the small brooks are |
+| Bridges | Where the open map has them, as long as they are there. The road runs level over the Neris, and the river lies as far below as the surveys say. The trusses, footways, guard rails and railings are as they were seen from the road. Nothing that stands in the water can be seen from there: the piers stand where one truss ends and the next begins. The Radziulė and the Trinkulis, which pass under the road in pipes, are not drawn, for no water was seen |
 | The last 11 km, from the corner in Bezdonys to the finish | Taken over from the Bezdonys loop, where somebody looked at everything in Street View |
 | Where the teams wait | The Staviškės stop on Ožkinių g., 3.2 km after the start line, and the one across the road for the way back |
 | Cars, cyclists, storks, crows, cows | Invented, as on the other loops |
@@ -101,16 +101,19 @@ How well the rest is known differs from part to part. Metres count from the begi
 | 0 to 260: before the start | As the open maps have it. Nobody has looked there |
 | 260 to 5,860: Verkių g. and Ožkinių g. | Every place in Street View, in detail: houses, fences, trees, speed humps, guard rails, stops, junctions. Four houses that were seen have no outline in the open map near enough and are missing |
 | 5,860 to 10,930: Ožkinių g. to Žaliųjų Ežerų g. | Every place in Street View, in detail: houses, fences, trees, pavements, junctions. 14 houses that were seen have no outline in the open map near enough and are missing |
-| 10,930 to 25,630: Skirgiškės and Nemenčinė | One look about every 250 m. The asphalt, its lines, pavements, guard rails, rows of trees, fields and lamps are as they were seen, but where exactly each begins and ends is a guess between two looks. In detail only: the bridges over the Žalesa, Nemenčia and Neris, the roundabout, the bridge of the bypass, and the two bends after 12.7 and 16.4 km |
+| 10,930 to 18,914: Skirgiškės to road 108 | Every place in Street View, in detail: houses, fences, trees, stops, speed humps, guard rails, the bridge over the Žalesa, junctions. The pictures of 11,310 to 11,370, 11,810 to 11,850 and 14,720 to 15,320 are of 2023, and 11,700 to 11,800 was seen from its two ends only. Three houses that were seen have no outline in the open map and stand in the size they seemed to have |
+| 18,914 to 25,630: road 108 and Nemenčinė | Every place in Street View, in detail, in the town every 40 to 100 m: houses, pavements, the zebras, islands and paint of each junction, the church square, the bus station, the bridges over the Nemenčia and Neris, the roundabout, the bridge of the bypass. On road 108 single trees and posts between two looks can be missing |
 | 25,630 to 32,065: out of Nemenčinė to the corner in Bezdonys | Every place in Street View, in detail: houses, fences, trees, bus stops, guard rails, the pond, junctions. One house that was seen has no outline in the open map near enough and is missing |
 | 32,065 to the end | Every place in Street View, for the Bezdonys loop |
 
-Where nobody has looked closely, this is a guess:
+What is still a guess:
 
-- what most houses look like, also in the middle of Nemenčinė;
-- fences, hedges, gardens and the ways into them;
-- the kinds of trees in each wood, metre by metre;
-- islands and paint at the junctions, small signs;
+- how high the churches in Nemenčinė and Bezdonys are, the backs of the houses, how long and deep many of them are where the map has no outline, and how high trees, hedges and banks are: by eye;
+- the kinds of the trees that had no leaves in the pictures;
+- the piers of the bridge over the Neris, and how far the three round towers of the culture centre in Nemenčinė stand apart;
+- the pumps and boxes of the filling station in Nemenčinė, and its name, which was not read;
+- whether M. K. Oginskio g. and Kosmonautų g. are gravel or worn asphalt;
+- the road between 11,700 and 11,800 as it is today;
 - how steep the steepest places are. The surveys there see the tops of trees too.
 
 ## Rebuilding the scenery
@@ -187,7 +190,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 
 | List | One entry |
 |---|---|
-| `houses` | by its middle: walls, roof, colours, storeys, windows and extras, in the words of `src/world/house-facts.ts`. `faces` are single walls that differ from the rest, also with `loggias`. `parts` splits a house that the map draws as one into its wings, each with its corners and what differs there; `gone` takes a house away |
+| `houses` | by its middle: walls, roof, colours, storeys, windows and extras, in the words of `src/world/house-facts.ts`. `faces` are single walls that differ from the rest, also with `loggias`. `parts` splits a house that the map draws as one into its wings, each with its corners and what differs there; `gone` takes a house away. The extra `cross` puts a cross on the ridge, `end` names the end with the tower. The tools stop at a word that the game cannot draw. |
 | `fences`, `hedges` | from, to, side, distance, kind, height, colour or width. Where the distance changes: `[[place, distance], …]` |
 | kinds of `hedges` | `green wall` is clipped and closed, `thuja` is cones side by side; `bushes`, `lilac` and `thicket` (willow, hazel and young birches along ditches, 3 to 6 m high) grow as they like |
 | `drives` | place, side, width, surface, length, gate |
@@ -213,14 +216,14 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `hills` | place, metres up (below 0 for down), how far it reaches: where the surveys miss a crest or a hollow that was seen. Only with `"hills": "sharp"` |
 | `loose roads` | the number in the open map of a side road or drive that is of gravel or sand there, though the map calls it paved |
 | `paved roads` | the number in the open map of a side road that is of asphalt after all, though the map calls it gravel |
-| `bridges` | what a long bridge looks like, by its name in the open map: `wide`, colour of the `rail`, `bars` for upright ones, `guard` for a guard rail on both sides, `piers` or rows of `columns` in metres along it, and a `truss` between road and footway (`src/world/types.ts`) |
+| `bridges` | what a long bridge looks like, by its name in the open map: `wide`, colour of the `rail`, `bars` for upright ones, `guard` for a guard rail on both sides, `piers` or rows of `columns` in metres along it, and a `truss` between road and footway, whose `spans` are a number or, where they were measured, `[from, to]` in metres along the bridge (`src/world/types.ts`) |
 | `no roads` | the number in the open map of a road that is not there |
 | `no street signs` | place of a street sign that is not there |
 | `sculptures` | place, side, distance, a sentence that says what it is, height, colour, which way it looks. `src/world/sculptures.ts` picks the shape from the words and reads details from them (hat, sun, stones, plate, fence) |
 | `mounds` | place, side, distance of the middle, length, width, height, kind (`earth`, `sand`, `chips`, `gravel`, `manure`, `rubble`), colour. `grass` is part of the land |
 | `stacks` | from, to, side, distance, height, kind (`logs`, `planks`, `pallets`, `firewood`), colour |
 
-A fence of `pillar boards` has a second colour, for its pillars; one of `iron` stands between pillars if it has one. `railing` is the edge of a small bridge, a rim of concrete with `bars`, `tubes` or `beams` on it as its last word says; `tube` is a single one without a rim. `noise wall` is the high wall of boards beside a main road, `blinds` a fence of level slats that overlap. `slats` with a last word can be `shut`, rough boards with no gap between them, or `logs`, thin trunks laid between posts. Lamps of the kind `twin` have an arm to each side. `posts` can be `marker`, `red-white`, `grey-white` or `stone`. Of the `shelters`, `glass` has glazed walls and `panels` solid ones of painted sheet, `none` is a stop without one. A row of `humps` in `notes.json` is place, whether it is painted, and half its length in metres. A pole of the kind `stub` stands on a foot of concrete; 2 in place of its strut makes an A of two legs. One pole of another kind than the rest of its line has its own kind as a sixth value. Boxes come in four sizes: `meter box` hangs on a pole, `small cabinet` is 0.9 m high, `tall cabinet` 1.5 m, and `steel box` is a 12 m container. The big things of the furniture works are `silos`, `cyclones`, `conveyor`, `steel chimney`, `substation` and `lattice pylon`, and `hall` and `docks` among the extras of a house give it ribbed sheets, bands of windows and doors for lorries. A word nobody can draw is printed by `roadside.py` and left out, or drawn as the plainest of its kind.
+A fence of `pillar boards` has a second colour, for its pillars; one of `iron` stands between pillars if it has one. A `wall` with `field stone` there is of granite in pale mortar, and a `churchyard` with it has white pillars with a dark cap. `railing` is the edge of a small bridge, a rim of concrete with `bars`, `tubes` or `beams` on it as its last word says; `tube` is a single one without a rim. `noise wall` is the high wall of boards beside a main road, `blinds` a fence of level slats that overlap. `slats` with a last word can be `shut`, rough boards with no gap between them, or `logs`, thin trunks laid between posts. Lamps of the kind `twin` have an arm to each side. `posts` can be `marker`, `red-white`, `grey-white` or `stone`. Of the `shelters`, `glass` has glazed walls and `panels` solid ones of painted sheet, `none` is a stop without one. A row of `humps` in `notes.json` is place, whether it is painted, and half its length in metres. A pole of the kind `stub` stands on a foot of concrete; 2 in place of its strut makes an A of two legs. One pole of another kind than the rest of its line has its own kind as a sixth value. Boxes come in four sizes: `meter box` hangs on a pole, `small cabinet` is 0.9 m high, `tall cabinet` 1.5 m, and `steel box` is a 12 m container. The big things of the furniture works are `silos`, `cyclones`, `conveyor`, `steel chimney`, `substation` and `lattice pylon`, and `hall` and `docks` among the extras of a house give it ribbed sheets, bands of windows and doors for lorries. A word nobody can draw is printed by `roadside.py` and left out, or drawn as the plainest of its kind.
 
 A road can also lead from one place to another instead of round a loop. Then `route.json` has `open`, the metres to its start line and to its finish line, and `src/maps.ts` has the same two as `line` and `finish`. The road goes on for some hundred metres beyond both lines, far enough that nobody sees its ends: a rider gets 200 m past a line, where the ride is over unless they turn round, and cars come and go farther out.
 
@@ -231,7 +234,7 @@ The crossroads are small plans in `junctions.json`, one for each place, read by 
 | `arms` | the side streets: line, width, surface, crossings, centre line, pavements. `until` says how many metres of it are drawn (45 without it); with `far` it is drawn as sharp as the ridden road all that way |
 | `corners` | a corner and its radius |
 | `across`, `teeth`, `lines`, `blocks`, `marks` | crossings over the ridden road, give-way teeth, other paint |
-| `walks`, `hug`, `paved`, `along` | pavements: with a line of their own, or following the kerb. The kinds are `pavers`, `slabs`, `tar`, `setts`, `yellow`, `red`, `rubber`, `turf`, `chips`, `red tar`, `pale setts`, `new tar` and `white stone`. An arm can have one of them as its `surface`; `tar` gives it old pale asphalt |
+| `walks`, `hug`, `paved`, `along` | pavements: with a line of their own, or following the kerb. The kinds are `pavers`, `slabs`, `tar`, `setts`, `yellow`, `red`, `rubber`, `turf`, `chips`, `red tar`, `pale setts`, `new tar` and `white stone`. An arm can have one of them as its `surface`; `tar` gives it old pale asphalt. `setts` in the ridden road itself are an island: cars and cyclists keep beside it (`islands` in `world.json`) |
 | `courts` | white lines on sports grounds: width, then the points |
 | `tar`, `cut`, `over`, `lawn`, `soil`, `bare` | more asphalt, less of it, where cars drive over the pavement, grass, gravel, edges without a kerb |
 | `signs`, `names`, `boards`, `posts`, `rails`, `covers`, `drains`, `cars` | what stands or lies there. A board has its height above the ground, width, height, the way it looks and what is written on it |

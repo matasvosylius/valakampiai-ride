@@ -39,6 +39,8 @@ export interface WorldMeta {
   streets: [number, string][];
   lamps: number[];
   crossings: number[];
+  /** Traffic islands in the ridden road: metres along it from and to, and how far right of the line their left and right edges are. */
+  islands?: [from: number, to: number, left: number, right: number][];
   /** [distance along the lap, side (+1 left of travel, -1 right), name, metres from the asphalt to its sign where that was noted] */
   stops: [number, number, string, number?][];
   /** Those of the stops that have a shelter, a bench or a bin, where the map says so. */
@@ -61,10 +63,10 @@ export interface Deck { p: [number, number, number][]; wide: number; own?: [numb
   bars?: boolean;
   /** A guard rail along both sides of its asphalt. */
   guard?: boolean;
-  /** Rows of three round columns under it, in metres along it. */
+  /** Rows of four round columns under it, in metres along it. */
   columns?: number[];
-  /** Trusses of steel between the road and the footways: metres from the middle, height in the middle of a span, number of spans, colour. */
-  truss?: { off: number; high: number; spans: number; colour: string } }
+  /** Trusses of steel between the road and the footways: metres from the middle, height in the middle of a span, how many spans or from where to where each of them goes, colour. */
+  truss?: { off: number; high: number; spans: number | [number, number][]; colour: string } }
 
 /**
  * Handed to every world builder.

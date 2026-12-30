@@ -54,8 +54,8 @@ export interface StreetData {
   arrows: [number, number, number, string][];
   /** Centre line of the loop from this distance on: 0 long gaps, 1 short gaps, 2 solid, 3 none. */
   centre: [number, number][];
-  /** Speed humps on the loop: [middle, half length]. */
-  humps: [number, number][];
+  /** Speed humps on the loop: [middle, half length, 1 if there is red paint between the white squares]. */
+  humps: [number, number, number?][];
   /** [east, north, nose east, nose north, taken] */
   bays: [number, number, number, number, number][];
   bollards: [number, number][];

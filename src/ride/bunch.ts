@@ -218,7 +218,9 @@ export class Bunch {
   }
 
   /** Where a single rider keeps, metres to their right of the centre line: at the edge, and in good time nearer to the middle where the road becomes narrow. */
-  private line(s: number, v: number, dir: number) { return Math.min(LINE, ...[0, 1, 2, 3, 4].map((t) => this.packs.keep(s + dir * v * t, dir))); }
+  /** How far from the middle an island keeps them. */
+  least: (s: number, dir: number) => number = () => -Infinity;
+  private line(s: number, v: number, dir: number) { return Math.max(this.least(s, dir), Math.min(LINE, ...[0, 1, 2, 3, 4].map((t) => this.packs.keep(s + dir * v * t, dir)))); }
 
   private join(me: number, pace: number, vehicles: readonly Vehicle[], bikes: readonly Seen[], pair: boolean): boolean {
     const taken = this.riders.map((r) => r.slot), free = Array.from({ length: CYCLISTS }, (_, i) => i).filter((i) => !taken.includes(i));

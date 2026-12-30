@@ -449,8 +449,9 @@ for q in list(lamps):
     ahead_ = D[int(rtree.query(q[:2])[1])]; to = next((p for k in (5, -5, 9, -9, 14, -14) if not water_.contains(Point(p := np.asarray(q[:2]) + ahead_ * k))), None)
     if to is None: lamps.remove(q)
     else: q[:2] = np.round(to, 2).tolist()
-ON_ISLAND = lambda q: bool({'keep right', 'pass both'} & set(q[4]))
-if LOOKED: step_aside(signs, road=.3, walk=-9, but=ON_ISLAND); step_aside(corners, road=.3, walk=-9); step_aside(lamps, road=.3, walk=-9); step_aside(poles, lambda q: q['p'], road=.3, walk=-9); step_aside(out, road=.2, walk=-9, but=lambda q: ANYWHERE and 'barrier' in q[3])
+islands_ = unary_union([j.poly(p) for j in JUNCTIONS for kind, p in j.q.get('paved', []) if kind == 'setts'] + [Polygon()])  # of stone, in the middle of a road
+ON_ISLAND = lambda q: bool({'keep right', 'pass both'} & set(q[4])) or islands_.contains(Point(q[:2]))
+if LOOKED: step_aside(signs, road=.4, walk=-9, but=ON_ISLAND); step_aside(corners, road=.4, walk=-9); step_aside(lamps, road=.4, walk=-9); step_aside(poles, lambda q: q['p'], road=.4, walk=-9); step_aside(out, road=.5, walk=-9, but=lambda q: ANYWHERE and 'barrier' in q[3])
 else: step_aside(signs, walk=-.45); step_aside(corners, walk=-.3); step_aside(lamps, road=.6); step_aside(poles, lambda q: q['p'], road=.6) if len(poles) else None; step_aside(out, walk=-.2)
 if ANYWHERE: step_aside(names_, road=.3, walk=-9, but=lambda q: 'wall' in q[7] or q[7]['kind'] == 'letters')
 step_aside(front['plants'], road=.8, walk=.4)
@@ -501,15 +502,15 @@ if LOOKED:  # a tree that was seen moves out of a wall, a pavement or the road; 
     round_ = [np.array([math.cos(a), math.sin(a)]) for a in np.arange(0, 6.28, .5)]
     def roomy(p, r): return under.clear(p, min(r, 3.5), max(.3, min(r, 3.5) - .1)) and all(under.clear(np.asarray(p) + (r - 2) * q, 2, 2) if r > 3.5 else under.clear(np.asarray(p) + r * q, .02, .02) for q in round_)  # the picture of the streets knows distances up to 4 m, and none in a square without paving
     def fits(p, r=.5): i = int(rtree.query(p)[1]); g = Point(p); return roomy(p, r) and abs((np.asarray(p) - R[i]) @ LEFT[i]) > max(HALF[1][i], HALF[-1][i]) + .7 and not len(walls.query(g, 'dwithin', 1.25)) and not on_sand.contains(g)
-    LOW = {0: .4, 3: 1.6, 4: 1, 5: 1.4, 9: 1.2, 10: 1.2, 11: 1, 12: 1, 13: 1.25, 15: 1.2, 16: 1.8}  # by kind of tree: how much of the half width of the crown there is down there
+    LOW = {0: .7, 3: 1.6, 4: 1, 5: 1.4, 9: 1.2, 10: 1.2, 11: 1.1, 12: 1, 13: 1.25, 15: 1.2, 16: 1.8}  # by kind of tree: how much of the half width of the crown there is down there
     for i in np.flatnonzero(keep & (trees['w'] == 0) & (trees['k'] == 0) & (trees['h'] < 50)):  # a young pine from the map of tree heights
         p = np.array([trees['e'][i], trees['n'][i]]) / PER
         if rtree.query(p)[0] < 75 and not roomy(p, 3.2): keep[i] = False
     for i in np.flatnonzero(keep & (trees['w'] == 0) & ((trees['k'] != 0) & (trees['h'] < 45) | (trees['k'] == 8) & (trees['h'] < 130))):  # and a young one with leaves, and a maple, whose boughs hang low
-        p = np.array([trees['e'][i], trees['n'][i]]) / PER; r = 2.6 if trees['h'][i] >= 45 else 1.7
+        p = np.array([trees['e'][i], trees['n'][i]]) / PER; r = 2.75 if trees['h'][i] >= 45 else 1.85
         if rtree.query(p)[0] < 90 and not under.clear(p, r, r): keep[i] = False
     for i in np.flatnonzero(keep & (trees['w'] > 0)):
-        p = np.array([trees['e'][i], trees['n'][i]]) / PER; k_ = int(trees['k'][i]); r = min(6, max(.5, trees['w'][i] / 20 * LOW.get(k_, 0)))  # one with boughs lower than somebody on a bicycle keeps them off the paving
+        p = np.array([trees['e'][i], trees['n'][i]]) / PER; k_ = int(trees['k'][i]); r = min(6.3, max(.65, trees['w'][i] / 20 * LOW.get(k_, 0) + .15))  # one with boughs lower than somebody on a bicycle keeps them off the paving
         if rtree.query(p)[0] > 60 or fits(p, r): continue
         seen_ = np.flatnonzero(keep & (trees['w'] > 0)); near = np.c_[trees['e'], trees['n']][seen_[seen_ != i]] / PER; near = near[np.hypot(*(near - p).T) < 9]; apart_ = lambda q: not len(near) or np.hypot(*(near - q).T).min() > 1.6
         spots = [p + d * np.array([math.cos(a), math.sin(a)]) for d in np.arange(0, 9 if r > 2.5 else 6, .4) for a in (np.arange(0, 6.28, .35) if d else (0,))]
@@ -522,6 +523,7 @@ if LOOKED:  # a tree that was seen moves out of a wall, a pavement or the road; 
     print('trees moved out of walls and paving', put)
 trees = trees[keep]; trees[by_square(trees['e'], trees['n'])].tofile(OUT + 'trees.bin'); print('trees taken away', int((~keep).sum()))
 
+if stones := crossroads.islands(JUNCTIONS, line, 4.5): world['islands'] = stones
 world.update({'crossings': sorted([round(s, 1) for s in planned_crossings] + [s for s in world['crossings'] if all(abs(wrap(s - q)) > 14 for q in planned_crossings)]), 'streets': names, 'limits': limits[1], 'stops': stops, 'lamps': [], 'wild': wild, 'shelters': shelter, 'benches': bench, 'bins': bins})
 streets.update({'signs': signs, 'corners': corners, 'things': out, 'made': made, 'rails': rails, 'barriers': barriers, 'pylons': pylons, 'poles': poles, 'wires': wires, 'lamps': lamps, **({'masts': twins} if twins else {}), 'front': front, 'bays': cars, 'names': names_, 'sculptures': sculptures, 'mounds': mounds, 'stacks': stacks})
 for name, o in (('world', world), ('streets', streets)): json.dump(o, open(f'{OUT}{name}.json', 'w'), separators=(',', ':'), ensure_ascii=False)

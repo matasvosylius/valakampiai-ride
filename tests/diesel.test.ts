@@ -31,8 +31,9 @@ describe.each([['Valakampiai', ''], ['Kazlų Rūda', 'ruda/'], ['Bezdonys', 'bez
   it('is about one car in eight, whichever way round the rider goes', () => {
     goTo(folder);
     for (const [r, f] of [[route, facts], [mirrored(route), mirroredFacts(facts, route.length)]] as const) {
-      const t = new Traffic(r, f, dice(8)), seen = new Set<object>(), black = new Set<object>();
-      for (let k = 0; k < 60_000; k++) { t.update(1 / 10, r.wrap(k * 0.9), 9, []); for (const c of t.cars) { seen.add(c); if (c.diesel) black.add(c); } expect(t.cars.length).toBeLessThanOrEqual(CARS + 1); }
+      // Three rides: with the hundred cars of one of them it is still a matter of luck.
+      const seen = new Set<object>(), black = new Set<object>();
+      for (const seed of [8, 9, 10]) for (let k = 0, t = new Traffic(r, f, dice(seed)); k < 45_000; k++) { t.update(1 / 10, r.wrap(k * 0.9), 9, []); for (const c of t.cars) { seen.add(c); if (c.diesel) black.add(c); } expect(t.cars.length).toBeLessThanOrEqual(CARS + 1); }
       expect(black.size / seen.size).toBeGreaterThan(DIESEL.share * 0.5); expect(black.size / seen.size).toBeLessThan(DIESEL.share * 1.7);
     }
   }, 90_000);

@@ -1,9 +1,13 @@
-# To look at in Street View
+# What is still open, Verkiai to Bezdonys
 
-Questions that came up while building the first part, from Verkiai to Bezdonys. Metres are those of that way. The answers belong into the nearest place of `checked-verkiai.json` or `checked.json`. This list goes away once they are in. The first 17 rows were answered in `looked/answers.md` and are built in; no height was changed for them.
+All rounds in Street View are done and built in. These places stayed unclear. The game shows the plainest thing that fits, and `docs/MAP-DATA.md` says that it is a guess. Metres are those of the way.
 
-| Metres | Place | What it is | What to look for |
+| Metres | Place | What nobody could see | What the game has |
 |---|---|---|---|
-| 17933 | 54.85914, 25.38823 | water of the Kuna on both sides | The game has it 1.6 m wide, by guess. How wide is it, how far below the road, what grows on its banks? |
-| 20859 | 54.86257, 25.43089 | water of the Radziulė on both sides | The game has it 1.6 m wide, by guess. How wide is it, how far below the road, what grows on its banks? |
-| 24021 | 54.84522, 25.46374 | old Neris bridge from the bank | How many piers stand in the water, and of what? Nothing was seen of them from the road; the game has one under the middle. |
+| 11700 to 11800 | 54.81045, 25.35198 | The road as it is today: only seen from its two ends and in 2012 | The same new asphalt as before and after it |
+| 20858 | 54.86257, 25.43089 | Water of the Radziulė: leaves close both banks | No water, guard rails only |
+| 23388 | 54.84903, 25.46075 | M. K. Oginskio g.: gravel or worn asphalt | Gravel, as in the open map |
+| 24021 | 54.84522, 25.46374 | Piers of the old Neris bridge: no picture from the bank | A pier where one truss ends and the next begins |
+| 24486 | 54.84193, 25.46599 | Kosmonautų g.: gravel or worn asphalt | Gravel, as in the open map |
+
+`looked/hills.json` is not built in yet. It does not say where its heights come from ("measured on the road itself"). If they come from a recorded ride they cannot be used here.

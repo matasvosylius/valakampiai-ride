@@ -48,6 +48,8 @@ export interface RoadFacts {
   /** [from, kind of centre line], see paving.ts. */
   centre: [number, number][];
   crossings: number[];
+  /** Islands in the middle of the road: from, to, and their left and right edges, metres right of the centre line. */
+  islands?: readonly (readonly [number, number, number, number])[];
   /** Metres from the centre line to both edges of the asphalt at every route point. */
   left?: number[];
   right?: number[];
@@ -161,6 +163,7 @@ export class Traffic {
     const mark = (from: number, to: number) => { for (let s = from; s <= to; s += ds) this.solid[this.index(s)] = 1; };
     for (const h of facts.humps) for (let d = -4; d <= 4; d += ds) { const i = this.index(h + d); free[i] = Math.min(free[i]!, 6.5); }
     for (const c of facts.crossings) mark(c - 15, c + 15);
+    for (const [from, to] of facts.islands ?? []) mark(from - 30, to + 30);
     // Short gaps in the centre line announce a junction, and across the junction itself the line stops.
     facts.centre.forEach(([from, kind], i) => { const to = facts.centre[i + 1]?.[0] ?? route.length; if (kind === 1 || kind === 2 || (kind === 3 && to - from < 60)) mark(from, to); });
     if (this.bridge) mark(...this.bridge);
@@ -176,6 +179,7 @@ export class Traffic {
     const { right } = facts;
     const [there, back] = facts.yards ?? [YARD, yardBack(route.length)], yard = facts.mirrored ? back : there, { bay } = yard;
     this.bunch.packs.yard = yard;
+    if (facts.islands?.length) { this.bunch.least = (s, dir) => this.least(s, dir); this.bunch.packs.least = (s) => this.least(s, 1); }
     if (facts.left && right) this.bunch.packs.keep = (s, dir) => within((dir > 0 ? right : facts.left!)[this.index(s)]!);
     if (right) this.bunch.packs.edge = (s) => {
       const q = route.wrap(s), k = bay ? bay.findIndex(([to]) => to > q) : 0;
@@ -236,7 +240,15 @@ export class Traffic {
   /** The driver of the black BMW comes up beside the rider slowly and floors it only then. */
   private teases(c: Driven) { const gap = c.s - this.me; return !!c.diesel && c.dir > 0 && gap > -45 && gap < DIESEL.floors; }
   /** Middle of the lane, wider on the bridge; closer to the middle of the road where it is so narrow that a wheel would leave the asphalt, but never so close that two cars could not get past each other: there the outer wheels run along the very edge. */
-  private lane(s: number) { const w = this.route.wrap(s), { left, right } = this.facts, half = Math.min(...[-50, -25, 0, 25, 50].map((d) => { const i = this.index(s + d); return Math.min(left?.[i] ?? 9, right?.[i] ?? 9); })); return Math.min(1.58, Math.max(SIZE.car.wide / 2 + 0.12, half - SIZE.car.wide / 2 - 0.15)) + (this.bridge ? 0.3 * clamp(Math.min(w - this.bridge[0] - 40, this.bridge[1] - 15 - w) / 25, 0, 1) : 0); }
+  private lane(s: number, dir = 1) { const w = this.route.wrap(s), { left, right } = this.facts, half = Math.min(...[-50, -25, 0, 25, 50].map((d) => { const i = this.index(s + d); return Math.min(left?.[i] ?? 9, right?.[i] ?? 9); })); return Math.min(1.58, Math.max(SIZE.car.wide / 2 + 0.12, half - SIZE.car.wide / 2 - 0.15)) + (this.bridge ? 0.3 * clamp(Math.min(w - this.bridge[0] - 40, this.bridge[1] - 15 - w) / 25, 0, 1) : 0) + this.beside(s, dir, 1.58, SIZE.car.wide / 2 + 0.3); }
+  /** How near to the middle of the road a bike may come: as near as it likes, but for the islands. */
+  private least(s: number, dir: number) { return this.beside(s, dir, 0, 0.6) || -Infinity; }
+  /** How much farther out than `usual` whatever is so wide on its left side has to be, to keep clear of the islands in the road. They move over in good time. */
+  private beside(s: number, dir: number, usual: number, wide: number) {
+    let more = 0;
+    for (const [from, to, left, right] of this.facts.islands ?? []) { const w = this.route.wrap(s), k = clamp(1.25 - Math.max(from - w, w - to, 0) / 32, 0, 1); more = Math.max(more, ((dir > 0 ? right : -left) + wide - usual) * k * k * (3 - 2 * k)); }
+    return more;
+  }
 
   /** Nobody at all; they come back by themselves. Used at every start, `clock` being the time of day. */
   clear(clock = RIDE_FROM) { this.cars.length = 0; this.bunch.clear(); this.company.clear(); this.draft = 0; this.fresh = true; this.left = 0; this.clock = clock; this.offRoad = this.tame = false; this.swing = null; this.rider.reset(); this.ghost.reset(); }
@@ -515,7 +527,7 @@ export class Traffic {
   }
   private occupied(s: number, cars: number, room: number, bikes: readonly Seen[]) { return this.cars.some((c) => Math.abs(c.s - s) < cars + sizeOf(c).len / 2) || bikes.some((b) => Math.abs(b.s - s) < room); }
   private vehicle(kind: Vehicle['kind'], slot: number, dir: 1 | -1, s: number, mood: number): Driven {
-    const c: Driven = { ...owned(), kind, slot, dir, s, x: dir * this.lane(s), v: 0, drift: 0, mood, passing: false, past: -1, stuck: 0, creeps: false, heard: 0, waits: false, braking: false, look: this.random(), doors: 0, signal: 0, horns: 0, sign: '', start: 0, stop: 0, halt: 0, hush: 0, beside: false };
+    const c: Driven = { ...owned(), kind, slot, dir, s, x: dir * this.lane(s, dir), v: 0, drift: 0, mood, passing: false, past: -1, stuck: 0, creeps: false, heard: 0, waits: false, braking: false, look: this.random(), doors: 0, signal: 0, horns: 0, sign: '', start: 0, stop: 0, halt: 0, hush: 0, beside: false };
     c.v = this.wish(c);
     return c;
   }
@@ -579,10 +591,10 @@ export class Traffic {
   /** Metres right of the centre line, seen by the driver, where a bus stands at its stop: by the kerb, also where the road widens for it. */
   private kerb(c: Driven, s: number) {
     const edge = c.dir > 0 ? this.facts.right : this.facts.left, half = SIZE.bus.wide / 2 + 0.3;
-    if (!edge) return this.lane(s) + 0.1;
+    if (!edge) return this.lane(s, c.dir) + 0.1;
     let room = Infinity;
     for (let k = -7; k <= 7; k += 2) room = Math.min(room, edge[this.index(s + k)]!);
-    return Math.max(Math.min(this.lane(s) + 0.1, room - half + 0.17), room - half);
+    return Math.max(Math.min(this.lane(s, c.dir) + 0.1, room - half + 0.17), room - half);
   }
 
   // ---- the rider among them
@@ -596,6 +608,7 @@ export class Traffic {
         ...this.bunch.riders.filter((r) => r.dir > 0 && r.x < 4 && Math.abs(r.s - me.s) < 25).map((r) => ({ s: r.s + r.v * dt, x: r.x, v: r.v, own: this.bunch.packs.joined(r), gone: this.bunch.packs.leaving(r) }))], group = this.bunch.packs.together(me.s);
       this.rider.seat = this.bunch.packs.seat(me.s);
       this.rider.edge = this.bunch.packs.keep(me.s + me.v, 1);
+      this.rider.least = this.least(me.s, 1);
       this.rider.wall = Math.max(-Infinity, ...this.cars.filter((c) => c.dir > 0 && c.x < me.x && Math.abs(c.s - me.s) < sizeOf(c).len / 2 + 1.8 + Math.max(0, me.s > c.s ? c.v - me.v : me.v - c.v) * 0.8).map((c) => c.x + sizeOf(c).wide / 2 + 0.9));
       this.rider.step(dt, me.s, me.v, this.slower(this.rider, me, group[1]), mates, (to) => this.free(to), this.cars.some((c) => this.squeezed(c)), ...group);
       me.x = this.rider.x;
@@ -692,7 +705,7 @@ export class Traffic {
     for (const c of this.cars) {
       if (c.dir !== d || c.from) continue;
       const bikes = c.kind === 'bus' ? withRider : known, { len, wide } = sizeOf(c), half = len / 2, nose = at(c) + half, wish = this.wish(c), bus = c.kind === 'bus', truck = c.kind === 'truck', big = bus || truck;
-      let v = wish, want = this.lane(c.s), free = true;
+      let v = wish, want = this.lane(c.s, c.dir), free = true;
       // The speed from which there is still room to slow down to `speed` and stay `keep` metres behind.
       const follow = (gap: number, speed: number, keep: number) => { v = Math.min(v, gap > keep ? Math.sqrt(speed * speed + 2 * BRAKE * (gap - keep)) : speed * clamp(gap / keep, 0, 1) ** 2); };
       // The one in front in the same lane.
@@ -734,7 +747,7 @@ export class Traffic {
       // The same for somebody who still comes towards them, out round a bus.
       if (!c.passing && !c.halt) for (const b of meeting) if (right(b) < right(c) - 0.6 && at(b) > nose - len - 1 && at(b) < nose + 25) want = Math.max(want, Math.min(right(c), right(b) + (big ? 1.16 : 0.97) + wide / 2));
       // A bus that is kept from its lane like this, where the road gets narrower, lets them go ahead first.
-      if (bus && !c.halt && this.facts.right && right(c) > this.lane(c.s) + 0.05 && want > right(c) - 0.05) {
+      if (bus && !c.halt && this.facts.right && right(c) > this.lane(c.s, c.dir) + 0.05 && want > right(c) - 0.05) {
         const edge = d > 0 ? this.facts.right : this.facts.left!, reach = 3 + c.v * c.v / 2.4;
         for (let k = 0; k < reach; k += 2) if (edge[this.index(c.s + d * (half + k))]! < right(c) + wide / 2 + 0.14) { v = Math.min(v, Math.max(1.2, Math.sqrt(2.8 * k))); break; }
       }
@@ -760,7 +773,7 @@ export class Traffic {
           if (near) { follow(at(near) - nose, near.v, 5); if (at(near) - nose > 1.5 && room > 4) v = Math.max(v, near.v + 0.9); }
         } else { follow(at(first) - nose, first.v, (bus ? 9 : 11) + first.v * 0.6); free = !group.some((b) => b.id === 0);
           // Stopped halfway out: creep back into the lane.
-          if (right(c) < this.lane(c.s) - 0.5 && at(first) - nose > 2.5 && room > 4) v = Math.max(v, 0.9); }
+          if (right(c) < this.lane(c.s, c.dir) - 0.5 && at(first) - nose > 2.5 && room > 4) v = Math.max(v, 0.9); }
       }
       // Someone from the other side is overtaking in this lane: hold back and let them finish.
       for (const o of this.cars) if (o.dir !== d && (o.passing || o.dir * o.x < sizeOf(o).wide / 2 + 0.1) && at(o) > at(c)) { const gap = at(o) - at(c) - half - sizeOf(o).len / 2; if (gap < 130) v = Math.min(v, Math.max(0, (gap - 20) * 0.12)); }
@@ -805,13 +818,13 @@ export class Traffic {
   /** As far over as a driver goes without leaving the asphalt. */
   private verge(c: Driven) {
     const edge = c.dir > 0 ? this.facts.right : this.facts.left, half = sizeOf(c).len / 2;
-    if (!edge) return this.lane(c.s);
+    if (!edge) return this.lane(c.s, c.dir);
     let room = Infinity;
     // Being passed takes a while: where the road is narrower by then, the rider needs the room on the other side from the start.
     for (let k = -half; k < half + 16 + (c.kind === 'bus' ? c.v * 4 : 0); k += 2) room = Math.min(room, edge[this.index(c.s + c.dir * k)]!);
     // Nor into those who are just rolling onto the road there.
     for (const b of this.cyclists) { const gap = (b.s - c.s) * c.dir; if (b.dir === c.dir && (b.x - c.x) * c.dir > 0.9 && gap > -half - 2 && gap < half + 25) room = Math.min(room, b.x * c.dir - 0.8); }
-    return Math.min(this.lane(c.s) + 0.6, room - sizeOf(c).wide / 2 - 0.13);
+    return Math.min(this.lane(c.s, c.dir) + 0.6, room - sizeOf(c).wide / 2 - 0.13);
   }
   /** Coming the other way while the rider is out there beside somebody. */
   private squeezed(c: Driven) { const gap = c.s - this.me; return c.dir < 0 && this.rider.x < LINE - 0.7 && gap > -4 && gap < 10 + (this.speed + c.v) * 3 && (!c.waits || c.s - sizeOf(c).len / 2 < (this.rider.claim?.to ?? Infinity)); }
@@ -849,7 +862,7 @@ export class Traffic {
       c.halt -= dt;
       // Somebody rides past just now or is about to: stay until they are by.
       const { len } = sizeOf(c), rear = -len / 2, busy = c.halt < 1.4 && ((c.dir > 0 && this.bunch.packs.rolling(c.s)) || bikes.some((b) => { const off = (b.s - c.s) * c.dir; return b.dir === c.dir && b.v > 1.5 && off < len / 2 + 7 && off > rear - 3 - b.v * STAYS && !(b.id === 1 && b.blind); })
-        || (this.kerb(c, c.s) > this.lane(c.s) + 1 && this.cars.some((o) => { const off = (o.s - c.s) * c.dir; return o !== c && o.dir === c.dir && off > rear - 12 - o.v * 4 && off < len / 2 + 5; })));
+        || (this.kerb(c, c.s) > this.lane(c.s, c.dir) + 1 && this.cars.some((o) => { const off = (o.s - c.s) * c.dir; return o !== c && o.dir === c.dir && off > rear - 12 - o.v * 4 && off < len / 2 + 5; })));
       if (busy) c.halt = Math.max(c.halt, 1.2);
       if (c.halt <= 1.1) { door(0); c.signal = -1; } else { door(1); c.signal = 1; }
       if (c.halt > 0.05 || c.doors > 0.02) { c.halt = Math.max(c.halt, 0.01); return 0; }

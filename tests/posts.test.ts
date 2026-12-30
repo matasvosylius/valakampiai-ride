@@ -7,7 +7,7 @@ import type { StreetData } from '../src/world/paving';
 
 const file = (f: string) => readFileSync(new URL(`../public/data/treniruociu/${f}`, import.meta.url)), read = <T>(f: string) => JSON.parse(file(f).toString('utf8')) as T;
 type At = [number, number, ...unknown[]];
-const streets = read<StreetData>('streets.json') as unknown as { step: number; range: number; signs: At[]; corners: At[]; lamps: At[]; rails: number[][][]; kerbs: [number, number][][]; front: { fences: [string, number, string, number, number[][]][]; hedges: [string, number, number, number[][]][] }; tiles: { x0: number; n1: number; size: number; cols: number; px: number; rim: number; across: number; at: number[] } };
+const streets = read<StreetData>('streets.json') as unknown as { step: number; range: number; paved?: { k: number; o: [number, number]; p: number[][] }[]; signs: At[]; corners: At[]; lamps: At[]; rails: number[][][]; kerbs: [number, number][][]; front: { fences: [string, number, string, number, number[][]][]; hedges: [string, number, number, number[][]][] }; tiles: { x0: number; n1: number; size: number; cols: number; px: number; rim: number; across: number; at: number[] } };
 const route = new Route(read<RouteData>('route.json'));
 /** Where the road of the Bezdonys loop begins. What stands there was looked at one by one. */
 const SHARED = 32_065;
@@ -51,7 +51,9 @@ describe('beside the way from Verkiai', () => {
     expect(beside / all).toBeLessThan(0.15);
   });
   it('no sign, street name or lamp stands on the asphalt, but for the signs of an island', () => {
-    for (const what of ['signs', 'corners', 'lamps'] as const) expect(streets[what].filter(([e, n, , , keys]) => inside(e, n) > 0 && !(Array.isArray(keys) && (keys.includes('keep right') || keys.includes('pass both')))).map(([e, n]) => `${what} at ${along(e, n).s.toFixed(0)}`)).toEqual([]);
+    /** On one of the stones that the islands are laid with, or right beside one. */
+    const onStone = (e: number, n: number) => (streets.paved ?? []).some(({ k, o, p }) => k === 3 && p.some((ring) => { for (let v = 0; v < ring.length; v += 2) if (Math.hypot(o[0] + ring[v]! / 100 - e, o[1] + ring[v + 1]! / 100 - n) < 1.1) return true; return false; }));
+    for (const what of ['signs', 'corners', 'lamps'] as const) expect(streets[what].filter(([e, n, , , keys]) => inside(e, n) > 0 && !onStone(e, n) && !(Array.isArray(keys) && (keys.includes('keep right') || keys.includes('pass both')))).map(([e, n]) => `${what} at ${along(e, n).s.toFixed(0)}`)).toEqual([]);
   });
   it('no guard rail, fence or hedge runs across a street that joins', () => {
     const bad: string[] = [];

@@ -13,14 +13,22 @@ import { Heights } from '../src/world/heights';
 import { RoadIndex, Surface } from '../src/world/ground';
 import { coarser, places, type Tiles } from '../src/world/tiles';
 import type { WorldMeta } from '../src/world/types';
-import { byUse } from '../src/world/house-facts';
+import { byUse, type HouseFact, type Look, type RoofKind } from '../src/world/house-facts';
 
 /** What the long loops have, at least: a table that is empty by mistake would pass most tests. `steep` is the most a road there climbs, `rough` the stretches that nobody has looked at metre by metre: much there is as the open map has it. */
 const LOOPS = {
   ruda: { limits: [30, 40, 50, 70, 90], fences: 200, plans: 15, paving: 5000, faces: 8, thickets: 12, lone: 50, deep: 5, steep: 0.07, rough: [] },
   bezdonys: { limits: [30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 20, deep: 1, steep: 0.11, rough: [] },
-  treniruociu: { limits: [20, 30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 15, deep: 1, steep: 0.14, rough: [[0, 5861], [10_929, 32_067]] },
+  treniruociu: { limits: [20, 30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 15, deep: 1, steep: 0.14, rough: [[0, 700], [12_297, 12_344], [13_064, 13_104], [13_570, 13_616]] },
 } as const;
+
+/** Every word there is for a house. */
+const HOUSE = {
+  look: { villa: 1, eighties: 1, modern: 1, cottage: 1, shed: 1, institution: 1, block: 1 } satisfies Record<Look, 1>,
+  roof: { gable: 1, halfhip: 1, hip: 1, mansard: 1, flat: 1, slab: 1, arch: 1 } satisfies Record<RoofKind, 1>,
+  wall: { plaster: 1, brick: 1, timber: 1 } satisfies Record<NonNullable<HouseFact['wall']>, 1>,
+  windows: { tall: 1, ribbon: 1, wide: 1, small: 1 } satisfies Record<NonNullable<HouseFact['windows']>, 1>,
+};
 
 describe('which map a page shows', () => {
   it('is Valakampiai, unless the address names another one', () => {
@@ -109,6 +117,7 @@ describe.each(['ruda', 'bezdonys', 'treniruociu'] as const)('the long loop: %s',
       let best = Infinity, at = 0;
       for (let i = 0; i < route.count; i++) { const d = (data.x[i]! - e) ** 2 + (data.n[i]! - n) ** 2; if (d < best) { best = d; at = i; } }
       const p = route.at(at * route.ds), left = (e - p.x) * -p.dn + (n - p.n) * p.dx > 0;
+      if ((world.islands ?? []).some(([from, to]) => at * route.ds > from - 1 && at * route.ds < to + 1) && Math.sqrt(best) < 3) return 9; // on an island of stone
       return Math.sqrt(best) - half(at, left);
     };
     for (const [what, list] of [['sign', streets.signs], ['lamp', streets.lamps ?? []], ['thing', streets.things], ['pole', streets.poles.map((q) => q.p)], ['rail', (streets.barriers ?? []).flat()]] as const) for (const q of list as [number, number, ...unknown[]][]) if (!onIsland(q) && off(q[0], q[1]) < (what === 'rail' ? 0.25 : 0.35)) bad.push(`${what} ${q.join(' ')}`);
@@ -165,12 +174,14 @@ describe.each(['ruda', 'bezdonys', 'treniruociu'] as const)('the long loop: %s',
   it('lays no paving on the road that is ridden', () => {
     const near = new Map<string, number[]>(), cell = (e: number, n: number) => `${Math.floor(e / 20)} ${Math.floor(n / 20)}`, bad: string[] = [];
     for (let i = 0; i < route.count; i++) { const k = cell(data.x[i]!, data.n[i]!), list = near.get(k); if (list) list.push(i); else near.set(k, [i]); }
+    // The stones of an island in the road, and nothing else; islands.test.ts sees to it that nobody drives over them. The island of a street that joins ends 4.5 m from the line at least.
+    const isle = (e: number, n: number) => (world.islands ?? []).some(([from, to, left, right]) => { for (let s = from - 0.3; s <= to + 0.3; s += 0.25) { const p = route.at(s), dx = e - p.x, dn = n - p.n, x = dx * p.dn - dn * p.dx; if (Math.abs(dx * p.dx + dn * p.dn) < 0.3 && x > left - 0.3 && x < right + 0.3) return true; } return false; });
     let pieces = 0;
     for (const { k, o, p } of streets.paved!) for (const ring of p) {
       pieces++; expect(k).toBeGreaterThanOrEqual(0); expect(k).toBeLessThan(13); expect(ring.length).toBeGreaterThanOrEqual(6); expect(ring.length % 2).toBe(0);
       for (let v = 0; v < ring.length; v += 2) {
         const e = o[0] + ring[v]! / 100, n = o[1] + ring[v + 1]! / 100;
-        for (const x of [-20, 0, 20]) for (const y of [-20, 0, 20]) for (const i of near.get(cell(e + x, n + y)) ?? []) if (Math.hypot(data.x[i]! - e, data.n[i]! - n) < Math.min(world.roadLeft[i]!, world.roadRight[i]!) - 0.4) { bad.push(`${e} ${n}`); break; }
+        for (const x of [-20, 0, 20]) for (const y of [-20, 0, 20]) for (const i of near.get(cell(e + x, n + y)) ?? []) if (Math.hypot(data.x[i]! - e, data.n[i]! - n) < Math.min(world.roadLeft[i]!, world.roadRight[i]!) - 0.4) { if (k !== 3 || !isle(e, n) && Math.hypot(data.x[i]! - e, data.n[i]! - n) < 4.5) bad.push(`${e} ${n}`); break; }
       }
     }
     expect(bad).toEqual([]); expect(pieces).toBeGreaterThan(LEAST.paving);
@@ -246,6 +257,11 @@ describe.each(['ruda', 'bezdonys', 'treniruociu'] as const)('the long loop: %s',
       expect(full / all, `wood at ${s0}`).toBeGreaterThan(0.85); seen++;
     }
     expect(seen).toBeGreaterThan(LEAST.deep);
+  });
+  it('can draw every house as it was noted', () => {
+    // A kind of house that nobody can draw comes out as nothing at all.
+    for (const { fact, p } of world.buildings) for (const [key, words] of Object.entries(HOUSE)) if (fact?.[key as keyof typeof HOUSE]) expect(Object.keys(words), `${key} of the house at ${p[0]}`).toContain(fact[key as keyof typeof HOUSE]);
+    if (loop !== 'ruda') expect(world.buildings.filter((b) => b.fact?.extras?.includes('church')), 'the wooden church of Bagotoji').toEqual([]);
   });
   it('knows what each of its buildings is for', () => {
     for (const b of world.buildings) if (b.use && b.use !== 'agricultural') expect(byUse(b.use, 500, 1), b.use).toBeDefined();

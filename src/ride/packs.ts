@@ -188,6 +188,8 @@ export class Packs {
   edge: ((s: number) => number) | null = null;
   /** How far from the centre line there is room on a narrow road, for those who ride this way round (1) or the other (-1). */
   keep: (s: number, dir: number) => number = () => Infinity;
+  /** How far from the middle an island keeps whoever rides at `s`. */
+  least: (s: number) => number = () => -Infinity;
   /** The bus stop on this way round. */
   yard: Yard = YARD;
   /** The rider is on the way to the stop or stands there: whoever they picked waits for their sign. */
@@ -740,7 +742,7 @@ export class Packs {
   /** Moves one of them, never into anybody. */
   private roll(m: Mate, goal: Goal, p: Pack, dt: number, rider: Seen | null, vehicles: readonly Vehicle[], sizes: Sizes, rush: ReadonlyMap<number, number>, all: readonly Other[], along: Passing | null) {
     let { v, x } = goal, most = Infinity, hurried = false;
-    const room = m.x < 2.6 ? Math.min(this.keep(m.s, 1), this.keep(m.s + m.v * 2, 1)) : Infinity; x = Math.min(x, room);
+    const room = m.x < 2.6 ? Math.min(this.keep(m.s, 1), this.keep(m.s + m.v * 2, 1)) : Infinity; x = Math.max(Math.min(x, room), this.least(m.s));
     const road = m.x < 4.2, follow = (gap: number, other: number, keep: number, hard = 3) => { most = Math.min(most, gap > keep ? Math.sqrt(other * other + hard * (gap - keep)) : other * clamp(gap / keep, 0, 1)); };
     if (p.mode === 'wait' || m.wait > 0) { m.v = 0; m.drift = 0; return; }
     for (const o of all) if (o !== m && Math.abs(o.x - m.x) < 0.74) {

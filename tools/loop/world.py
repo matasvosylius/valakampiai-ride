@@ -86,8 +86,13 @@ H = Z[idx] * (1 - f) + H * f - .35 * np.clip((dist - level) / 5, 0, 1) * np.clip
 WAY = idx * ds; OFF = ((X - R[idx, 0]) * LEFT[idx, 0] + (N - R[idx, 1]) * LEFT[idx, 1]); TO = np.where(OFF > 0, 1, -1); OFF = np.abs(OFF) - np.where(TO > 0, left[idx], right[idx])
 ease = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); within = lambda v, a, b, soft: np.minimum(ease(v, a - soft, a + soft), 1 - ease(v, b - soft, b + soft))
 relief = {'banks': [], 'ditches': [], 'mounds': [], 'lays': []}
+at_place = lambda v, s: v if np.isscalar(v) else float(np.interp(s, [q[0] for q in v], [q[1] for q in v]))
 def slopes(lays, banks):
     """Banks as slopes: they climb (or fall) as steep as grass lies, stay at that height, and the land behind goes on from there. Only a narrow hollow comes up again: a ditch. Where the lie of the land was noted, that says it already."""
+    def clear(s, side, d0):  # a bank begins behind the pavement, not in the middle of it
+        for a, b, sd, gap, wide, *_ in MORE('walks'):
+            if sd == side and a <= s <= b and at_place(gap, s) - .3 < d0 < at_place(gap, s) + wide + .1: d0 = at_place(gap, s) + wide + .1
+        return d0
     told = lambda s, side: any(q[0] == side and q[1][0][0] - 6 <= s <= q[1][-1][0] + 6 for q in lays); out = []
     for side in (1, -1):
         mine_ = sorted([a, b + L * (b < a), d0, d1, h] for a, b, sd, d0, d1, h in banks if sd == side and not told((a + b) / 2, side)); groups = []
@@ -99,7 +104,7 @@ def slopes(lays, banks):
             for s in at_:
                 p = [[0, 0]]
                 for a, b, d0, d1, h in sorted((q for q in g if q[0] <= s <= q[1]), key=lambda q: q[2]):
-                    d0 = max(d0, .4, p[-1][0] + .1); run = min(max(1., abs(h - p[-1][1]) * 1.7), max(1., (d1 - d0) * .8)); p += [[round(d0, 2), p[-1][1]], [round(d0 + run, 2), h]]
+                    d0 = max(clear(s, side, d0), .4, p[-1][0] + .1); run = min(max(1., abs(h - p[-1][1]) * 1.7), max(1., (d1 - d0) * .8)); p += [[round(d0, 2), p[-1][1]], [round(d0 + run, 2), h]]
                     if d1 > d0 + run + .2: p.append([round(d1, 2), h])
                     if h < 0 and d1 - d0 <= 5: p.append([round(p[-1][0] + max(1., -h * 1.5), 2), 0])
                 if len(p) > 1: across.append([s, p])
@@ -178,8 +183,9 @@ for h in [h for h in told if 'parts' in h]:  # a house of several wings that the
 toldtree = cKDTree([h['at'] for h in told] or [[1e9, 1e9]])
 for b in built:
     g = b['g'].buffer(0); q = max(parts(g), key=lambda p: p.area) if parts(g) else None; d = b['g'].distance(line)
-    if q is None or q.area < 9 or d > 450 or (d > 210 and q.area < 220) or b['class'] in ('roof', 'storage_tank'): continue
+    if q is None or q.area < (4 if ABOUT.get('signs') == 'seen' else 9) or d > 450 or (d > 210 and q.area < 220) or b['class'] in ('roof', 'storage_tank'): continue
     p = q.simplify(.3); c = list(p.exterior.coords)[:-1]; a = p.area; kind = b['class'] or ''; mean = np.mean(c, 0); far_, at_h = toldtree.query(mean)
+    if a < 9 and not far_ < 1.5: continue  # a small shed only where somebody saw one
     if d < 3.6 and not far_ < 1.5: continue  # it would stand on the road; one that was seen there does stand so close
     lv = b['num_floors'] or (5 if kind == 'apartments' and a > 380 else 3 if kind == 'apartments' else 3 if kind == 'school' else 2 if a > 900 else 1 if a < 75 else 1.4 if a < 320 else 1)
     boxy = a / max(1, p.minimum_rotated_rectangle.area); z = height_at([v[0] for v in c], [v[1] for v in c]).min()
@@ -212,7 +218,7 @@ for a in range(0, W8 * 4, 512):
     roll = ((own[s] + np.where(big, part * 7919, 0)) % 100) / 100; field[a:a + 512][m] = np.select([roll < .40, roll < .56, roll < .74, roll < .86], [1, 2, 3, 4], 7)
 field[(lay == 1) & ~free] = 6; field[(lay != 1) & (np.repeat(np.repeat(trees8, 4, 0), 4, 1) < 1) & (lay == 2)] = 7  # 1 wheat, 2 barley, 3 rape, 4 maize, 5 bare soil, 6 the grassy seam between two fields, 7 meadow
 field[lay == 3] = 0
-CROP = {'wheat': 1, 'barley': 2, 'rape': 3, 'maize': 4, 'clover': 7, 'ploughed': 5, 'grass': 7, 'pasture': 7, 'fallow': 7}
+CROP = {'wheat': 1, 'barley': 2, 'rape': 3, 'maize': 4, 'clover': 7, 'ploughed': 5, 'grass': 7, 'meadow': 7, 'pasture': 7, 'fallow': 7}
 if MORE('fields'):
     # From far to near, so that a field seen from close by wins over one that reaches it from another stretch of the loop.
     said = paint([(patch(s0, s1, side, d0, d1), CROP[crop]) for d0, d1 in ((160, 240), (100, 162), (55, 102), (25, 57), (2, 27)) for s0, s1, side, crop in MORE('fields')], -HALF, HALF, 2, W8 * 4, W8 * 4)
