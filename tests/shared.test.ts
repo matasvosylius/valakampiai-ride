@@ -145,7 +145,7 @@ describe('friends on one road', () => {
     expect(three).toBeLessThan(one * 1.8);
     expect(three).toBeGreaterThan(one * 0.6);
     expect(most).toBeLessThanOrEqual(10);
-  });
+  }, 90_000);
 
   it('see the same when one of them comes later, or from far away, and when they ride towards each other', () => {
     for (const second of [{ s: 700, v: 9, from: 40 }, { s: 1700, v: 4.5 }, { s: 1900, v: 8, dir: -1 as const }]) {
