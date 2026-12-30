@@ -19,8 +19,14 @@ RAW, OUT = f'data/raw/{LOOP}/', f'public/data/{LOOP}/'
 FIELD_PINES = ABOUT.get('pines') == 'field'  # young pines that seeded themselves on old fields
 CLASSES = ABOUT.get('classes', ['secondary', 'tertiary', 'residential'])  # the kinds of road of the open map this loop runs along
 def facts(name, otherwise):
-    """One of the files of this loop; a new loop need not have them all."""
-    return json.load(open(FACTS + name)) if os.path.exists(FACTS + name) else otherwise
+    """One of the files of this loop; a new loop need not have them all. Where it shares its road with another loop, that one's notes come first (carry.py)."""
+    own = json.load(open(FACTS + name)) if os.path.exists(FACTS + name) else otherwise
+    if 'shared' not in ABOUT or not os.path.exists(FACTS + 'shared.json'): return own
+    more = json.load(open(FACTS + 'shared.json')).get(name.split('.')[0], [])
+    if isinstance(more, list): return more + own
+    out = {k: more.get(k, []) + own.get(k, []) for k in {**more, **own}}
+    if name == 'seen.json': out.update({k: sorted(out[k]) for k in ('half', 'woods')})  # these hold from one place to the next
+    return out
 def within_spans(key, s):
     """Whether a place along the loop lies in one of the stretches loop.json lists; one without an end goes on to the end of the lap."""
     return any(a <= s and (b is None or s < b) for a, b in ABOUT.get(key, []))
