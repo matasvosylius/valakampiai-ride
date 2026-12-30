@@ -15,7 +15,7 @@ export interface Place { who: string; /** What the list calls them: their name, 
 interface Me { id: string; name: string; who?: string; called?: string }
 
 const KEPT = 'valakampiai-board', COUNTED = 'valakampiai-counted', FIRST = MAP.id === 'valakampiai', /** Each loop keeps its own. */ WAITING = FIRST ? 'valakampiai-lap' : `valakampiai-lap-${MAP.id}`, OFF = 'valakampiai-off', URL = '/api/board';
-/** The server takes no more metres than this in one go: a little more than the longest lap. What is left goes with the next ones. */
+/** The server takes no more metres than this in one go: a little more than the longest loop. What is left goes with the next ones. */
 export const AT_ONCE = 35_000;
 const AWAY = 'The list can’t be reached. Check the internet connection and try again.';
 

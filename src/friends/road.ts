@@ -11,7 +11,7 @@ import type { CarNews, PartyNews, PlanName, RiderNews, RoadNews } from './shared
 const KIND = 'road', VERSION = 1;
 /** Characters, and more of each than any computer has of its own. As much fits into the letterbox (MOST_ROAD in server/friends.mjs). */
 const LONGEST = 5000, MOST_CARS = 16, MOST_PARTIES = 24, MOST_RIDERS = 6;
-const MAPS = ['valakampiai', 'ruda', 'bezdonys'] as const, KINDS = ['car', 'bus', 'truck'] as const, SOLO = [null, 'tri', 'rival'] as const, CUES = [null, 'elbow', 'fingers', 'sweep'] as const, PLAN = Object.keys(PLANS) as PlanName[];
+const MAPS = ['valakampiai', 'ruda', 'bezdonys', 'treniruociu'] as const, KINDS = ['car', 'bus', 'truck'] as const, SOLO = [null, 'tri', 'rival'] as const, CUES = [null, 'elbow', 'fingers', 'sweep'] as const, PLAN = Object.keys(PLANS) as PlanName[];
 /** The look decides on paint and body by this many steps (world/cars.ts), so it has to arrive to the last of them. */
 const LOOKS = 2 ** 31;
 const round = (v: number, places = 2) => { const k = 10 ** places; return Math.round(v * k) / k; };

@@ -473,11 +473,13 @@ if LOOKED:  # a tree that was seen moves out of a wall, a pavement or the road; 
     land = land_of(world)
     high = lambda p: float(map_coordinates(land, [[(world['half'] - p[1]) / world['step']], [(p[0] + world['half']) / world['step']]], order=1, mode='nearest')[0])
     walls = shapely.STRtree([shapely.Polygon(b['p']) for b in world['buildings']]); put = 0
-    def fits(p): i = int(rtree.query(p)[1]); g = Point(p); return under.clear(p, .5, .3) and abs((np.asarray(p) - R[i]) @ LEFT[i]) > max(HALF[1][i], HALF[-1][i]) + .7 and not len(walls.query(g, 'dwithin', 1.25)) and not on_sand.contains(g)
+    def fits(p, r=.5): i = int(rtree.query(p)[1]); g = Point(p); return under.clear(p, r, max(.3, r - .2)) and abs((np.asarray(p) - R[i]) @ LEFT[i]) > max(HALF[1][i], HALF[-1][i]) + .7 and not len(walls.query(g, 'dwithin', 1.25)) and not on_sand.contains(g)
     for i in np.flatnonzero(keep & (trees['w'] > 0)):
-        p = np.array([trees['e'][i], trees['n'][i]]) / PER
-        if rtree.query(p)[0] > 60 or fits(p): continue
-        to = next((q for d in np.arange(.4, 6, .4) for q in (p + d * np.array([math.cos(a), math.sin(a)]) for a in np.arange(0, 6.28, .35)) if fits(q)), None)
+        p = np.array([trees['e'][i], trees['n'][i]]) / PER; r = max(.5, trees['w'][i] / 20) if trees['k'][i] in (3, 10, 13, 15, 16) and trees['h'][i] < 72 else .5  # one that is green down to the ground keeps its boughs off the paving
+        if rtree.query(p)[0] > 60 or fits(p, r): continue
+        seen_ = np.flatnonzero(keep & (trees['w'] > 0)); near = np.c_[trees['e'], trees['n']][seen_[seen_ != i]] / PER; near = near[np.hypot(*(near - p).T) < 9]; apart_ = lambda q: not len(near) or np.hypot(*(near - q).T).min() > 1.6
+        spots = [p + d * np.array([math.cos(a), math.sin(a)]) for d in np.arange(0, 6, .4) for a in (np.arange(0, 6.28, .35) if d else (0,))]
+        to = next((q for r_ in (r, r * .75, .5) for q in spots if fits(q, r_) and apart_(q)), None)
         if to is None: print('LOST: no room for a tree at', round(along(p), 1)); continue
         trees['y'][i] = np.clip(round(trees['y'][i] + high(to) - high(p)), 0, 65535); trees['e'][i], trees['n'][i] = np.round(np.array(to) * PER); put += 1
     print('trees moved out of walls and paving', put)

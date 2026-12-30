@@ -166,8 +166,16 @@ export const girinaiciai = (L: number): [Yard, Yard] => [{
   stand: [L - 3493, 4.65], along: 4.82, narrows: L - 3472, end: L - 3462, bay: [[L - 3516, 3.35], [L - 3510, 4.3], [L - 3469, 4.3], [L - 3464, 3.35]],
   teams: [[[L - 3487, 5.7, 0.3, 2], [L - 3489.2, 5.5, -0.22, 0]], [[L - 3481, 5.55, -0.3, 0], [L - 3483.2, 5.75, 0.34, 1]], [[L - 3475.2, 5.7, 0.28, 1], [L - 3477.4, 5.5, -0.26, 2]]],
 }];
+/** On the way out of Verkiai: the two Staviškės stops on Ožkinių g., one on each side. */
+export const staviskes = (L: number): [Yard, Yard] => {
+  const at = (mid: number): Yard => ({
+    stand: [mid - 8.5, 6], along: 6.18, narrows: mid + 10, end: mid + 20, bay: [[mid - 22, 2.6], [mid - 13, 5.7], [mid + 13, 5.7], [mid + 25, 2.6]],
+    teams: [[[mid - 2.4, 7.12, 0.3, 2], [mid - 4.6, 6.92, -0.22, 0]], [[mid + 3.6, 6.95, -0.3, 0], [mid + 1.4, 7.16, 0.34, 1]], [[mid + 9.4, 7.12, 0.28, 1], [mid + 7.2, 6.92, -0.26, 2]]],
+  });
+  return [at(4116), at(L - 4017)];
+};
 /** Where the teams wait on each map, the usual way round and the other; the first map has them at `YARD`. */
-export const yardsOn = (map: MapId, L: number): [Yard, Yard] | undefined => (map === 'ruda' ? ligonine(L) : map === 'bezdonys' ? girinaiciai(L) : undefined);
+export const yardsOn = (map: MapId, L: number): [Yard, Yard] | undefined => (map === 'ruda' ? ligonine(L) : map === 'bezdonys' ? girinaiciai(L) : map === 'treniruociu' ? staviskes(L) : undefined);
 /** One of each for whoever comes by: something easy, something steady, something hard. */
 const MENU: Plan[][] = [[PLANS.zone2, PLANS.zone2, PLANS.recovery], [PLANS.tempo, PLANS.sweet], [PLANS.intervals, PLANS.sprints]];
 const PAST = 0.2;

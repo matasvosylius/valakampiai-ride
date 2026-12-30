@@ -22,7 +22,7 @@ def log(*a): print(f'[{time.time() - T0:5.1f}s]', *a, flush=True)
 TO = f'public/assets/overview/{LOOP}/'; os.makedirs(TO, exist_ok=True)
 world = json.load(open(OUT + 'world.json')); route = json.load(open(OUT + 'route.json')); HALF, STEP, GRID, L = world['half'], world['step'], world['grid'], route['length']
 VIEW, SIZE, CUT = ABOUT['picture'], 4096, 512      # the finer picture: half its width in metres, its points, and the pieces it is painted in. It may reach beyond the mapped square, as Kazlų Rūda lies at the edge of that
-FAR, FAR_SIZE, FAR_STEP = 24000, 2560, 160
+FAR, FAR_SIZE, FAR_STEP = 28800 if LARGE else 24000, 2560, 160  # a long road needs more land around it before the haze ends
 KNOWN = tuple(ABOUT['known'])           # the open map and the tree heights reach this far east and north of the middle
 WOODS = HALF                           # trees.bin counts from here
 NEAR = 170                             # nearer to the road than this stand the trees of the ride, farther out those of the tree map
@@ -74,7 +74,7 @@ def cloud(X, N, scale, seed):
     k = 5 / scale; a = seed * 1.7; u, v = (X * math.cos(a) - N * math.sin(a)) * k + seed * 71, (X * math.sin(a) + N * math.cos(a)) * k + seed * 37
     return map_coordinates(WAYS['soft'], [v, u], order=1, mode='grid-wrap')
 wide = np.asarray(Image.open(OUT + 'wide.png')).astype('i4'); sown = np.round(wide[..., 0] / 32).astype(int); W8 = 2 * HALF / sown.shape[0]
-seeds = np.random.default_rng(12).uniform(-FAR, FAR, (19500, 2)); turned = np.array([[.8, .6], [-.6 * .45, .8 * .45]]); plots = cKDTree(seeds @ turned.T); lots = np.random.default_rng(13).choice([1, 2, 3, 4, 5, 7], len(seeds), p=[.30, .13, .11, .11, .03, .32])
+seeds = np.random.default_rng(12).uniform(-FAR, FAR, (round(19500 * (FAR / 24000) ** 2), 2)); turned = np.array([[.8, .6], [-.6 * .45, .8 * .45]]); plots = cKDTree(seeds @ turned.T); lots = np.random.default_rng(13).choice([1, 2, 3, 4, 5, 7], len(seeds), p=[.30, .13, .11, .11, .03, .32])
 # Each field of the ride gets a number, so that the tracks of the tractor can run along it.
 number = np.zeros(sown.shape, int); most = 0
 for v in range(1, 8):

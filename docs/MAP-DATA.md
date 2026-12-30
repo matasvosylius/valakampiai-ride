@@ -80,6 +80,28 @@ What could not be seen from the road is a guess:
 
 Signs that could not be read are left out. A few places were pictured long ago, one of them on Pušų g. about 2012, and may look different by now.
 
+## The road from Verkiai to the Bezdonys loop
+
+**Treniruočių ratas** is the training loop north-east of Vilnius. Its first part is in the game: 42.1 km one way, with a start and a finish, from Verkiai to the start line of the Bezdonys loop. The way back through Vilnius comes later.
+
+| Part | Where it comes from |
+|---|---|
+| The way | Real roads in the open map: Verkių g., Ožkinių g., Kryžiokų g., Žaliųjų Ežerų g., Skirgiškės, Nemenčinė, the old bridge over the Neris, Bezdonys, and on along the Bezdonys loop. No recording of a ride is in the game or was used to draw it |
+| Start and finish | A ride begins on a straight piece of Verkių g. in the woods (54.74903, 25.31127), the start line lies 100 m on. The finish line is the start line of the Bezdonys loop on Nemenčinės plentas |
+| Hills | The same open surveys as round Bezdonys, evened out over 20 m only: 341 m of climbing from line to line, between 93 and 159 m above the sea |
+| Bridges | Where the open map has them, as long as they are there. The road runs level over the Neris, and the river lies as far below as the surveys say. What the piers and railings look like is a guess |
+| The last 11 km, from the corner in Bezdonys to the finish | Taken over from the Bezdonys loop, where somebody looked at everything in Street View |
+| Where the teams wait | The Staviškės stop on Ožkinių g., 3.2 km after the start line, and the one across the road for the way back |
+| Cars, cyclists, storks, crows, cows | Invented, as on the other loops |
+
+**The first 32 km were built without looking at them.** Houses, side roads, woods, fields, footpaths, power lines, guard rails, bus stops and speed limits stand where the open maps have them. All of this is a guess there until somebody has compared it with the real road:
+
+- what the houses look like, also in the middle of Nemenčinė;
+- fences, hedges and gardens;
+- how wide and how worn the asphalt is where the map does not say so, and whether there is a line in the middle. Where nobody knows, narrow roads have none;
+- lamps, small signs and shelters at the stops;
+- the kinds of trees in each wood.
+
 ## Rebuilding the scenery
 
 Run these from the game folder after changing anything in `tools/`, in this order:
