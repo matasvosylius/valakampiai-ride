@@ -9,8 +9,8 @@ import { buildPlants } from './plants';
 import { buildRoad } from './road';
 import { buildStreets } from './streets';
 import { STEPS, budget, down, firstStep, type Level, type Quality } from './pace';
-import { finished, lean, setAnisotropy, texture, usePictures } from './textures';
-import { forgetPictures, handOver } from './thrift';
+import { finished, lean, setAnisotropy, small, texture, usePictures } from './textures';
+import { breathe, forgetPictures, handOver, pause } from './thrift';
 import { pixels } from './tiles';
 import type { WorldContext, WorldPart } from './types';
 import { lawnMask, yardMask } from './yards';
@@ -65,6 +65,7 @@ export class World {
     THREE.DefaultLoadingManager.onProgress = (_u, loaded, all) => progress(Math.min(0.98, loaded / Math.max(40, all)));
     const scene = new THREE.Scene();
     const data = await loadWorldData();
+    await pause();
     progress(0.05);
     const env = await Environment.create(data, scene, renderer, q.shadow);
     const roads = new RoadIndex(data), surface = new Surface(data, roads);
@@ -73,17 +74,24 @@ export class World {
       scene, renderer, route: data.route, way: data.route, drive: data.route, meta: data.meta, heightAt: data.heightAt, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky: env.air, paving: data.paving,
       patch: (m, o) => env.patch(m, o), texture, detail: { value: q.riders },
     };
+    await pause();
     const garden = yardMask(ctx), seen = await data.seen; // nothing wild grows in a garden
+    await pause();
     const forest = new Forest(env, data, roads, renderer, { near: q.near, mid: q.mid, garden, seen });
     const plants = await buildPlants(env, data, roads, q.grass, garden, lawnMask(ctx));
+    await pause();
     const scatter = data.long && await (await import('./scatter')).buildScatter(env, data, q.grass, garden);
     const life = data.long && await (await import('./life')).buildLife(env, data, garden);
     const world = new World(renderer, scene, data, env, ctx, forest, (d) => { plants.setDensity(d); if (scatter) scatter.setDensity(d); }, brightness(data, env), quality);
+    await pause();
     world.add(buildGround(env, data, surface));
+    await pause();
     world.add(await buildStreets(env, data, surface));
+    await pause();
     world.add(buildRoad(env, data));
+    await pause();
     for (const p of [forest, plants, ...(scatter ? [scatter] : []), ...(life ? [life] : [])]) { world.parts.push(p); scene.add(p.object); }
-    await forest.ready;
+    await forest.ready; await pause();
     if (renderer.getContext().isContextLost()) throw new NoPicture('The graphics memory of this device is not enough for the ride. Close other tabs and apps, then reload the page.');
     world.develop(false);
     renderer.domElement.addEventListener('webglcontextlost', () => { world.lost = true; world.gone = lean(); world.onLost(true); });
@@ -172,11 +180,20 @@ export class World {
   }
 
   /** Finds the step at which this computer draws fast enough, before anybody rides. */
-  settle(focus: THREE.Vector3) {
+  async settle(focus: THREE.Vector3) {
+    if (small()) {
+      // The first picture anywhere needs all that grows and stands there. Where memory is short, one thing after the other is got ready for it.
+      this.camera.updateMatrixWorld();
+      this.env.update(focus);
+      for (const p of this.parts) if (p.update) { p.update(this.camera, 0, this.elapsed); await breathe(); }
+      this.render(focus, 0);
+      await breathe();
+    }
     for (let tries = 0; tries < 4; tries++) {
       const steps = down(this.time(focus, 350), budget(this.step));
       if (!steps || this.step === STEPS.length - 1) return;
       this.go(this.step + steps);
+      await pause();
     }
   }
 
