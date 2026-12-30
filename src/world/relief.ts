@@ -86,7 +86,8 @@ export class Relief {
     for (const [m, , off, long, wide, high] of p.mounds) { const r = Math.hypot((this.near(s, m) - m) / (long / 2), (d - off) / (wide / 2)); if (r < 1) out += high * (1 - r * r) ** 2 * (1 + 0.5 * r * r); }
     if (out === y || !this.paving) return out;
     // On the way to a paved place it evens out within a metre and a half.
-    const gap = Math.min(d < 1.6 ? 9 : this.paving.gap(e, n), this.paving.dirtGap(e, n));
+    // So near the road only what lies on other asphalt counts, the mouth of a street: the road itself is always near there.
+    const paved = this.paving.gap(e, n), gap = Math.min(d < 1.6 && paved > 0 ? 9 : paved, this.paving.dirtGap(e, n));
     return y + (out - y) * smooth(gap, 0.15, 1.6);
   }
 }
