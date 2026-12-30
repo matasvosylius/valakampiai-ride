@@ -118,7 +118,7 @@
     "right": "from 21889.6",
     "back": "from 21911.5, 21943.6 and 21994.6"
    },
-   "found": "2 tracks, NO barriers. Each way: three-lamp lights with a double St Andrew cross, and a red STOP sign. Rubber plates between the rails, guard rails on all four sides, 2 lamps, 2 technique huts, no wires over the tracks, no paint. Warning triangles with a one-stripe board about 65-85 m before it on both sides of the road. Gravel track L 21902-21912",
+   "found": "2 tracks, NO barriers. Each way: three-lamp lights with a double St Andrew cross, and a red STOP sign. Rubber plates between the rails, guard rails on all four sides, 2 lamps, 2 technique huts, no wires over the tracks, no paint. Warning triangles with a one-stripe board about 65-85 m before it on both sides of the road; boards with two stripes at 21755 (for us) and about 22045 (for the others); triangle with three stripes about 22125 for the others, none found for us between 21575 and 21700. Gravel track L 21902-21912",
    "builder wrong": "solid middle line 21850-21915 does not exist; barriers do not exist; the track is there (L)"
   },
   {
@@ -138,7 +138,7 @@
     "right": "not seen: no view taken this way here",
     "back": "from 23146"
    },
-   "found": "Bend of about 50 deg to the right; gravel road straight on; red-white chevron boards: two single and one long for us, one low long for the other way; give-way sign on the gravel road. Stops 23116 L and 23166 R: kerb, trodden platform, sign, bench, bin, shallow bay, NO shelter",
+   "found": "Bend of about 50 deg to the right; gravel road straight on; red-white chevron boards: two single and one long for us, one low long for the other way; give-way sign on the gravel road; priority sign with plate main road turns right at 22976 R. Stops 23116 L and 23166 R: kerb, trodden platform, sign, bench, bin, shallow bay, NO shelter",
    "builder wrong": "chevrons, gravel mouth and the second bay (L) missing"
   },
   {
@@ -158,7 +158,7 @@
     "right": "from 23648",
     "back": "from 23689"
    },
-   "found": "Bend of about 50 deg to the left; wide gravel mouth and gravel road straight on; two single chevrons for us, one long for the other way; give-way sign on the gravel road",
+   "found": "Bend of about 50 deg to the left; wide gravel mouth and gravel road straight on; two single chevrons for us, one long for the other way; give-way sign on the gravel road; priority sign with plate main road turns right at 23717 L for the others",
    "builder wrong": "chevrons and gravel mouth missing"
   },
   {
@@ -238,7 +238,7 @@
     "right": "from 25151",
     "back": "from 25212 and 25108"
    },
-   "found": "2 storeys, bright dark blue cladding, low red-orange roof, about 63 m from the road behind limes and a green mesh fence; narrow path R 25130-25204; no zebra, no crossing. Speed hump with white checks 25084-25096. Name not read",
+   "found": "2 storeys, bright dark blue cladding, low red-orange roof, about 63 m from the road behind limes and a green mesh fence; narrow trodden earth path R from 25124 or before to 25204, asphalt pavement from there on; gravel avenue with an open green gate 25129-25132; no zebra, no crossing. Speed hump with white checks 25084-25096. Name not read",
    "builder wrong": "speed hump missing; path and fence missing"
   },
   {
@@ -317,10 +317,10 @@
     "ahead": "from 26531",
     "left": "not seen: no view taken this way here",
     "right": "not seen: no view taken this way here",
-    "back": "from 26634"
+    "back": "from 26563 and 26634"
    },
-   "found": "R board Gavaltuva 6 above ANTANAVAS crossed out at 26560; L town board and priority sign for the others at 26558. No kerb at all; the path L was seen to about 26050, the last lamp at 26016. No edge lines, no guard rails, single marker posts",
-   "builder wrong": "edge lines do not exist; posts are not every 50 m"
+   "found": "R board Gavaltuva 6 above ANTANAVAS crossed out at 26560; L town board and priority sign for the others at 26558. No kerb at all; the path L was seen to about 26072, the last lamp stands at about 26086. Before the end: gravel side roads L Sodų g. 26027-26039 and Saulėtekio g. 26146-26157, a speed hump with white checks 26195-26198, a pale gravel road L 26511-26527. No edge lines, no guard rails, single marker posts",
+   "builder wrong": "edge lines do not exist; posts are not every 50 m; the hump at 26196 and three side roads L are missing"
   },
   {
    "s": 27394,
