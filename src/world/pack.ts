@@ -14,6 +14,7 @@ const col = (size: Column['size'], way: Way = 'plain', side?: number): Column =>
 export const LONG: Record<string, { large: boolean }> = {
   ruda: { large: false },
   bezdonys: { large: false },
+  'ruda-plus': { large: true },
 };
 
 const MAPPED = [col(2, 'step'), col(2), col(1), col(1), col(1), col(1)];

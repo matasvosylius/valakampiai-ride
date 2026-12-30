@@ -2,7 +2,7 @@
  * The roads one can ride. Each has its own folder of baked files and its own few facts that no map file knows.
  * A page shows one of them; choosing another one loads the page anew, so that a phone never holds two worlds at once.
  */
-export type MapId = 'valakampiai' | 'ruda' | 'bezdonys';
+export type MapId = 'valakampiai' | 'ruda' | 'bezdonys' | 'ruda-plus';
 
 export interface RideMap {
   id: MapId;
@@ -30,10 +30,10 @@ export interface RideMap {
   stopBack?: string;
   /** Bus 15 is a line in Vilnius. */
   bus: boolean;
-  /** Whether a dog comes running out of a farm (ride/dog.ts). */
-  dog: boolean;
-  /** Two lads with a loudspeaker, who come out of the flats to whoever stops there (ride/lads.ts, world/party.ts). */
-  party: boolean;
+  /** Where a dog comes running out of a farm, metres along the lap, if one does (ride/dog.ts). */
+  dog?: number;
+  /** Where the flats are out of which two lads with a loudspeaker come to whoever stops there, metres along the lap, if there are any (ride/lads.ts, world/party.ts). */
+  party?: number;
   /** From where to where trucks with logs overtake, metres along the lap. */
   trucks?: readonly [number, number];
   /** Whether old fields run wild along it: young pines grow there, broad and light with boughs down to the grass, and the grass stands high until close to the houses. */
@@ -52,10 +52,13 @@ const RUDA = 'M367.0 252.7C365.6 242.7 364.3 232.8 362.9 222.8C358.8 217.3 354.8
 
 const BEZDONYS = 'M37.0 223.0C43.9 217.4 50.8 211.8 57.7 206.2C88.6 185.7 119.5 165.1 150.3 144.6C152.0 144.6 153.6 144.7 155.3 144.7C160.9 142.5 166.5 140.3 172.2 138.1C183.9 136.8 195.7 135.4 207.5 134.1C209.9 131.7 212.3 129.4 214.6 127.1C216.7 125.9 218.7 124.8 220.8 123.7C222.5 124.0 224.2 124.3 225.9 124.6C227.8 126.3 229.7 127.9 231.6 129.5C234.0 129.5 236.3 129.5 238.7 129.5C242.2 131.8 245.7 134.1 249.2 136.3C252.3 135.4 255.4 134.4 258.5 133.5C261.4 133.6 264.4 133.7 267.3 133.8C268.4 132.7 269.4 131.5 270.5 130.4C274.2 129.8 277.8 129.3 281.5 128.8C283.9 127.4 286.2 126.0 288.6 124.6C296.3 124.5 304.0 124.3 311.7 124.1C316.1 122.2 320.5 120.2 324.9 118.3C327.0 118.8 329.2 119.3 331.3 119.9C338.4 119.6 345.4 119.3 352.5 119.1C354.9 117.3 357.3 115.5 359.7 113.7C361.9 117.2 364.1 120.7 366.2 124.2C366.4 125.7 366.5 127.3 366.7 128.9C363.9 132.2 361.0 135.5 358.1 138.9C356.8 145.5 355.4 152.1 354.0 158.8C351.8 163.8 349.6 168.8 347.3 173.9C342.3 181.5 337.2 189.2 332.1 196.9C321.8 199.6 311.5 202.3 301.2 205.0C281.0 213.4 260.9 221.7 240.7 230.1C233.8 229.9 226.9 229.7 220.1 229.6C215.8 233.9 211.5 238.3 207.3 242.6C203.9 241.8 200.6 241.0 197.2 240.2C190.7 239.9 184.2 239.5 177.7 239.2C176.5 239.5 175.3 239.8 174.0 240.2C170.5 242.8 167.0 245.5 163.5 248.2C160.2 249.2 156.9 250.3 153.6 251.3C150.3 251.6 147.1 251.9 143.8 252.2C141.0 251.5 138.1 250.7 135.3 249.9C132.3 250.0 129.3 250.2 126.4 250.3C122.5 248.4 118.7 246.6 114.9 244.8C108.7 239.6 102.5 234.4 96.3 229.2C91.3 230.2 86.2 231.2 81.2 232.3C77.3 231.8 73.5 231.4 69.6 230.9C67.3 232.1 64.9 233.3 62.5 234.5C55.5 234.6 48.5 234.8 41.4 234.9C38.7 234.1 36.0 233.4 33.4 232.6C34.6 229.4 35.8 226.2 37.0 223.0Z';
 
+const RUDA_PLUS = 'M307.0 152.4C306.9 147.7 306.0 138.2 304.4 133.7C303.4 130.7 298.5 126.1 296.9 123.4C295.1 120.3 290.3 113.9 290.9 110.4C292.2 102.1 301.4 87.3 303.9 79.2C304.8 76.6 304.7 70.8 304.3 68.0C303.9 65.4 302.1 60.2 300.7 57.9C299.5 55.8 295.4 52.9 293.9 51.0C291.5 47.8 287.7 40.6 285.1 37.4C283.6 35.7 280.0 32.8 278.0 31.6C276.5 30.8 273.1 29.9 271.4 29.8C269.9 29.6 266.9 30.9 265.5 30.5C259.9 28.6 249.5 22.4 243.9 20.5C239.0 18.8 228.3 14.3 223.5 16.3C218.9 18.2 216.6 29.7 213.1 33.2C204.9 41.6 186.6 56.6 177.1 63.4C172.0 66.9 160.2 71.0 155.0 74.4C151.9 76.4 147.4 82.4 144.4 84.5C137.5 89.3 119.2 94.1 115.5 101.6C111.2 110.3 118.7 130.7 117.2 140.2C116.5 144.4 108.5 150.0 107.0 154.0C105.7 157.3 107.2 164.5 106.5 167.8C106.0 170.6 102.3 175.5 101.9 178.3C101.4 181.7 104.2 188.5 103.2 191.8C101.5 197.7 93.7 207.6 91.7 213.4C90.9 215.9 93.1 221.3 92.5 223.8C91.6 227.5 89.2 235.5 85.9 237.6C83.4 239.1 76.4 233.1 74.4 235.2C67.2 242.7 56.9 261.5 53.4 271.3C52.8 273.1 59.2 272.4 61.0 273.2C63.4 274.4 67.6 278.0 70.1 279.1C80.9 283.8 103.1 291.7 114.0 296.3C125.7 301.2 148.4 312.9 160.4 317.1C186.7 326.3 239.1 351.3 266.8 349.7C284.2 348.7 310.4 320.4 322.1 307.6C329.5 299.6 336.1 277.8 341.6 268.3C342.3 267.1 346.9 266.6 346.6 265.2C345.8 261.8 340.1 256.9 338.2 253.9C337.0 251.9 335.7 247.2 334.2 245.4C331.3 241.9 323.4 236.9 320.8 233.2C317.5 228.7 312.3 218.7 311.0 213.3C310.2 210.2 313.4 203.9 312.7 200.8C312.0 197.6 306.6 192.9 305.7 189.8C304.4 185.8 306.1 176.8 304.3 172.9C303.6 171.5 298.8 174.3 297.7 173.1C296.0 171.1 296.4 165.4 295.6 162.9C295.3 162.1 292.7 160.9 293.4 160.4C295.9 158.5 302.5 157.6 305.0 155.8C305.7 155.3 304.4 153.0 304.9 152.2C305.2 151.7 307.0 152.9 307.0 152.4Z';
+
 export const MAPS: Record<MapId, RideMap> = {
-  valakampiai: { id: 'valakampiai', name: 'Valakampių žiedas', place: 'Vilnius', where: 'Loop in Vilnius', short: 'Valakampiai', file: 'valakampiu-ziedas', km: '5.27', folder: '/data/', home: 2680, line: 2780, glide: 420, overview: '/assets/overview/', stop: 'the bus stop by Lizdeikos g. 14', bus: true, dog: false, party: false, diesel: false, outline: null },
-  ruda: { id: 'ruda', name: 'Kazlųrūdietiškas', place: 'Kazlų Rūda', where: 'Loop from Kazlų Rūda', short: 'Kazlų Rūda', file: 'kazlurudietiskas', km: '31.8', folder: '/data/ruda/', home: 180, line: 280, glide: 3300, overview: '/assets/overview/ruda/', stop: 'the Ligoninė bus stop in Kazlų Rūda', bus: false, trucks: [2700, 9300], dog: true, party: true, diesel: true, outline: RUDA },
-  bezdonys: { id: 'bezdonys', wild: true, name: 'Bezdonių - Tapelių ratas', place: 'Bezdonys', where: 'Loop through Bezdonys and Tapeliai', short: 'Bezdonys', file: 'bezdoniu-tapeliu-ratas', km: '20.3', folder: '/data/bezdonys/', home: 20_280, line: 64, glide: 14_800, overview: '/assets/overview/bezdonys/', stop: 'the Girinaičių bus stop on Balžio g.', stopBack: 'the Balžio bus stop on Balžio g.', bus: false, dog: false, party: false, diesel: false, oneWay: [20_040, 180], outline: BEZDONYS, count: [200, 328] },
+  valakampiai: { id: 'valakampiai', name: 'Valakampių žiedas', place: 'Vilnius', where: 'Loop in Vilnius', short: 'Valakampiai', file: 'valakampiu-ziedas', km: '5.27', folder: '/data/', home: 2680, line: 2780, glide: 420, overview: '/assets/overview/', stop: 'the bus stop by Lizdeikos g. 14', bus: true, diesel: false, outline: null },
+  ruda: { id: 'ruda', name: 'Kazlųrūdietiškas', place: 'Kazlų Rūda', where: 'Loop from Kazlų Rūda', short: 'Kazlų Rūda', file: 'kazlurudietiskas', km: '31.8', folder: '/data/ruda/', home: 180, line: 280, glide: 3300, overview: '/assets/overview/ruda/', stop: 'the Ligoninė bus stop in Kazlų Rūda', bus: false, trucks: [2700, 9300], dog: 16_260, party: 30_958, diesel: true, outline: RUDA },
+  bezdonys: { id: 'bezdonys', wild: true, name: 'Bezdonių - Tapelių ratas', place: 'Bezdonys', where: 'Loop through Bezdonys and Tapeliai', short: 'Bezdonys', file: 'bezdoniu-tapeliu-ratas', km: '20.3', folder: '/data/bezdonys/', home: 20_280, line: 64, glide: 14_800, overview: '/assets/overview/bezdonys/', stop: 'the Girinaičių bus stop on Balžio g.', stopBack: 'the Balžio bus stop on Balžio g.', bus: false, diesel: false, oneWay: [20_040, 180], outline: BEZDONYS, count: [200, 328] },
+  'ruda-plus': { id: 'ruda-plus', name: 'Kazlųrūdietiškas+', place: 'Kazlų Rūda', where: 'Long loop from Kazlų Rūda', short: 'Kazlų Rūda+', file: 'kazlurudietiskas-plus', km: '49.4', folder: '/data/ruda-plus/', home: 180, line: 280, glide: 3300, overview: '/assets/overview/ruda-plus/', stop: 'the Ligoninė bus stop in Kazlų Rūda', bus: false, trucks: [2700, 9300], dog: 16_266.4, party: 48_527.6, diesel: true, outline: RUDA_PLUS },
 };
 
 export const isMap = (id: unknown): id is MapId => typeof id === 'string' && Object.hasOwn(MAPS, id);

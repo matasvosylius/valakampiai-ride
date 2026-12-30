@@ -7,6 +7,7 @@
  */
 import type { Runner } from './dog';
 import { LINES } from './lines';
+import { MAP, MAPS } from '../maps';
 
 export type Word = keyof typeof LINES;
 /** How fast each of them is played: the one with the speaker a little slower, which makes his voice the deeper one. */
@@ -25,15 +26,18 @@ const STAND = [[1.5, 0.66], [0.35, 1.2]] as const, FLOOR = [[2.6, 0.95], [3.4, 1
 export const DOWN = 1.15, UP = 0.75, PUSH = 1.15;
 
 /** Somebody who stops between these two places, for this many seconds, stands by the flats. */
-export const AREA = { from: 30958, to: 31098 } as const, WAITS = 1.2;
+const HERE = MAP.party ?? MAPS.ruda.party!;
+export const AREA = { from: HERE, to: HERE + 140 } as const, WAITS = 1.2;
+const at = ({ side, way }: { side: 1 | -1; way: readonly (readonly [number, number])[] }) => { const [inside, door, ...on] = way.map(([s, x]) => [HERE + s, x] as const); return { side, way: [inside!, door!, ...on] as const }; };
 /**
- * The front doors that face the road, one on each side of it, and the way from there to the kerb as [s, x], past trees and parked cars: it begins inside, the second point is the door itself, and between it
+ * The front doors that face the road, one on each side of it, and the way from there to the kerb as [s, x], s from where the flats begin, past trees and parked cars: it begins inside, the second point is the door itself, and between it
  * and the third there are the steps. `side`: 1 right of the road, -1 left of it.
  */
-export const FLATS = [
-  { side: 1, way: [[31061.32, 34.6], [31062.25, 32.58], [31064.05, 28.7], [31066.4, 22], [31066.5, 16.6], [31063.6, 10.6], [31062.9, 4.6]] },
-  { side: -1, way: [[31027.5, -17.15], [31027.5, -14.95], [31027.1, -11.8], [31026.3, -9.5], [31026, -4.6]] },
+const FROM_HERE = [
+  { side: 1, way: [[103.32, 34.6], [104.25, 32.58], [106.05, 28.7], [108.4, 22], [108.5, 16.6], [105.6, 10.6], [104.9, 4.6]] },
+  { side: -1, way: [[69.5, -17.15], [69.5, -14.95], [69.1, -11.8], [68.3, -9.5], [68, -4.6]] },
 ] as const;
+export const FLATS = [at(FROM_HERE[0]), at(FROM_HERE[1])] as const;
 /** The same in metres from its beginning: where each point is, and what is `d` metres along it. */
 const MARKS = FLATS.map(({ way }) => way.reduce<number[]>((at, [s, x], i) => (i ? [...at, at[i - 1]! + Math.hypot(s - way[i - 1]![0], x - way[i - 1]![1])] : [0]), []));
 export const DOOR = MARKS.map((m) => m[1]!), STEPS = MARKS.map((m) => m[2]!), LONG = MARKS.map((m) => m.at(-1)!);

@@ -167,7 +167,7 @@ export const girinaiciai = (L: number): [Yard, Yard] => [{
   teams: [[[L - 3487, 5.7, 0.3, 2], [L - 3489.2, 5.5, -0.22, 0]], [[L - 3481, 5.55, -0.3, 0], [L - 3483.2, 5.75, 0.34, 1]], [[L - 3475.2, 5.7, 0.28, 1], [L - 3477.4, 5.5, -0.26, 2]]],
 }];
 /** Where the teams wait on each map, the usual way round and the other; the first map has them at `YARD`. */
-export const yardsOn = (map: MapId, L: number): [Yard, Yard] | undefined => (map === 'ruda' ? ligonine(L) : map === 'bezdonys' ? girinaiciai(L) : undefined);
+export const yardsOn = (map: MapId, L: number): [Yard, Yard] | undefined => (map === 'ruda' || map === 'ruda-plus' ? ligonine(L) : map === 'bezdonys' ? girinaiciai(L) : undefined);
 /** One of each for whoever comes by: something easy, something steady, something hard. */
 const MENU: Plan[][] = [[PLANS.zone2, PLANS.zone2, PLANS.recovery], [PLANS.tempo, PLANS.sweet], [PLANS.intervals, PLANS.sprints]];
 const PAST = 0.2;
