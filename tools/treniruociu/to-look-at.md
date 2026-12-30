@@ -6,7 +6,4 @@ Questions that came up while building the first part, from Verkiai to Bezdonys. 
 |---|---|---|---|
 | 17933 | 54.85914, 25.38823 | water of the Kuna on both sides | The game has it 1.6 m wide, by guess. How wide is it, how far below the road, what grows on its banks? |
 | 20859 | 54.86257, 25.43089 | water of the Radziulė on both sides | The game has it 1.6 m wide, by guess. How wide is it, how far below the road, what grows on its banks? |
-| 28044 | 54.83257, 25.51595 | water of the Bezdonė on both sides | The game has it 4 m wide, by guess. How wide is it, how far below the road, what grows on its banks? |
-| 28481 | 54.82931, 25.51675 | water of the Trinkulis on both sides | The game has it 1.6 m wide, by guess. How wide is it, how far below the road, what grows on its banks? |
-| 31950 | 54.80077, 25.51426 | the pond on the left, behind the guard rail | How far below the road does the water stand, where do reeds grow? |
 | 24021 | 54.84522, 25.46374 | old Neris bridge from the bank | How many piers stand in the water, and of what? Nothing was seen of them from the road; the game has one under the middle. |

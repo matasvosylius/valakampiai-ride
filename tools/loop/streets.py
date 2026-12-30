@@ -81,7 +81,7 @@ for s, side, width, kind, long, _ in MORE('drives'):
     else: ways.append([round(width / 2, 2), *(np.round(q, 2).tolist() for q in (beside(s % L, side * (edge_(s % L, side) + .02)), b))])
 WALKS = [[a, b, side, off, w, k, True] for j in JUNCTIONS for k, a, b, side, off, w in j.q.get('along', [])] + MORE('walks'); own_side = {k: unary_union([j.disc for j in JUNCTIONS if k in crossroads.noted_sides(j)] + [Polygon()]) for k in (1, -1)}
 for s0, s1, side, off, width, kind, kerb in WALKS:
-    if kind == 'gravel': soil.append(band(s0, s1, side, off, off + width)); continue
+    if kind in ('gravel', 'sand'): soil.append(band(s0, s1, side, off, off + width, along=kerb)); continue
     noted.append((kind if kind in crossroads.KINDS else 'slabs', band(s0, s1, side, .15 if kerb and off < .5 else off, off + width, along=kerb).difference(own_side[side].intersection(band(s0, s1, side, -.5, 25)))))
 soil += [j.poly(p) for j in JUNCTIONS for p in j.q.get('soil', [])]; over += [j.poly(p) for j in JUNCTIONS for p in j.q.get('over', [])]
 # The red running track of a school, six metres wide, as the open map draws its middle line.
