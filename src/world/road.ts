@@ -6,8 +6,8 @@ import type { Environment } from './environment';
 import { CARRIED, kerbed, wearGlsl } from './asphalt';
 import { NOISE } from './noise.glsl';
 import { streetMap } from './ground';
-import { Pieces } from './pieces';
-import { texture } from './textures';
+import { Pieces, enough, only } from './pieces';
+import { small, texture } from './textures';
 import type { WorldPart } from './types';
 
 /** Raised crossing on Svajonių g., read off the aerial photo. */
@@ -155,23 +155,27 @@ ${CARRIED}` : ''}
   const SEG = 60;
   for (let start = 0; start < route.count; start += SEG) {
     const rows = Math.min(SEG, route.count - start) + 1;
-    const pos: number[] = [], nor: number[] = [], road: number[] = [], idx: number[] = [];
+    let pos: number[] = [], road: number[] = [], many = rows;
+    const idx: number[] = [], wide = cross.length;
     for (let r = 0; r < rows; r++) {
       const s = (start + r) * route.ds, p = route.at(s), left = data.roadHalfAt(s, 1), right = data.roadHalfAt(s, -1);
-      for (let c = 0; c < cross.length; c++) {
-        const hw = c < cross.length / 2 ? left : right, d = cross[c]! * hw; // + is right of travel
+      for (let c = 0; c < wide; c++) {
+        const hw = c < wide / 2 ? left : right, d = cross[c]! * hw; // + is right of travel
         pos.push(p.x + p.dn * d, p.z - Math.abs(d) * 0.018, -(p.n - p.dx * d));
-        nor.push(0, 1, 0);
         road.push(d, s, hw);
-        if (r < rows - 1 && c < cross.length - 1 && c !== cross.length / 2 - 1) {
-          const a = r * cross.length + c, b = a + cross.length;
-          idx.push(a, a + 1, b, b, a + 1, b + 1);
-        }
       }
+    }
+    if (small()) {
+      const strips = [{ v: pos, size: 3, most: 0.01 }, { v: road, size: 3, most: 0.01 }], stay = enough(rows, wide, strips);
+      [pos, road] = strips.map((q) => only(q, wide, stay)) as [number[], number[]]; many = stay.length;
+    }
+    for (let r = 0; r < many - 1; r++) for (let c = 0; c < wide - 1; c++) if (c !== wide / 2 - 1) {
+      const a = r * wide + c, b = a + wide;
+      idx.push(a, a + 1, b, b, a + 1, b + 1);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: pos.length }, (_, i) => +(i % 3 === 1)), 3));
     geo.setAttribute('aRoad', new THREE.Float32BufferAttribute(road, 3));
     geo.setIndex(idx);
     strips.push(geo);

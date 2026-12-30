@@ -55,9 +55,13 @@ const within = (p: P2[], e: number, n: number) => {
 /** Quick answers about what already stands or runs somewhere. */
 class Site {
   private boxes: { p: P2[]; x0: number; x1: number; y0: number; y1: number }[];
+  /** The houses by squares of so many metres, each also in those it is near to: a long loop has thousands of them, and walls are asked for hundreds of thousands of times. */
+  private near = new Map<number, Site['boxes']>();
+  private static square(e: number, n: number) { return Math.floor(e / 64) * 4096 + Math.floor(n / 64); }
   private trunks = new Map<string, P2[]>();
   constructor(readonly ctx: WorldContext, trees: Float32Array | undefined) {
     this.boxes = ctx.meta.buildings.filter((b) => b.d < REACH + 60).map(({ p }) => ({ p, x0: Math.min(...p.map((q) => q[0])), x1: Math.max(...p.map((q) => q[0])), y0: Math.min(...p.map((q) => q[1])), y1: Math.max(...p.map((q) => q[1])) }));
+    for (const b of this.boxes) for (let e = Math.floor((b.x0 - 6) / 64); e * 64 <= b.x1 + 6; e++) for (let n = Math.floor((b.y0 - 6) / 64); n * 64 <= b.y1 + 6; n++) { const k = e * 4096 + n, l = this.near.get(k); if (l) l.push(b); else this.near.set(k, [b]); }
     const stand = (e: number, n: number) => { const k = `${Math.floor(e / 8)},${Math.floor(n / 8)}`, l = this.trunks.get(k); if (l) l.push([e, n]); else this.trunks.set(k, [[e, n]]); };
     const { poles, posts, twins, bollards } = ctx.paving.info;
     for (const [e, n] of [...posts, ...twins, ...bollards, ...poles.flatMap((p) => (p.strut ? [p.p, p.strut] : [p.p]))]) stand(e, n);
@@ -69,7 +73,7 @@ class Site {
   /** Metres to the nearest wall, at most 6; negative indoors. */
   wall(e: number, n: number): number {
     let d = 6;
-    for (const b of this.boxes) {
+    for (const b of this.near.get(Site.square(e, n)) ?? []) {
       if (e < b.x0 - d || e > b.x1 + d || n < b.y0 - d || n > b.y1 + d) continue;
       if (inside(b.p, e, n)) return -1;
       b.p.forEach((a, i) => { d = Math.min(d, toSegment(e, n, a, b.p[(i + 1) % b.p.length]!)); });
@@ -100,10 +104,11 @@ export function layPlots(ctx: WorldContext): Plot[] {
   if (known) return known;
   const site = new Site(ctx, undefined), { route, paving } = ctx, plots: Plot[] = [];
   const mains = planHouses(ctx).filter((h) => h.d <= REACH && h.look !== 'shed' && h.look !== 'block' && h.area >= 45);
+  const along = Array.from({ length: Math.ceil(route.length / 4) }, (_, i) => route.at(i * 4)); // the same places for every house
   for (const h of mains) {
     const { R } = h, rnd = seeded(h.index + 40011), big = h.look === 'institution', noted = ctx.meta.buildings[h.index]!.yard;
     let s0 = 0, best = Infinity;
-    for (let s = 0; s < route.length; s += 4) { const q = route.at(s), d = Math.hypot(q.x - R.cx, q.n - R.cy); if (d < best) { best = d; s0 = s; } }
+    along.forEach((q, i) => { const d = Math.hypot(q.x - R.cx, q.n - R.cy); if (d < best) { best = d; s0 = i * 4; } });
     const q0 = route.at(s0), tx = (q0.x - R.cx) / best, tn = (q0.n - R.cy) / best;
 
     // ---- start from a rectangle square to the house; stop each side at the first street that runs along it

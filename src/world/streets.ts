@@ -10,7 +10,7 @@ import { groundMaterial, type Surface } from './ground';
 import { NOISE } from './noise.glsl';
 import { Pieces } from './pieces';
 import { trunk, woodenPole } from './poles';
-import { texture } from './textures';
+import { small, texture } from './textures';
 import { pause } from './thrift';
 import type { WorldPart } from './types';
 
@@ -45,7 +45,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
 
   // ---------------------------------------------------------------- kerb stones
   const kerbs = new Buf(), bank = new Buf(); // the bank is the earth heaped against the back of the stones
-  const high = kerbHeight(info.drops);
+  const high = kerbHeight(info.drops), faces = small() ? [0, 2] : [0, 1, 2, 3]; // where memory is short, without the rounded edge and the back, which is in the earth
   for (const line of info.kerbs) {
     const pts = resample(line, 1);
     if (pts.length < 2) continue;
@@ -74,10 +74,10 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     for (let i = 0; i + 1 < rows.length; i++) {
       const A = rows[i]!, B = rows[i + 1]!, n = normal[i]!, len = Math.hypot(pts[i + 1]![0] - pts[i]![0], pts[i + 1]![1] - pts[i]![1]);
       const t = 0.86 + rnd() * 0.24, c: RGB = [t, t * 0.985, t * 0.95];
-      for (let k = 0; k + 1 < prof.length; k++) {
+      for (const k of faces) {
         const nx = n[0] * side, nn = n[1] * side;
         const nor: V3 = k === 0 ? [-nx, 0.05, nn] : k === 1 ? [-nx * 0.7, 0.7, nn * 0.7] : k === 2 ? [0, 1, 0] : [nx, 0, -nn];
-        const quad: V3[] = [A[k]!, B[k]!, B[k + 1]!, A[k + 1]!], uv: P2[] = [[run, k * 0.2], [run + len, k * 0.2], [run + len, k * 0.2 + 0.15], [run, k * 0.2 + 0.15]];
+        const to = faces.length < 4 && !k ? 2 : k + 1, quad: V3[] = [A[k]!, B[k]!, B[to]!, A[to]!], uv: P2[] = [[run, k * 0.2], [run + len, k * 0.2], [run + len, k * 0.2 + 0.15], [run, k * 0.2 + 0.15]];
         if (side < 0) { quad.reverse(); uv.reverse(); }
         kerbs.poly(quad, nor, uv, c);
       }
