@@ -57,7 +57,7 @@ R, length = resample(R, DS)
 # Height: the surveys are coarse and a road is even, so nothing shorter than some 300 m is believed, or some 80 m where the land is known better.
 sharp = sharpness(np.arange(len(R)) * DS, length); z = np.zeros(len(R))
 if sharp.max() > 0: z += sharp * gaussian_filter1d(Land()(*R.T) + seen_hills(*R.T, R, DS), 20 / DS, mode='wrap')
-if sharp.min() < 1: z += (1 - sharp) * gaussian_filter1d(Ground()(*R.T), 80, mode='wrap')
+if sharp.min() < 1: z += (1 - sharp) * (gaussian_filter1d(Ground()(*R.T), 80, mode='wrap') + seen_hills(*R.T, R, DS))
 for s, _, *more in facts('notes.json', {}).get('humps', []):  # a flat hump that is noted with its height: the road goes up its ramps, 1.5 m long, and down again
     if len(more) > 1: z += more[1] * np.clip(1 - (np.abs((np.arange(len(R)) * length / len(R) - s + length / 2) % length - length / 2) - more[0]) / 1.5, 0, 1)
 grade = np.gradient(np.r_[z[-1], z, z[0]], length / len(R))[1:-1] * 100

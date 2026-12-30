@@ -39,7 +39,7 @@
 | Part | Where it comes from |
 |---|---|
 | The way of the loop | The roads in the open map, 31.8 km. The idea came from a ride of the author's; the recording itself isn't part of the game |
-| Hills | Two open surveys of the land, with the trees taken off and evened out along the road. Checked against the heights recorded on that ride: the same hills, usually within about 2 m. Short steep bits are rounder than in reality |
+| Hills | Two open surveys of the land, with the trees taken off and evened out along the road. Heights measured on the road itself put 18 places right (`hills` in the notes), only those where a second, independent source agrees: the hills were off by 1.3 m on average, up to 4 m, and are now off by 0.8 m. Smaller differences are left as they are. Short steep bits are still rounder than in reality |
 | Ditches, banks and mounds beside the road | Too small for those surveys. Noted by eye like the things beside the road; their depths and heights are estimates |
 | Side roads, tracks, paths, water, bus stops, pylons, speed limits, street names, buildings | Overture Maps, which is made from OpenStreetMap. Buildings missing there come from Microsoft's outlines |
 | Woods: where the trees stand and how tall they are | The same open tree-height map as in Valakampiai. Which trees grow on each side of the road, how tall they are, how close to it the wood begins and how thick the undergrowth is, was judged by eye from Street View. About 5,000 trees along the edges were added for that |
@@ -61,7 +61,7 @@ The newest Street View pictures show the end of the bike path at Judrarūdė sti
 | Part | Where it comes from |
 |---|---|
 | The way of the loop | The paved roads in the open map, 20.3 km: from Nemenčinės plentas past Juodegliai and Baronai to Bezdonys, south through Ąžuolinė, west past Balžis and Tapeliai. A popular Strava segment gave the idea; no recording of a ride is in the game or was used to draw it. The segment ends 300 m short of its start, and the game closes that gap along Nemenčinės plentas |
-| Hills | The two open surveys, with the trees taken off. A hill is believed as far as both of them show it, so that a wood does not become one, and the road is evened out over 20 m only. The slopes were compared with 47 places looked at in Street View, ahead and back: they are off by 1 % on average and 2.5 % at most. Three spots where the surveys miss a hollow or a crest are put right in the notes (`hills`). No recording was at hand to check them against |
+| Hills | The two open surveys, with the trees taken off. A hill is believed as far as both of them show it, so that a wood does not become one, and the road is evened out over 20 m only. The slopes were compared with 47 places looked at in Street View, ahead and back: they are off by 1 % on average and 2.5 % at most. Heights measured on the road itself put 34 places right (`hills` in the notes), only those where a second, independent source agrees, and three hollows and crests seen in Street View stay as they were: the hills were off by 1.8 m on average, up to 5 m, and are now off by 0.8 m. Smaller differences are left as they are |
 | What stands along the road, how wide and worn it is, which trees grow there | Noted by eye along the whole loop in Street View, in both directions and to both sides, in `tools/bezdonys/notes.json`. Places are good to a few metres, heights, widths and slopes are estimates |
 | The junctions: the start, the turn-off to Balžio g., the stops, Balžio žiedas, the sharp corner in Bezdonys and the mouths of the side roads | Noted one by one in `tools/bezdonys/junctions.json`, good to a metre or two |
 | Balžio g. from Nemenčinės plentas | One way only for cars at its very end, as in reality: nobody comes towards you on that bit |
@@ -194,7 +194,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `names` | writing on shops and boards: place, side, distance, lower edge above the ground, width, height, which way it looks (180 towards the rider coming, 90 right, 270 left), and `{kind, lines: [[text, colour, size]], bg, logo, font, stripe}`, with `out` where it hangs farther out from the wall than 6 cm. `kind` is `letters`, `board`, `totem`, `post` or `banner`. What hangs higher than 0.4 m is moved onto the nearest wall that looks the same way |
 | `fields` | from, to, side, what grows there. Where two reach the same land, the nearer one wins |
 | `no fences` | from, to, side, from and to in metres off the asphalt: fences of the open map that nobody saw there |
-| `hills` | place, metres up (below 0 for down), how far it reaches: where the surveys miss a crest or a hollow that was seen. Only with `"hills": "sharp"` |
+| `hills` | place, metres up (below 0 for down), how far it reaches: where the surveys miss a crest or a hollow that was seen or measured. Added to the road and to the land around it |
 | `loose roads` | the number in the open map of a side road or drive that is of gravel or sand there, though the map calls it paved |
 | `no roads` | the number in the open map of a road that is not there |
 | `tracks` | place, and how far round it: a level crossing. The tracks of the open map are laid there with rails, sleepers and stones, and where the road goes over them with plates of black rubber between and beside the rails (`src/world/railway.ts`) |
