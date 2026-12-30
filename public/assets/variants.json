@@ -212,14 +212,14 @@
   "phone": "/assets/phone/data/bezdonys/land.webp"
  },
  "/data/bezdonys/sun.png": {
-  "of": "2d8f26ec44",
+  "of": "a0ec1b857b",
   "high": "/assets/high/data/bezdonys/sun.webp",
   "medium": "/assets/medium/data/bezdonys/sun.webp",
   "low": "/assets/low/data/bezdonys/sun.webp",
   "phone": "/assets/phone/data/bezdonys/sun.webp"
  },
  "/data/bezdonys/wood.png": {
-  "of": "6744faa7b1",
+  "of": "64bdc7ca2a",
   "high": "/assets/high/data/bezdonys/wood.webp",
   "medium": "/assets/medium/data/bezdonys/wood.webp",
   "low": "/assets/low/data/bezdonys/wood.webp"
@@ -253,11 +253,11 @@
   "low": "/assets/low/overview/ruda/far.webp"
  },
  "/assets/overview/bezdonys/ground.webp": {
-  "of": "8b6bd80667",
+  "of": "d8aa10c271",
   "low": "/assets/low/overview/bezdonys/ground.webp"
  },
  "/assets/overview/bezdonys/far.webp": {
-  "of": "59b37df495",
+  "of": "4ba0df15a6",
   "low": "/assets/low/overview/bezdonys/far.webp"
  }
 }
