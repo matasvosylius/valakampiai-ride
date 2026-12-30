@@ -103,6 +103,13 @@ tools/loop/overview.py ruda    the view from above on the start page: about 4 mi
 tools/shrink.py data/ruda assets/overview/ruda    smaller pictures for phones and weak laptops
 ```
 
+Two more help with a new loop. Both need its `route.json`:
+
+```
+tools/loop/reuse.py treniruociu bezdonys 9355 20022    takes over what was noted between those metres of another loop, where both run along the same road the same way round
+tools/loop/tolook.py treniruociu 125                   the list of places to look at, every 125 m and at every side road, in checked.json; what has been looked at stays written there
+```
+
 The tools know nothing of a single loop. What belongs to one is in its own folder, `tools/ruda` or `tools/bezdonys`: `loop.json` says where the loop is, which places it goes through and on which kinds of road, and the notes say what stands beside it. For another loop, make another folder.
 
 A few words in `loop.json` change how the tools work, because the Bezdonys loop was looked at more closely from the start:
