@@ -12,13 +12,19 @@ DS = 2.0  # metres between output points
 VIA = ABOUT['via']
 WEIGHT = {'secondary': 1, 'tertiary': 1, 'residential': 1.3, 'unclassified': 1.6, **ABOUT.get('weight', {})}
 
+def closed_ways(r):
+    """Which way round a road may not be driven, so that the loop keeps to its own side of a road in two halves. With "ways": "driven"."""
+    return {w.get('heading') for a in r['access_restrictions'] or [] if a['access_type'] == 'denied' for w in [a.get('when') or {}] if w.get('heading') and not w.get('mode') and not w.get('during')}
 adj = {}
 for r in load('segment'):
     if r['subtype'] != 'road' or r['class'] not in WEIGHT: continue
-    g = [(round(x, 1), round(y, 1)) for x, y in r['g'].coords]
+    g = [(round(x, 1), round(y, 1)) for x, y in r['g'].coords]; shut = closed_ways(r) if ABOUT.get('ways') == 'driven' else ()
     for u, v in zip(g, g[1:]):
-        if u != v: w = math.dist(u, v) * WEIGHT[r['class']]; adj.setdefault(u, []).append((v, w)); adj.setdefault(v, []).append((u, w))
+        if u != v: w = math.dist(u, v) * WEIGHT[r['class']]; adj.setdefault(u, []).extend([(v, w)] * ('forward' not in shut)); adj.setdefault(v, []).extend([(u, w)] * ('backward' not in shut))
 nodes = list(adj); near = cKDTree(nodes)
+for link in ABOUT.get('links', []):  # a crossing for bikes and the like, that is no road in the open map: from one of its points to another
+    p = [nodes[near.query(to_xy(*link[0]))[1]], *[tuple(float(v) for v in np.round(to_xy(*q), 1)) for q in link[1:-1]], nodes[near.query(to_xy(*link[-1]))[1]]]
+    for u, v in zip(p, p[1:]): adj.setdefault(u, []).append((v, math.dist(u, v)))
 
 def path(a, b):
     dist, prev, q = {a: 0}, {}, [(0, a)]
@@ -50,6 +56,7 @@ soft = [np.c_[[gaussian_filter1d(R[:, k], w, mode='wrap') for k in (0, 1)]].T fo
 tight = gaussian_filter1d((np.hypot(*(soft[1] - R).T) > .9).astype(float), 25, mode='wrap')[:, None]
 f = np.clip(tight * 4, 0, 1); R = soft[1] * (1 - f) + soft[0] * f
 R, length = resample(R, DS)
+if 'start' in ABOUT: R = np.roll(R, -int(np.hypot(*(R - to_xy(*ABOUT['start'])).T).argmin()), 0)  # metre 0, wherever the list of places begins
 
 # Height: the surveys are coarse and a road is even, so nothing shorter than some 300 m is believed, or some 80 m where the land is known better.
 z = gaussian_filter1d(Land()(*R.T) + seen_hills(*R.T, R, DS), 20 / DS, mode='wrap') if SHARP else gaussian_filter1d(Ground()(*R.T), 80, mode='wrap')
