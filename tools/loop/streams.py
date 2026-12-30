@@ -29,13 +29,13 @@ def under(line, lakes, noted, metres, pools=()):
             out.append((s, way, wide, deck))
     return out
 
-def with_brooks(lakes, streams, line, half=5.7):
-    """The lakes and what of the streams is water: not under the road, which lies on its bank or its bridge."""
+def with_brooks(lakes, streams, line, half=5.7, dry=lambda s: Point()):
+    """The lakes and what of the streams is water: not under the road, which lies on its bank or its bridge, nor on a path beside it (`dry`)."""
     if not streams: return lakes
-    return [{**w, 'g': w['g'].buffer(0).difference(line.buffer(half + 1))} if w['g'].distance(line) < half + 1 and w['class'] != 'river' else w for w in lakes] + [{'g': g.buffer(wide / 2, cap_style='flat').difference(line.buffer(half)).union(POOLS.get(s, Point())), 'small': True, 'at': s} for s, g, wide, _ in streams]
+    return [{**w, 'g': w['g'].buffer(0).difference(line.buffer(half + 1))} if w['g'].distance(line) < half + 1 and w['class'] != 'river' else w for w in lakes] + [{'g': g.buffer(wide / 2, cap_style='flat').difference(line.buffer(half)).difference(dry(s)).union(POOLS.get(s, Point())), 'small': True, 'at': s} for s, g, wide, _ in streams]
 
-def beds(streams, H, Z, beside, HALF, STEP, ds):
-    """Their beds as cross-sections of the land beside the road, for "lays", and how high the water stands: well below the road, and no higher than the land around."""
+def beds(streams, H, Z, beside, HALF, STEP, ds, kept=lambda s, side: 0):
+    """Their beds as cross-sections of the land beside the road, for "lays", and how high the water stands: well below the road, and no higher than the land around. `kept`: metres beside the road that a path takes, which no brook washes away."""
     lays, levels = [], {}
     height = lambda p: float(map_coordinates(H, [[(HALF - p[1]) / STEP], [(p[0] + HALF) / STEP]], order=1)[0])
     for s, g, wide, deck in streams:
@@ -45,9 +45,10 @@ def beds(streams, H, Z, beside, HALF, STEP, ds):
             for v in np.arange(s - 36, s + 36.1, 3):
                 cut = [[0, 0]]; here = Z[int(round(v / ds)) % len(Z)]
                 on = deck[2 if side > 0 else 3] if deck and deck[0] - 1 <= v <= deck[1] + 1 else 0
-                for o in sorted({*OFFS, on, on + .3}) if on else OFFS:
+                path = 0 if on else kept(v, side)
+                for o in sorted({*OFFS, on, on + .3}) if on else sorted({*OFFS, round(path, 2), round(path + .4, 2)}) if path else OFFS:
                     p = beside(v, side, o); d = g.distance(Point(p)); bed = levels[s] - 1.4 if d < wide / 2 - .3 else levels[s] - .1 + (d - wide / 2) / 1.5
-                    cut.append([o, round(min(height(p), bed if o > (on or 2) else 1e9) - here, 2) if o > on else 0] if d < REACH else [o, round(height(p) - here, 2)])
+                    cut.append([o, round(min(height(p), bed if o > (on or max(path, 2)) else 1e9) - here, 2) if o > on else 0] if d < REACH else [o, round(height(p) - here, 2)])
                 across.append([round(float(v), 1), cut])
             lays.append([side, across])
     return lays, levels

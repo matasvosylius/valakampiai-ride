@@ -29,6 +29,12 @@ describe('ditches, banks and mounds beside the road', () => {
     const r = make({ ditches: [[100, 200, 1, 3, 1.2, 0.6]] }, { gap: () => 0, dirtGap: () => 4 });
     expect(at(r, 150, 1, 3)).toBe(50);
   });
+  it('keeps the platform of a bus stop level where a ditch comes along right beside the road', () => {
+    const ditches: [number, number, number, number, number, number][] = [[100, 200, 1, 2.4, 1.9, 1]];
+    // On the platform, 2 m wide, and far from any: what lies nearest there is the edge of the road itself.
+    const on = make({ ditches }, { gap: () => -0.6, dirtGap: () => 4 }), beside = make({ ditches }, { gap: () => 1.2, dirtGap: () => 4 });
+    expect(at(on, 150, 1, 1.2)).toBe(50); expect(at(beside, 150, 1, 1.2)).toBeLessThan(49.8);
+  });
   it('makes a mound highest in its middle', () => {
     const r = make({ mounds: [[300, 1, 6, 8, 6, 1]] });
     expect(at(r, 300, 1, 6)).toBeCloseTo(51); expect(at(r, 303, 1, 6)).toBeLessThan(50.6); expect(at(r, 305, 1, 6)).toBe(50);

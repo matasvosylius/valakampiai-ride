@@ -501,8 +501,9 @@ if LOOKED:  # a tree that was seen moves out of a wall, a pavement or the road; 
     walls = shapely.STRtree([shapely.Polygon(b['p']) for b in world['buildings']]); put = 0
     round_ = [np.array([math.cos(a), math.sin(a)]) for a in np.arange(0, 6.28, .5)]
     def roomy(p, r): return under.clear(p, min(r, 3.5), max(.3, min(r, 3.5) - .1)) and all(under.clear(np.asarray(p) + (r - 2) * q, 2, 2) if r > 3.5 else under.clear(np.asarray(p) + r * q, .02, .02) for q in round_)  # the picture of the streets knows distances up to 4 m, and none in a square without paving
-    def fits(p, r=.5): i = int(rtree.query(p)[1]); g = Point(p); return roomy(p, r) and abs((np.asarray(p) - R[i]) @ LEFT[i]) > max(HALF[1][i], HALF[-1][i]) + .7 and not len(walls.query(g, 'dwithin', 1.25)) and not on_sand.contains(g)
+    def fits(p, r=.5): i = int(rtree.query(p)[1]); g = Point(p); return not water_.contains(g) and roomy(p, r) and abs((np.asarray(p) - R[i]) @ LEFT[i]) > max(HALF[1][i], HALF[-1][i]) + .7 and not len(walls.query(g, 'dwithin', 1.25)) and not on_sand.contains(g)
     LOW = {0: .7, 3: 1.6, 4: 1, 5: 1.4, 9: 1.2, 10: 1.2, 11: 1.1, 12: 1, 13: 1.25, 15: 1.2, 16: 1.8}  # by kind of tree: how much of the half width of the crown there is down there
+    wet = np.flatnonzero(keep & ((trees['w'] == 0) | (rtree.query(np.c_[trees['e'], trees['n']] / PER)[0] > 60))); in_ = water_.buffer(-.8); shapely.prepare(in_); keep[wet[shapely.contains_xy(in_, np.c_[trees['e'], trees['n']][wet] / PER)]] = False  # none stands in the water: those seen beside the road move out of it below
     for i in np.flatnonzero(keep & (trees['w'] == 0) & (trees['k'] == 0) & (trees['h'] < 50)):  # a young pine from the map of tree heights
         p = np.array([trees['e'][i], trees['n'][i]]) / PER
         if rtree.query(p)[0] < 75 and not roomy(p, 3.2): keep[i] = False

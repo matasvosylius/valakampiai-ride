@@ -186,6 +186,26 @@ describe.each(['ruda', 'bezdonys', 'treniruociu'] as const)('the long loop: %s',
     }
     expect(bad).toEqual([]); expect(pieces).toBeGreaterThan(LEAST.paving);
   });
+  it('has no path in the water, and no tree', () => {
+    const trees = new DataView(new Uint8Array(readFileSync(file('trees.bin'))).buffer), per = world.per ?? 5, at = new Map<string, [number, number, number][]>(), key = (e: number, n: number) => `${Math.floor(e / 50)} ${Math.floor(n / 50)}`;
+    const put = (e: number, n: number, kind: number) => { const k = key(e, n), all = at.get(k); if (all) all.push([e, n, kind]); else at.set(k, [[e, n, kind]]); };
+    for (let k = 0; k < trees.byteLength; k += 10) if (loop === 'treniruociu' && trees.getUint8(k + 8)) put(trees.getInt16(k, true) / per, trees.getInt16(k + 2, true) / per, 0); // those that somebody saw; the other two loops were made before the tools knew this rule
+    for (const { o, p } of streets.paved ?? []) for (const ring of p) for (let i = 0; i < ring.length; i += 2) put(o[0] + ring[i]! / 100, o[1] + ring[i + 1]! / 100, 1);
+    const wet: string[] = [];
+    for (const { ring } of world.ponds ?? []) {
+      const e = ring.map((q) => q[0]), n = ring.map((q) => q[1]), to = ring.length;
+      for (let x = Math.floor(Math.min(...e) / 50); x <= Math.max(...e) / 50; x++) for (let y = Math.floor(Math.min(...n) / 50); y <= Math.max(...n) / 50; y++) for (const [te, tn, kind] of at.get(`${x} ${y}`) ?? []) {
+        let odd = false, edge = Infinity;
+        for (let i = 0, j = to - 1; i < to; j = i++) {
+          const ax = e[j]!, ay = n[j]!, bx = e[i]! - ax, by = n[i]! - ay, t = Math.min(1, Math.max(0, ((te - ax) * bx + (tn - ay) * by) / (bx * bx + by * by || 1)));
+          if ((n[i]! > tn) !== (ay > tn) && te < (bx * (tn - ay)) / by + ax) odd = !odd;
+          edge = Math.min(edge, Math.hypot(ax + bx * t - te, ay + by * t - tn));
+        }
+        if (odd && edge > 0.5) wet.push(`${kind ? 'path' : 'tree'} at ${te.toFixed(0)}, ${tn.toFixed(0)}`);
+      }
+    }
+    expect(wet).toEqual([]);
+  });
   it('has notes for all of it, at places that exist', () => {
     const notes = facts<Record<string, unknown[][]> & { houses: { at: [number, number]; gone?: boolean; parts?: [number[][], unknown][] }[] }>('notes.json');
     let end = 0; // every stretch begins where the one before it ends

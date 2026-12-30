@@ -63,7 +63,10 @@ def pond(s, side, d, long_, wide_):
     q = beside(s, side, d); i_ = int(round(s / ds)) % len(R); a_ = np.arange(0, 2 * np.pi, .25); k_ = 1 + .12 * np.sin(3 * a_ + s) + .07 * np.sin(5 * a_)
     return shapely.Polygon(q + D[i_] * (np.cos(a_) * k_ * long_ / 2)[:, None] + LEFT[i_] * (np.sin(a_) * k_ * wide_ / 2)[:, None])
 if ABOUT.get('streams'): lakes = [{**w, 'g': w['g'].buffer(0).difference(unary_union(near_))} if (near_ := [g for g in (patch(s0, s1, side, -9, d) for s0, s1, side, d in MORE('shores')) if g.intersects(w['g'])]) else w for w in lakes]  # a brook goes on to where the lake begins
-brooks = streams.under(line, lakes, MORE.covers, lambda p: line.project(p) / per_metre(R, L), [(q[0], pond(*q)) for q in MORE('ponds')]); lakes = streams.with_brooks(lakes, brooks, line); lake = unary_union([w['g'].buffer(0) for w in lakes])
+brooks = streams.under(line, lakes, MORE.covers, lambda p: line.project(p) / per_metre(R, L), [(q[0], pond(*q)) for q in MORE('ponds')]); 
+at_place = lambda v, s: v if np.isscalar(v) else float(np.interp(s, [q[0] for q in v], [q[1] for q in v]))
+KEPT = lambda s, side: max([0] + [o for a, b, sd, gap, wide, *_ in MORE('walks') if sd == side and a - 1 <= s <= b + 1 for o in [at_place(gap, s) + wide + .3] for o in [o] + [r + .5 for a_, b_, sr, r, *_ in MORE('rails') if sr == side and a_ <= s <= b_ and o - 1 < at_place(r, s) < o + 1.5 for r in [at_place(r, s)]]])  # metres from the asphalt that belong to a path and its railing, so no brook
+lakes = streams.with_brooks(lakes, brooks, line, dry=lambda s: unary_union([patch(a, a + 3.05, side, -1, max(KEPT(a, side), KEPT(a + 3, side))) for side in (1, -1) for a in np.arange(s - 60, s + 60, 3) if KEPT(a, side) or KEPT(a + 3, side)])); lake = unary_union([w['g'].buffer(0) for w in lakes])
 LOOKS = bridges.LOOKS; SPANS, DECKS = bridges.own(R, L), bridges.others(R, L, Z); under = [d['g'].buffer(.3) for d in DECKS]; paved_ = [(g.difference(unary_union(under)), v) for g, v in paved_] if under else paved_
 AIR = np.zeros(len(R), bool)  # where the road runs over a long bridge the land lies far below it
 for a, b, *_ in SPANS: AIR[int(math.ceil(a / ds)):int(b / ds) + 1] = True
@@ -86,12 +89,13 @@ H = Z[idx] * (1 - f) + H * f - .35 * np.clip((dist - level) / 5, 0, 1) * np.clip
 WAY = idx * ds; OFF = ((X - R[idx, 0]) * LEFT[idx, 0] + (N - R[idx, 1]) * LEFT[idx, 1]); TO = np.where(OFF > 0, 1, -1); OFF = np.abs(OFF) - np.where(TO > 0, left[idx], right[idx])
 ease = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); within = lambda v, a, b, soft: np.minimum(ease(v, a - soft, a + soft), 1 - ease(v, b - soft, b + soft))
 relief = {'banks': [], 'ditches': [], 'mounds': [], 'lays': []}
-at_place = lambda v, s: v if np.isscalar(v) else float(np.interp(s, [q[0] for q in v], [q[1] for q in v]))
+TARRED = [(j.q['s'] + min(y), j.q['s'] + max(y), side, 0, max(x) - float(np.interp(j.q['s'], np.arange(len(R)) * ds, left if side > 0 else right))) for j in crossroads.load(R, D, ds) for p in j.q.get('tar', []) for side in (1, -1) if (x := [-side * v[0] for v in p]) and min(x) > 0 and max(x) < 13 for y in [[v[1] for v in p]]]  # the mouth of a drive
+FIRM = [q[:5] for q in MORE('walks')] + [(a, b, sd, off, w) for j in crossroads.load(R, D, ds) for _, a, b, sd, off, w in j.q.get('along', [])] + TARRED
 def slopes(lays, banks):
     """Banks as slopes: they climb (or fall) as steep as grass lies, stay at that height, and the land behind goes on from there. Only a narrow hollow comes up again: a ditch. Where the lie of the land was noted, that says it already."""
     def clear(s, side, d0):  # a bank begins behind the pavement, not in the middle of it
-        for a, b, sd, gap, wide, *_ in MORE('walks'):
-            if sd == side and a <= s <= b and at_place(gap, s) - .3 < d0 < at_place(gap, s) + wide + .1: d0 = at_place(gap, s) + wide + .1
+        for a, b, sd, gap, wide in FIRM:
+            if sd == side and a - 1.05 <= s <= b + 1.05 and at_place(gap, s) - .3 < d0 < at_place(gap, s) + wide + .1: d0 = at_place(gap, s) + wide + .1
         return d0
     told = lambda s, side: any(q[0] == side and q[1][0][0] - 6 <= s <= q[1][-1][0] + 6 for q in lays); out = []
     for side in (1, -1):
@@ -100,10 +104,11 @@ def slopes(lays, banks):
             if groups and q[0] - max(p[1] for p in groups[-1]) < 24: groups[-1].append(q)
             else: groups.append([q])
         for g in groups:
-            at_ = sorted({round(s, 1) for a, b, *_ in g for s in ([a + 5, b - 5] if b - a > 14 else [(a + b) / 2])}); across = []
+            at_ = sorted({round(s, 1) for a, b, *_ in g for s in ([a + 5, b - 5] if b - a > 14 else [(a + b) / 2])} | {round(s, 1) for a, b, d0, *_ in g for a_, b_, sd, *_ in FIRM if sd == side and any(clear(v, side, d0) > d0 for v in (max(a, a_), min(b, b_)) if a <= v <= b) for s in (a_ - 4, a_ - 1, b_ + 1, b_ + 4) if a <= s <= b}); across = []
             for s in at_:
                 p = [[0, 0]]
                 for a, b, d0, d1, h in sorted((q for q in g if q[0] <= s <= q[1]), key=lambda q: q[2]):
+                    if h < 0 and d1 - d0 <= 5 and clear(s, side, d0) > d1 - 1: p.append([round(max(clear(s, side, d0), p[-1][0] + .1), 2), p[-1][1]]); continue  # a ditch ends where a drive or a platform begins
                     d0 = max(clear(s, side, d0), .4, p[-1][0] + .1); run = min(max(1., abs(h - p[-1][1]) * 1.7), max(1., (d1 - d0) * .8)); p += [[round(d0, 2), p[-1][1]], [round(d0 + run, 2), h]]
                     if d1 > d0 + run + .2: p.append([round(d1, 2), h])
                     if h < 0 and d1 - d0 <= 5: p.append([round(p[-1][0] + max(1., -h * 1.5), 2), 0])
@@ -111,7 +116,7 @@ def slopes(lays, banks):
             if len(across) == 1: across = [[across[0][0] - 1, across[0][1]], [across[0][0] + 1, across[0][1]]]
             if across: out.append([side, across])
     return out
-beds_, stands = streams.beds(brooks, H, Z, beside, HALF, STEP, ds)
+beds_, stands = streams.beds(brooks, H, Z, beside, HALF, STEP, ds, KEPT)
 if brooks: MORE.all['lays'] = MORE('lays') + beds_; MORE.all['banks'] = streams.beside_beds(MORE('banks'), brooks); log('brooks', [(round(s), wide, round(float(Z[int(s / ds)] - stands[s]), 1)) for s, _, wide, _ in brooks])
 if ABOUT.get('banks') == 'slopes': MORE.all['lays'] = MORE('lays') + slopes(MORE('lays'), MORE('banks')); MORE.all['banks'] = []
 own_ = np.random.default_rng(77); ROLL = gaussian_filter(own_.standard_normal(X.shape), 1.5); ROLL /= ROLL.std()  # lawns are never quite even: knolls and hollows some 20 m across

@@ -238,28 +238,28 @@
   "low": "/assets/low/data/treniruociu/streets.webp"
  },
  "/data/treniruociu/ground.png": {
-  "of": "21ffce0a3c",
+  "of": "0db09bcda6",
   "high": "/assets/high/data/treniruociu/ground.webp",
   "medium": "/assets/medium/data/treniruociu/ground.webp",
   "low": "/assets/low/data/treniruociu/ground.webp",
   "phone": "/assets/phone/data/treniruociu/ground.webp"
  },
  "/data/treniruociu/land.png": {
-  "of": "1a27b310ed",
+  "of": "c124889d73",
   "high": "/assets/high/data/treniruociu/land.webp",
   "medium": "/assets/medium/data/treniruociu/land.webp",
   "low": "/assets/low/data/treniruociu/land.webp",
   "phone": "/assets/phone/data/treniruociu/land.webp"
  },
  "/data/treniruociu/sun.png": {
-  "of": "4eae21b1f8",
+  "of": "285049821b",
   "high": "/assets/high/data/treniruociu/sun.webp",
   "medium": "/assets/medium/data/treniruociu/sun.webp",
   "low": "/assets/low/data/treniruociu/sun.webp",
   "phone": "/assets/phone/data/treniruociu/sun.webp"
  },
  "/data/treniruociu/wood.png": {
-  "of": "050754546f",
+  "of": "f1319621ac",
   "high": "/assets/high/data/treniruociu/wood.webp",
   "medium": "/assets/medium/data/treniruociu/wood.webp",
   "low": "/assets/low/data/treniruociu/wood.webp"
@@ -301,11 +301,11 @@
   "low": "/assets/low/overview/bezdonys/far.webp"
  },
  "/assets/overview/treniruociu/ground.webp": {
-  "of": "a7629cc06d",
+  "of": "5c0262bfad",
   "low": "/assets/low/overview/treniruociu/ground.webp"
  },
  "/assets/overview/treniruociu/far.webp": {
-  "of": "f4fc1a8a16",
+  "of": "995c84b6d2",
   "low": "/assets/low/overview/treniruociu/far.webp"
  }
 }
