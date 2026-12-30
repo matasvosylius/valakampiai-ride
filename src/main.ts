@@ -46,7 +46,7 @@ import type { MapPlace, RideState, Settings, Sign, Summary, UiActions } from './
 import { nameClear } from './ui/friends';
 import { Ui } from './ui/ui';
 import { parseWorkout, type Workout } from './workouts/parse';
-import { isMap, MAP, mapFile } from './maps';
+import { isMap, MAP, mapFile, mapGone } from './maps';
 import { buildBuildings, seeded } from './world/buildings';
 import { buildBuses, type BusesPart } from './world/buses';
 import { buildTrucks, type TrucksPart } from './world/trucks';
@@ -487,6 +487,7 @@ async function main() {
   const withFriends = (f: Friends) => ({ ride: f.ride, trouble: f.trouble, voice: f.talk, beside: f.beside(0)?.name ?? null, friends: f.rows(mode === 'ride' && session ? { s: onMap(session.at), back: !!ways?.back } : null) });
   addEventListener('pagehide', () => { friends?.leave(true); tick(); keep(); void rideDone(); keeper.rest(); });
   addEventListener('pageshow', (e) => { if (e.persisted) { rejoin(); void keeper.wake(); } });
+  addEventListener('popstate', () => { if (mapGone(location.search)) location.reload(); });
   addEventListener('online', () => friends?.wake());
   /** The page was loaded anew: back into the same ride. */
   const rejoin = () => {
@@ -979,7 +980,7 @@ async function main() {
   standAt(MAP.home);
   world.expose(MAP.home, 99);
   focus.copy(world.camera.position).addScaledVector(world.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), 30);
-  world.settle(focus);
+  await world.settle(focus);
   draw(overview ? 0 : 99);
   world.tidy();
   ui.setLoading(1, true);

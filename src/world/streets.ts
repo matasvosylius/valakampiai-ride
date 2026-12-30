@@ -10,6 +10,7 @@ import { NOISE } from './noise.glsl';
 import { Pieces } from './pieces';
 import { trunk, woodenPole } from './poles';
 import { texture } from './textures';
+import { pause } from './thrift';
 import type { WorldPart } from './types';
 
 type P2 = [number, number]; // east, north
@@ -92,6 +93,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     }
   }
 
+  await pause();
   // ---------------------------------------------------------------- raised pavements beside the loop
   const walk = new Buf(), tarred = new Buf();
   for (const [s0, s1, side, w0, w1 = w0, soft] of info.pavements) {
@@ -115,6 +117,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     }
   }
 
+  await pause();
   // Corners and other places away from the loop: level with the kerb by the asphalt, rising a little away from it.
   const top = ([e, n, ee, en]: [number, number, number, number]) => Math.max(surface.at(ee, en) + KERB_H - 0.008 + 0.012 * Math.min(4, Math.hypot(e - ee, n - en)), surface.at(e, n) + 0.03);
   for (const { turn, m, rim } of info.aprons) {
@@ -153,6 +156,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     }
   }
 
+  await pause();
   // ---------------------------------------------------------------- paint
   const paint = new Buf(), white: RGB = [1, 1, 1], yellow: RGB = [0.62, 0.45, 0.1], bright: RGB = [0.98, 0.76, 0.2], tyre: RGB = [0.1, 0.1, 0.2];
   /** A strip of paint from a to b, cut into short lengths so it follows the ground. */
@@ -194,6 +198,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     shape([[2.1, 0.75], [3.5, 0.75], [2.8, 1.45]]);
   }
 
+  await pause();
   // ---------------------------------------------------------------- posts and poles
   const posts = new Buf(), red = hex('#b3221c'), pale = hex('#e4e2da'), black = hex('#17181a'), concrete = hex('#a29d92'), steel = hex('#6d7072'), glaze = hex('#5a3420');
   for (const [e, n] of info.bollards) {
@@ -242,6 +247,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     box(posts, f, -0.75, 0.75, high - 0.48, high - 0.4, -0.14, -0.06, steel);
     return (count === 2 ? [-0.55, 0.55] : count === 3 ? [-0.68, 0, 0.68] : [-0.68, -0.25, 0.25, 0.68]).map((u) => { tube(posts, [f.p(u, high - 0.4, -0.1), f.p(u, high - 0.24, -0.1)], [0.045, 0.03], 7, glaze, true); return f.p(u, high - 0.24, -0.1); });
   });
+  await pause();
   const wires = new Buf(), SWALLOW = hex('#1b2338'), BREAST = hex('#e2dccd');
   for (const [a, b] of info.wires) heads[a]!.forEach((A, k, all) => {
     const B = heads[b]![Math.min(k, heads[b]!.length - 1)]!, l = Math.hypot(B[0] - A[0], B[2] - A[2]);
@@ -256,19 +262,21 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
 
   const deck = info.bridge ? raiseBridge(info.bridge, { walk, posts, strip }, (e, n) => surface.at(e, n)) : new Buf();
 
+  await pause();
   // ---------------------------------------------------------------- materials
-  const add = (b: Buf, m: THREE.Material, name: string, cast: boolean, reach = 900) => {
+  const add = async (b: Buf, m: THREE.Material, name: string, cast: boolean, reach = 900) => {
     if (!b.idx.length) return;
     const mesh = new THREE.Mesh(b.geometry(), m);
     mesh.name = name;
     mesh.castShadow = cast;
     mesh.receiveShadow = true;
     pieces.add(mesh, reach);
+    await pause();
   };
-  add(kerbs, env.patch(new THREE.MeshStandardMaterial({ map: kerbTexture(), color: data.long ? 0x9d978b : 0xd0cdc3, // old and worn out there
+  await add(kerbs, env.patch(new THREE.MeshStandardMaterial({ map: kerbTexture(), color: data.long ? 0x9d978b : 0xd0cdc3, // old and worn out there
       roughness: 0.93, vertexColors: true }), { key: 'kerb' }), 'kerbs', false, 400);
-  add(bank, groundMaterial(env, data, false), 'kerb banks', false, 400);
-  add(walk, env.patch(new THREE.MeshStandardMaterial({ map: slabTexture(), roughness: 0.92, vertexColors: true }), { key: 'pavement' }), 'pavements', false, 500);
+  await add(bank, groundMaterial(env, data, false), 'kerb banks', false, 400);
+  await add(walk, env.patch(new THREE.MeshStandardMaterial({ map: slabTexture(), roughness: 0.92, vertexColors: true }), { key: 'pavement' }), 'pavements', false, 500);
   const white_ = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   env.patch(white_, {
     key: 'paint',
@@ -281,13 +289,13 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     },
   });
   const tar = texture('/assets/tex/asphalt_clean_diffuse.jpg', 'color'), bumps = texture('/assets/tex/asphalt_clean_nor_gl.jpg', 'data');
-  add(deck, env.patch(new THREE.MeshStandardMaterial({ map: tar, normalMap: bumps, color: 0xf0efec, roughness: 0.9, vertexColors: true }), { key: 'deck' }), 'bridge deck', true);
-  add(tarred, env.patch(new THREE.MeshStandardMaterial({ map: tar, normalMap: bumps, color: 0xf6f3ee, roughness: 0.9, vertexColors: true }), { key: 'deck' }), 'paths', false, 600);
-  add(paint, white_, 'street paint', false, 500);
+  await add(deck, env.patch(new THREE.MeshStandardMaterial({ map: tar, normalMap: bumps, color: 0xf0efec, roughness: 0.9, vertexColors: true }), { key: 'deck' }), 'bridge deck', true);
+  await add(tarred, env.patch(new THREE.MeshStandardMaterial({ map: tar, normalMap: bumps, color: 0xf6f3ee, roughness: 0.9, vertexColors: true }), { key: 'deck' }), 'paths', false, 600);
+  await add(paint, white_, 'street paint', false, 500);
   const solid = env.patch(new THREE.MeshStandardMaterial({ roughness: 0.75, vertexColors: true }), { key: 'posts' });
-  add(posts, solid, 'posts', true);
-  add(wires, solid, 'wires', false);
-  if (info.paved) for (const [b, m, name, reach] of (await import('./crossroads')).crossroads(env, data, surface, high)) add(b, m, name, false, reach);
+  await add(posts, solid, 'posts', true);
+  await add(wires, solid, 'wires', false);
+  if (info.paved) for (const [b, m, name, reach] of (await import('./crossroads')).crossroads(env, data, surface, high)) await add(b, m, name, false, reach);
   object.userData.stats = { kerbs: kerbs.triangles, walk: walk.triangles, paint: paint.triangles };
   return pieces;
 }
