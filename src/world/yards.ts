@@ -467,7 +467,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
   }
   const front = ctx.paving.info.front;
   const planted = front && [...front.hedges, ...mapped(ctx.meta.fences.filter((f) => f.k === 'hedge').map((f) => f.p), front.hedges, (e, n) => ctx.paving.gap(e, n) < 0.55 || ctx.paving.dirtGap(e, n) < -0.2)];
-  if (front) for (const item of (await import('./front')).frontItems({ ...front, hedges: planted! })) { const [e, n] = item.at, g = groupAt(e, n); g.front.push(item); g.box.expandByPoint(corner.set(e, heightAt(e, n), -n)); }
+  if (front) for (const item of (await import('./front')).frontItems({ ...front, hedges: planted! }, ctx.bare)) { const [e, n] = item.at, g = groupAt(e, n); g.front.push(item); g.box.expandByPoint(corner.set(e, heightAt(e, n), -n)); }
   let busy: { g: Group; work: Generator<undefined> } | null = null;
   const all = function* (g: Group) {
     for (const { at, make } of g.front) { make(bufs(at[0], at[1]), heightAt); yield; }

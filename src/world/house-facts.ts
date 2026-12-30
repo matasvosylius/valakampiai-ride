@@ -51,6 +51,10 @@ export interface HouseFact {
   /** Compass directions that a wall without windows faces; a short one keeps a single window at its left end. */
   blind?: number[];
   parapet?: number;
+  /** Metres from the lowest ground at the house up to its floor. For big houses in flat towns: the hill that the map of heights has under them is the house itself. */
+  over?: number;
+  /** A place [east, north] in front of the front door, or false where no door can be seen. */
+  door?: [number, number] | false;
   fence?: FenceKind;
   /** The ridge runs along the shorter side. */
   turn?: boolean;

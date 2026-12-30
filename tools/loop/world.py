@@ -141,6 +141,33 @@ for w in lakes:
         if q.area < 120 and 'small' not in w: continue
         c = np.array(q.exterior.coords); lv = float(np.percentile(map_coordinates(H, [(HALF - c[:, 1]) / STEP, (c[:, 0] + HALF) / STEP], order=1), 20)) - .5
         wet = paint([(q, 255)], -HALF - STEP / 2, HALF + STEP / 2, STEP, n_, n_) > 0; H[wet] = np.minimum(H[wet], lv - .9); ponds.append({'level': round(lv, 2), 'ring': np.round(c[:-1], 1).tolist()})
+
+def brook(s, wide_, below, decks=(), others=(), far_=110):
+    """A river or a brook where the loop crosses it, as src/world/brook.ts wants it: its middle from the open map with the height of the water, and the bridges. `below`: metres from the road down to the water, or None beside a lake that stands as high."""
+    i_ = int(round(s / ds)) % len(R); here = Point(R[i_]); lines = [w['g'] for w in water if w['g'].geom_type.endswith('LineString') and w['g'].distance(here) < 25]; whole = shapely.line_merge(unary_union(lines).intersection(here.buffer(far_)))
+    way = min(shapely.get_parts(whole), key=here.distance); P = np.array(shapely.segmentize(way, 3).coords); P = np.array([way.interpolate(t).coords[0] for t in np.linspace(0, way.length, max(2, round(way.length / 3)))]); P = np.c_[gaussian_filter1d(P[:, 0], 1.2, mode='nearest'), gaussian_filter1d(P[:, 1], 1.2, mode='nearest')]
+    if len(decks):  # right through the middle of the bridge, and back to its own way farther off
+        m_ = int(round((decks[0][0] + decks[0][1]) / 2 / ds)) % len(R); q = P - R[m_]; along, over = q @ D[m_], q @ LEFT[m_]; t = np.clip((np.abs(over) - 7) / 13, 0, 1); P = R[m_] + LEFT[m_] * over[:, None] + D[m_] * (along * t * t * (3 - 2 * t))[:, None]
+    k = int(np.hypot(*(P - R[i_]).T).argmin()); lakes_ = [q['level'] for q in ponds if Polygon(q['ring']).distance(LineString(P)) < 2]
+    if below is None: level = np.full(len(P), lakes_[0])
+    else:
+        ground = map_coordinates(H, [(HALF - P[:, 1]) / STEP, (P[:, 0] + HALF) / STEP], order=1); free = rtree.query(P)[0] > 14; ground = gaussian_filter1d(np.interp(np.arange(len(P)), np.flatnonzero(free), ground[free]), 7, mode='nearest')
+        fall = -1 if ground[0] > ground[-1] else 1; steep = (.006 if wide_ >= 3 else .02) * 3; step_ = np.clip(np.diff(ground), 0 if fall > 0 else -steep, steep if fall > 0 else 0); level = np.r_[0, np.cumsum(step_)]; level += Z[i_] - below - level[k]
+        log('brook at', s, 'from', round(way.length), 'm, water', level[[0, k, -1]].round(2), 'land above it', (ground - level)[[0, k, -1]].round(1))
+    walls = []
+    for of, a, b in others:  # the bridge of the road beside a path
+        for q in roads_beside(route):
+            m = (np.arange(len(q['way'])) + q['from']) * ds; m = (m >= a) & (m <= b); w_ = q['way'][m]
+            if len(w_) > 1: d_ = np.gradient(w_, axis=0); d_ /= np.hypot(*d_.T)[:, None]; out_ = np.c_[d_[:, 1], -d_[:, 0]]; walls += [[of, np.round(w_ + out_ * (q['half'] + .3), 2).tolist()], [of, np.round(w_ - out_ * (q['half'] + .3), 2)[::-1].tolist()]]
+    return {'wide': wide_, 'line': np.round(np.c_[P, level], 2).tolist(), 'decks': [list(q) for q in decks], 'walls': walls}
+brooks = [brook(*q) for q in MORE('brooks')]
+def bed(x, n, y):
+    """Heights `y` of the ground at some places, lower where they lie on the banks of a brook."""
+    out = np.array(y, float)
+    for q in brooks:
+        P = np.array(q['line']); d, i_ = cKDTree(P[:, :2]).query(np.c_[x, n]); out = np.where((d < 25) & (i_ > 4) & (i_ < len(P) - 5), np.minimum(out, P[i_, 2] - .1 + np.maximum(0, d - q['wide'] / 2) * .72), out)
+    return out
+if brooks: streams = unary_union([LineString([p[:2] for p in q['line']]).buffer(q['wide'] / 2 + .6) for q in brooks]); lake = unary_union([lake, streams])
 hmin = float(H.min()); heights_ = np.round((H - hmin) / .01).astype('<u2')
 if LARGE: fine = Fine.beside(dist, STEP); fine.write(heights_); H = hmin + fine.read() * .01; log('heights in full near the road', len(fine.at), 'blocks')  # from here on the land is as the game has it
 else: heights_.tofile(OUT + 'height.bin')
@@ -151,7 +178,7 @@ log('heights', H.shape, H.min().round(1), H.max().round(1), 'ponds', len(ponds))
 B, shapes = [], []; told = MORE('houses'); toldtree = cKDTree([h['at'] for h in told] or [[1e9, 1e9]])
 def fact_of(p, h):
     """What was noted about a house, in the words of house-facts.ts."""
-    f = {k: v for k, v in h.items() if k in ('seen', 'look', 'storeys', 'attic', 'storeyHeight', 'roof', 'pitch', 'cover', 'roofColour', 'wall', 'colour', 'level', 'frames', 'accent', 'plinth', 'rails', 'windows', 'panels', 'parapet', 'boxes', 'faces', 'fence')}
+    f = {k: v for k, v in h.items() if k in ('seen', 'look', 'storeys', 'attic', 'storeyHeight', 'roof', 'pitch', 'cover', 'roofColour', 'wall', 'colour', 'level', 'frames', 'accent', 'plinth', 'rails', 'windows', 'panels', 'parapet', 'boxes', 'faces', 'fence', 'over', 'door')}
     if h.get('extras'): f['extras'] = h['extras']
     c = p.centroid; to = R[int(rtree.query([c.x, c.y])[1])] - [c.x, c.y]
     if h.get('blind'): f['blind'] = [round(math.degrees(math.atan2(to[0], to[1])) % 360)]
@@ -209,6 +236,7 @@ if MORE('fields'):
     # Tall corn can look like low trees from space, so in a field of the open map the note counts wherever something was going to be sown.
     felled = paint([(patch(s0, s1, side, d0, d1), 1) for s0, s1, side, d0, d1 in CLEARED], -HALF, HALF, 2, W8 * 4, W8 * 4) > 0  # what somebody saw cleared is as they saw it, whatever the open map says
     field = np.where((said > 0) & (felled | ((field > 0) & (field != 6)) | ((lay == 2) & (np.repeat(np.repeat(trees8, 4, 0), 4, 1) < 2))), said, field)
+if brooks: field[(paint([(LineString([p[:2] for p in q['line']]).buffer(q['wide'] / 2 + 5), 1) for q in brooks], -HALF, HALF, 2, W8 * 4, W8 * 4) > 0) & (field > 0)] = 7  # nobody sows the banks of a brook
 if FIELD_PINES:  # nobody sows maize where old fields run wild; its number stands for the reeds in the wet hollows
     field[field == 4] = 2; water_ = shapely.union_all([Polygon(q['ring']).buffer(-1.5) for q in ponds]); reeds = paint([(patch(*q).difference(water_), 1) for q in MORE('reeds')], -HALF, HALF, 2, W8 * 4, W8 * 4) if MORE('reeds') else field * 0
     field[reeds > 0] = 4
@@ -381,7 +409,7 @@ for s0, s1, side, d, shares, tall, thick in MORE('woods'):
 E_ = np.array(E_, float).reshape(-1, 4); log('edge of the woods', len(E_)); wide = np.r_[wide, np.zeros(len(E_))]; A = np.vstack([A, np.c_[E_[:, :3], rtree.query(E_[:, :2])[0]]]); hgt = np.r_[hgt, E_[:, 2]]; leafy = np.r_[leafy, E_[:, 3].astype('u1')]
 far = np.ceil(map_coordinates(far4, [(HALF - A[:, 1]) / 4, (A[:, 0] + HALF) / 4], order=0) / 16).clip(0, 255); far[A[:, 3] < 45] = far[A[:, 3] < 45].clip(8)
 row = np.zeros(len(A), TREE)
-row['e'], row['n'], row['y'], row['h'], row['k'], row['f'] = np.round(A[:, 0] * PER), np.round(A[:, 1] * PER), np.round((height_at(A[:, 0], A[:, 1]) - hmin) * 100), np.round(hgt * 6).clip(0, 255), leafy, far; row['w'] = np.round(wide * 10).clip(0, 255); row[by_square(row['e'], row['n'])].tofile(OUT + 'trees.bin')
+row['e'], row['n'], row['y'], row['h'], row['k'], row['f'] = np.round(A[:, 0] * PER), np.round(A[:, 1] * PER), np.round((bed(A[:, 0], A[:, 1], height_at(A[:, 0], A[:, 1])) - hmin) * 100), np.round(hgt * 6).clip(0, 255), leafy, far; row['w'] = np.round(wide * 10).clip(0, 255); row[by_square(row['e'], row['n'])].tofile(OUT + 'trees.bin')
 log('trees', len(A), 'tops', npk, 'near', nn, 'within 60 m', int((A[:, 3] < 60).sum()), 'kinds', dict(zip(*(q.tolist() for q in np.unique(leafy, return_counts=True)))), 'height near the road', np.percentile(hgt[A[:, 3] < 40], [10, 50, 90]).round(1))
 
 # ---------- things along the road
@@ -398,6 +426,6 @@ for i_ in range(1, len(name) + 1):
         i0 = i_
 log('names on the map', streets)
 fences = [{'k': t['class'], 'p': np.round(np.array(t['g'].simplify(.3).coords), 1).tolist()} for t in things if t['class'] in ('fence', 'hedge', 'wall') and t['g'].geom_type == 'LineString' and t['g'].distance(line) < 60]
-json.dump({'half': HALF, 'step': STEP, 'inner': 1024, 'grid': n_, **({'near': {'every': fine.EVERY, 'side': fine.SIDE, 'at': fine.at}} if LARGE else {}), **({'per': PER} if PER != 5 else {}), 'hmin': round(hmin, 3), 'hscale': .01, 'sun': {'azimuth': math.degrees(az), 'elevation': ELEVATION}, 'river': {'level': round(hmin - 6, 2), 'rings': []}, 'ponds': ponds, 'relief': relief, 'tiles': tiles, 'buildings': B,
+json.dump({'half': HALF, 'step': STEP, 'inner': 1024, 'grid': n_, **({'near': {'every': fine.EVERY, 'side': fine.SIDE, 'at': fine.at}} if LARGE else {}), **({'per': PER} if PER != 5 else {}), 'hmin': round(hmin, 3), 'hscale': .01, 'sun': {'azimuth': math.degrees(az), 'elevation': ELEVATION}, 'river': {'level': round(hmin - 6, 2), 'rings': []}, 'ponds': ponds, **({'brooks': brooks} if brooks else {}), 'relief': relief, 'tiles': tiles, 'buildings': B,
            'roadHalf': np.maximum(left, right).round(2).tolist(), 'roadLeft': left.round(2).tolist(), 'roadRight': right.round(2).tolist(), 'streets': [], 'lamps': [], 'crossings': sorted([s for s in NOTES['crossings'] if not MORE.covers(s)] + MORE('crossings')), 'stops': [], 'fences': fences},  # streets, lamps and stops come from roadside.py
           open(OUT + 'world.json', 'w'), separators=(',', ':'), ensure_ascii=False); log('done', {q: os.path.getsize(OUT + q) // 1000 for q in sorted(os.listdir(OUT))})

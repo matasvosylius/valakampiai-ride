@@ -20,6 +20,8 @@ export interface WorldData {
   seen: Promise<Seen>;
   heightAt(east: number, north: number): number;
   roadHalfAt(s: number, side?: number): number;
+  /** Where nothing grows because of a brook. Only there on a loop that crosses one. */
+  bare?: (e: number, n: number) => boolean;
   /** Metres from the asphalt of the loop for a point whose nearest route point is known; negative on it. */
   roadGap(e: number, n: number, near: { i: number; d: number }): number;
   sunDir: THREE.Vector3;

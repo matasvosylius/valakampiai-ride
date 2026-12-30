@@ -207,6 +207,7 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
       const gap = data.paving.gap(e, n);
       // A ragged dusty strip along the asphalt.
       if (gap < 0.14 + 0.28 * noise(e / 1.7, n / 1.7)) continue;
+      if (data.bare?.(e, n)) continue;
       const dirt = data.paving.dirtGap(e, n);
       if (dirt < 0.12 + 0.3 * size) continue;
       const bare = land.sand(e, n) > 0.5;

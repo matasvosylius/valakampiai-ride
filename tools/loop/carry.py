@@ -65,6 +65,9 @@ def notes(sh, all_, to):
         for e in all_.get(key, []):
             q = sh.to(e[0] if isinstance(e, list) else e)
             if q is not None: add(key, [q, *e[1:]] if isinstance(e, list) else q)
+    for s, wide, below, *more in all_.get('brooks', []):
+        if (q := sh.to(s)) is None: continue
+        decks, others = (more + [[], []])[:2]; add('brooks', [q, wide, below, [[sh.to(a), sh.to(b), *m] for a, b, *m in decks], [[of, sh.to(a), sh.to(b)] for of, a, b in others]])
     for line in all_.get('poles', []):
         at = [[sh.to(p[0]), p[1], sh.point(p[2]) if isinstance(p[2], list) else p[2], *p[3:]] for p in line['at'] if sh.inside(p[0]) is not None]
         if at: add('poles', {**line, 'at': at})
@@ -82,7 +85,7 @@ def notes(sh, all_, to):
         add('houses', faced(h))
     for key in ('no roads', 'loose roads'):
         for e in all_.get(key, []): to.setdefault(key, []).append(e) if e not in to.get(key, []) else None
-    left = set(all_) - {'done', 'poles', 'lays', 'houses', 'no roads', 'loose roads', *SPAN, *SPOT}; assert not left, f'nobody knows how to move {left}'
+    left = set(all_) - {'done', 'poles', 'brooks', 'lays', 'houses', 'no roads', 'loose roads', *SPAN, *SPOT}; assert not left, f'nobody knows how to move {left}'
 
 
 def near_old(sh, p):

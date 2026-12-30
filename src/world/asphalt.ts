@@ -115,5 +115,5 @@ export const planked = (decks: [number, number, string][]) => decks.map(([from, 
             c = ${colour} * (0.72 + 0.42 * own) * (0.70 + 0.62 * grain_) * (1.0 - 0.35 * split) * (1.0 - 0.55 * nail);
             c *= 1.0 - 0.12 * smoothstep(0.5, 0.0, abs(x)) * (0.5 + n1); // worn where everybody rides
             c *= 1.0 - 0.82 * gap;
-            rRough = 0.86; rBump = vec2((grain_ - 0.5) * 0.35, (own - 0.5) * 0.16) * fade;
+            diffuseColor.rgb = c; rRough = 0.86; rBump = vec2((grain_ - 0.5) * 0.35, (own - 0.5) * 0.16) * fade;
           }`).join('');

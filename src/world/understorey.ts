@@ -706,6 +706,7 @@ export class Understorey {
       const house = land.toHouse(e, n);
       if (house < 22) p *= house < 9 ? 0.06 : 0.35;
       if (roll > p) continue;
+      if (data.bare?.(e, n)) continue;
       const y = data.heightAt(e, n), low = y - river < 5;
       let kind: number;
       const firs = MAP.wild ? 1 - smoothstep(land.broad(e, n), 0.15, 0.45) : 0; // under tall pines and spruces young ones come up, and little else

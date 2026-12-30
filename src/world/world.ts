@@ -70,8 +70,9 @@ export class World {
     const env = await Environment.create(data, scene, renderer, q.shadow);
     const roads = new RoadIndex(data), surface = new Surface(data, roads);
     data.heightAt = (e, n) => surface.at(e, n); // from here on, everything stands on the ground as it is drawn
+    if (surface.brooks) data.bare = (e, n) => surface.bare(e, n);
     const ctx: WorldContext = {
-      scene, renderer, route: data.route, way: data.route, drive: data.route, meta: data.meta, heightAt: data.heightAt, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky: env.air, paving: data.paving,
+      scene, renderer, route: data.route, way: data.route, drive: data.route, meta: data.meta, heightAt: data.heightAt, bare: data.bare, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky: env.air, paving: data.paving,
       patch: (m, o) => env.patch(m, o), texture, detail: { value: q.riders },
     };
     await pause();

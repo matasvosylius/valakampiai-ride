@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP, mapFile } from '../maps';
+import { Bed, Brooks } from './brook';
+import { Buf } from './buildings';
 import type { WorldData } from './data';
 import { onPhone } from './device';
 import type { Environment } from './environment';
@@ -262,6 +264,8 @@ const OFFS = [-0.12, 0.1, 0.45, 1.0, 2.0, 3.4];
 const SEG = 100;
 /** The same where a ditch or a bank was seen: closer together, and as far out as that reaches. */
 const FINE = [-0.12, 0.1, 0.45, 1.0, 1.6, 2.3, 3.1, 4], BEYOND = 6;
+/** As many points out there where a brook crosses. */
+const BANKS = 14;
 
 /** Heights of the ground as it is actually drawn, so kerbs, paint and pavements lie on it. */
 export class Surface {
@@ -275,12 +279,18 @@ export class Surface {
   /** What was seen of ditches and banks, on the long loop. */
   private relief: Relief | null;
 
+  /** The rivers and brooks that the loop crosses. */
+  readonly brooks: Brooks | null;
+  private bed: Bed | null = null;
+
   /** How far a sunk point of the grid pulls its triangles down with it. The strip has to cover them, or its edge would be a ledge. */
   private readonly pull: number;
   private readonly spread: number;
 
   constructor(private data: WorldData, private roads: RoadIndex) {
-    this.survey = data.heightAt;
+    const land = data.heightAt, brooks = data.meta.brooks?.length ? new Brooks(data.meta.brooks) : null;
+    this.brooks = brooks;
+    this.survey = brooks ? (e, n) => brooks.bed(e, n, land(e, n), () => THREE.MathUtils.smoothstep(data.paving.gap(e, n), 1.05, 1.3)) : land;
     this.relief = data.meta.relief ? new Relief(data.meta.relief, data.route.length, data.paving) : null;
     const { half, step, grid } = data.meta;
     this.pull = step > 2 ? step * Math.SQRT2 : SPREAD - UNDER;
@@ -293,11 +303,30 @@ export class Surface {
         if ((x[k]! - i * step + half) ** 2 + (n[k]! - half + j * step) ** 2 < UNDER ** 2) this.sunk.set(o, Math.fround(data.heights.at(i, j) - 0.55));
       }
     }
-    if (this.relief) this.sink();
+    if (this.relief || brooks) this.sink();
+    if (!brooks) return;
+    // Under a street the bed stops a little earlier than in the strip, which is finer. Under the strip itself this net goes down too.
+    const under = (e: number, n: number, y: number) => {
+      const q = this.locate(e, n);
+      if (!q || Math.abs(q.off) > this.row(data.route.wrapIndex(Math.round(q.s / data.route.ds)), q.off > 0 ? 1 : -1).d.at(-1)! - 1.8) return y;
+      return Math.min(y, this.strip(q) ?? y) - 1.2;
+    };
+    this.bed = new Bed(brooks, half, step, grid, (e, n) => brooks.bed(e, n, land(e, n), () => THREE.MathUtils.smoothstep(data.paving.gap(e, n), 1.7, 2)), land, under);
   }
 
-  /** How high a point of the terrain grid is drawn: column from the west, row from the north. */
-  drawn(i: number, j: number): number { return this.sunk.get(j * this.data.meta.grid + i) ?? this.data.heights.at(i, j); }
+  /** How high a point of the terrain grid is drawn: column from the west, row from the north. `far`: from so far away that nobody sees the bed of a brook. */
+  drawn(i: number, j: number, far = false): number { const k = j * this.data.meta.grid + i; return (far ? undefined : this.bed?.dug.get(k)) ?? this.sunk.get(k) ?? this.data.heights.at(i, j); }
+
+  /** The finer net over brook `k`. */
+  banks(k: number): THREE.BufferGeometry { return this.bed!.shape(k, (i, j) => this.drawn(i, j, true), this.survey); }
+
+  /** Where nothing grows: in the water, and on the edge of a bridge. */
+  bare(e: number, n: number): boolean {
+    const { brooks } = this;
+    if (!brooks?.near(e, n, 16)) return false;
+    const q = this.locate(e, n), edge = q && brooks.edge(this.data.route.wrap(q.s), q.off > 0 ? 1 : -1);
+    return brooks.wet(e, n) || brooks.onSide(e, n, 1.7) || (q !== null && edge !== null && edge !== undefined && Math.abs(q.off) < this.data.roadHalfAt(q.s, q.off) + edge + 1);
+  }
 
   /** Under a ditch or a bank the grid goes down farther out and deeper still. */
   private sink(): void {
@@ -316,21 +345,35 @@ export class Surface {
 
   /** Is the strip beside route point `i` one of the finer ones? They come in lengths of SEG points. */
   fine(i: number, side: number): boolean {
-    if (!this.relief) return false;
+    if (!this.relief && !this.brooks) return false;
     const { count, ds } = this.data.route, from = Math.floor(i / SEG) * SEG, k = from * 2 + (side > 0 ? 1 : 0), old = this.fines.get(k);
     if (old !== undefined) return old;
-    let yes = false;
-    for (let q = from; q <= Math.min(from + SEG, count) && !yes; q += 2) yes = this.relief.reach(q * ds, side) > 0;
+    let yes = this.beyond(i) > BEYOND;
+    for (let q = from; q <= Math.min(from + SEG, count) && !yes; q += 2) yes = !!this.relief && this.relief.reach(q * ds, side) > 0;
     this.fines.set(k, yes);
     return yes;
   }
   private fines = new Map<number, boolean>();
 
-  /** Verge heights from the asphalt outward at route point `i`; side +1 is left of travel. */
-  row(i: number, side: number, fine = this.fine(i, side)): { d: number[]; y: number[] } {
-    const k = (i * 2 + (side > 0 ? 1 : 0)) * 2 + (fine ? 1 : 0), old = this.rows.get(k);
+  /** How many points a finer strip has beyond the first four metres. */
+  beyond(i: number): number {
+    const from = Math.floor(i / SEG) * SEG;
+    let many = this.many.get(from);
+    if (many === undefined) {
+      many = BEYOND;
+      const { x, n } = this.data.route.data, { count } = this.data.route;
+      for (let q = from; this.brooks && q <= Math.min(from + SEG, count); q += 2) if (this.brooks.near(x[q % count]!, n[q % count]!, 14)) many = BANKS;
+      this.many.set(from, many);
+    }
+    return many;
+  }
+  private many = new Map<number, number>();
+
+  /** Verge heights from the asphalt outward at route point `i`; side +1 is left of travel. The last row of a strip has as many points as the others of it, whatever comes next. */
+  row(i: number, side: number, fine = this.fine(i, side), beyond = this.beyond(i)): { d: number[]; y: number[] } {
+    const k = ((i * 2 + (side > 0 ? 1 : 0)) * 2 + (fine ? 1 : 0)) * 2 + (beyond > BEYOND ? 1 : 0), old = this.rows.get(k);
     if (old) return old;
-    const row = fine ? this.shaped(i, side) : this.plain(i, side);
+    const row = fine ? this.shaped(i, side, beyond) : this.plain(i, side);
     if (onPhone() && this.rows.size > 6000) this.rows.clear(); // quickly worked out again
     this.rows.set(k, row);
     return row;
@@ -339,20 +382,24 @@ export class Surface {
   /** 1 on grass, 0 where the ground is paved or rolled flat and has no bumps. */
   private loose(e: number, n: number): number {
     const { paving } = this.data;
-    return this.relief ? THREE.MathUtils.smoothstep(Math.min(paving.gap(e, n), paving.dirtGap(e, n)), 0.3, 1.6) : 1;
+    return this.relief || this.brooks ? THREE.MathUtils.smoothstep(Math.min(paving.gap(e, n), paving.dirtGap(e, n)), 0.3, 1.6) : 1;
   }
 
-  private shaped(i: number, side: number): { d: number[]; y: number[] } {
+  private shaped(i: number, side: number, beyond: number): { d: number[]; y: number[] } {
     const { data } = this, { route } = data, s = i * route.ds, p = route.at(s), hw = data.roadHalfAt(s, side), d = FINE.map((o) => hw + o), last = d[d.length - 1]!;
     // How far the strip goes changes slowly, so that its edge makes no steps.
     let far = 0;
-    for (const q of [-12, -6, 0, 6, 12]) far += Math.max(this.spread, hw + this.relief!.reach(s + q, side) + 1.1 + this.pull) / 5;
-    for (let c = 1; c <= BEYOND; c++) d.push(last + ((far - last) * c) / BEYOND);
-    const rolls = this.relief!.rolls(s, side);
+    for (const q of [-12, -6, 0, 6, 12]) far += Math.max(this.spread, hw + (this.relief?.reach(s + q, side) ?? 0) + 1.1 + this.pull) / 5;
+    const edge = this.brooks?.edge(s, side) ?? null, land = (e: number, n: number) => this.brooks!.bed(e, n, data.heights.over(e, n));
+    for (let c = 1; c <= beyond; c++) d.push(last + ((far - last) * c) / beyond);
+    const rolls = this.relief?.rolls(s, side) ?? false;
     const y = d.map((o, c) => {
       const e = p.x - p.dn * side * o, n = p.n + p.dx * side * o, t = THREE.MathUtils.smoothstep(o, hw + 0.2, 8), end = c === d.length - 1;
-      const bump = c > 1 && !end ? (rolls && o > hw + 5 ? 0.09 : 0.05) * Math.sin(s * 0.7 + c * 2) * Math.sin(s * 0.23 + side) * this.loose(e, n) : 0, base = (p.z - 0.055) * (1 - t) + (this.survey(e, n) + 0.03) * t;
-      return (end ? base : this.relief!.at(s, side, o - hw, base, p.z - 0.055, e, n)) + bump - (c === 0 ? 0.05 : 0);
+      const bump = c > 1 && !end ? (rolls && o > hw + 5 ? 0.09 : 0.05) * Math.sin(s * 0.7 + c * 2) * Math.sin(s * 0.23 + side) * this.loose(e, n) : 0;
+      if (edge !== null && o > hw + edge + 0.06) return (o < hw + edge + 1.2 ? land(e, n) : this.survey(e, n)) + 0.03; // beside a bridge it goes straight down
+      if (edge !== null) return p.z - (c === 0 ? 0.105 : 0.055);
+      const base = (p.z - 0.055) * (1 - t) + (this.survey(e, n) + 0.03) * t;
+      return (end || !this.relief ? base : this.relief.at(s, side, o - hw, base, p.z - 0.055, e, n)) + bump - (c === 0 ? 0.05 : 0);
     });
     return { d, y };
   }
@@ -370,10 +417,11 @@ export class Surface {
   }
 
   private terrain(e: number, n: number): number {
-    const { half, step, grid } = this.data.meta;
+    const { half, step, grid } = this.data.meta, bed = this.bed?.over(e, n);
+    if (bed !== null && bed !== undefined) return bed;
     const u = Math.min(grid - 1.001, Math.max(0, (e + half) / step)), v = Math.min(grid - 1.001, Math.max(0, (half - n) / step));
     const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
-    const a = this.drawn(i, j), b = this.drawn(i + 1, j), c = this.drawn(i, j + 1), d = this.drawn(i + 1, j + 1);
+    const a = this.drawn(i, j, true), b = this.drawn(i + 1, j, true), c = this.drawn(i, j + 1, true), d = this.drawn(i + 1, j + 1, true);
     return fu + fv <= 1 ? a + (b - a) * fu + (c - a) * fv : d + (c - d) * (1 - fu) + (b - d) * (1 - fv);
   }
 
@@ -387,20 +435,24 @@ export class Surface {
   }
 
   at(e: number, n: number): number {
-    const ground = this.terrain(e, n), at = this.locate(e, n);
-    if (!at) return ground;
+    const ground = this.terrain(e, n), at = this.locate(e, n), strip = at && this.strip(at);
+    if (strip === null) return ground;
+    return Math.abs(at!.off) < this.data.roadHalfAt(at!.s, at!.off) ? strip : Math.max(ground, strip);
+  }
+
+  /** The height of the road, or of the strip beside it; null farther out. */
+  private strip(at: { s: number; off: number }): number | null {
     const { route } = this.data, off = Math.abs(at.off), f = route.wrap(at.s) / route.ds, i = Math.floor(f), side = at.off > 0 ? 1 : -1, fine = this.fine(route.wrapIndex(i), side);
-    if (off >= (fine ? this.row(route.wrapIndex(i), side, true).d.at(-1)! : this.spread)) return ground;
-    const hw = this.data.roadHalfAt(at.s, at.off);
-    if (off < hw) return route.elevation(at.s) - off * 0.018;
-    const read = (k: number) => {
-      const { d, y } = this.row(route.wrapIndex(k), side, fine);
+    if (off >= (fine ? this.row(route.wrapIndex(i), side, true).d.at(-1)! : this.spread)) return null;
+    if (off < this.data.roadHalfAt(at.s, at.off)) return route.elevation(at.s) - off * 0.018;
+    const beyond = this.beyond(route.wrapIndex(i)), read = (k: number) => {
+      const { d, y } = this.row(route.wrapIndex(k), side, fine, beyond);
       let c = 0;
       while (c < d.length - 2 && off > d[c + 1]!) c++;
       return y[c]! + ((y[c + 1]! - y[c]!) * (off - d[c]!)) / (d[c + 1]! - d[c]!);
     };
-    const a = read(i), strip = a + (read(i + 1) - a) * (f - i);
-    return Math.max(ground, strip);
+    const a = read(i);
+    return a + (read(i + 1) - a) * (f - i);
   }
 }
 
@@ -416,7 +468,7 @@ export function buildGround(env: Environment, data: WorldData, surface: Surface)
   const { half, step, grid } = data.meta;
   const mat = groundMaterial(env, data, false);
   const H = data.heights;
-  const at = (i: number, j: number) => surface.drawn(Math.min(grid - 1, Math.max(0, i)), Math.min(grid - 1, Math.max(0, j)));
+  const at = (i: number, j: number, far: boolean) => surface.drawn(Math.min(grid - 1, Math.max(0, i)), Math.min(grid - 1, Math.max(0, j)), far);
   const smooth = (i: number, j: number) => H.at(Math.min(grid - 1, Math.max(0, i)), Math.min(grid - 1, Math.max(0, j)));
   const v = new THREE.Vector3(), all = Math.floor((grid - 1) / CHUNK) * CHUNK;
   // Of the long loop only the ground around the rider is made, and given up again when it lies far behind.
@@ -438,7 +490,7 @@ export function buildGround(env: Environment, data: WorldData, surface: Surface)
     const idx: number[] = [];
     for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) {
       const i = ci + a * q, j = cj + b * q, o = (b * nx + a) * 3;
-      pos[o] = i * step - half; pos[o + 1] = at(i, j); pos[o + 2] = j * step - half;
+      pos[o] = i * step - half; pos[o + 1] = at(i, j, level > 1); pos[o + 2] = j * step - half;
       v.set(smooth(i - 1, j) - smooth(i + 1, j), 2 * step, smooth(i, j - 1) - smooth(i, j + 1)).normalize().toArray(nor, o);
       if (a < nx - 1 && b < nz - 1) {
         const k = b * nx + a;
@@ -487,11 +539,14 @@ export function buildGround(env: Environment, data: WorldData, surface: Surface)
   const verge = buildVerge(env, data, surface);
   g.add(verge.object, buildRiver(env, data));
   if (data.meta.ponds?.length) g.add(buildPonds(env, data));
+  const brooks = surface.brooks ? buildBrooks(env, data, surface, surface.brooks, mat) : [];
+  g.add(...brooks);
   const update = (camera: THREE.PerspectiveCamera) => {
     verge.update(camera);
     if (last.distanceToSquared(camera.position) < 16) return;
     last.copy(camera.position);
     roots.forEach(show);
+    for (const m of brooks) m.visible = m.geometry.boundingSphere!.distanceToPoint(last) < 380;
   };
   return { object: g, update };
 }
@@ -504,14 +559,14 @@ function buildVerge(env: Environment, data: WorldData, surface: Surface): Pieces
   for (let start = 0; start < route.count; start += SEG) {
     const rows = Math.min(SEG, route.count - start) + 1;
     for (const side of [1, -1]) {
-      const fine = surface.fine(start, side), cols = (fine ? FINE.length + BEYOND : OFFS.length + 1) + 1; // the last one is a skirt that closes the gap to the terrain
+      const fine = surface.fine(start, side), beyond = surface.beyond(start), cols = (fine ? FINE.length + beyond : OFFS.length + 1) + 1; // the last one is a skirt that closes the gap to the terrain
       let pos: number[] = [], nor: number[] = [], edge: number[] = [];
       const idx: number[] = [];
       for (let r = 0; r < rows; r++) {
         const s = (start + r) * route.ds;
         const p = route.at(s), hw = data.roadHalfAt(s, side);
         const lx = -p.dn * side, ln = p.dx * side; // outward
-        const row = surface.row(route.wrapIndex(start + r), side, fine), next = fine ? surface.row(route.wrapIndex(start + r + 1), side, true) : row;
+        const row = surface.row(route.wrapIndex(start + r), side, fine, beyond), next = fine ? surface.row(route.wrapIndex(start + r + 1), side, true, beyond) : row;
         for (let c = 0; c < cols; c++) {
           const k = Math.min(c, cols - 2), d = row.d[k]!;
           pos.push(p.x + lx * d, row.y[k]! - (c === cols - 1 ? 0.9 : 0), -(p.n + ln * d));
@@ -530,6 +585,11 @@ function buildVerge(env: Environment, data: WorldData, surface: Surface): Pieces
       for (let r = 0; r < left - 1; r++) for (let c = 0; c < cols - 1; c++) {
         const a = r * cols + c, b = a + cols;
         if (side < 0) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+      // On the inner side of a bend the rows cross each other farther out. Below lies the bed of the brook, so there all of it has to look up.
+      if (beyond > BEYOND) for (let i = 0; i < idx.length; i += 3) {
+        const [a, b, c] = [idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3], up = (pos[b + 2]! - pos[a + 2]!) * (pos[c]! - pos[a]!) - (pos[b]! - pos[a]!) * (pos[c + 2]! - pos[a + 2]!);
+        if (up < 0) [idx[i + 1], idx[i + 2]] = [idx[i + 2]!, idx[i + 1]!];
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -562,6 +622,34 @@ function buildPonds(env: Environment, data: WorldData): THREE.Object3D {
   const mesh = new THREE.Mesh(geo, water(env));
   mesh.onBeforeRender = () => { waterTime.value = performance.now() / 1000; };
   return mesh;
+}
+
+/** Every brook with its banks, its water and the sides of the bridges over it. */
+function buildBrooks(env: Environment, data: WorldData, surface: Surface, brooks: Brooks, banks: THREE.Material): THREE.Mesh[] {
+  const wet = water(env), solid = env.patch(new THREE.MeshStandardMaterial({ roughness: 0.9, vertexColors: true }), { key: 'posts' }), { route } = data, out: THREE.Mesh[] = [];
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, name: string) => {
+    const m = new THREE.Mesh(geo, mat);
+    geo.computeBoundingSphere();
+    Object.assign(m, { name, receiveShadow: true, matrixAutoUpdate: false });
+    out.push(m);
+    return m;
+  };
+  brooks.list.forEach(({ decks, walls }, k) => {
+    add(surface.banks(k), banks, 'banks');
+    const flat = brooks.water(k), sides = new Buf();
+    if (flat) add(flat, wet, 'brook').onBeforeRender = () => { waterTime.value = performance.now() / 1000; };
+    for (const [from, to, side, off, of] of decks) {
+      // From the last point of the strip that lies as high as the road to the first one below. The points follow each other so that the water is to the right.
+      const q = FINE.filter((d) => d <= off + 0.06).length - 1, n = Math.max(1, Math.round((to - from) / 2)), line = Array.from({ length: n + 1 }, (_, i): [number, number] => {
+        const s = from - 0.6 + ((to - from + 1.2) * (side < 0 ? i : n - i)) / n, p = route.at(s), o = (data.roadHalfAt(s, side) + FINE[q]!) * side;
+        return [p.x - p.dn * o, p.n + p.dx * o];
+      });
+      brooks.side(sides, of, line, FINE[q + 1]! - FINE[q]! + 0.08, (e, m) => surface.at(e, m));
+    }
+    for (const [of, line] of walls) brooks.side(sides, of, line, 1.4, (e, m) => surface.at(e, m));
+    if (sides.idx.length) add(sides.geometry(), solid, 'bridge sides').castShadow = true;
+  });
+  return out;
 }
 
 function water(env: Environment): THREE.MeshStandardMaterial {

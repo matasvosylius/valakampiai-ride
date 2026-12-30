@@ -145,7 +145,7 @@ export async function buildScatter(env: Environment, data: WorldData, density: n
     const tries = Math.round(230 * dense), row = Math.max(1, Math.round(Math.sqrt(tries)));
     for (let i = 0; i < tries; i++) {
       const x = (a + ((i % row) + r()) / row) * CELL, z = (b + ((Math.floor(i / row) % row) + r()) / row) * CELL, e = x, n = -z, roll = r(), pick = r(), size = r(), turn = r() * 6.283, tone = r(), rank = r();
-      if (paving.gap(e, n) < 0.06) continue;
+      if (paving.gap(e, n) < 0.06 || data.bare?.(e, n)) continue;
       const v = verge(e, n);
       if (!v || v.gap < 0.06 || v.gap > 22) continue;
       const crop = cropAt(e, n), sand = land.sand(e, n) > 0.5 || paving.dirtGap(e, n) < 0.05, forest = land.forest(e, n);

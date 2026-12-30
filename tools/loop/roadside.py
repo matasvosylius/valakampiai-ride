@@ -385,7 +385,7 @@ print('front', {k: len(v) for k, v in front.items()})
 round2 = lambda *v: [round(float(q), 2) for q in v]; homes_ = [(shapely.Polygon(b['p']), b) for b in world['buildings'] if b['d'] < 200]; walls_ = shapely.STRtree([q[0] for q in homes_])
 SIGNS = {'letters': 'letters', 'board': 'board', 'totem': 'totem', 'post': 'post', 'banner': 'banner', 'board on two posts': 'post', 'board on one post': 'post', 'board on posts': 'post', 'pylon': 'totem', 'plate': 'board', 'flag': 'banner', 'street plate on one post': 'post', 'road sign plate': 'board', 'board on three dark steel posts': 'post', 'direction board on two steel posts': 'post'}
 names_, taken_faces = [], {}
-def on_wall(p, face, wide, up):
+def on_wall(p, face, wide, up, out_=.06):
     """The same place moved to just before the nearest wall that looks the same way, and the way that wall looks; or None if there is none."""
     a = math.radians(face); out = np.array([math.sin(a), math.cos(a)]); best = None
     for k in walls_.query(Point(p).buffer(7)):
@@ -398,7 +398,7 @@ def on_wall(p, face, wide, up):
             v = np.asarray(p) - q; u, far = v @ d, v @ n
             if not -4 < far < 2.6 or not -2 < u < l + 2: continue
             u = min(max(u, min(wide, l) / 2 + .1), l - min(wide, l) / 2 - .1); score = abs(far) + abs(u - v @ d)
-            if best is None or score < best[0]: best = (score, q + d * u + n * .06, math.degrees(math.atan2(n[0], n[1])) % 360)
+            if best is None or score < best[0]: best = (score, q + d * u + n * out_, math.degrees(math.atan2(n[0], n[1])) % 360)
     return best and best[1:]
 for row in MORE('names'):
     try:
@@ -408,7 +408,7 @@ for row in MORE('names'):
         for key in ('bg', 'logo', 'font', 'stripe'):
             if what.get(key): o[key] = what[key]
         if kind in ('letters', 'board', 'banner') and up > .4:
-            hit = on_wall(p, face, wide, up)
+            hit = on_wall(p, face, wide, up, what.get('out', .06))
             if hit: p, face = hit; o['wall'] = 1
         if kind == 'totem':  # noted from both sides: each entry is one face
             twin = next((q for q in taken_faces.get('totem', []) if np.hypot(*(q[0] - p)) < .8 and abs((q[1] - face + 540) % 360 - 180) > 140), None)

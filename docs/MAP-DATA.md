@@ -183,6 +183,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `banks` | from, to, side, from and to in metres off the asphalt, height above the road's edge (below 0 for a hollow) |
 | `lays` | the lie of the land where it is not flat: side, then cross-sections `[place, [[metres off the asphalt, height above the road's edge], …]]`. Paths, trees and all else there go up and down with it |
 | `ponds` | place, side, distance of its middle, length, width |
+| `brooks` | rivers and brooks that the loop crosses: place, width of the water in metres (0 for a bed that is all grass), how far below the road it stands (`null` beside a lake of the open map: as high as that). Then, where there is a bridge: from, to, side, metres from the asphalt to its edge, what that is made of (`concrete`, `old concrete`, `steel`), one for each side; and the bridges of the road beside a bike path: what, from, to. The way of the water comes from the open map |
 | `beaches` | side, and the outline of the sand as [metres along the loop, metres off the asphalt]. Only with `"pines": "field"` |
 | `reeds` | from, to, side, from and to in metres off the asphalt. Only with `"pines": "field"` |
 | `no stops` | places of bus stops in the open map that are not there |
@@ -190,7 +191,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `road` | from, to, width, how light, how worn, width of the bare shoulder |
 | `walks` | from, to, side, distance, width, surface, whether there is a kerb (`far`: stones along the far edge only, and grass over the near one; `bay`: the distance counts from the kerb of a bus bay) |
 | `signs`, `things`, `posts`, `rails`, `poles`, `lamps`, `shelters` | place, side, distance, kind, colour. A pole away from the road can have `[east, north]` for its distance |
-| `names` | writing on shops and boards: place, side, distance, lower edge above the ground, width, height, which way it looks (180 towards the rider coming, 90 right, 270 left), and `{kind, lines: [[text, colour, size]], bg, logo, font, stripe}`. `kind` is `letters`, `board`, `totem`, `post` or `banner`. What hangs higher than 0.4 m is moved onto the nearest wall that looks the same way |
+| `names` | writing on shops and boards: place, side, distance, lower edge above the ground, width, height, which way it looks (180 towards the rider coming, 90 right, 270 left), and `{kind, lines: [[text, colour, size]], bg, logo, font, stripe}`, with `out` where it hangs farther out from the wall than 6 cm. `kind` is `letters`, `board`, `totem`, `post` or `banner`. What hangs higher than 0.4 m is moved onto the nearest wall that looks the same way |
 | `fields` | from, to, side, what grows there. Where two reach the same land, the nearer one wins |
 | `no fences` | from, to, side, from and to in metres off the asphalt: fences of the open map that nobody saw there |
 | `hills` | place, metres up (below 0 for down), how far it reaches: where the surveys miss a crest or a hollow that was seen. Only with `"hills": "sharp"` |

@@ -680,7 +680,7 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
       const b = p[(i + 1) % p.length]!, n = near ? Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)) : 1;
       for (let k = 0; k < n; k++) { const g = heightAt(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n); low = Math.min(low, g); high = Math.max(high, g); }
     });
-    const floor = look === 'shed' ? high + 0.08 : low + { villa: 0.42, eighties: 0.7, modern: 0.22, cottage: 0.45, shed: 0, institution: 0.55, block: 0.8 }[look] + (high - low) * 0.75;
+    const floor = fact?.over !== undefined ? low + fact.over : look === 'shed' ? high + 0.08 : low + { villa: 0.42, eighties: 0.7, modern: 0.22, cottage: 0.45, shed: 0, institution: 0.55, block: 0.8 }[look] + (high - low) * 0.75;
     const top = floor + storeys * sh + (attic && roof !== 'mansard' ? 0.45 : roof === 'hip' ? 0.12 : 0);
     const h: HousePlan = {
       index, p, R, area, d: src.d, near, look, storeys, sh, attic, roof, parts, cover, roofCol, pitch, over: look === 'shed' ? 0.25 : roof === 'hip' ? (look === 'villa' ? 0.62 : 0.45) : 0.42,
@@ -711,15 +711,16 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
           if (g < drive) { drive = g; h.garage = { edge: s.i, u, w, e: m[0], n: m[1], outE: s.oe, outN: s.on }; }
         }
       }
-      for (const s of spots) {
+      const known = fact?.door;
+      if (known !== false) for (const s of spots) {
         if (s.L < 2.3 || (look === 'shed' && h.garage)) continue;
         const g = grid(h, s.L);
         if (!g.n) continue;
-        for (const col of g.n > 2 ? [Math.floor(g.n / 2), 0, g.n - 1] : [0, g.n - 1]) {
+        for (const col of known ? Array.from({ length: g.n }, (_, k) => k) : g.n > 2 ? [Math.floor(g.n / 2), 0, g.n - 1] : [0, g.n - 1]) {
           const u = g.at(col), m = s.u(u), lift = floor - heightAt(m[0], m[1]);
           if (h.garage?.edge === s.i && Math.abs(h.garage.u - u) < h.garage.w / 2 + 1) continue;
           if (!free(s, u, 1.2)) continue;
-          const v = (s.oe * tx + s.on * ty) * 3 + Math.min(s.L, 9) * 0.16 - Math.max(0, lift - 0.8) * 2.5 - Math.max(0, 0.02 - lift) * 12 - (col === Math.floor(g.n / 2) ? 0 : 0.2);
+          const v = known ? -Math.hypot(m[0] - known[0], m[1] - known[1]) : (s.oe * tx + s.on * ty) * 3 + Math.min(s.L, 9) * 0.16 - Math.max(0, lift - 0.8) * 2.5 - Math.max(0, 0.02 - lift) * 12 - (col === Math.floor(g.n / 2) ? 0 : 0.2);
           if (v > score) { score = v; h.door = { edge: s.i, col, u, w: grand(look) ? 1.8 : 1.02, e: m[0], n: m[1], outE: s.oe, outN: s.on }; }
         }
       }
@@ -842,7 +843,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     }
     const slope = h.ground.high - h.ground.low, base = h.ground.low - 0.6;
     // On a steep plot the lower floor shows on the downhill side instead of a tall blank plinth.
-    const cellar = near && !shed && slope > 1.9, plinthTop = cellar ? h.ground.low + 0.5 : floor - 0.08;
+    const cellar = near && !shed && slope > 1.9 && h.fact?.over === undefined, plinthTop = cellar ? h.ground.low + 0.5 : floor - 0.08;
 
     // ---- roof surface over the walls
     const bx = -R.ay, by = R.ax, arch = h.roof === 'arch', gambrel = MAP.wild && h.roof === 'mansard', bent = arch || gambrel, gabled = bent || h.roof === 'gable' || h.roof === 'halfhip', flat = h.roof === 'flat';

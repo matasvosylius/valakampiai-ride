@@ -181,13 +181,13 @@ function* walk(line: P2[], step: number): Generator<{ p: P2; d: P2; k: number }>
 
 export type Item = { at: P2; make: (buf: Bufs, heightAt: Height) => void };
 
-/** Everything noted, as pieces that can be made one at a time wherever the rider comes near. */
-export function frontItems(front: Front): Item[] {
+/** Everything noted, as pieces that can be made one at a time wherever the rider comes near. `bare`: where nothing grows, as on a bridge. */
+export function frontItems(front: Front, bare?: (e: number, n: number) => boolean): Item[] {
   const out: Item[] = [], mid = (l: P2[]): P2 => l[l.length >> 1]!, dice = (p: P2) => seeded(Math.round(p[0] * 13 + p[1] * 7) + 500009);
   for (const [kind, high, colour, ends, line, second] of front.fences) out.push({ at: mid(line), make: (buf, heightAt) => {
     const rnd = dice(line[0]!);
     line.slice(1).forEach((b, i) => { const { f, len } = between(line[i]!, b, heightAt); length(buf, f, len, kind, high, colour, rnd, !i && !!(ends & 1), i === line.length - 2 && !!(ends & 2), second); });
-    if (!/pillar|wall|churchyard|gabion/.test(kind)) tufts(buf, line, heightAt, rnd);
+    if (!/pillar|wall|churchyard|gabion/.test(kind)) tufts(buf, line, heightAt, rnd, bare);
   } });
   for (const [kind, high, colour, a, b] of front.gates) out.push({ at: a, make: (buf, heightAt) => { const { f, len } = between(a, b, heightAt); gateway(buf, f, len, kind, high, colour, dice(a)); } });
   // Bushes, lilac and thickets are planted in understorey.ts.
@@ -214,6 +214,6 @@ export function frontItems(front: Front): Item[] {
 }
 
 /** Weeds that lean against the foot of a fence, where nobody trims. */
-function tufts(buf: Bufs, line: P2[], heightAt: Height, rnd: () => number): void {
-  for (const { p } of walk(line, 0.5)) if (rnd() < 0.55) card(buf('cards'), [p[0] + (rnd() - 0.5) * 0.2, heightAt(p[0], p[1]) + 0.1, -p[1] + (rnd() - 0.5) * 0.2], [rnd() - 0.5, 0.5, rnd() - 0.5], 1.2, 0.3, 0.34, 2, [0.9, 1, 0.6], rnd);
+function tufts(buf: Bufs, line: P2[], heightAt: Height, rnd: () => number, bare?: (e: number, n: number) => boolean): void {
+  for (const { p } of walk(line, 0.5)) if (rnd() < 0.55 && !bare?.(p[0], p[1])) card(buf('cards'), [p[0] + (rnd() - 0.5) * 0.2, heightAt(p[0], p[1]) + 0.1, -p[1] + (rnd() - 0.5) * 0.2], [rnd() - 0.5, 0.5, rnd() - 0.5], 1.2, 0.3, 0.34, 2, [0.9, 1, 0.6], rnd);
 }

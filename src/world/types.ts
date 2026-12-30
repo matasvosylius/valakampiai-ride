@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { Route } from '../ride/route';
+import type { BrookData } from './brook';
 import type { PatchOptions } from './environment';
 import type { HouseFact } from './house-facts';
 import type { Paving } from './paving';
@@ -20,6 +21,8 @@ export interface WorldMeta {
   river: { level: number; rings: [number, number][][] };
   /** Lakes and ponds, each with a level of its own. */
   ponds?: { level: number; ring: [number, number][] }[];
+  /** Rivers and brooks that the loop crosses, with beds of their own. */
+  brooks?: BrookData[];
   /** Set where the ground, its light and its woods are kept in squares along the road (tools/loop/world.py). */
   tiles?: Tiles;
   /** On a large map only the land near the road has a point every `step` metres (near.bin); height.bin has every fourth of them everywhere. */
@@ -64,6 +67,8 @@ export interface WorldContext {
   /** The same for the cars, who keep to the road where the loop follows a path for bikes. */
   drive: Route;
   meta: WorldMeta;
+  /** Where nothing grows because of a brook or a bridge over it. */
+  bare?: (e: number, n: number) => boolean;
   /** Ground height (y) at east/north. */
   heightAt(east: number, north: number): number;
   /** Metres from the centre line to the edge of the asphalt at distance s: side +1 left, -1 right, 0 whichever is farther. */
