@@ -52,9 +52,9 @@ The start page also says how many people have ridden here, and how many kilometr
 
 ## Riding with friends
 
-Where everybody is goes straight from browser to browser (WebRTC), about one to five messages of 80 characters a second for each friend, and never through the site. So a ride costs the site next to nothing, however long it is.
+Where everybody is goes straight from browser to browser (WebRTC), about one to five messages of 80 characters a second for each friend, and never through the site. The cars, buses and cyclists take the same way, so that everybody sees the same ones: each belongs to the browser that sent it onto the road, and that browser tells the others where it is, five times a second in a message of 300 to 1,500 characters while friends are near, once a second otherwise ([src/friends/shared.ts](../src/friends/shared.ts)). When it leaves or pauses, another one takes over. So a ride costs the site next to nothing, however long it is.
 
-The site only brings the browsers together ([server/friends.mjs](../server/friends.mjs)). Each looks into its letterbox there, every ten seconds once all are connected. To find the way to each other the browsers ask a public server of Cloudflare for their own internet address (STUN, free, no account). In some networks, often a phone's or a company's, two browsers can't reach each other at all. Those two leave their places in the letterbox every two seconds instead: a little less exact, but it works everywhere.
+The site only brings the browsers together ([server/friends.mjs](../server/friends.mjs)). Each looks into its letterbox there, every ten seconds once all are connected. To find the way to each other the browsers ask a public server of Cloudflare for their own internet address (STUN, free, no account). In some networks, often a phone's or a company's, two browsers can't reach each other at all. Those two leave their places in the letterbox every two seconds instead, with the cars and cyclists beside them in the same message: a little less exact, but it works everywhere, and takes no more requests or commands.
 
 Voices take the same direct connection ([src/friends/voice.ts](../src/friends/voice.ts)), so they cost the site nothing either: about 40 kbit/s to each friend, only while somebody talks. Every connection has room for them from the start, which makes the letters that bring two browsers together about 2,000 characters long instead of 1,100. The number of requests and commands stays the same. Two browsers that can't connect directly have no voice between them. That would take a relay server (TURN) that all the sound passes through, and there is none.
 
@@ -69,7 +69,7 @@ It uses the same Redis database as the leaderboard, so there is nothing to set u
 
 That is several hundred hours of riding a month. If more people ride than that, the leaderboard would stand still as well until the next month, or the plan has to be paid.
 
-The part of the game that does this is about 7 kB, and is only loaded by those who ride with friends. The list of who is in a ride is gone two minutes after the last one leaves; the six signs of the link stay for a week.
+The part of the game that does this is about 11 kB, and is only loaded by those who ride with friends. The list of who is in a ride is gone two minutes after the last one leaves; the six signs of the link stay for a week.
 
 ## Links opened inside another app
 

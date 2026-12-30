@@ -20,8 +20,8 @@ const SIGNS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LONG = 6;
 export const MOST = 8;
 /** Seconds: how long a link works after its last use, a browser counts without a sign of life, a letter waits, and somebody's place on the road is kept. */
 const LINK = 7 * 86_400, HERE = 90, LETTER = 90, PLACE = 60;
-/** Characters: everything in one request, one letter, one place on the road. */
-const MOST_SENT = 40_000, MOST_LETTER = 8000, MOST_PLACE = 400;
+/** Characters: everything in one request, one letter, one place on the road, and the cars and cyclists that belong to one computer. */
+const MOST_SENT = 40_000, MOST_LETTER = 8000, MOST_PLACE = 400, MOST_ROAD = 5000;
 /** New rides and arrivals from one address within ten minutes, which also keeps anybody from trying out codes; and requests within ten seconds. */
 const OPENS = 12, JOINS = 40, CALLS = 150;
 
@@ -56,14 +56,15 @@ export function createFriends({ send = () => fromEnv(process.env), now = Date.no
 
   /**
    * Everything a browser does while it is in a ride. `join`: it has just come. `here`: a sign of life, answered with who else is there. `letters`: for
-   * others, `{ to, text }`. `at` is where it is and `want` the others whose place it asks for. `leave`: it goes, and `at` is its last word.
+   * others, `{ to, text }`. `at` is where it is, `road` what drives there and belongs to it, and `want` the others whose place it asks for. `leave`: it
+   * goes, and `at` is its last word.
    */
   async function call(db, request, o) {
     if (!isCode(o.ride) || typeof o.key !== 'string' || !/^[0-9a-f-]{36}$/.test(o.key)) throw new Refused(400, WORDS[2]);
     const ride = `ride:${o.ride}`, inside = `${ride}:in`, me = digest(`friend ${o.ride} ${o.key}`, 16), t = now();
     const letters = Array.isArray(o.letters) ? o.letters : [], want = (Array.isArray(o.want) ? o.want : []).filter(isId).slice(0, MOST);
-    if (letters.length > MOST * 2 || !letters.every((l) => l && isId(l.to) && isText(l.text, MOST_LETTER)) || (o.at !== undefined && !isText(o.at, MOST_PLACE))) throw new Refused(400, WORDS[2]);
-    const place = o.at === undefined ? [] : [['SET', `${ride}:at:${me}`, JSON.stringify([t, o.at]), 'EX', PLACE]];
+    if (letters.length > MOST * 2 || !letters.every((l) => l && isId(l.to) && isText(l.text, MOST_LETTER)) || (o.at !== undefined && !isText(o.at, MOST_PLACE)) || (o.road !== undefined && !isText(o.road, MOST_ROAD))) throw new Refused(400, WORDS[2]);
+    const place = o.at === undefined ? [] : [['SET', `${ride}:at:${me}`, JSON.stringify([t, o.at, ...(o.road === undefined ? [] : [o.road])]), 'EX', PLACE]];
     if (o.leave === true) { await db([['HDEL', inside, me], ['DEL', `${ride}:to:${me}`], ...place]); return { me }; }
     if (o.join === true) {
       await knock(db, request, 'ride:joins', now(), JOINS);
@@ -79,7 +80,7 @@ export function createFriends({ send = () => fromEnv(process.env), now = Date.no
     // First they are in, then they look who else is: of two who come at the same moment at least one sees the other.
     if (here) { commands.push(['HSET', inside, me, String(t)], ['EXPIRE', inside, HERE + 30]); ask('riders', ['HGETALL', inside]); }
     const out = await db(commands), read = (q) => (typeof q === 'string' ? JSON.parse(q) : q), answer = { me, letters: (out[0] ?? []).map(read) };
-    if (want.length) answer.at = Object.fromEntries(out[asked.places].flatMap((p, i) => { if (!p) return []; const [when, text] = read(p); return [[want[i], [text, Math.max(0, t - when)]]]; }));
+    if (want.length) answer.at = Object.fromEntries(out[asked.places].flatMap((p, i) => { if (!p) return []; const [when, text, ...road] = read(p); return [[want[i], [text, Math.max(0, t - when), ...road]]]; }));
     if (here) {
       const flat = out[asked.riders], riders = [], gone = [];
       for (let i = 0; i < flat.length; i += 2) if (flat[i] !== me) (t - Number(flat[i + 1]) < HERE * 1000 ? riders : gone).push(flat[i]);

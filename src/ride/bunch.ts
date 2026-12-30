@@ -4,7 +4,9 @@
  */
 import { cueing } from './cue';
 import { BLOW } from './nose';
-import { FAR, Packs } from './packs';
+import { owned, type Owned } from './owned';
+import { FAR, Packs, type State } from './packs';
+import type { Plan } from './plans';
 import type { Passing } from './passing';
 import { TEAMS, type Cyclist, type Vehicle } from './road-users';
 import type { Route } from './route';
@@ -12,7 +14,9 @@ import type { Route } from './route';
 /** A bike as drivers see it. The rider and the ghost can't brake for anybody: they are `blind`. */
 export interface Seen { id: number; dir: 1 | -1; s: number; v: number; x: number; blind: boolean }
 
-export interface Other extends Cyclist {
+export interface Other extends Cyclist, Owned {
+  id: string;
+  from: string | null;
   /** Speed it likes on the flat. */
   pace: number;
   /** Greets first when somebody comes the other way. */
@@ -33,7 +37,7 @@ export interface Other extends Cyclist {
 /** Everything new riders have in common. */
 export function newcomer(slot: number, dir: 1 | -1, s: number, x: number, pace: number, random: () => number): Other {
   return {
-    slot, dir, s, x, v: pace, drift: 0, look: random(), power: 150, cadence: 85, wave: 0, gaze: 0, pace, friendly: random() < 0.55, delay: 0, up: 0, greeted: false,
+    ...owned(), slot, dir, s, x, v: pace, drift: 0, look: random(), power: 150, cadence: 85, wave: 0, gaze: 0, pace, friendly: random() < 0.55, delay: 0, up: 0, greeted: false,
     phase: random() * 6, itch: 12 + random() * 200, team: null, solo: null, age: 0, rest: 0, way: 0, turn: 0, blow: 0, cue: 0, how: 'fingers',
   };
 }
@@ -66,8 +70,18 @@ export function manners(r: Other, off: number, dt: number, random: () => number)
   }
 }
 
+/** Whoever stands at the stop looks down the road, at the others, and at whoever comes. `x` is where the rider is across the road, or null if nobody rides. */
+export function glances(r: Other, off: number, x: number | null, dt: number) {
+  const near = x !== null && off > -30 && off < 75, want = near ? clamp((Math.atan2(x - r.x, -off) - r.turn) / 0.9, -1, 1) : Math.sin(r.age * 0.37 + r.phase) * 0.55 * Math.sin(r.age * 0.11 + 2 * r.phase);
+  r.gaze += clamp(want - r.gaze, -0.8 * dt, 0.8 * dt);
+}
+
 /** Most that are out at once: those who come the other way, and those who go the rider's way, at the stop included. */
 export const LONERS = 3, ALONG = 6, CYCLISTS = LONERS + ALONG;
+/** Guests have these places, so that nobody from here ever gets one of them. */
+const GUESTS = [20, 80] as const;
+/** Only those guests count for the number of people on the road who are within so many metres. */
+export const AROUND = 1000;
 const HALF = 0.9;
 /** Metres right of the centre line, in their own direction. */
 const LINE = 2.45;
@@ -93,17 +107,56 @@ export class Bunch {
   }
 
   /** Everybody from the other way round, each turned by `flip`: those who came towards the rider now ride ahead of them or behind, and the others come towards them. */
-  adopt(o: Bunch, me: number, flip: <T extends Other>(r: T) => T) {
+  adopt(o: Bunch, me: number, flip: <T extends Other>(r: T) => T, viewers: readonly number[] = [me]) {
     // Teams that wait at a stop stay there, on the other side of the road from now on, unless nobody sees them any more.
-    const { loners } = o, waiting = o.packs.waiting, mates = o.packs.riders.filter((r) => !waiting.some((p) => p.mates.includes(r)));
-    this.across = waiting.filter((p) => p.mates.some((r) => Math.abs(r.s - me) < FAR && !o.unseen(r.s)));
-    this.loners.push(...mates.map(flip), ...this.across.flatMap((p) => p.mates.map(flip)));
+    // The guests only turn with the road. What they are doing there is told again right after, see Guests.again.
+    const guests = o.riders.filter((r) => r.from), loners = o.loners.filter((r) => !r.from), waiting = o.packs.waiting.filter((p) => !p.mates[0]!.from), mates = o.packs.riders.filter((r) => !r.from && !waiting.some((p) => p.mates.includes(r)));
+    this.across = waiting.filter((p) => p.mates.some((r) => viewers.some((at) => Math.abs(r.s - at) < FAR) && !o.unseen(r.s)));
+    this.loners.push(...guests.map(flip), ...mates.map((r) => Object.assign(flip(r), { party: r.id })), ...this.across.flatMap((p) => p.mates.map(flip)));
     for (const p of o.across) if (p.mates.every((r) => loners.includes(r))) { p.mates.forEach(flip); this.packs.packs.push(p); }
     for (const r of loners) if (Math.abs(r.x) < 4.2) this.packs.alone(flip(r));
     this.packs.settle();
   }
   /** The teams at the stop across the road, whose people are among the `loners` meanwhile. */
   private across: Packs['waiting'] = [];
+
+  // ---- guests, and what the other computers hear about everybody else
+  /** Those who belong together, everybody here and every guest. */
+  parties(): Map<string, Other[]> { const out = new Map<string, Other[]>(); for (const r of this.riders) { const p = out.get(r.party); if (p) p.push(r); else out.set(r.party, [r]); } return out; }
+  /** What a party is doing, and what for if that is a training. */
+  doing(party: string): { state: State; plan: Plan } {
+    const p = this.across.find((q) => q.mates[0]!.party === party);
+    return p ? { state: 'wait', plan: p.plan } : this.packs.doing(party);
+  }
+  /** They are not on this road any more. */
+  drop(party: string) {
+    for (let i = this.loners.length; i--;) if (this.loners[i]!.party === party) this.loners.splice(i, 1);
+    this.across = this.across.filter((p) => p.mates[0]!.party !== party);
+    this.packs.drop(party);
+  }
+  /** A place for one more guest among those who are drawn. */
+  freeSlot(others: readonly Other[] = []) { const taken = [...this.riders, ...others].map((r) => r.slot); for (let i: number = GUESTS[0]; i < GUESTS[1]; i++) if (!taken.includes(i)) return i; return -1; }
+  /** A party of guests, all of whom go the same way: does what its own computer says. */
+  guest(party: string, riders: Other[], state: State, plan: Plan) {
+    const mine = (r: Other) => !riders.includes(r) && r.party !== party;
+    this.across = this.across.filter((p) => p.mates[0]!.party !== party);
+    if (riders[0]!.dir > 0) {
+      const others = this.loners.filter(mine);
+      if (others.length < this.loners.length) this.loners.splice(0, Infinity, ...others);
+      this.packs.guest(party, riders, state, plan);
+      return;
+    }
+    this.packs.drop(party);
+    const others = this.loners.filter(mine);
+    this.loners.splice(0, Infinity, ...others, ...riders);
+  }
+  /** Somebody has just come the other way who belongs to a friend: enough for a while. */
+  welcome(r: Other, me: number) { if (r.dir < 0 && Math.abs(r.x) < 4.2 && r.s > me && r.s < me + AROUND) this.nextTowards = Math.max(this.nextTowards, 1200 + this.random() * 1700); }
+  /** This computer looks after them from now on. */
+  inherit(party: string) {
+    for (const r of this.riders) if (r.party === party) Object.assign(r, { from: null, hand: r.hand + 1, lost: 0, itch: 12 + this.random() * 200 });
+    this.packs.inherit(party);
+  }
 
   /** Those on the road; whoever waits beside it is nobody's business. */
   seen(): Seen[] { return this.riders.filter((r) => Math.abs(r.x) < 4.2).map((r) => ({ id: 10 + r.slot, dir: r.dir, s: r.s, v: r.v, x: r.x, blind: false })); }
@@ -122,9 +175,10 @@ export class Bunch {
     return saw;
   }
 
-  move(dt: number, me: number, rider: Seen | null, vehicles: readonly Vehicle[], sizes: (v: Vehicle) => { len: number; wide: number }, rush: ReadonlyMap<number, number>, passing: Passing) {
-    this.packs.move(dt, me, rider, vehicles, sizes, rush, passing);
+  move(dt: number, me: number, rider: Seen | null, vehicles: readonly Vehicle[], sizes: (v: Vehicle) => { len: number; wide: number }, rush: ReadonlyMap<number, number>, passing: Passing, friends: readonly { s: number; x: number; v: number }[] = []) {
+    this.packs.move(dt, me, rider, vehicles, sizes, rush, passing, friends);
     for (const r of this.loners) {
+      if (r.from) continue;
       const d = r.dir, off = r.s - me;
       // Those who still wait at the stop stay there.
       if (Math.abs(r.x) > 4.2) { r.v = 0; manners(r, off, dt, this.random); continue; }
@@ -149,17 +203,17 @@ export class Bunch {
     }
   }
 
-  /** Lets others join and leave out of sight. `bikes` and `vehicles` are everybody already there. */
-  come(dt: number, me: number, speed: number, vehicles: readonly Vehicle[], bikes: readonly Seen[]) {
-    this.packs.come(dt, me, speed, vehicles);
+  /** Lets others join and leave out of sight. `bikes` and `vehicles` are everybody already there, `viewers` where everybody is who looks. `quiet`: nobody comes. */
+  come(dt: number, me: number, speed: number, vehicles: readonly Vehicle[], bikes: readonly Seen[], viewers: readonly number[] = [me], quiet = false) {
+    this.packs.come(dt, me, speed, vehicles, viewers, quiet);
     for (let i = this.loners.length; i--;) {
-      const r = this.loners[i]!, off = r.s - me;
-      if (Math.abs(off) > 1500 || ((off < 0 || r.dir > 0) && Math.abs(off) > 100 && this.unseen(r.s))) this.loners.splice(i, 1);
+      const r = this.loners[i]!;
+      if (!r.from && viewers.every((at) => { const off = r.s - at; return Math.abs(off) > 1500 || ((off * r.dir > 0 || r.dir > 0) && Math.abs(off) > 100); }) && (viewers.every((at) => Math.abs(r.s - at) > 1500) || this.unseen(r.s))) this.loners.splice(i, 1);
     }
     this.nextTowards -= (Math.max(speed, 3) + 8) * dt;
-    if (this.nextTowards > 0) return;
-    const pair = this.random() < 0.3 && this.loners.length + 2 <= LONERS;
-    this.nextTowards = this.loners.length < LONERS && this.join(me, 6.6 + this.random() * 3, vehicles, bikes, pair) ? 1200 + this.random() * 1700 : 50;
+    if (this.nextTowards > 0 || quiet) return;
+    const there = this.loners.filter((r) => !r.from || Math.abs(r.s - me) < AROUND).length, pair = this.random() < 0.3 && there + 2 <= LONERS;
+    this.nextTowards = there < LONERS && this.join(me, 6.6 + this.random() * 3, vehicles, bikes, pair) ? 1200 + this.random() * 1700 : 50;
   }
 
   private join(me: number, pace: number, vehicles: readonly Vehicle[], bikes: readonly Seen[], pair: boolean): boolean {

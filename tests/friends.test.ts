@@ -8,7 +8,9 @@ import { Friends } from '../src/friends/friends';
 import { codeIn } from '../src/friends/invite';
 import type { Answer, World } from '../src/friends/link';
 import { cleanName, read, write, type News, type Place } from '../src/friends/wire';
+import { Ways } from '../src/ride/turning';
 import { FakeStudio } from './studio';
+import { dice, facts, route } from './traffic-ride';
 import { gapText, nameClear } from '../src/ui/friends';
 
 const L = 5268.7;
@@ -187,6 +189,47 @@ describe('friends', () => {
     await roll([a, b, c], 60);
     expect([a.f.direct, b.f.direct, c.f.direct]).toEqual([1, 1, 0]);
     for (const r of [a, b, c]) for (const o of [a, b, c]) if (o !== r) expect(Math.abs(r.f.rows({ s: 0, back: false }).find((q) => q.name === (o === a ? 'Jonas' : o === b ? 'Rūta' : 'Tomas'))!.s! - o.at.s)).toBeLessThan(1.5);
+  });
+
+  /** Everybody rides on their own copy of the road, which they share if `shares` says so. */
+  const roads = (riders: { f: Friends; at: { s: number; v: number } }[], shares: (i: number) => boolean) => {
+    const all = riders.map((r, i) => { const ways = new Ways(route, facts, dice(500 + i)); if (shares(i)) r.f.share(ways, () => false, (slot) => slot); return { ...r, ways }; });
+    return async (seconds: number, watch: (all: { ways: Ways }[]) => void = () => {}) => {
+      for (let i = 0; i < seconds * 20; i++) {
+        await roll(riders, 0.05);
+        for (const r of all) r.ways.traffic.update(0.05, route.wrap(r.at.s), r.at.v, [{ s: route.wrap(r.at.s), v: r.at.v, x: 1.25 }], false, r.f.road(false));
+        if (i % 10 === 0) watch(all);
+      }
+    };
+  };
+  /** Of what is near on the first road: how much is on the second one as well, at the same place and with the same look? */
+  const alike = (a: Ways, b: Ways) => {
+    const list = (w: Ways) => [...w.traffic.cars, ...w.traffic.cyclists] as unknown as { id: string; s: number; x: number; look: number }[], there = new Map(list(b).map((o) => [o.id, o]));
+    const near = list(a).filter((o) => o.id && Math.abs(apart(o.s, a.traffic.at, route.length)) < 400);
+    return { near: near.length, same: near.filter((o) => { const q = there.get(o.id); return q && Math.abs(apart(q.s, o.s, route.length)) < 3 && Math.abs(q.x - o.x) < 1 && Math.floor(q.look * 1e6) === Math.floor(o.look * 1e6); }).length };
+  };
+
+  it('have the same cars and cyclists around them, connected directly or through the site', async () => {
+    for (const direct of [true, false]) {
+      const { rider, open, calls } = site(() => direct), ride = await open(), a = rider('Jonas', ride, { riding: true, v: 9, s: 600 }), b = rider('Rūta', ride, { riding: true, v: 9, s: 606 });
+      void a.f.join(); await wait(2); void b.f.join(); await wait(6);
+      expect(a.f.direct).toBe(direct ? 1 : 0);
+      const go = roads([a, b], () => true), sum = { near: 0, same: 0 };
+      await go(6);
+      const before = calls['Jonas']!;
+      await go(60, ([p, q]) => { const n = alike(p!.ways, q!.ways); sum.near += n.near; sum.same += n.same; });
+      expect(sum.near).toBeGreaterThan(80);
+      expect(sum.same / sum.near).toBeGreaterThan(direct ? 0.97 : 0.8);
+      // Not one more request than there would be without all that.
+      expect(calls['Jonas']! - before).toBeLessThanOrEqual(direct ? 8 : 33);
+      expect([a.f.trouble, b.f.trouble]).toEqual([null, null]);
+    }
+  });
+  it('ride together with a page from before the road was shared', async () => {
+    const { rider, open } = site(), ride = await open(), a = rider('Jonas', ride, { riding: true, v: 9, s: 600 }), b = rider('Rūta', ride, { riding: true, v: 9, s: 606 });
+    void a.f.join(); await wait(2); void b.f.join(); await wait(6);
+    await roads([a, b], (i) => i === 0)(20);
+    for (const [r, o] of [[a, b], [b, a]] as const) expect(Math.abs(r.f.rows({ s: 0, back: false })[0]!.s! - o.at.s)).toBeLessThan(1.5);
   });
 
   it('look like the one they ride as, but no two alike', async () => {
