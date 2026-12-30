@@ -42,7 +42,7 @@ float away(vec2 uv) { return uClip.x * uClip.y / (uClip.y - texture2D(tDepth, uv
 /** How far away everything is, in a picture so small that looking about in it is quick. */
 const SMALL = `${DEEP} varying vec2 vUv; void main() { gl_FragColor = vec4(away(vUv), 0.0, 0.0, 1.0); }`;
 
-/** Red: how open a place is, 0 to 1. Green: how much of the air in front of it is in the sun, 0 to 1. Blue: how far away it is. Alpha: in how many pictures it was seen. */
+/** Red: how open a place is, 0 to 1. Green: metres of sunlit air in front of it. Blue: how far away it is. Alpha: in how many pictures it was seen. */
 const LOOK = /* glsl */ `
 #include <packing>
 ${DITHER}
@@ -76,7 +76,7 @@ void main() {
     // Where nothing is known about the sun, as much as usual in a wood.
     lit += at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0 ? 0.45 : step(at.z - 0.0012, unpackRGBAToDepth(texture2D(tSun, at.xy)));
   }
-  vec3 now = vec3(open, lit / ${STEPS}.0, 1.0);
+  vec3 now = vec3(open, lit * one * length(ray), 1.0);
   // The same place in the picture before. What goes along with the camera was where it is now.
   vec4 was = uBack * vec4(vec3((vUv * 2.0 - 1.0) * uLens, -1.0) * z, 1.0); vec2 from = was.xy / was.w * 0.5 + 0.5;
   vec4 past = texture2D(tPast, from), still = texture2D(tPast, vUv);
@@ -85,7 +85,7 @@ void main() {
   if (uPast > 0.5 && from.x > 0.0 && from.y > 0.0 && from.x < 1.0 && from.y < 1.0) {
     now.z = mix(min(past.a + 1.0, ${MEMORY}.0), 1.0, smoothstep(0.08, 0.6, wrong)); now.x = mix(past.r, now.x, 1.0 / now.z);
     // Leaves are now here, now gone, but the air in front of them and of what is behind them is much the same.
-    now.y = mix(past.g, now.y, max(1.0 / min(uPast + 1.0, ${MEMORY}.0), smoothstep(0.25, 1.5, wrong)));
+    now.y = mix(past.g, now.y, max(1.0 / min(uPast + 1.0, ${MEMORY}.0), smoothstep(0.2, 1.0, wrong)));
   }
   gl_FragColor = vec4(now.xy, z, now.z);
 }`;
@@ -170,12 +170,12 @@ void main() {
   float z = away(vUv);
   if (uFine > 0.5) {
     vec3 look = texture2D(tLook, vUv).rgb;
-    // At an edge only those of the four points around that are as far away as this one.
+    // At an edge only those of the four points around that are as far away as this one. Where none is, as among leaves, a bit of each, or every leaf would stand out.
     if (abs(look.b - z) > 0.02 * z) {
       vec2 all = vec2(1e-4), q = vUv * uThird - 0.5, i = floor(q), f = q - i; look = vec3(0.0);
       for (int k = 0; k < 4; k++) {
         vec2 o = vec2(k == 1 || k == 3 ? 1.0 : 0.0, k > 1 ? 1.0 : 0.0), g = mix(1.0 - f, f, o); vec3 t = texture2D(tLook, (i + o + 0.5) / uThird).rgb;
-        vec2 w = (g.x * g.y + 0.02) / (0.02 + abs(t.b - z) / z * vec2(12.0, 0.4)); look.rg += t.rg * w; all += w;
+        vec2 w = (g.x * g.y + 0.02) / (0.02 + abs(t.b - z) / z * vec2(12.0, 3.0)); look.rg += t.rg * w; all += w;
       }
       look.rg /= all;
     }
@@ -184,8 +184,7 @@ void main() {
     // Light that bounces about in a corner takes on the colour of what is there, so it is never black.
     vec3 own = c / (max(c.r, max(c.g, c.b)) + 1e-4);
     if (z < 1500.0) { shade = max(vec3(open), own * 0.22 * (1.0 - open) + open); shade *= 0.427 + shade * (0.844 - 0.271 * shade); } // to the power of 1.35
-    vec3 ray = vec3((vUv * 2.0 - 1.0) * uLens, -1.0);
-    float way = length(ray), s = max(0.0, dot(ray, uSunward) / way), lit = look.y * min(z * way, ${AIR}.0) * 0.0021;
+    float s = max(0.0, dot(normalize(vec3((vUv * 2.0 - 1.0) * uLens, -1.0)), uSunward)), lit = look.g * 0.0021;
     s *= s; s *= s; float close = s * s; // to the power of 4 and of 8
     beam = (uGlow * (0.10 + 0.55 * s + 1.5 * close * close * close) + uHaze * 0.10) * lit * (1.0 - 0.5 * lit);
   }
