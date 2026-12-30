@@ -31,11 +31,12 @@ describe('trucks with logs on road 2602', () => {
       const { r, trucks } = along(seed, pace);
       safe(r, 101);
       expect(r.gap.pop, 'seen to appear or vanish').toBeGreaterThan(780);
-      expect(trucks.length).toBeGreaterThanOrEqual(2);
-      expect(trucks.length).toBeLessThanOrEqual(7);
-      expect(trucks.filter((q) => q.past).length).toBeGreaterThanOrEqual(2);
+      // Once in a ride, and that is enough.
+      expect(trucks.length).toBe(1);
+      expect(trucks[0]!.past).toBe(true);
       for (const q of trucks) { expect(q.at).toBeGreaterThanOrEqual(from); expect(q.at).toBeLessThan(to); expect(q.horns).toBeLessThan(26); expect(q.near).toBeGreaterThan(1.1); }
-      expect(Math.max(...trucks.map((q) => q.horns))).toBeGreaterThanOrEqual(2);
+      // It has no reason to hoot at somebody who stands still.
+      if (name !== 'stopping') expect(trucks[0]!.horns).toBeGreaterThanOrEqual(2);
     }
   }, 60_000);
 
@@ -50,6 +51,16 @@ describe('trucks with logs on road 2602', () => {
     const t = new Traffic(route, facts, dice(3));
     for (let k = 0; k < 12_000; k++) { const s = from + 500 + k * 0.28; t.update(1 / 30, s, 8.4, [], true); expect(t.cars.some((c) => c.kind === 'truck')).toBe(false); }
   });
+  it('come past once, however many laps are ridden, and once more in the next ride', () => {
+    for (const seed of [1, 2]) {
+      const t = new Traffic(route, facts, dice(seed)), seen = new Set<object>(), lap = (n: number) => { for (let k = 0, m = (n * route.length) / 1.1; k < m; k++) { t.update(1 / 10, route.wrap(k * 1.1), 11, []); for (const c of t.cars) if (c.kind === 'truck') seen.add(c); } };
+      lap(2);
+      expect(seen.size).toBe(1);
+      t.clear();
+      lap(1);
+      expect(seen.size).toBe(2);
+    }
+  }, 60_000);
   it('drive the same road for those who go the other way round', () => expect(mirroredFacts(facts, route.length).trucks).toEqual([route.length - to, route.length - from]));
 });
 
