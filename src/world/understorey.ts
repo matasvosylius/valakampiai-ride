@@ -77,7 +77,7 @@ function soft(s: THREE.WebGLProgramParametersWithUniforms) {
   s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', /* glsl */ `
     #ifdef ALPHA_TO_COVERAGE
       diffuseColor.a = smoothstep(0.36, 0.92, diffuseColor.a);
-      if (diffuseColor.a < 0.1) discard;
+      if (diffuseColor.a < max(0.1, chance() * uParts)) discard;
     #else
       if (diffuseColor.a < alphaTest) discard;
     #endif`);

@@ -407,7 +407,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
     plain: std({ roughness: 0.6 }, 'plain'),
     timber: std({ ...procedural('timber'), roughness: 0.82 }, 'timber'),
     stone: std({ map: plaster, color: new THREE.Color(1.75, 1.75, 1.75), roughness: 0.95 }, 'stone'), // the photo is darker than real render
-    wire: std({ map: wireTexture(), transparent: true, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false }, 'wire'),
+    wire: std({ map: wireTexture(), transparent: true, forceSinglePass: true, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false }, 'wire'),
     pavers: std({ map: paverTexture(), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -45 }, 'pavers'),
   };
   // A sprig is lit as part of the bush it sits on, whichever side of the card we see.

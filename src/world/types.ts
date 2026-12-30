@@ -71,6 +71,8 @@ export interface WorldContext {
   patch<M extends THREE.Material>(material: M, o?: PatchOptions): M;
   /** How near other riders must be to be drawn in full: 1 as usual, less on slower computers. */
   detail?: { value: number };
+  /** Riders, each leaning as they do just now: the lens has to know what goes along with the camera, see lens.ts. */
+  goers?: Set<THREE.Object3D>;
   /** Loads a texture from /assets, repeating, with the right colour space. */
   texture(url: string, kind: 'color' | 'data'): THREE.Texture;
 }

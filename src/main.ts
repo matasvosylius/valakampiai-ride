@@ -734,7 +734,7 @@ async function main() {
     rider?.setFirstPerson(false);
     if (ghost) ghost.object.visible = false;
     focus.copy(there.from).lerp(there.to, 0.8);
-    world.render(focus, 0);
+    world.render(focus, 0, true);
     album.withFriends(world.renderer.domElement, session.elapsed, score, withNames(near.slice(0, all.length - 1).map((c) => friends!.nameOf(c.slot - FRIEND))), ui.display(namesInView(1.72, 0.4)));
     camera.position.copy(was.at); camera.quaternion.copy(was.turn); camera.fov = was.fov; camera.updateProjectionMatrix();
     rider?.setFirstPerson(cameras!.view === 'eyes');

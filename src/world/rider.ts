@@ -185,6 +185,7 @@ export class Rider {
   crank = PI / 2;
 
   private tilt = new THREE.Group();
+  private goers?: Set<THREE.Object3D>;
   private rig: Rig;
   private drive: Drive = { ...REST };
   private model: Model;
@@ -225,6 +226,7 @@ export class Rider {
     if (this.worn) this.object.scale.setScalar(this.worn.person.size);
     this.object.name = options.ghost ? 'ghost-rider' : other ? 'cyclist' : 'rider';
     this.object.add(this.tilt);
+    (this.goers = ctx.goers)?.add(this.tilt);
     for (const b of this.rig.bones) this.tilt.add(b);
     this.skeleton = new THREE.Skeleton(this.rig.bones, (other?.figure ?? this.worn ?? m).inverses);
     // Set back from the face, so the bars and hands stay in view at the bottom of a normal lens.
@@ -263,7 +265,7 @@ export class Rider {
     this.mesh(m.parts.chain, lit(new THREE.MeshStandardMaterial({ map: this.chainTex, roughness: 0.4, metalness: 0.85 })));
     this.spokeMat = lit(new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.45, metalness: 0.3, transparent: true }));
     this.spokes = this.mesh(m.parts.spokes, this.spokeMat);
-    this.blurMat = lit(new THREE.MeshStandardMaterial({ map: m.blur, roughness: 0.55, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0 }));
+    this.blurMat = lit(new THREE.MeshStandardMaterial({ map: m.blur, roughness: 0.55, transparent: true, forceSinglePass: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0 }));
     this.blur = this.mesh(m.parts.blur, this.blurMat, false);
     this.blur.receiveShadow = true;
     const c = document.createElement('canvas');
@@ -475,6 +477,7 @@ export class Rider {
 
   dispose() {
     this.object.removeFromParent();
+    this.goers?.delete(this.tilt);
     this.skeleton.dispose();
     for (const m of this.materials) m.dispose();
     this.hidden.dispose();

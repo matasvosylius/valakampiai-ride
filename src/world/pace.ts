@@ -6,9 +6,9 @@
 export type Quality = 'high' | 'medium' | 'low';
 /** `least` cannot be chosen: it is for computers on which even low is too slow. */
 export type Level = Quality | 'least';
-/** From the finest to the coarsest: level, and share of its pixels each way. */
-export const STEPS: readonly { level: Level; scale: number }[] = [
-  { level: 'high', scale: 1 }, { level: 'high', scale: 0.82 }, { level: 'medium', scale: 1 }, { level: 'medium', scale: 0.82 },
+/** From the finest to the coarsest: level, and share of its pixels each way. `fine`: with the light in the air, the shade in corners and the shadows of lens.ts and sunlight.ts. */
+export const STEPS: readonly { level: Level; scale: number; fine?: boolean }[] = [
+  { level: 'high', scale: 1, fine: true }, { level: 'high', scale: 1 }, { level: 'high', scale: 0.82 }, { level: 'medium', scale: 1 }, { level: 'medium', scale: 0.82 },
   { level: 'low', scale: 1 }, { level: 'low', scale: 0.8 }, { level: 'least', scale: 0.8 }, { level: 'least', scale: 0.6 },
 ];
 export const firstStep = (q: Quality) => STEPS.findIndex((s) => s.level === q);

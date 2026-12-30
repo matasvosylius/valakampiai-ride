@@ -107,6 +107,20 @@ export function halves(numbers: ArrayLike<number>): THREE.InterleavedBufferAttri
   return new THREE.InterleavedBufferAttribute(Object.assign(new THREE.InterleavedBuffer(out, 4), { isFloat16BufferAttribute: true }), 3, 0);
 }
 
+/** Places in a picture in two bytes a number instead of four, closer than any picture has points. Null where the picture is laid over and over. */
+export function shares(numbers: ArrayLike<number>): THREE.BufferAttribute | null {
+  const out = new Uint16Array(numbers.length);
+  for (let i = 0; i < out.length; i++) { const v = numbers[i]!; if (!(v >= 0 && v <= 1)) return null; out[i] = Math.round(v * 65535); }
+  return new THREE.BufferAttribute(out, 2, true);
+}
+
+/** The list of corners in two bytes a number, where there are few enough of them. */
+export function fewer(numbers: Uint32Array): THREE.BufferAttribute | null {
+  for (let i = 0; i < numbers.length; i++) if (numbers[i]! > 65534) return null;
+  return new THREE.BufferAttribute(Uint16Array.from(numbers), 1);
+}
+
+const thinner = new WeakMap<object, THREE.BufferAttribute>();
 /** Makes a finished shape smaller without a difference anybody could see, and where memory is short has the page forget its numbers as soon as they are on the graphics card. */
 export function slim(m: THREE.Mesh) {
   const g = m.geometry;
@@ -119,6 +133,16 @@ export function slim(m: THREE.Mesh) {
     if (!a?.isBufferAttribute || !(a.array instanceof Float32Array) || a.itemSize !== 3 || a.usage !== THREE.StaticDrawUsage) continue;
     const b = slimmer.get(a) ?? (small() ? bytes(a.array, signed) : null) ?? (signed ? shorts : halves)(a.array);
     slimmer.set(a, b); g.setAttribute(name, b);
+  }
+  // Walls and things without a picture need no place in one.
+  if (g.attributes.uv && !figure.isSkinnedMesh && [m.material].flat().every((k) => (k as THREE.MeshStandardMaterial).isMeshStandardMaterial && !Object.values(k).some((v) => v instanceof THREE.Texture))) g.deleteAttribute('uv');
+  for (const name of ['uv', 'index'] as const) {
+    const a = name === 'uv' ? g.attributes.uv as THREE.BufferAttribute | undefined : g.index;
+    if (!a?.isBufferAttribute || a.usage !== THREE.StaticDrawUsage) continue;
+    const b = thinner.get(a) ?? (name === 'uv' ? (a.array instanceof Float32Array && a.itemSize === 2 ? shares(a.array) : null) : a.array instanceof Uint32Array ? fewer(a.array) : null);
+    if (!b) continue;
+    thinner.set(a, b);
+    if (name === 'uv') g.setAttribute('uv', b); else g.setIndex(b);
   }
   if (lean()) for (const a of [...Object.values(g.attributes), g.index]) {
     const from = a && ('data' in a ? a.data : a);

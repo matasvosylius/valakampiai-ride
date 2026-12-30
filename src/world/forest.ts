@@ -375,7 +375,10 @@ export class Forest implements WorldPart {
       extend: (s) => {
         fade(s, uFade, TREE_H);
         if (!birch) {
-          if (inValakampiai(false, true)) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(1.05, 1.0, 0.92) * dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15)), diffuseColor.rgb, 0.35);');
+          // The bark in the picture is red all over. An old pine is grey-brown as high as one can reach, with dark cracks; only the upper bark, which the colours of the shape make orange, is thin and bright.
+          s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+            float bark_ = dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15)), thin_ = ${inValakampiai('smoothstep(1.45, 2.6, vColor.r / max(vColor.b, 0.01))', '0.0')};
+            diffuseColor.rgb = mix(vec3(1.05, 1.0, 0.92) * bark_, diffuseColor.rgb, 0.35 + 0.28 * thin_) * mix(clamp(0.92 + 1.7 * (bark_ / 0.098 - 1.0), 0.40, 1.40), 1.0, thin_);`);
           return;
         }
         // Dark horizontal nicks, a few black scars, and a rough grey foot.
