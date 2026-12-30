@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Pace, STEPS, budget, down, firstStep, late } from '../src/world/pace';
+import { Pace, STEPS, budget, down, firstStep, late, timeOf } from '../src/world/pace';
 
 /** Rides for `sec` seconds on a computer that needs `ms(step)` for a picture, on a 60 Hz screen, and returns the steps it went through. */
 function ride(pace: Pace, sec: number, ms: (step: number) => number, step = 0, finest = 0) {
@@ -68,5 +68,29 @@ describe('drawing more coarsely on slow computers', () => {
   it('goes farther down the slower it is', () => {
     expect([10, 17, 30, 80].map((ms) => down(ms, budget(0)))).toEqual([0, 1, 2, 4]);
     expect(STEPS[firstStep('medium')]).toEqual({ level: 'medium', scale: 1 });
+  });
+  /** A computer on which a picture keeps the processor and then the graphics chip busy, each for so many ms, and the first `cold` ones take that much longer. */
+  const computer = (cpu: number, gpu: number, cold: number[] = []) => {
+    const drawn: number[] = [];
+    return { drawn, several: (n: number) => { drawn.push(n); let ms = Math.min(cpu, gpu); for (let i = 0; i < n; i++) ms += Math.max(cpu, gpu) + (cold.shift() ?? 0); return ms; } };
+  };
+  it('does not take the first slow pictures after loading for a slow computer', () => {
+    // As measured on a MacBook Pro M1 where Kazlųrūdietiškas starts: a picture took 226, 190 and 150 ms, then less and less, and about 14 from then on.
+    const mac = computer(4, 14, [210, 175, 135, 40, 20, 13, 8, 8, 5, 5, 13, 7, 7, 3]), ms = timeOf(mac.several, 2000, budget(0));
+    expect(down(ms, budget(0))).toBe(0);
+    // Nothing is drawn any more once it is clear.
+    const quick = computer(2, 7); timeOf(quick.several, 2000, budget(0));
+    expect(quick.drawn).toEqual([1, 1]);
+  });
+  it('still sees when a computer is too slow, and does not take long over it', () => {
+    const slow = computer(12, 60, [900]);
+    expect(down(timeOf(slow.several, 2000, budget(0)), budget(0))).toBe(4);
+    expect(slow.drawn.reduce((a, b) => a + b)).toBeLessThan(20);
+    const poor = computer(20, 300, [2000]);
+    expect(down(timeOf(poor.several, 2000, budget(0)), budget(0))).toBe(4);
+    expect(poor.drawn).toEqual([1, 1, 1, 1, 1]);
+    // During a ride there is time for single pictures only.
+    const busy = computer(8, 20); timeOf(busy.several, 60);
+    expect(busy.drawn.every((n) => n === 1) && busy.drawn.length < 5).toBe(true);
   });
 });
