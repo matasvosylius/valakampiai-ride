@@ -13,3 +13,9 @@ Metres are those of `../checked.json`: 0 is the corner of Ožkinių g. and Grū�
 | `raw-a.md`, `raw-b.md` | The notes as they were made. If anything differs, these are right. | |
 
 **Before building:** the houses in `looked-seen.json` under `homes` have no measured size and stand only roughly at their distance. Match each one with its outline in the open map, or it is drawn twice. The road from 4,826 to 4,925 m was not seen in its present state.
+
+## Verkiai
+
+`verkiai/` holds the same files for the beginning, from the start of the ride on Verkių g. to the corner where the list above begins. Its metres are those of `../checked-verkiai.json`: 0 is the start of the ride, 5025 is 0 of the list above. `ruler` in its `looked-checked.json` gives the place on the map every 25 m.
+
+`answers.md` answers the first 17 rows of `../to-look-at.md`.

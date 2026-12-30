@@ -1,0 +1,8762 @@
+{
+ "metres": "ride metres of checked-verkiai.json (loop 54891.5 m), NOT those of Kazlųrūdietiškas+; \"right\" is metres right of the line of the ride, left is negative",
+ "looked": 157,
+ "places": [
+  {
+   "s": 0,
+   "at": [
+    54.74903,
+    25.31127
+   ],
+   "way": 77,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 0,
+     "right": 0,
+     "at": [
+      54.74903,
+      25.31127
+     ]
+    },
+    {
+     "s": 1,
+     "right": 0,
+     "at": [
+      54.7490349,
+      25.3112853
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "Quiet dead-straight forest road: no pavement, no kerb, no lamp, no stop, no edge lines. Solid middle line, faint, asphalt about 5.2 wide. Marker posts in pairs every 50 m (-2, 48, 98 ...). Lawn 1.7 to 2 m, then closed wood: spruce left, pine and leaf wood right [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 125,
+   "at": [
+    54.74929,
+    25.31316
+   ],
+   "way": 76,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 100,
+     "right": 0,
+     "at": [
+      54.749238,
+      25.312782
+     ]
+    },
+    {
+     "s": 101,
+     "right": 1,
+     "at": [
+      54.7492339,
+      25.3127955
+     ]
+    },
+    {
+     "s": 134,
+     "right": 0,
+     "at": [
+      54.7493065,
+      25.3133005
+     ]
+    }
+   ],
+   "views": 9,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "As at 0: solid middle line, marker posts 98 and 147, tall spruces left from 4 m, pine and hazel right from 2.5 m [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 220,
+   "at": [
+    54.7495,
+    25.3146
+   ],
+   "way": 74,
+   "what": "junction",
+   "arms in the map": [
+    "no name (path, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 189,
+     "right": 0,
+     "at": [
+      54.7494302,
+      25.3141304
+     ]
+    },
+    {
+     "s": 216,
+     "right": 3,
+     "at": [
+      54.7494685,
+      25.3145518
+     ]
+    },
+    {
+     "s": 244,
+     "right": 0,
+     "at": [
+      54.7495659,
+      25.314953
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "213 left, 190 and 244 ahead [2024-05]: LEFT unpaved mouth of sand at about 222 to 228, goes N into a grassy open strip with a power line; no sign",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 250,
+   "at": [
+    54.74958,
+    25.31504
+   ],
+   "way": 72,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 244,
+     "right": 0,
+     "at": [
+      54.7495659,
+      25.314953
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Middle line nearly worn off, dashes again from about 285; row of spruces left 5 m off, hazel and maple right 2 m off [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 286,
+   "at": [
+    54.74969,
+    25.31557
+   ],
+   "way": 70,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 288,
+     "right": 0,
+     "at": [
+      54.749699,
+      25.3155993
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead",
+    "right"
+   ],
+   "found": "no way seen on either side at 244 to 332; only a thin trodden gap right at about 257",
+   "builder wrong": [
+    "no track to be seen"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 375,
+   "at": [
+    54.74997,
+    25.31687
+   ],
+   "way": 70,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 375,
+     "right": 1,
+     "at": [
+      54.7499619,
+      25.3168774
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Single dashes with long gaps; pine and birch wood left behind 3 to 5 m of grass, hazel right close to the edge; the lay-by left begins at 400 [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 426,
+   "at": [
+    54.75012,
+    25.31762
+   ],
+   "way": 72,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 408,
+     "right": 1,
+     "at": [
+      54.750061,
+      25.3173562
+     ]
+    },
+    {
+     "s": 430,
+     "right": 0,
+     "at": [
+      54.7501262,
+      25.3176764
+     ]
+    },
+    {
+     "s": 452,
+     "right": 0,
+     "at": [
+      54.75019,
+      25.3180005
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "405 ahead, 427 left and right [2024-05]: LEFT a lay-by of bare sand from about 400 to 447, up to 7 to 8 m deep in the middle, asphalt edge crumbled, tyre marks; at its back a shut white-grey tube barrier before a grassy way NNW between spruces. RIGHT only a faint trodden gap at 425, no way",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 500,
+   "at": [
+    54.75031,
+    25.31873
+   ],
+   "way": 75,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 506,
+     "right": -1,
+     "at": [
+      54.7503315,
+      25.3188201
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Dashes, short from 525 to 548, solid from 549. White-flowering thicket left, meadow right from 505 to 590; name plate VERKIŲ g. right at 531, sign 30 right at 547, end of all limits left at 548 for those coming [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 531,
+   "at": [
+    54.75039,
+    25.319191
+   ],
+   "way": 75,
+   "what": "sign",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 506,
+     "right": -1,
+     "at": [
+      54.7503315,
+      25.3188201
+     ]
+    },
+    {
+     "s": 539,
+     "right": 0,
+     "at": [
+      54.7504042,
+      25.319315
+     ]
+    },
+    {
+     "s": 540,
+     "right": 2,
+     "at": [
+      54.7503951,
+      25.3193325
+     ]
+    }
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "name plate VERKIŲ g. with an arrow, right",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 535,
+   "at": [
+    54.7504,
+    25.31925
+   ],
+   "way": 75,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 506,
+     "right": -1,
+     "at": [
+      54.7503315,
+      25.3188201
+     ]
+    },
+    {
+     "s": 539,
+     "right": 0,
+     "at": [
+      54.7504042,
+      25.319315
+     ]
+    },
+    {
+     "s": 540,
+     "right": 2,
+     "at": [
+      54.7503951,
+      25.3193325
+     ]
+    }
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "506 ahead zoomed, 539 left and right, 582 back [2024-05]: LEFT tongue of old pale asphalt 531 to 540, 6 to 8 m long, sand round it from 527 to 543; from its back corner a sand way 2.5 to 3 wide goes off to the NE behind the square wooden post. RIGHT only a trodden footpath 0.4 wide that starts at 539 and runs straight across the meadow into the wood. No give-way sign",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 547,
+   "at": [
+    54.750426,
+    25.319432
+   ],
+   "way": 75,
+   "what": "sign",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 539,
+     "right": 0,
+     "at": [
+      54.7504042,
+      25.319315
+     ]
+    },
+    {
+     "s": 540,
+     "right": 2,
+     "at": [
+      54.7503951,
+      25.3193325
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "30, right, faces the ride",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 595,
+   "at": [
+    54.75053,
+    25.32016
+   ],
+   "way": 76,
+   "what": "junction",
+   "arms in the map": [
+    "no name (path, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 582,
+     "right": 0,
+     "at": [
+      54.7505008,
+      25.3199694
+     ]
+    },
+    {
+     "s": 594,
+     "right": 2,
+     "at": [
+      54.750512,
+      25.3201537
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left"
+   ],
+   "found": "no path mouth among the bushes on either side at 585 to 605",
+   "builder wrong": [
+    "no path to be seen"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 625,
+   "at": [
+    54.7506,
+    25.32061
+   ],
+   "way": 76,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 594,
+     "right": 2,
+     "at": [
+      54.750512,
+      25.3201537
+     ]
+    },
+    {
+     "s": 634,
+     "right": 3,
+     "at": [
+      54.7505986,
+      25.3207665
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "Solid middle line; the road begins to fall into a dip (110 m at 582, 101 m at 755 by the cameras); sand edge left, willow and maple thicket; pines and maple right, posts 647 [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 638,
+   "at": [
+    54.75063,
+    25.32081
+   ],
+   "way": 76,
+   "what": "junction",
+   "arms in the map": [
+    "no name (path, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 634,
+     "right": 3,
+     "at": [
+      54.7505986,
+      25.3207665
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "no path mouth on either side; only trodden grass and earth left at 636 to 640",
+   "builder wrong": [
+    "no path to be seen"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 677,
+   "at": [
+    54.750717,
+    25.321395
+   ],
+   "way": 76,
+   "what": "guard rail",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 673,
+     "right": 3,
+     "at": [
+      54.7506843,
+      25.3213469
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "right, begins; ends at 810",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 750,
+   "at": [
+    54.75088,
+    25.32249
+   ],
+   "way": 75,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 755,
+     "right": 0,
+     "at": [
+      54.7508882,
+      25.3225693
+     ]
+    },
+    {
+     "s": 782,
+     "right": 1,
+     "at": [
+      54.7509502,
+      25.3229688
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Lowest point of the dip. Guard rail of steel right from 677 to 810 with a striped board at its head, wooded slope right behind it; closed scrub left 1.5 m off; solid middle line [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 810,
+   "at": [
+    54.751024,
+    25.323392
+   ],
+   "way": 75,
+   "what": "guard rail",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 782,
+     "right": 1,
+     "at": [
+      54.7509502,
+      25.3229688
+     ]
+    },
+    {
+     "s": 806,
+     "right": 0,
+     "at": [
+      54.7510125,
+      25.323334
+     ]
+    },
+    {
+     "s": 828,
+     "right": 0,
+     "at": [
+      54.751069,
+      25.3236682
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "right, ends",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 813,
+   "at": [
+    54.751031,
+    25.323438
+   ],
+   "way": 76,
+   "what": "sign",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 782,
+     "right": 1,
+     "at": [
+      54.7509502,
+      25.3229688
+     ]
+    },
+    {
+     "s": 806,
+     "right": 0,
+     "at": [
+      54.7510125,
+      25.323334
+     ]
+    },
+    {
+     "s": 828,
+     "right": 0,
+     "at": [
+      54.751069,
+      25.3236682
+     ]
+    },
+    {
+     "s": 844,
+     "right": 0,
+     "at": [
+      54.7511057,
+      25.3238993
+     ]
+    }
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "triangle hump and \"200 m\", right",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 875,
+   "at": [
+    54.75118,
+    25.32437
+   ],
+   "way": 76,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 844,
+     "right": 0,
+     "at": [
+      54.7511057,
+      25.3238993
+     ]
+    },
+    {
+     "s": 867,
+     "right": 0,
+     "at": [
+      54.7511587,
+      25.3242475
+     ]
+    },
+    {
+     "s": 890,
+     "right": 0,
+     "at": [
+      54.7512089,
+      25.324606
+     ]
+    },
+    {
+     "s": 902,
+     "right": 0,
+     "at": [
+      54.7512379,
+      25.324789
+     ]
+    }
+   ],
+   "views": 10,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "SPEED HUMP, not a zebra: two chequered bands at 875 and 879, marker posts in pairs. Warned right at 813 (triangle, 200 m). Sign 30 left at 875 for those coming; a round sign right at 879 to 885 was not read. Brown nature reserve board right at 862 [2024-05]",
+   "builder wrong": [
+    "a speed hump is missing here if the game has none; no zebra"
+   ],
+   "not seen": [
+    "the round sign right at 879 to 885"
+   ]
+  },
+  {
+   "s": 877,
+   "at": [
+    54.751183,
+    25.324402
+   ],
+   "way": 76,
+   "what": "hump",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 867,
+     "right": 0,
+     "at": [
+      54.7511587,
+      25.3242475
+     ]
+    },
+    {
+     "s": 890,
+     "right": 0,
+     "at": [
+      54.7512089,
+      25.324606
+     ]
+    },
+    {
+     "s": 902,
+     "right": 0,
+     "at": [
+      54.7512379,
+      25.324789
+     ]
+    }
+   ],
+   "views": 9,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "bands at 875 and 879",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 887,
+   "at": [
+    54.7512,
+    25.32456
+   ],
+   "way": 76,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, paved)",
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 867,
+     "right": 0,
+     "at": [
+      54.7511587,
+      25.3242475
+     ]
+    },
+    {
+     "s": 890,
+     "right": 0,
+     "at": [
+      54.7512089,
+      25.324606
+     ]
+    },
+    {
+     "s": 902,
+     "right": 0,
+     "at": [
+      54.7512379,
+      25.324789
+     ]
+    }
+   ],
+   "views": 9,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "890 left, ahead and right, 902 back [2024-05]: LEFT mouth 892 to 899 of brown gravel, earth and old asphalt, way about 3.5 wide past a big birch into a lawn. RIGHT mouth 885 to 893, pale gravel, 6 to 7 wide at the edge, 3.5 further on, to a yard 35 to 45 m off. No give-way sign",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1000,
+   "at": [
+    54.75145,
+    25.32626
+   ],
+   "way": 75,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 986,
+     "right": 0,
+     "at": [
+      54.7514137,
+      25.3260432
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead",
+    "right"
+   ],
+   "found": "Middle line worn. Pine wood left 4 m off; right 4 to 5 m of grass and behind it a sandy way that runs along the road, back to it at 1010 to 1022 [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1013,
+   "at": [
+    54.75148,
+    25.32646
+   ],
+   "way": 75,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 986,
+     "right": 0,
+     "at": [
+      54.7514137,
+      25.3260432
+     ]
+    },
+    {
+     "s": 1032,
+     "right": 1,
+     "at": [
+      54.7515144,
+      25.3267472
+     ]
+    }
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "985 ahead and right, 1012 back, 1032 [2024-05]: RIGHT a way of sand and gravel, 2.5 to 3 wide, runs beside the road 6 to 9 m off its edge from about 975 and comes back to it at 1010 to 1022, where a bare forecourt begins",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1034,
+   "at": [
+    54.75153,
+    25.32677
+   ],
+   "way": 76,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1032,
+     "right": 1,
+     "at": [
+      54.7515144,
+      25.3267472
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "1032 at 110, right, back and left [2024-05]: RIGHT mouth of old grey asphalt and gravel 1039 to 1048, about 5 wide, into a yard; along the asphalt W of it a bare strip 3 to 5 wide from 1015. No sign",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1038,
+   "at": [
+    54.751539,
+    25.326833
+   ],
+   "way": 76,
+   "what": "lamp",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1032,
+     "right": 1,
+     "at": [
+      54.7515144,
+      25.3267472
+     ]
+    },
+    {
+     "s": 1069,
+     "right": -1,
+     "at": [
+      54.7516115,
+      25.3272992
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "small lamp on a dark wooden pole, right, the only one on Verkių g. close to the edge",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1048,
+   "at": [
+    54.75156,
+    25.32699
+   ],
+   "way": 76,
+   "what": "junction",
+   "arms in the map": [
+    "no name (path, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1032,
+     "right": 1,
+     "at": [
+      54.7515144,
+      25.3267472
+     ]
+    },
+    {
+     "s": 1069,
+     "right": -1,
+     "at": [
+      54.7516115,
+      25.3272992
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "a tall clipped green wall right at 1048 to 1055 beside the yard drive; no path seen",
+   "builder wrong": [
+    "no path to be seen"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 1061,
+   "at": [
+    54.751588,
+    25.327185
+   ],
+   "way": 76,
+   "what": "hump",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1032,
+     "right": 1,
+     "at": [
+      54.7515144,
+      25.3267472
+     ]
+    },
+    {
+     "s": 1069,
+     "right": -1,
+     "at": [
+      54.7516115,
+      25.3272992
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "bands at 1056 to 1058 and 1062 to 1065",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1112,
+   "at": [
+    54.7517,
+    25.32795
+   ],
+   "way": 76,
+   "what": "junction",
+   "arms in the map": [
+    "Popieriaus g. (residential, dirt)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1101,
+     "right": 0,
+     "at": [
+      54.7516731,
+      25.3277852
+     ]
+    },
+    {
+     "s": 1112,
+     "right": 0,
+     "at": [
+      54.7516976,
+      25.3279494
+     ]
+    },
+    {
+     "s": 1132,
+     "right": 2,
+     "at": [
+      54.7517342,
+      25.3282602
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "1101 and 1132 ahead, 1118 and 1132 left, 1152 back [2024-05]: LEFT pale white-grey GRAVEL of crushed stone, not earth; the W arm leaves at 1115 to 1123 and runs back almost along the road, the E arm at 1133 to 1146 (8 to 10 wide at the edge); they meet about 15 m off and go on N as one way about 3.5 wide; grass between them. No give-way sign, no name plate seen",
+   "builder wrong": [
+    "Popieriaus g. is pale crushed gravel, not earth"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 1125,
+   "at": [
+    54.75173,
+    25.32815
+   ],
+   "way": 74,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1101,
+     "right": 0,
+     "at": [
+      54.7516731,
+      25.3277852
+     ]
+    },
+    {
+     "s": 1112,
+     "right": 0,
+     "at": [
+      54.7516976,
+      25.3279494
+     ]
+    },
+    {
+     "s": 1132,
+     "right": 2,
+     "at": [
+      54.7517342,
+      25.3282602
+     ]
+    },
+    {
+     "s": 1152,
+     "right": 2,
+     "at": [
+      54.7518019,
+      25.3285618
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left"
+   ],
+   "found": "Between the two gravel arms of Popieriaus g. (left). Triangle hump with 200 m left at 1126 for those coming; second hump at 1057 to 1064 [2024-05]",
+   "builder wrong": [
+    "Popieriaus g. is pale gravel, not earth"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 1143,
+   "at": [
+    54.75178,
+    25.32842
+   ],
+   "way": 70,
+   "what": "junction",
+   "arms in the map": [
+    "Popieriaus g. (residential, dirt)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1112,
+     "right": 0,
+     "at": [
+      54.7516976,
+      25.3279494
+     ]
+    },
+    {
+     "s": 1132,
+     "right": 2,
+     "at": [
+      54.7517342,
+      25.3282602
+     ]
+    },
+    {
+     "s": 1152,
+     "right": 2,
+     "at": [
+      54.7518019,
+      25.3285618
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left"
+   ],
+   "found": "E arm of Popieriaus g.: see the plan at 1112",
+   "builder wrong": [
+    "gravel, not earth"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 1250,
+   "at": [
+    54.75219,
+    25.32993
+   ],
+   "way": 63,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1247,
+     "right": 2,
+     "at": [
+      54.752165,
+      25.3298939
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Solid line, dead straight. Left 6 to 7 m of grass and tall pines, right shrubs to 1265, then a big meadow to 1306; concrete poles right [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1285,
+   "at": [
+    54.75234,
+    25.3304
+   ],
+   "way": 56,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1294,
+     "right": 2,
+     "at": [
+      54.7523789,
+      25.3305345
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "1289 left [2024-05]: LEFT only a bare trodden opening about 2 wide at 1279 to 1284, going W-NW; sand along the edge 1270 to 1290",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1314,
+   "at": [
+    54.7525,
+    25.33076
+   ],
+   "way": 52,
+   "what": "junction",
+   "arms in the map": [
+    "no name (residential, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1294,
+     "right": 2,
+     "at": [
+      54.7523789,
+      25.3305345
+     ]
+    },
+    {
+     "s": 1324,
+     "right": 2,
+     "at": [
+      54.7525452,
+      25.3309026
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "1289 right, 1324 ahead and right [2024-05]: RIGHT forecourt of pale sand from about 1306 to 1333, about 6 m deep; from it a way with two ruts goes ESE behind the row of spruces",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1375,
+   "at": [
+    54.75284,
+    25.3315
+   ],
+   "way": 51,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1375,
+     "right": 0,
+     "at": [
+      54.7528373,
+      25.3315074
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Single dashes; pines and hazel left, tall dark spruces right from 4 m, posts 1390 [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1415,
+   "at": [
+    54.75307,
+    25.33199
+   ],
+   "way": 52,
+   "what": "junction",
+   "arms in the map": [
+    "no name (path, unpaved)",
+    "no name (track, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1428,
+     "right": 1,
+     "at": [
+      54.7531287,
+      25.3321571
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "1375 and 1428 ahead, 1428 left and right [2024-05]: LEFT earth track, mouth 1417 to 1424, about 3 wide, NW between hazels. RIGHT a pale sand way from the back at 1412 to 1417, a grass island between it and the asphalt street",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1437,
+   "at": [
+    54.75319,
+    25.33226
+   ],
+   "way": 53,
+   "what": "junction",
+   "arms in the map": [
+    "no name (residential, paved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1428,
+     "right": 1,
+     "at": [
+      54.7531287,
+      25.3321571
+     ]
+    },
+    {
+     "s": 1461,
+     "right": 4,
+     "at": [
+      54.7532918,
+      25.3325845
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "1428 ahead, zoomed and right [2024-05]: RIGHT wide mouth of OLD grey asphalt, 1429 to 1442 at the edge, 5 to 6 wide, straight S; birches on its E side. No give-way sign, no paint in the mouth; name plate VERKIŲ g. with an arrow on a grey post on its E corner",
+   "builder wrong": [
+    "asphalt, old"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 1450.5,
+   "at": [
+    54.753263,
+    25.332427
+   ],
+   "way": 53,
+   "what": "hump",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1428,
+     "right": 1,
+     "at": [
+      54.7531287,
+      25.3321571
+     ]
+    },
+    {
+     "s": 1461,
+     "right": 4,
+     "at": [
+      54.7532918,
+      25.3325845
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "bands at 1447 and 1454",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1500,
+   "at": [
+    54.75353,
+    25.33304
+   ],
+   "way": 53,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1522,
+     "right": 1,
+     "at": [
+      54.7536419,
+      25.3333209
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Single dashes; grass left 3 to 4 m, pines from 5 to 8 m; wall of maple and hazel right 1.5 to 2 m from the edge. Third hump at 1447 to 1454 [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1554,
+   "at": [
+    54.75382,
+    25.33371
+   ],
+   "way": 53,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1522,
+     "right": 1,
+     "at": [
+      54.7536419,
+      25.3333209
+     ]
+    },
+    {
+     "s": 1554,
+     "right": 1,
+     "at": [
+      54.7538147,
+      25.3337147
+     ]
+    },
+    {
+     "s": 1574,
+     "right": 1,
+     "at": [
+      54.7539273,
+      25.3339693
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "1554 left and right [2024-05]: RIGHT mouth of grey earth and gravel, 1547 to 1560 at the edge, about 3 wide after 8 m, straight SE between dense bushes. LEFT no way",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1597,
+   "at": [
+    54.75406,
+    25.33424
+   ],
+   "way": 51,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1574,
+     "right": 1,
+     "at": [
+      54.7539273,
+      25.3339693
+     ]
+    },
+    {
+     "s": 1605,
+     "right": 1,
+     "at": [
+      54.7540993,
+      25.3343537
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "right"
+   ],
+   "found": "1605 right [2024-05]: RIGHT mouth of pale sandy earth, about 1596 to 1604, 5 to 6 wide, then 3.5; runs back to the SW",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1625,
+   "at": [
+    54.75422,
+    25.33458
+   ],
+   "way": 50,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1605,
+     "right": 1,
+     "at": [
+      54.7540993,
+      25.3343537
+     ]
+    },
+    {
+     "s": 1648,
+     "right": 1,
+     "at": [
+      54.7543476,
+      25.3348593
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "Single dashes; leaf thickets on both sides, 4 m left and 2.5 m right [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1646,
+   "at": [
+    54.75434,
+    25.33483
+   ],
+   "way": 49,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1648,
+     "right": 1,
+     "at": [
+      54.7543476,
+      25.3348593
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "1648 right [2024-05]: RIGHT mouth of sandy earth, about 1640 to 1647, narrows to 3, straight SSE between bushes and pines",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1707,
+   "at": [
+    54.75471,
+    25.33554
+   ],
+   "way": 49,
+   "what": "junction",
+   "arms in the map": [
+    "no name (path, unpaved)",
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1706,
+     "right": 4,
+     "at": [
+      54.7546799,
+      25.3355668
+     ]
+    },
+    {
+     "s": 1712,
+     "right": -1,
+     "at": [
+      54.7547429,
+      25.3355938
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead",
+    "right"
+   ],
+   "found": "1700 ahead, 1705 right [2024-05]: RIGHT mouth about 15 wide of pale sand with small stones, narrows to a way 3 wide that goes straight SE; no gate, no sign that could be read. The path on the left of the map was not seen",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1750,
+   "at": [
+    54.75495,
+    25.33606
+   ],
+   "way": 50,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1749,
+     "right": 2,
+     "at": [
+      54.7549342,
+      25.336063
+     ]
+    },
+    {
+     "s": 1752,
+     "right": -2,
+     "at": [
+      54.7549739,
+      25.3360693
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Single dashes; fourth hump at 1767 to 1773 with marker posts; closed wood on both sides [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1770,
+   "at": [
+    54.75507,
+    25.3363
+   ],
+   "way": 50,
+   "what": "hump",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1749,
+     "right": 2,
+     "at": [
+      54.7549342,
+      25.336063
+     ]
+    },
+    {
+     "s": 1752,
+     "right": -2,
+     "at": [
+      54.7549739,
+      25.3360693
+     ]
+    },
+    {
+     "s": 1791,
+     "right": 1,
+     "at": [
+      54.7551905,
+      25.3365585
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "bands at 1767.4 and 1773",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1785,
+   "at": [
+    54.75516,
+    25.33648
+   ],
+   "way": 50,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1791,
+     "right": 1,
+     "at": [
+      54.7551905,
+      25.3365585
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "1791 right [2024-05]: RIGHT mouth 1779 to 1787, asphalt edge widened with sand 1777 to 1788, way 4 wide to the S. LEFT nothing",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1819,
+   "at": [
+    54.75535,
+    25.33688
+   ],
+   "way": 50,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1791,
+     "right": 1,
+     "at": [
+      54.7551905,
+      25.3365585
+     ]
+    },
+    {
+     "s": 1820,
+     "right": 3,
+     "at": [
+      54.7553353,
+      25.3369122
+     ]
+    },
+    {
+     "s": 1833,
+     "right": 2,
+     "at": [
+      54.7554148,
+      25.3370765
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "1820 and 1833 ahead and left, 1877 back [2024-05]: LEFT an ASPHALT mouth, old grey tar, 1829 to 1836 at the edge, corners rounded, 3.5 to 4 wide, NW into the pine wood; a blue sign \"dead end\" on two thin posts on its E side, turned to the main road (no word for it in the lists, see looked-extra.md); no give-way sign",
+   "builder wrong": [
+    "asphalt"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 1840,
+   "at": [
+    54.755471,
+    25.337132
+   ],
+   "way": 50,
+   "what": "sign",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1820,
+     "right": 3,
+     "at": [
+      54.7553353,
+      25.3369122
+     ]
+    },
+    {
+     "s": 1833,
+     "right": 2,
+     "at": [
+      54.7554148,
+      25.3370765
+     ]
+    },
+    {
+     "s": 1860,
+     "right": 2,
+     "at": [
+      54.7555713,
+      25.3373993
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "triangle hump, left, for those coming",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1859,
+   "at": [
+    54.75558,
+    25.33736
+   ],
+   "way": 50,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1833,
+     "right": 2,
+     "at": [
+      54.7554148,
+      25.3370765
+     ]
+    },
+    {
+     "s": 1860,
+     "right": 2,
+     "at": [
+      54.7555713,
+      25.3373993
+     ]
+    },
+    {
+     "s": 1877,
+     "right": -1,
+     "at": [
+      54.7556877,
+      25.3375648
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "1877 back [2024-05]: RIGHT mouth of a sandy way 1858 to 1867, 8 wide at the edge, off to the SSW, dense bushes beside it, no sign. LEFT nothing",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1875,
+   "at": [
+    54.75567,
+    25.33755
+   ],
+   "way": 50,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1860,
+     "right": 2,
+     "at": [
+      54.7555713,
+      25.3373993
+     ]
+    },
+    {
+     "s": 1877,
+     "right": -1,
+     "at": [
+      54.7556877,
+      25.3375648
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "Single dashes; maple wood left close, 3.5 to 4 m of grass with a shallow dry ditch line right [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 1993,
+   "at": [
+    54.75636,
+    25.33896
+   ],
+   "way": 51,
+   "what": "junction",
+   "arms in the map": [
+    "no name (path, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1994,
+     "right": 2,
+     "at": [
+      54.7563531,
+      25.3389904
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "no path mouth on either side; only a trodden bare spot right at 1986 to 1990",
+   "builder wrong": [
+    "no path to be seen"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 2000,
+   "at": [
+    54.75639,
+    25.33905
+   ],
+   "way": 52,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 1994,
+     "right": 2,
+     "at": [
+      54.7563531,
+      25.3389904
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "Single dashes; tall pines left 6 to 9 m off, open meadow strip right 15 to 25 m deep with single trees [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2094,
+   "at": [
+    54.75691,
+    25.34021
+   ],
+   "way": 51,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, gravel)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2096,
+     "right": 2,
+     "at": [
+      54.7569057,
+      25.340262
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "2096 ahead and left [2024-05]: LEFT mouth of earth and sand 2092 to 2101, a way of two ruts 3 wide, NW to a yard about 45 m off",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2125,
+   "at": [
+    54.75709,
+    25.34059
+   ],
+   "way": 50,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2096,
+     "right": 2,
+     "at": [
+      54.7569057,
+      25.340262
+     ]
+    },
+    {
+     "s": 2138,
+     "right": 3,
+     "at": [
+      54.7571482,
+      25.3407728
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "Single dashes; meadow right to the pine wood 17 m off, thicket and an old orchard behind a low mesh fence left [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2250,
+   "at": [
+    54.75781,
+    25.34208
+   ],
+   "way": 50,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2239,
+     "right": 0,
+     "at": [
+      54.7577448,
+      25.3419547
+     ]
+    },
+    {
+     "s": 2280,
+     "right": 1,
+     "at": [
+      54.7579714,
+      25.342446
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "Single dashes; mown meadow left until 2240, then young pines; meadow right, asphalt edge crumbled with gravel. A-pole left at 2252 [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2281,
+   "at": [
+    54.75798,
+    25.34245
+   ],
+   "way": 50,
+   "what": "junction",
+   "arms in the map": [
+    "no name (residential, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2280,
+     "right": 1,
+     "at": [
+      54.7579714,
+      25.342446
+     ]
+    },
+    {
+     "s": 2306,
+     "right": 3,
+     "at": [
+      54.7581113,
+      25.3427767
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "2280 ahead and left, 2332 back [2024-05]: LEFT mouth of a sand way with two ruts, about 2277 to 2287, sand along the edge from 2270; it runs off NE beside the road, 10 to 20 m left of it, and a branch comes back at 2342 to 2350",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2282.4,
+   "at": [
+    54.757988,
+    25.342467
+   ],
+   "way": 50,
+   "what": "sign",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2280,
+     "right": 1,
+     "at": [
+      54.7579714,
+      25.342446
+     ]
+    },
+    {
+     "s": 2306,
+     "right": 3,
+     "at": [
+      54.7581113,
+      25.3427767
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "triangle hump, right",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2302,
+   "at": [
+    54.758106,
+    25.342702
+   ],
+   "way": 50,
+   "what": "sign",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2280,
+     "right": 1,
+     "at": [
+      54.7579714,
+      25.342446
+     ]
+    },
+    {
+     "s": 2306,
+     "right": 3,
+     "at": [
+      54.7581113,
+      25.3427767
+     ]
+    },
+    {
+     "s": 2332,
+     "right": 2,
+     "at": [
+      54.7582686,
+      25.3430841
+     ]
+    }
+   ],
+   "views": 11,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "40 right for the ride, end of 40 left for those coming at about 2305",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2311,
+   "at": [
+    54.75816,
+    25.34281
+   ],
+   "way": 50,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2280,
+     "right": 1,
+     "at": [
+      54.7579714,
+      25.342446
+     ]
+    },
+    {
+     "s": 2306,
+     "right": 3,
+     "at": [
+      54.7581113,
+      25.3427767
+     ]
+    },
+    {
+     "s": 2332,
+     "right": 2,
+     "at": [
+      54.7582686,
+      25.3430841
+     ]
+    }
+   ],
+   "views": 11,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "2306 all round, 2332 back [2024-05]: RIGHT mouth of pale sand 2306 to 2318, two ruts, 3 wide, off to the SSE along the garden fence",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2342,
+   "at": [
+    54.75834,
+    25.34318
+   ],
+   "way": 50,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2332,
+     "right": 2,
+     "at": [
+      54.7582686,
+      25.3430841
+     ]
+    },
+    {
+     "s": 2373,
+     "right": 1,
+     "at": [
+      54.7585109,
+      25.3435742
+     ]
+    }
+   ],
+   "views": 9,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "2332 ahead, right and back [2024-05]: RIGHT mouth of old pale grey asphalt or concrete 2336.6 to 2346 at the edge, 4 wide, SE along the garden; short brown post with a small house-number plate on its W corner (not to be written). LEFT the sand way from 2281 comes back to the road at 2340 to 2352",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2345,
+   "at": [
+    54.75835,
+    25.34322
+   ],
+   "way": 50,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2332,
+     "right": 2,
+     "at": [
+      54.7582686,
+      25.3430841
+     ]
+    },
+    {
+     "s": 2373,
+     "right": 1,
+     "at": [
+      54.7585109,
+      25.3435742
+     ]
+    }
+   ],
+   "views": 9,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "LEFT the sand way that left at 2281 comes back here: see the plan at 2342",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2355,
+   "at": [
+    54.75841,
+    25.34334
+   ],
+   "way": 50,
+   "what": "hump",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2332,
+     "right": 2,
+     "at": [
+      54.7582686,
+      25.3430841
+     ]
+    },
+    {
+     "s": 2373,
+     "right": 1,
+     "at": [
+      54.7585109,
+      25.3435742
+     ]
+    }
+   ],
+   "views": 9,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "bands at 2351 and 2358.5",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2375,
+   "at": [
+    54.75853,
+    25.34358
+   ],
+   "way": 50,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2373,
+     "right": 1,
+     "at": [
+      54.7585109,
+      25.3435742
+     ]
+    },
+    {
+     "s": 2405,
+     "right": 1,
+     "at": [
+      54.7586916,
+      25.3439452
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "Single dashes; meadow 60 m deep left; bushes right, then an old mesh fence with rusty posts 2.4 m off from 2398. Fifth hump at 2351 to 2358 [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2431,
+   "at": [
+    54.758853,
+    25.344243
+   ],
+   "way": 50,
+   "what": "thing",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2405,
+     "right": 1,
+     "at": [
+      54.7586916,
+      25.3439452
+     ]
+    },
+    {
+     "s": 2425,
+     "right": 2,
+     "at": [
+      54.7588071,
+      25.3441959
+     ]
+    },
+    {
+     "s": 2446,
+     "right": 2,
+     "at": [
+      54.7589247,
+      25.3444397
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "right"
+   ],
+   "found": "round red plate, right 4.3 m off, unknown",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2475,
+   "at": [
+    54.759106,
+    25.344764
+   ],
+   "way": 50,
+   "what": "plan",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2446,
+     "right": 2,
+     "at": [
+      54.7589247,
+      25.3444397
+     ]
+    },
+    {
+     "s": 2466,
+     "right": 2,
+     "at": [
+      54.7590443,
+      25.3446773
+     ]
+    },
+    {
+     "s": 2507,
+     "right": 0,
+     "at": [
+      54.7592883,
+      25.3451516
+     ]
+    },
+    {
+     "s": 2512,
+     "right": 2,
+     "at": [
+      54.7593032,
+      25.3452191
+     ]
+    }
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "2466 left and ahead [2024-05]: LEFT a sand way with two ruts, 2.5 wide, comes from (2412, 18 m left) and runs into the edge of the road at about 2466 to 2475",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2500,
+   "at": [
+    54.75925,
+    25.34506
+   ],
+   "way": 50,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2507,
+     "right": 0,
+     "at": [
+      54.7592883,
+      25.3451516
+     ]
+    },
+    {
+     "s": 2512,
+     "right": 2,
+     "at": [
+      54.7593032,
+      25.3452191
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead",
+    "right"
+   ],
+   "found": "Solid middle line from 2481; meadow left; right old mesh fence grown through with plum and willow, behind it a gravel road parallel to the road from about 2425 to 2740 [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2582,
+   "at": [
+    54.759722,
+    25.346044
+   ],
+   "way": 50,
+   "what": "lamp",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2558,
+     "right": 0,
+     "at": [
+      54.7595835,
+      25.3457635
+     ]
+    },
+    {
+     "s": 2608,
+     "right": 0,
+     "at": [
+      54.75987,
+      25.3463616
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "grey arc lamp on the gravel road right, about 2575 to 2590",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2625,
+   "at": [
+    54.75997,
+    25.34656
+   ],
+   "way": 50,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2608,
+     "right": 0,
+     "at": [
+      54.75987,
+      25.3463616
+     ]
+    },
+    {
+     "s": 2629,
+     "right": 0,
+     "at": [
+      54.7599993,
+      25.3466058
+     ]
+    },
+    {
+     "s": 2639,
+     "right": 0,
+     "at": [
+      54.7600591,
+      25.3467222
+     ]
+    }
+   ],
+   "views": 11,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "Solid middle line; triangle right at 2624 (its face not read), car park of sand left from 2628, mesh fence and gravel road right [2024-05]",
+   "builder wrong": [],
+   "not seen": [
+    "the face of the triangle at 2624",
+    "the arrow sign at the car park"
+   ]
+  },
+  {
+   "s": 2641,
+   "at": [
+    54.76007,
+    25.34675
+   ],
+   "way": 50,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2629,
+     "right": 0,
+     "at": [
+      54.7599993,
+      25.3466058
+     ]
+    },
+    {
+     "s": 2639,
+     "right": 0,
+     "at": [
+      54.7600591,
+      25.3467222
+     ]
+    },
+    {
+     "s": 2664,
+     "right": 2,
+     "at": [
+      54.7602018,
+      25.3470127
+     ]
+    }
+   ],
+   "views": 14,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "2608, 2629 and 2639 [2024-05]: LEFT a car park of pale sand and gravel, about 2628 to 2650 at the edge, 8 to 13 m deep, field stones along its back edge; behind it 5 m of grass and a steep wooded slope. A green arrow sign with white letters there was not read",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2652,
+   "at": [
+    54.76013,
+    25.34688
+   ],
+   "way": 49,
+   "what": "junction",
+   "arms in the map": [
+    "Verkių Sodų 4-oji g. (living_street, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2629,
+     "right": 0,
+     "at": [
+      54.7599993,
+      25.3466058
+     ]
+    },
+    {
+     "s": 2639,
+     "right": 0,
+     "at": [
+      54.7600591,
+      25.3467222
+     ]
+    },
+    {
+     "s": 2664,
+     "right": 2,
+     "at": [
+      54.7602018,
+      25.3470127
+     ]
+    }
+   ],
+   "views": 14,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "2639 right and zoomed, 2664 all round, 2703 back [2024-05]: RIGHT grey asphalt mouth 2661 to 2669, 8 to 9 wide, crosses the gravel road that runs beside the main road. On its W corner one post with a \"no parking\" ZONE sign above a blue living-street sign, both turned to those who drive in; the striped mast VERKIAI beside it. Two sign backs on the E corner not read. No give-way sign seen for those who come out",
+   "builder wrong": [],
+   "not seen": [
+    "two signs on the E corner"
+   ]
+  },
+  {
+   "s": 2661.5,
+   "at": [
+    54.760197,
+    25.34697
+   ],
+   "way": 47,
+   "what": "mast",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2639,
+     "right": 0,
+     "at": [
+      54.7600591,
+      25.3467222
+     ]
+    },
+    {
+     "s": 2664,
+     "right": 2,
+     "at": [
+      54.7602018,
+      25.3470127
+     ]
+    }
+   ],
+   "views": 10,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "black and white striped mast VERKIAI, right",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2672.5,
+   "at": [
+    54.760274,
+    25.347075
+   ],
+   "way": 44,
+   "what": "hump",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2664,
+     "right": 2,
+     "at": [
+      54.7602018,
+      25.3470127
+     ]
+    },
+    {
+     "s": 2703,
+     "right": 5,
+     "at": [
+      54.7604607,
+      25.3474231
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "bands at 2671 and 2674.5",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2718,
+   "at": [
+    54.760594,
+    25.347507
+   ],
+   "way": 32,
+   "what": "sign",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2703,
+     "right": 5,
+     "at": [
+      54.7604607,
+      25.3474231
+     ]
+    },
+    {
+     "s": 2743,
+     "right": 10,
+     "at": [
+      54.7607456,
+      25.3478546
+     ]
+    },
+    {
+     "s": 2744,
+     "right": 1,
+     "at": [
+      54.7607905,
+      25.3477387
+     ]
+    }
+   ],
+   "views": 9,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "triangle, left, seen from behind",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2733,
+   "at": [
+    54.7607,
+    25.34765
+   ],
+   "way": 28,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2023-03",
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2703,
+     "right": 5,
+     "at": [
+      54.7604607,
+      25.3474231
+     ]
+    },
+    {
+     "s": 2743,
+     "right": 10,
+     "at": [
+      54.7607456,
+      25.3478546
+     ]
+    },
+    {
+     "s": 2744,
+     "right": 1,
+     "at": [
+      54.7607905,
+      25.3477387
+     ]
+    }
+   ],
+   "views": 9,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "2743 ahead, right and left, 2744 back [2023-03 and 2024-05]: RIGHT an open yard of trampled gravel from 2726 to 2754 at the edge of the asphalt, 7 to 15 m deep, without a kerb; the gravel road that runs beside the main road from about 2425 ends in it. A heap of stone chips at 2750 to 2756 is left out: temporary",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2750,
+   "at": [
+    54.76084,
+    25.34777
+   ],
+   "way": 26,
+   "what": "road",
+   "dates": [
+    "2023-03",
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2743,
+     "right": 10,
+     "at": [
+      54.7607456,
+      25.3478546
+     ]
+    },
+    {
+     "s": 2744,
+     "right": 1,
+     "at": [
+      54.7607905,
+      25.3477387
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "Solid middle line, short dashes from 2757; mown grass left 28 m deep, gravel yard and gravel mouth right, transformer kiosk [2023-03, 2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2763.4,
+   "at": [
+    54.760945,
+    25.347856
+   ],
+   "way": 24,
+   "what": "kiosk",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2743,
+     "right": 10,
+     "at": [
+      54.7607456,
+      25.3478546
+     ]
+    },
+    {
+     "s": 2744,
+     "right": 1,
+     "at": [
+      54.7607905,
+      25.3477387
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "transformer kiosk, right",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2764,
+   "at": [
+    54.76095,
+    25.34786
+   ],
+   "way": 24,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2023-03",
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2743,
+     "right": 10,
+     "at": [
+      54.7607456,
+      25.3478546
+     ]
+    },
+    {
+     "s": 2744,
+     "right": 1,
+     "at": [
+      54.7607905,
+      25.3477387
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "2744 and 2743 [2023-03 and 2024-05]: RIGHT mouth of pale gravel 2754 to 2762, goes ESE past the transformer kiosk (white-cream, front blue with a black and red pattern) to the houses",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2875,
+   "at": [
+    54.76188,
+    25.34851
+   ],
+   "way": 8,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 2876,
+     "right": 1,
+     "at": [
+      54.7618841,
+      25.3485281
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "Solid middle line, asphalt about 5 wide. Green timber cottage right 20 m off, spruce, sandy drive at 2868; maple wood left 4 to 5 m off. From 2895 leafy avenue, earth bank right about 2 m high right at the edge [2024-05]",
+   "builder wrong": [],
+   "not seen": [
+    "the houses behind the wood"
+   ]
+  },
+  {
+   "s": 2953.7,
+   "at": [
+    54.762568,
+    25.348725
+   ],
+   "way": 44,
+   "what": "sign",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 2945,
+     "right": 1,
+     "at": [
+      54.7624896,
+      25.3487098
+     ]
+    },
+    {
+     "s": 2958,
+     "right": 0,
+     "at": [
+      54.7626063,
+      25.3487299
+     ]
+    },
+    {
+     "s": 2968,
+     "right": -7,
+     "at": [
+      54.7627072,
+      25.3486588
+     ]
+    },
+    {
+     "s": 2984,
+     "right": 3,
+     "at": [
+      54.7627139,
+      25.3489831
+     ]
+    }
+   ],
+   "views": 11,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left"
+   ],
+   "found": "give way for the ride, right",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 2970,
+   "at": [
+    54.76271,
+    25.34877
+   ],
+   "way": 51,
+   "what": "junction",
+   "arms in the map": [
+    "Ožkinių g. (residential, paved)",
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 2945,
+     "right": 1,
+     "at": [
+      54.7624896,
+      25.3487098
+     ]
+    },
+    {
+     "s": 2958,
+     "right": 0,
+     "at": [
+      54.7626063,
+      25.3487299
+     ]
+    },
+    {
+     "s": 2968,
+     "right": -7,
+     "at": [
+      54.7627072,
+      25.3486588
+     ]
+    },
+    {
+     "s": 2984,
+     "right": 3,
+     "at": [
+      54.7627139,
+      25.3489831
+     ]
+    }
+   ],
+   "views": 11,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left"
+   ],
+   "found": "2950 ahead and 2958 [2024-05], 2962 and 2984 all round, 3015 back [2026-04]: Ožkinių g. is the MAIN road and bends here, the ride comes out of the side road and has a GIVE-WAY sign on its right. Rebuilt between 2024 and 2026. N side: low pale concrete kerb, a strip of broken pale stone about 2 wide, then a new dark asphalt path 2.2 to 2.5 wide. SW corner: pavement of pale slabs about 2 wide with a kerb along the W arm. On the W side of Verkių g. one post with three signs for those who drive S: deer, no lorries, 40. Middle line of the W arm solid, short dashes in the bend. Bare sand between the lawn and the pavement on the SW side. No edge lines, no island, no zebra, no stop line seen",
+   "builder wrong": [
+    "the ride comes out of a side road and must give way"
+   ],
+   "not seen": [
+    "paint in the last 50 m of Verkių g. (deep shade)",
+    "teeth or stop line: none seen, the asphalt is new"
+   ]
+  },
+  {
+   "s": 3000,
+   "at": [
+    54.76278,
+    25.34921
+   ],
+   "way": 68,
+   "what": "road",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 2968,
+     "right": -7,
+     "at": [
+      54.7627072,
+      25.3486588
+     ]
+    },
+    {
+     "s": 2984,
+     "right": 3,
+     "at": [
+      54.7627139,
+      25.3489831
+     ]
+    },
+    {
+     "s": 3015,
+     "right": 2,
+     "at": [
+      54.7628024,
+      25.3494382
+     ]
+    }
+   ],
+   "views": 10,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left"
+   ],
+   "found": "Ožkinių g., rebuilt: 7 to 7.4 wide, middle dashes, solid from 3019, no edge lines. LEFT a kerb, 2 m of broken stone and a new dark asphalt path 2.4 wide; lamps of steel left. RIGHT no kerb, 1.5 m of sand, big lindens and ashes [2026-04]",
+   "builder wrong": [
+    "the street was rebuilt: kerb, stone strip and new path on the left"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 3046,
+   "at": [
+    54.762919,
+    25.349887
+   ],
+   "way": 73,
+   "what": "guard rail",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3015,
+     "right": 2,
+     "at": [
+      54.7628024,
+      25.3494382
+     ]
+    },
+    {
+     "s": 3041,
+     "right": 2,
+     "at": [
+      54.7628907,
+      25.3498229
+     ]
+    },
+    {
+     "s": 3051,
+     "right": 1,
+     "at": [
+      54.7629282,
+      25.3499684
+     ]
+    },
+    {
+     "s": 3066,
+     "right": 2,
+     "at": [
+      54.7629525,
+      25.3501999
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "left, begins; ends about 3167",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3053,
+   "at": [
+    54.76294,
+    25.34999
+   ],
+   "way": 74,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 3041,
+     "right": 2,
+     "at": [
+      54.7628907,
+      25.3498229
+     ]
+    },
+    {
+     "s": 3051,
+     "right": 1,
+     "at": [
+      54.7629282,
+      25.3499684
+     ]
+    },
+    {
+     "s": 3066,
+     "right": 2,
+     "at": [
+      54.7629525,
+      25.3501999
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "no track on either side, only grass",
+   "builder wrong": [
+    "no track to be seen"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 3091,
+   "at": [
+    54.763027,
+    25.35056
+   ],
+   "way": 73,
+   "what": "stream",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3066,
+     "right": 2,
+     "at": [
+      54.7629525,
+      25.3501999
+     ]
+    },
+    {
+     "s": 3087,
+     "right": 3,
+     "at": [
+      54.7629949,
+      25.3505123
+     ]
+    },
+    {
+     "s": 3090,
+     "right": -2,
+     "at": [
+      54.7630387,
+      25.3505442
+     ]
+    },
+    {
+     "s": 3098,
+     "right": 3,
+     "at": [
+      54.7630199,
+      25.3506709
+     ]
+    },
+    {
+     "s": 3108,
+     "right": 3,
+     "at": [
+      54.7630487,
+      25.3508235
+     ]
+    }
+   ],
+   "views": 14,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "Riešė: 5 to 6 m wide, 1.6 to 2 m below the asphalt, seen on the right only [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3101,
+   "at": [
+    54.76305,
+    25.35071
+   ],
+   "way": 73,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3087,
+     "right": 3,
+     "at": [
+      54.7629949,
+      25.3505123
+     ]
+    },
+    {
+     "s": 3090,
+     "right": -2,
+     "at": [
+      54.7630387,
+      25.3505442
+     ]
+    },
+    {
+     "s": 3098,
+     "right": 3,
+     "at": [
+      54.7630199,
+      25.3506709
+     ]
+    },
+    {
+     "s": 3108,
+     "right": 3,
+     "at": [
+      54.7630487,
+      25.3508235
+     ]
+    }
+   ],
+   "views": 12,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "3098 ahead and right [2026-04]: RIGHT mouth of asphalt or concrete 3096.5 to 3101 before a brown wooden gate of two leaves of upright boards, about 1.6 high, 3.5 m behind the edge; wicket beside it",
+   "builder wrong": [],
+   "not seen": [
+    "the yard behind the gate"
+   ]
+  },
+  {
+   "s": 3125,
+   "at": [
+    54.76313,
+    25.35106
+   ],
+   "way": 61,
+   "what": "road",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3098,
+     "right": 3,
+     "at": [
+      54.7630199,
+      25.3506709
+     ]
+    },
+    {
+     "s": 3108,
+     "right": 3,
+     "at": [
+      54.7630487,
+      25.3508235
+     ]
+    },
+    {
+     "s": 3137,
+     "right": 9,
+     "at": [
+      54.7631217,
+      25.3513034
+     ]
+    },
+    {
+     "s": 3148,
+     "right": 3,
+     "at": [
+      54.7632307,
+      25.3513829
+     ]
+    }
+   ],
+   "views": 11,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "Guard rail left between road and path (3046 to 3152), kerb on both sides near the stream, solid middle line; A-pole left; right a fence of level brown boards 4 to 17 m off and a cream house behind it [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3134,
+   "at": [
+    54.76317,
+    25.35118
+   ],
+   "way": 57,
+   "what": "junction",
+   "arms in the map": [
+    "no name (residential, gravel)"
+   ],
+   "dates": [
+    "2023-03",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3108,
+     "right": 3,
+     "at": [
+      54.7630487,
+      25.3508235
+     ]
+    },
+    {
+     "s": 3137,
+     "right": 9,
+     "at": [
+      54.7631217,
+      25.3513034
+     ]
+    },
+    {
+     "s": 3148,
+     "right": 3,
+     "at": [
+      54.7632307,
+      25.3513829
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "3137 ahead and right [2023-03, from inside it], 3148 [2026-04]: RIGHT a street of beaten brown earth and gravel 5 to 6 wide, goes SSE past a lawn and a thick hedge; its mouth at about 3131 to 3141 (by eye). No sign seen",
+   "builder wrong": [],
+   "not seen": [
+    "signs at its mouth"
+   ]
+  },
+  {
+   "s": 3168,
+   "at": [
+    54.76336,
+    25.35159
+   ],
+   "way": 48,
+   "what": "junction",
+   "arms in the map": [
+    "no name (path, surface not known)"
+   ],
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3137,
+     "right": 9,
+     "at": [
+      54.7631217,
+      25.3513034
+     ]
+    },
+    {
+     "s": 3148,
+     "right": 3,
+     "at": [
+      54.7632307,
+      25.3513829
+     ]
+    },
+    {
+     "s": 3172,
+     "right": 1,
+     "at": [
+      54.7633791,
+      25.3516546
+     ]
+    },
+    {
+     "s": 3186,
+     "right": 2,
+     "at": [
+      54.7634582,
+      25.3518149
+     ]
+    },
+    {
+     "s": 3199,
+     "right": 2,
+     "at": [
+      54.7635388,
+      25.351968
+     ]
+    }
+   ],
+   "views": 10,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "LEFT the asphalt path itself, which runs behind the guard rail and past the back of the stop; no other path seen",
+   "builder wrong": [],
+   "not seen": [
+    "whether the left platform was changed after 2024"
+   ]
+  },
+  {
+   "s": 3187.3,
+   "at": [
+    54.763481,
+    25.351811
+   ],
+   "way": 46,
+   "what": "stop",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 3172,
+     "right": 1,
+     "at": [
+      54.7633791,
+      25.3516546
+     ]
+    },
+    {
+     "s": 3186,
+     "right": 2,
+     "at": [
+      54.7634582,
+      25.3518149
+     ]
+    },
+    {
+     "s": 3199,
+     "right": 2,
+     "at": [
+      54.7635388,
+      25.351968
+     ]
+    },
+    {
+     "s": 3210,
+     "right": 2,
+     "at": [
+      54.7636102,
+      25.3520848
+     ]
+    },
+    {
+     "s": 3212,
+     "right": 3,
+     "at": [
+      54.763619,
+      25.3521142
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "STAVIŠKĖS left: sign post; shelter 3186 to 3195",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3190.5,
+   "at": [
+    54.763501,
+    25.351847
+   ],
+   "way": 46,
+   "what": "shelter",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 3172,
+     "right": 1,
+     "at": [
+      54.7633791,
+      25.3516546
+     ]
+    },
+    {
+     "s": 3186,
+     "right": 2,
+     "at": [
+      54.7634582,
+      25.3518149
+     ]
+    },
+    {
+     "s": 3199,
+     "right": 2,
+     "at": [
+      54.7635388,
+      25.351968
+     ]
+    },
+    {
+     "s": 3210,
+     "right": 2,
+     "at": [
+      54.7636102,
+      25.3520848
+     ]
+    },
+    {
+     "s": 3212,
+     "right": 3,
+     "at": [
+      54.763619,
+      25.3521142
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "STAVIŠKĖS left, dark blue roof edge [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3203,
+   "at": [
+    54.76358,
+    25.35199
+   ],
+   "way": 45,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3172,
+     "right": 1,
+     "at": [
+      54.7633791,
+      25.3516546
+     ]
+    },
+    {
+     "s": 3186,
+     "right": 2,
+     "at": [
+      54.7634582,
+      25.3518149
+     ]
+    },
+    {
+     "s": 3199,
+     "right": 2,
+     "at": [
+      54.7635388,
+      25.351968
+     ]
+    },
+    {
+     "s": 3210,
+     "right": 2,
+     "at": [
+      54.7636102,
+      25.3520848
+     ]
+    },
+    {
+     "s": 3212,
+     "right": 3,
+     "at": [
+      54.763619,
+      25.3521142
+     ]
+    },
+    {
+     "s": 3225,
+     "right": 3,
+     "at": [
+      54.7637009,
+      25.3522584
+     ]
+    },
+    {
+     "s": 3230,
+     "right": 2,
+     "at": [
+      54.7637397,
+      25.3523072
+     ]
+    }
+   ],
+   "views": 10,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "3199 ahead and right, 3212 ahead [2024-05], 3210 ahead [2026-04]: RIGHT bare pale sand along the edge from about 3192 to 3222, 10 to 22 m deep, joins the gravel road to the SE; big pines in it at 3201. LEFT at about 3224 a small sandy crossing. No sign seen",
+   "builder wrong": [],
+   "not seen": [
+    "the gravel road to the SE"
+   ]
+  },
+  {
+   "s": 3208,
+   "at": [
+    54.76361,
+    25.35204
+   ],
+   "way": 45,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3186,
+     "right": 2,
+     "at": [
+      54.7634582,
+      25.3518149
+     ]
+    },
+    {
+     "s": 3199,
+     "right": 2,
+     "at": [
+      54.7635388,
+      25.351968
+     ]
+    },
+    {
+     "s": 3210,
+     "right": 2,
+     "at": [
+      54.7636102,
+      25.3520848
+     ]
+    },
+    {
+     "s": 3212,
+     "right": 3,
+     "at": [
+      54.763619,
+      25.3521142
+     ]
+    },
+    {
+     "s": 3225,
+     "right": 3,
+     "at": [
+      54.7637009,
+      25.3522584
+     ]
+    },
+    {
+     "s": 3230,
+     "right": 2,
+     "at": [
+      54.7637397,
+      25.3523072
+     ]
+    },
+    {
+     "s": 3238,
+     "right": 3,
+     "at": [
+      54.7637826,
+      25.3524042
+     ]
+    }
+   ],
+   "views": 9,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "see the plan at 3203: one open sand forecourt",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3219.8,
+   "at": [
+    54.763686,
+    25.35217
+   ],
+   "way": 45,
+   "what": "hump",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3199,
+     "right": 2,
+     "at": [
+      54.7635388,
+      25.351968
+     ]
+    },
+    {
+     "s": 3210,
+     "right": 2,
+     "at": [
+      54.7636102,
+      25.3520848
+     ]
+    },
+    {
+     "s": 3212,
+     "right": 3,
+     "at": [
+      54.763619,
+      25.3521142
+     ]
+    },
+    {
+     "s": 3225,
+     "right": 3,
+     "at": [
+      54.7637009,
+      25.3522584
+     ]
+    },
+    {
+     "s": 3230,
+     "right": 2,
+     "at": [
+      54.7637397,
+      25.3523072
+     ]
+    },
+    {
+     "s": 3238,
+     "right": 3,
+     "at": [
+      54.7637826,
+      25.3524042
+     ]
+    },
+    {
+     "s": 3250,
+     "right": 3,
+     "at": [
+      54.7638628,
+      25.3525398
+     ]
+    }
+   ],
+   "views": 10,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "first band [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3233.2,
+   "at": [
+    54.763772,
+    25.352318
+   ],
+   "way": 46,
+   "what": "hump",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3210,
+     "right": 2,
+     "at": [
+      54.7636102,
+      25.3520848
+     ]
+    },
+    {
+     "s": 3212,
+     "right": 3,
+     "at": [
+      54.763619,
+      25.3521142
+     ]
+    },
+    {
+     "s": 3225,
+     "right": 3,
+     "at": [
+      54.7637009,
+      25.3522584
+     ]
+    },
+    {
+     "s": 3230,
+     "right": 2,
+     "at": [
+      54.7637397,
+      25.3523072
+     ]
+    },
+    {
+     "s": 3238,
+     "right": 3,
+     "at": [
+      54.7637826,
+      25.3524042
+     ]
+    },
+    {
+     "s": 3250,
+     "right": 3,
+     "at": [
+      54.7638628,
+      25.3525398
+     ]
+    }
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "second band [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3247,
+   "at": [
+    54.76386,
+    25.35247
+   ],
+   "way": 46,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, unpaved)"
+   ],
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3225,
+     "right": 3,
+     "at": [
+      54.7637009,
+      25.3522584
+     ]
+    },
+    {
+     "s": 3230,
+     "right": 2,
+     "at": [
+      54.7637397,
+      25.3523072
+     ]
+    },
+    {
+     "s": 3238,
+     "right": 3,
+     "at": [
+      54.7637826,
+      25.3524042
+     ]
+    },
+    {
+     "s": 3250,
+     "right": 3,
+     "at": [
+      54.7638628,
+      25.3525398
+     ]
+    },
+    {
+     "s": 3271,
+     "right": 2,
+     "at": [
+      54.7640022,
+      25.3527477
+     ]
+    }
+   ],
+   "views": 9,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "3210 and 3230 ahead [2026-04], 3250 ahead and left [2024-05]: LEFT the path opens to the road twice, both of old asphalt: at about 3222 to 3233, and at about 3243 to 3250 where a lane goes off N at half an angle; a strip of grass with young maples and an A-pole between them, another strip with a hump sign E of it; in 2024 the lane looked like an earth track 3 wide. Notice board with a little roof beyond it. No sign",
+   "builder wrong": [
+    "asphalt in 2026, not a track"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 3250,
+   "at": [
+    54.76388,
+    25.3525
+   ],
+   "way": 46,
+   "what": "road",
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3225,
+     "right": 3,
+     "at": [
+      54.7637009,
+      25.3522584
+     ]
+    },
+    {
+     "s": 3230,
+     "right": 2,
+     "at": [
+      54.7637397,
+      25.3523072
+     ]
+    },
+    {
+     "s": 3238,
+     "right": 3,
+     "at": [
+      54.7637826,
+      25.3524042
+     ]
+    },
+    {
+     "s": 3250,
+     "right": 3,
+     "at": [
+      54.7638628,
+      25.3525398
+     ]
+    },
+    {
+     "s": 3271,
+     "right": 2,
+     "at": [
+      54.7640022,
+      25.3527477
+     ]
+    }
+   ],
+   "views": 9,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "Short dashes; seventh hump, moved: bands at 3219.8 and 3233.2 in 2026 (at about 3263 in 2024); triangles with \"30 m\" right at 3187 and left at 3251; slab walk and stop right from 3222 [2026-04, 2024-05]",
+   "builder wrong": [
+    "the hump has moved about 35 m to the W since 2024"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 3273.3,
+   "at": [
+    54.764034,
+    25.352749
+   ],
+   "way": 44,
+   "what": "stop",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3250,
+     "right": 3,
+     "at": [
+      54.7638628,
+      25.3525398
+     ]
+    },
+    {
+     "s": 3271,
+     "right": 2,
+     "at": [
+      54.7640022,
+      25.3527477
+     ]
+    },
+    {
+     "s": 3291,
+     "right": 2,
+     "at": [
+      54.764137,
+      25.352967
+     ]
+    }
+   ],
+   "views": 9,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "STAVIŠKĖS right: sign post, no shelter [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3309,
+   "at": [
+    54.76427,
+    25.35313
+   ],
+   "way": 41,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3291,
+     "right": 2,
+     "at": [
+      54.764137,
+      25.352967
+     ]
+    },
+    {
+     "s": 3311,
+     "right": 2,
+     "at": [
+      54.7642731,
+      25.3531816
+     ]
+    },
+    {
+     "s": 3321,
+     "right": 4,
+     "at": [
+      54.7643264,
+      25.3532969
+     ]
+    }
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "3291 and 3311 ahead [2026-04], 3321 right [2024-05]: RIGHT bare sand from about 3296 to 3331 along the edge, 20 to 25 m deep, where cars stand; pines behind it, meadow E of it. LEFT no way, only a garden wicket",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3375,
+   "at": [
+    54.76472,
+    25.3538
+   ],
+   "way": 40,
+   "what": "road",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3348,
+     "right": 5,
+     "at": [
+      54.7645036,
+      25.3535775
+     ]
+    },
+    {
+     "s": 3374,
+     "right": 2,
+     "at": [
+      54.7646965,
+      25.3538114
+     ]
+    },
+    {
+     "s": 3398,
+     "right": 5,
+     "at": [
+      54.7648448,
+      25.3540814
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "Worn dashes; path left 3 to 3.5 wide behind 1.2 to 1.7 m of grass, brown pickets, then green mesh fence; right sand and a meadow falling to the Neris; lamps left on concrete poles [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3396,
+   "at": [
+    54.76486,
+    25.35401
+   ],
+   "way": 40,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3374,
+     "right": 2,
+     "at": [
+      54.7646965,
+      25.3538114
+     ]
+    },
+    {
+     "s": 3398,
+     "right": 5,
+     "at": [
+      54.7648448,
+      25.3540814
+     ]
+    },
+    {
+     "s": 3410,
+     "right": 5,
+     "at": [
+      54.7649279,
+      25.3542098
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "3410 at 340, 3373 ahead [2024-05 and 2026-04]: LEFT an unpaved way of sand and grass about 3 wide leaves at about 3402 to 3408 across the path, NW between a bush and pines. No sign",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3436,
+   "at": [
+    54.76514,
+    25.35441
+   ],
+   "way": 40,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3410,
+     "right": 5,
+     "at": [
+      54.7649279,
+      25.3542098
+     ]
+    },
+    {
+     "s": 3436,
+     "right": 6,
+     "at": [
+      54.765109,
+      25.3544824
+     ]
+    },
+    {
+     "s": 3455,
+     "right": 1,
+     "at": [
+      54.7652658,
+      25.3546181
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "3436 ahead [2024-05], 3455 left [2026-04]: LEFT old asphalt and sand at about 3440 to 3455 between the road and the path; in 2026 there is no way behind it, only a hedge and fences: it ends at the path",
+   "builder wrong": [
+    "no way behind the path"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 3450,
+   "at": [
+    54.765236,
+    25.35455
+   ],
+   "way": 40,
+   "what": "guard rail",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 3436,
+     "right": 6,
+     "at": [
+      54.765109,
+      25.3544824
+     ]
+    },
+    {
+     "s": 3455,
+     "right": 1,
+     "at": [
+      54.7652658,
+      25.3546181
+     ]
+    },
+    {
+     "s": 3477,
+     "right": 6,
+     "at": [
+      54.765388,
+      25.3548861
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "right, begins; ends about 3838",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3500,
+   "at": [
+    54.76558,
+    25.35505
+   ],
+   "way": 39,
+   "what": "road",
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3477,
+     "right": 6,
+     "at": [
+      54.765388,
+      25.3548861
+     ]
+    },
+    {
+     "s": 3496,
+     "right": 2,
+     "at": [
+      54.7655414,
+      25.3550266
+     ]
+    },
+    {
+     "s": 3516,
+     "right": 5,
+     "at": [
+      54.7656592,
+      25.3552792
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "Short dashes, solid from 3516; asphalt patched; path left, mesh fence, modern pale houses on a meadow; right a guard rail from 3450 and a grass bank down to the Neris [2024-05, 2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3541,
+   "at": [
+    54.76586,
+    25.35547
+   ],
+   "way": 44,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3516,
+     "right": 5,
+     "at": [
+      54.7656592,
+      25.3552792
+     ]
+    },
+    {
+     "s": 3536,
+     "right": 0,
+     "at": [
+      54.7658257,
+      25.3554259
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "3536 ahead, 3577 [2026-04]: LEFT asphalt apron 3536 to 3545 across the path, then a forecourt of pale slabs before a low sliding gate of dark bars. A private drive, no road",
+   "builder wrong": [
+    "no road: a house drive"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 3625,
+   "at": [
+    54.76631,
+    25.35651
+   ],
+   "way": 63,
+   "what": "road",
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3617,
+     "right": 2,
+     "at": [
+      54.7662573,
+      25.3564303
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Solid middle line; the river right below, guard rail 1 m off; path left with 2 m of grass, pine plantation behind it; steel lamps left every 36 m [2024-05, 2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3720,
+   "at": [
+    54.7666,
+    25.3579
+   ],
+   "way": 73,
+   "what": "junction",
+   "arms in the map": [
+    "no name (path, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 3701,
+     "right": -1,
+     "at": [
+      54.7665518,
+      25.3576142
+     ]
+    },
+    {
+     "s": 3715,
+     "right": 0,
+     "at": [
+      54.7665873,
+      25.3578207
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "3701 ahead and 3715 left [2024-05]: LEFT a trodden sandy path 1 to 1.5 wide leaves the asphalt path at about 3727 to 3732 into the young pines; no post seen",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3750,
+   "at": [
+    54.76668,
+    25.35835
+   ],
+   "way": 76,
+   "what": "road",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3752,
+     "right": 2,
+     "at": [
+      54.7666697,
+      25.3583925
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Worn dashes with long gaps; guard rail right with tall alders right behind it; path left, 8 to 12 m of rough grass, pines [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3857.5,
+   "at": [
+    54.766938,
+    25.359958
+   ],
+   "way": 72,
+   "what": "stop",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3837,
+     "right": 2,
+     "at": [
+      54.7668691,
+      25.3596568
+     ]
+    },
+    {
+     "s": 3867,
+     "right": 1,
+     "at": [
+      54.7669546,
+      25.360108
+     ]
+    },
+    {
+     "s": 3878,
+     "right": 1,
+     "at": [
+      54.7669818,
+      25.36026
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "OŽKINIAI left: sign post [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3865,
+   "at": [
+    54.766956,
+    25.36007
+   ],
+   "way": 71,
+   "what": "shelter",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3837,
+     "right": 2,
+     "at": [
+      54.7668691,
+      25.3596568
+     ]
+    },
+    {
+     "s": 3867,
+     "right": 1,
+     "at": [
+      54.7669546,
+      25.360108
+     ]
+    },
+    {
+     "s": 3878,
+     "right": 1,
+     "at": [
+      54.7669818,
+      25.36026
+     ]
+    },
+    {
+     "s": 3891,
+     "right": 1,
+     "at": [
+      54.7670196,
+      25.3604559
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "OŽKINIAI left, blue roof edge [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3875,
+   "at": [
+    54.76698,
+    25.36022
+   ],
+   "way": 71,
+   "what": "road",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3867,
+     "right": 1,
+     "at": [
+      54.7669546,
+      25.360108
+     ]
+    },
+    {
+     "s": 3878,
+     "right": 1,
+     "at": [
+      54.7669818,
+      25.36026
+     ]
+    },
+    {
+     "s": 3891,
+     "right": 1,
+     "at": [
+      54.7670196,
+      25.3604559
+     ]
+    },
+    {
+     "s": 3904,
+     "right": 1,
+     "at": [
+      54.7670607,
+      25.360654
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "Solid middle line 3873 to 3926. Stop OŽKINIAI left: bay about 3847 to 3890, slab platform 3853 to 3878, glass and steel shelter with a blue roof edge; right only grass falling to the river, no rail [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3910,
+   "at": [
+    54.767087,
+    25.360737
+   ],
+   "way": 70,
+   "what": "sign",
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3891,
+     "right": 1,
+     "at": [
+      54.7670196,
+      25.3604559
+     ]
+    },
+    {
+     "s": 3904,
+     "right": 1,
+     "at": [
+      54.7670607,
+      25.360654
+     ]
+    },
+    {
+     "s": 3918,
+     "right": 1,
+     "at": [
+      54.7670974,
+      25.3608564
+     ]
+    },
+    {
+     "s": 3927,
+     "right": 0,
+     "at": [
+      54.767143,
+      25.3609823
+     ]
+    },
+    {
+     "s": 3931,
+     "right": 2,
+     "at": [
+      54.7671353,
+      25.3610546
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "left"
+   ],
+   "found": "triangle hump and \"30 m\", right, 5 m to either side",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3921,
+   "at": [
+    54.76712,
+    25.3609
+   ],
+   "way": 70,
+   "what": "junction",
+   "arms in the map": [
+    "Jauronių g. (residential, dirt)"
+   ],
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3891,
+     "right": 1,
+     "at": [
+      54.7670196,
+      25.3604559
+     ]
+    },
+    {
+     "s": 3904,
+     "right": 1,
+     "at": [
+      54.7670607,
+      25.360654
+     ]
+    },
+    {
+     "s": 3918,
+     "right": 1,
+     "at": [
+      54.7670974,
+      25.3608564
+     ]
+    },
+    {
+     "s": 3927,
+     "right": 0,
+     "at": [
+      54.767143,
+      25.3609823
+     ]
+    },
+    {
+     "s": 3931,
+     "right": 2,
+     "at": [
+      54.7671353,
+      25.3610546
+     ]
+    },
+    {
+     "s": 3945,
+     "right": 3,
+     "at": [
+      54.7671763,
+      25.3612544
+     ]
+    },
+    {
+     "s": 3948,
+     "right": 3,
+     "at": [
+      54.7671879,
+      25.361296
+     ]
+    }
+   ],
+   "views": 11,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "3917 ahead and left, 3931 ahead and left zoomed, 3945 left and right [2024-05], 3927 and 3948 ahead [2026-04]: LEFT ASPHALT, not earth: mouth 3931 to 3946, about 5.5 to 6 wide, no paint, sand at its edges, bends right after a while; it gives way (triangle on its W side, seen from behind). RIGHT bare sand at 3927 to 3935 (in 2024 it reached to 3945), leads to a sandy place before the river meadow. Two blue street plates on one post on the right, arrows to the left. The hump of 2026 lies right in and behind the mouth",
+   "builder wrong": [
+    "Jauronių g. is asphalt, not dirt; the hump of 2026 lies in its mouth"
+   ],
+   "not seen": [
+    "the picture on the white triangle further in"
+   ]
+  },
+  {
+   "s": 3936.8,
+   "at": [
+    54.767174,
+    25.361126
+   ],
+   "way": 69,
+   "what": "hump",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3918,
+     "right": 1,
+     "at": [
+      54.7670974,
+      25.3608564
+     ]
+    },
+    {
+     "s": 3927,
+     "right": 0,
+     "at": [
+      54.767143,
+      25.3609823
+     ]
+    },
+    {
+     "s": 3931,
+     "right": 2,
+     "at": [
+      54.7671353,
+      25.3610546
+     ]
+    },
+    {
+     "s": 3945,
+     "right": 3,
+     "at": [
+      54.7671763,
+      25.3612544
+     ]
+    },
+    {
+     "s": 3948,
+     "right": 3,
+     "at": [
+      54.7671879,
+      25.361296
+     ]
+    },
+    {
+     "s": 3958,
+     "right": 4,
+     "at": [
+      54.7672167,
+      25.361453
+     ]
+    },
+    {
+     "s": 3968,
+     "right": 3,
+     "at": [
+      54.7672567,
+      25.3615823
+     ]
+    }
+   ],
+   "views": 11,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "first band [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3948,
+   "at": [
+    54.767212,
+    25.361286
+   ],
+   "way": 68,
+   "what": "hump",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3918,
+     "right": 1,
+     "at": [
+      54.7670974,
+      25.3608564
+     ]
+    },
+    {
+     "s": 3927,
+     "right": 0,
+     "at": [
+      54.767143,
+      25.3609823
+     ]
+    },
+    {
+     "s": 3931,
+     "right": 2,
+     "at": [
+      54.7671353,
+      25.3610546
+     ]
+    },
+    {
+     "s": 3945,
+     "right": 3,
+     "at": [
+      54.7671763,
+      25.3612544
+     ]
+    },
+    {
+     "s": 3948,
+     "right": 3,
+     "at": [
+      54.7671879,
+      25.361296
+     ]
+    },
+    {
+     "s": 3958,
+     "right": 4,
+     "at": [
+      54.7672167,
+      25.361453
+     ]
+    },
+    {
+     "s": 3968,
+     "right": 3,
+     "at": [
+      54.7672567,
+      25.3615823
+     ]
+    },
+    {
+     "s": 3972,
+     "right": 4,
+     "at": [
+      54.7672607,
+      25.3616481
+     ]
+    }
+   ],
+   "views": 13,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "second band [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 3970.7,
+   "at": [
+    54.76729,
+    25.361611
+   ],
+   "way": 66,
+   "what": "stop",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3945,
+     "right": 3,
+     "at": [
+      54.7671763,
+      25.3612544
+     ]
+    },
+    {
+     "s": 3948,
+     "right": 3,
+     "at": [
+      54.7671879,
+      25.361296
+     ]
+    },
+    {
+     "s": 3958,
+     "right": 4,
+     "at": [
+      54.7672167,
+      25.361453
+     ]
+    },
+    {
+     "s": 3968,
+     "right": 3,
+     "at": [
+      54.7672567,
+      25.3615823
+     ]
+    },
+    {
+     "s": 3972,
+     "right": 4,
+     "at": [
+      54.7672607,
+      25.3616481
+     ]
+    },
+    {
+     "s": 3985,
+     "right": 4,
+     "at": [
+      54.7673059,
+      25.3618425
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "OŽKINIAI right: sign post, no shelter [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4000,
+   "at": [
+    54.76739,
+    25.36203
+   ],
+   "way": 64,
+   "what": "road",
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 3972,
+     "right": 4,
+     "at": [
+      54.7672607,
+      25.3616481
+     ]
+    },
+    {
+     "s": 3985,
+     "right": 4,
+     "at": [
+      54.7673059,
+      25.3618425
+     ]
+    },
+    {
+     "s": 4009,
+     "right": 1,
+     "at": [
+      54.7674139,
+      25.3621631
+     ]
+    },
+    {
+     "s": 4012,
+     "right": 3,
+     "at": [
+      54.7674123,
+      25.3622161
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "back",
+    "right"
+   ],
+   "found": "Dashes; path left; right a row of pines behind a black bar fence from 4005. Stop right before it: bay 3949 to about 3985, slab platform, sign post, bin, NO shelter [2026-04, 2024-05]",
+   "builder wrong": [
+    "the right stop has no shelter"
+   ],
+   "not seen": [
+    "the end of the right bay, exactly"
+   ]
+  },
+  {
+   "s": 4048,
+   "at": [
+    54.76758,
+    25.36271
+   ],
+   "way": 68,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, unpaved)"
+   ],
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4050,
+     "right": 1,
+     "at": [
+      54.7675765,
+      25.3627506
+     ]
+    },
+    {
+     "s": 4061,
+     "right": 0,
+     "at": [
+      54.7676098,
+      25.3628989
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "PRIVATE GATES on both sides, no road: LEFT green gate of steel tube and mesh at 4045 to 4048, asphalt and gravel apron; RIGHT black bar gate between white pillars at 4040 to 4045 [2026-04]",
+   "builder wrong": [
+    "no road: two private gates"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 4113,
+   "at": [
+    54.76774,
+    25.36368
+   ],
+   "way": 75,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 4090,
+     "right": 0,
+     "at": [
+      54.7676855,
+      25.3633293
+     ]
+    },
+    {
+     "s": 4116,
+     "right": 0,
+     "at": [
+      54.7677489,
+      25.3637258
+     ]
+    },
+    {
+     "s": 4129,
+     "right": 1,
+     "at": [
+      54.7677745,
+      25.3639235
+     ]
+    }
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "LEFT a sandy drive about 3.5 wide, at about 4125 to 4140, between two white cabinets [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4125,
+   "at": [
+    54.76777,
+    25.36386
+   ],
+   "way": 75,
+   "what": "road",
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4116,
+     "right": 0,
+     "at": [
+      54.7677489,
+      25.3637258
+     ]
+    },
+    {
+     "s": 4129,
+     "right": 1,
+     "at": [
+      54.7677745,
+      25.3639235
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "Single dashes with long gaps; path left, lawn slope with young pines and a dark blue-grey level board fence; right low mesh fences, log house, two tall thujas, sandy lay-by 4131 to 4140 [2026-04, 2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4172,
+   "at": [
+    54.76789,
+    25.36456
+   ],
+   "way": 72,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4174,
+     "right": 1,
+     "at": [
+      54.7678879,
+      25.3645907
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead",
+    "right"
+   ],
+   "found": "4174 ahead and right [2026-04]: RIGHT a way of earth and gravel 3 to 3.5 wide, straight S for more than 50 m; gravel fan from about 4168 to 4186 at the edge; pale electric cabinet on its E side, small thujas on a low fence along its W side",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4215,
+   "at": [
+    54.76802,
+    25.36519
+   ],
+   "way": 69,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 4218,
+     "right": 2,
+     "at": [
+      54.7680105,
+      25.3652433
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "4218 ahead and right [2024-05]: RIGHT mouth 4225 to 4231, about 5 wide, pale gravel or slabs, with the frame of a green mesh gate; W of the house a yard way of earth at 4213",
+   "builder wrong": [],
+   "not seen": [
+    "the end of the way"
+   ]
+  },
+  {
+   "s": 4217.5,
+   "at": [
+    54.768029,
+    25.365226
+   ],
+   "way": 69,
+   "what": "house",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 4218,
+     "right": 2,
+     "at": [
+      54.7680105,
+      25.3652433
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "gable of pale boards right by the road, about 5.3 m off the asphalt",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4250,
+   "at": [
+    54.76814,
+    25.3657
+   ],
+   "way": 69,
+   "what": "road",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4255,
+     "right": 2,
+     "at": [
+      54.7681422,
+      25.3657828
+     ]
+    },
+    {
+     "s": 4276,
+     "right": 0,
+     "at": [
+      54.7682168,
+      25.3660721
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "Dashes; path left 3.3 wide behind sand and grass, bank rising to houses; right sheds behind green mesh, close to the road the brick barn at 4272 to 4287, about 3 m from the asphalt [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4277,
+   "at": [
+    54.76822,
+    25.36609
+   ],
+   "way": 68,
+   "what": "junction",
+   "arms in the map": [
+    "Vindaubos g. (residential, paved)"
+   ],
+   "dates": [
+    "2023-03",
+    "2023-05",
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4255,
+     "right": 2,
+     "at": [
+      54.7681422,
+      25.3657828
+     ]
+    },
+    {
+     "s": 4276,
+     "right": 0,
+     "at": [
+      54.7682168,
+      25.3660721
+     ]
+    },
+    {
+     "s": 4292,
+     "right": 2,
+     "at": [
+      54.7682558,
+      25.3663156
+     ]
+    },
+    {
+     "s": 4304,
+     "right": 2,
+     "at": [
+      54.7682985,
+      25.366482
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "W arm of Vindaubos g.: see the plan at 4300",
+   "builder wrong": [
+    "two arms with a kerbed island and a bus loop between them"
+   ],
+   "not seen": [
+    "the shelter on the island close by",
+    "who gives way",
+    "second and third street name on the post right at 4296"
+   ]
+  },
+  {
+   "s": 4279.5,
+   "at": [
+    54.768229,
+    25.366126
+   ],
+   "way": 68,
+   "what": "barn",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4255,
+     "right": 2,
+     "at": [
+      54.7681422,
+      25.3657828
+     ]
+    },
+    {
+     "s": 4276,
+     "right": 0,
+     "at": [
+      54.7682168,
+      25.3660721
+     ]
+    },
+    {
+     "s": 4292,
+     "right": 2,
+     "at": [
+      54.7682558,
+      25.3663156
+     ]
+    },
+    {
+     "s": 4304,
+     "right": 2,
+     "at": [
+      54.7682985,
+      25.366482
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "pale brick barn right, about 3 m off the asphalt",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4300,
+   "at": [
+    54.768301,
+    25.366421
+   ],
+   "way": 68,
+   "what": "plan",
+   "dates": [
+    "2023-03",
+    "2023-05",
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4276,
+     "right": 0,
+     "at": [
+      54.7682168,
+      25.3660721
+     ]
+    },
+    {
+     "s": 4292,
+     "right": 2,
+     "at": [
+      54.7682558,
+      25.3663156
+     ]
+    },
+    {
+     "s": 4304,
+     "right": 2,
+     "at": [
+      54.7682985,
+      25.366482
+     ]
+    },
+    {
+     "s": 4312,
+     "right": 1,
+     "at": [
+      54.7683367,
+      25.3665943
+     ]
+    },
+    {
+     "s": 4327,
+     "right": 0,
+     "at": [
+      54.7683931,
+      25.366813
+     ]
+    },
+    {
+     "s": 4337,
+     "right": 0,
+     "at": [
+      54.7684273,
+      25.3669563
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "4255 ahead, 4276 left and right [2026-04], 4292 ahead and 4303 left [2024-05], 4312 ahead [2023-05], 4327 left and 4347 back [2023-03]: LEFT asphalt W mouth about 4279 to 4309 (new and black in 2024), E mouth about 4318 to 4333; between them an ISLAND with a kerb and a top of pale sand or paving; a shelter of glass and steel stands on it and city buses wait there: a bus loop. The path along Ožkinių g. ends at the W mouth: guiding slabs of yellow-beige, then a kerbed pavement N along Vindaubos g. In 2026 a torn strip of sand and rubble between road and path. \"No stopping\" on the E corner, turned to the main road; \"no entry\" far back at the E arm. Seen from no picture: the inside of the loop, the shelter close by, who gives way",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4325,
+   "at": [
+    54.76839,
+    25.36678
+   ],
+   "way": 68,
+   "what": "junction",
+   "arms in the map": [
+    "Vindaubos g. (residential, paved)"
+   ],
+   "dates": [
+    "2023-03",
+    "2023-05",
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4304,
+     "right": 2,
+     "at": [
+      54.7682985,
+      25.366482
+     ]
+    },
+    {
+     "s": 4312,
+     "right": 1,
+     "at": [
+      54.7683367,
+      25.3665943
+     ]
+    },
+    {
+     "s": 4327,
+     "right": 0,
+     "at": [
+      54.7683931,
+      25.366813
+     ]
+    },
+    {
+     "s": 4337,
+     "right": 0,
+     "at": [
+      54.7684273,
+      25.3669563
+     ]
+    },
+    {
+     "s": 4347,
+     "right": 0,
+     "at": [
+      54.7684598,
+      25.3671029
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "E arm of Vindaubos g.: see the plan at 4300",
+   "builder wrong": [
+    "two arms with a kerbed island and a bus loop between them"
+   ],
+   "not seen": [
+    "the inside of the bus loop",
+    "the hump that the triple sign at 4348.7 warns of"
+   ]
+  },
+  {
+   "s": 4348.7,
+   "at": [
+    54.76846,
+    25.367132
+   ],
+   "way": 71,
+   "what": "sign",
+   "dates": [
+    "2023-03",
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 4327,
+     "right": 0,
+     "at": [
+      54.7683931,
+      25.366813
+     ]
+    },
+    {
+     "s": 4337,
+     "right": 0,
+     "at": [
+      54.7684273,
+      25.3669563
+     ]
+    },
+    {
+     "s": 4347,
+     "right": 0,
+     "at": [
+      54.7684598,
+      25.3671029
+     ]
+    },
+    {
+     "s": 4357,
+     "right": 0,
+     "at": [
+      54.7684889,
+      25.3672549
+     ]
+    },
+    {
+     "s": 4362,
+     "right": -1,
+     "at": [
+      54.768511,
+      25.3673246
+     ]
+    },
+    {
+     "s": 4376,
+     "right": -2,
+     "at": [
+      54.7685488,
+      25.3675235
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "30, pedestrians and hump on one post, right; the hump itself was not seen",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4362,
+   "at": [
+    54.7685,
+    25.36733
+   ],
+   "way": 73,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2023-03",
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 4337,
+     "right": 0,
+     "at": [
+      54.7684273,
+      25.3669563
+     ]
+    },
+    {
+     "s": 4347,
+     "right": 0,
+     "at": [
+      54.7684598,
+      25.3671029
+     ]
+    },
+    {
+     "s": 4357,
+     "right": 0,
+     "at": [
+      54.7684889,
+      25.3672549
+     ]
+    },
+    {
+     "s": 4362,
+     "right": -1,
+     "at": [
+      54.768511,
+      25.3673246
+     ]
+    },
+    {
+     "s": 4376,
+     "right": -2,
+     "at": [
+      54.7685488,
+      25.3675235
+     ]
+    },
+    {
+     "s": 4389,
+     "right": -2,
+     "at": [
+      54.7685804,
+      25.3677265
+     ]
+    }
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "4357 ahead [2023-03], 4362 right and 4376 ahead [2024-05, their places about 12 m too far on]: RIGHT mouth of earth and old asphalt at about 4352 to 4364, about 5 wide further on, goes S between apple trees and spruces; big broken concrete kerb stones lie at its edge",
+   "builder wrong": [],
+   "not seen": [
+    "the end of the way"
+   ]
+  },
+  {
+   "s": 4366,
+   "at": [
+    54.76851,
+    25.36739
+   ],
+   "way": 74,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2023-03",
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 4337,
+     "right": 0,
+     "at": [
+      54.7684273,
+      25.3669563
+     ]
+    },
+    {
+     "s": 4347,
+     "right": 0,
+     "at": [
+      54.7684598,
+      25.3671029
+     ]
+    },
+    {
+     "s": 4357,
+     "right": 0,
+     "at": [
+      54.7684889,
+      25.3672549
+     ]
+    },
+    {
+     "s": 4362,
+     "right": -1,
+     "at": [
+      54.768511,
+      25.3673246
+     ]
+    },
+    {
+     "s": 4376,
+     "right": -2,
+     "at": [
+      54.7685488,
+      25.3675235
+     ]
+    },
+    {
+     "s": 4389,
+     "right": -2,
+     "at": [
+      54.7685804,
+      25.3677265
+     ]
+    }
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "4357 ahead [2023-03], 4376 ahead [2024-05]: LEFT a drive of sand or pavers 4363 to 4372 to a white flat house; black bar gate about 8 m behind the kerb. A private drive, no road",
+   "builder wrong": [
+    "no road: a house drive"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 4375,
+   "at": [
+    54.76853,
+    25.36752
+   ],
+   "way": 75,
+   "what": "road",
+   "dates": [
+    "2023-03",
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 4347,
+     "right": 0,
+     "at": [
+      54.7684598,
+      25.3671029
+     ]
+    },
+    {
+     "s": 4357,
+     "right": 0,
+     "at": [
+      54.7684889,
+      25.3672549
+     ]
+    },
+    {
+     "s": 4362,
+     "right": -1,
+     "at": [
+      54.768511,
+      25.3673246
+     ]
+    },
+    {
+     "s": 4376,
+     "right": -2,
+     "at": [
+      54.7685488,
+      25.3675235
+     ]
+    },
+    {
+     "s": 4389,
+     "right": -2,
+     "at": [
+      54.7685804,
+      25.3677265
+     ]
+    },
+    {
+     "s": 4402,
+     "right": -1,
+     "at": [
+      54.7686082,
+      25.3679234
+     ]
+    }
+   ],
+   "views": 8,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "No middle line any more, no lines at all from about 4336. Kerb and low hedge left, white flat-roofed house; trees right [2023-03, 2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4402,
+   "at": [
+    54.7686,
+    25.36793
+   ],
+   "way": 74,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 4376,
+     "right": -2,
+     "at": [
+      54.7685488,
+      25.3675235
+     ]
+    },
+    {
+     "s": 4389,
+     "right": -2,
+     "at": [
+      54.7685804,
+      25.3677265
+     ]
+    },
+    {
+     "s": 4402,
+     "right": -1,
+     "at": [
+      54.7686082,
+      25.3679234
+     ]
+    },
+    {
+     "s": 4415,
+     "right": 1,
+     "at": [
+      54.7686347,
+      25.368116
+     ]
+    },
+    {
+     "s": 4427,
+     "right": 2,
+     "at": [
+      54.7686679,
+      25.3683035
+     ]
+    },
+    {
+     "s": 4428,
+     "right": 2,
+     "at": [
+      54.7686703,
+      25.3683069
+     ]
+    }
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "4415 right and 4428 back [2024-05]: RIGHT mouth of grey gravel, very wide: about 4409 to 4419.5, narrows to 4 to 5 after 8 m, straight S for about 60 m to a cream-coloured building; field stone on its W side, mown grass with a dark cross in a small black fence, house with a dark timber gable on its E side",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4434,
+   "at": [
+    54.768711,
+    25.368384
+   ],
+   "way": 67,
+   "what": "house",
+   "dates": [
+    "2023-03"
+   ],
+   "cameras": [
+    {
+     "s": 4415,
+     "right": 1,
+     "at": [
+      54.7686347,
+      25.368116
+     ]
+    },
+    {
+     "s": 4427,
+     "right": 2,
+     "at": [
+      54.7686679,
+      25.3683035
+     ]
+    },
+    {
+     "s": 4428,
+     "right": 2,
+     "at": [
+      54.7686703,
+      25.3683069
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "back",
+    "right"
+   ],
+   "found": "house of white blocks right, about 4.2 m off the asphalt",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4470.9,
+   "at": [
+    54.768839,
+    25.368907
+   ],
+   "way": 59,
+   "what": "tree",
+   "dates": [
+    "2023-03",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4466,
+     "right": 4,
+     "at": [
+      54.768786,
+      25.3688654
+     ]
+    },
+    {
+     "s": 4476,
+     "right": 4,
+     "at": [
+      54.7688272,
+      25.3690065
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "old linden right at the edge",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4500,
+   "at": [
+    54.76894,
+    25.36932
+   ],
+   "way": 52,
+   "what": "road",
+   "dates": [
+    "2023-03",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4476,
+     "right": 4,
+     "at": [
+      54.7688272,
+      25.3690065
+     ]
+    },
+    {
+     "s": 4507,
+     "right": 1,
+     "at": [
+      54.7689811,
+      25.3694072
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "Old narrow street: about 4.3 m of worn asphalt, sand at both edges, no line, no kerb, no walk. Old lindens stand right at the edge at 4470 to 4483. Rusty bar fence left from 4507, paved forecourt right [2023-03, 2026-04]",
+   "builder wrong": [
+    "no middle line, only about 4.3 m wide"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 4604.7,
+   "at": [
+    54.769602,
+    25.370484
+   ],
+   "way": 46,
+   "what": "tree",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4599,
+     "right": -1,
+     "at": [
+      54.7695732,
+      25.3704096
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "very old oak or linden, right",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4625,
+   "at": [
+    54.76973,
+    25.37071
+   ],
+   "way": 45,
+   "what": "road",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4599,
+     "right": -1,
+     "at": [
+      54.7695732,
+      25.3704096
+     ]
+    },
+    {
+     "s": 4649,
+     "right": 3,
+     "at": [
+      54.7698647,
+      25.3710028
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "About 4 m wide, no line. Two very old trees right at 4605 and 4613, lamp pole left at 4619, pink-brown house left [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4750,
+   "at": [
+    54.77053,
+    25.37208
+   ],
+   "way": 44,
+   "what": "road",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4732,
+     "right": -1,
+     "at": [
+      54.7704184,
+      25.3718653
+     ]
+    },
+    {
+     "s": 4772,
+     "right": 0,
+     "at": [
+      54.7706743,
+      25.3723118
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "About 4.2 m wide, no line, sand edges; green board fence left from about 4768 to 4786, big linden right at 4780, gravel and sand entries on both sides [2026-04]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4780.1,
+   "at": [
+    54.770725,
+    25.372407
+   ],
+   "way": 44,
+   "what": "tree",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4772,
+     "right": 0,
+     "at": [
+      54.7706743,
+      25.3723118
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "big linden, right",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4860,
+   "at": [
+    54.771243,
+    25.373277
+   ],
+   "way": 44,
+   "what": "barn",
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4858,
+     "right": 1,
+     "at": [
+      54.7712265,
+      25.3732667
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "black timber barn right, about 1.5 m off the asphalt",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 4875,
+   "at": [
+    54.77134,
+    25.37344
+   ],
+   "way": 44,
+   "what": "road",
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4858,
+     "right": 1,
+     "at": [
+      54.7712265,
+      25.3732667
+     ]
+    },
+    {
+     "s": 4903,
+     "right": -1,
+     "at": [
+      54.7715225,
+      25.3737433
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Black timber BARN right by the road at about 4850 to 4870, its wall about 1.5 m from the asphalt; gravel apron and brown bar fence left, big birch left at 4889 [2024-05, 2026-04]",
+   "builder wrong": [
+    "the barn stands almost on the edge of the road"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 5000,
+   "at": [
+    54.77213,
+    25.37482
+   ],
+   "way": 44,
+   "what": "road",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4994,
+     "right": -1,
+     "at": [
+      54.7721002,
+      25.3747359
+     ]
+    },
+    {
+     "s": 5012,
+     "right": 4,
+     "at": [
+      54.7722043,
+      25.3749839
+     ]
+    },
+    {
+     "s": 5016,
+     "right": -2,
+     "at": [
+      54.7722605,
+      25.3749077
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "right"
+   ],
+   "found": "About 5.3 m wide, sand edges, no lines; lamp pole left at 5002.5 with a round sign above a triangle, seen only from behind; willow and lilac thicket right at the edge [2026-04]",
+   "builder wrong": [],
+   "not seen": [
+    "faces of the two signs on the lamp pole at 5002.5"
+   ]
+  },
+  {
+   "s": 5002.5,
+   "at": [
+    54.772147,
+    25.374845
+   ],
+   "way": 41,
+   "what": "lamp",
+   "dates": [
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4994,
+     "right": -1,
+     "at": [
+      54.7721002,
+      25.3747359
+     ]
+    },
+    {
+     "s": 5012,
+     "right": 4,
+     "at": [
+      54.7722043,
+      25.3749839
+     ]
+    },
+    {
+     "s": 5016,
+     "right": -2,
+     "at": [
+      54.7722605,
+      25.3749077
+     ]
+    }
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "right"
+   ],
+   "found": "lamp pole left with two sign backs",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 5009,
+   "at": [
+    54.77219,
+    25.37491
+   ],
+   "way": 33,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4994,
+     "right": -1,
+     "at": [
+      54.7721002,
+      25.3747359
+     ]
+    },
+    {
+     "s": 5012,
+     "right": 4,
+     "at": [
+      54.7722043,
+      25.3749839
+     ]
+    },
+    {
+     "s": 5016,
+     "right": -2,
+     "at": [
+      54.7722605,
+      25.3749077
+     ]
+    },
+    {
+     "s": 5035,
+     "right": 1,
+     "at": [
+      54.7723604,
+      25.3749713
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "5012 right [2026-04], 5016 ahead [2024-05]: RIGHT a track of sand about 3 wide, SSE to a green mesh gate 15 m off; green mesh fence and willow bush on its W side, wooden pole with a grey meter cabinet on the corner",
+   "builder wrong": [],
+   "not seen": [
+    "what is behind the gate"
+   ]
+  },
+  {
+   "s": 5025,
+   "at": [
+    54.77233,
+    25.37498
+   ],
+   "way": 354,
+   "what": "junction",
+   "arms in the map": [
+    "Ožkinių g. (residential, paved)",
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05",
+    "2026-04"
+   ],
+   "cameras": [
+    {
+     "s": 4994,
+     "right": -1,
+     "at": [
+      54.7721002,
+      25.3747359
+     ]
+    },
+    {
+     "s": 5012,
+     "right": 4,
+     "at": [
+      54.7722043,
+      25.3749839
+     ]
+    },
+    {
+     "s": 5016,
+     "right": -2,
+     "at": [
+      54.7722605,
+      25.3749077
+     ]
+    },
+    {
+     "s": 5035,
+     "right": 1,
+     "at": [
+      54.7723604,
+      25.3749713
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "found": "4994 and 5016 ahead, 5012 right, 5035 left [2024-05 and 2026-04]: the ride bends LEFT (this is Grūšiakalnio g.). RIGHT the wide mouth of Ožkinių g.: pale worn asphalt about 5 wide with sand round it, E to SE; between both roads a triangular island of GRASS without a kerb, with a blue street plate (not read) and three grey-blue waste containers. No paint, no give-way sign seen from the front: a round sign above a triangle on the lamp pole at 5002.5 faces those who come towards the ride, faces not seen",
+   "builder wrong": [],
+   "not seen": [
+    "the text of the street plate",
+    "faces of the signs at 5002.5",
+    "who gives way"
+   ]
+  },
+  {
+   "s": 54313,
+   "at": [
+    54.74852,
+    25.30276
+   ],
+   "way": 99,
+   "what": "junction",
+   "arms in the map": [
+    "no name (path, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 54313,
+     "right": 2,
+     "at": [
+      54.7485042,
+      25.3027451
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "the path was not seen; the yard entry left is at 54321 to 54332",
+   "builder wrong": [],
+   "not seen": [
+    "the path"
+   ]
+  },
+  {
+   "s": 54319,
+   "at": [
+    54.74851,
+    25.30286
+   ],
+   "way": 99,
+   "what": "junction",
+   "arms in the map": [
+    "no name (track, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 54313,
+     "right": 2,
+     "at": [
+      54.7485042,
+      25.3027451
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "54313 ahead [2024-05]: LEFT entry of asphalt and gravel about 54321 to 54332 to a yard. The path of the map was not seen",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 54375,
+   "at": [
+    54.74842,
+    25.30372
+   ],
+   "way": 105,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [],
+   "views": 0,
+   "ways looked": [],
+   "found": "Shady road between tall leaf trees, long dashes, marker posts, asphalt about 5.2 wide [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 54430.8,
+   "at": [
+    54.748192,
+    25.304484
+   ],
+   "way": 114,
+   "what": "stream",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 54416,
+     "right": -5,
+     "at": [
+      54.7482875,
+      25.3043206
+     ]
+    },
+    {
+     "s": 54427,
+     "right": -3,
+     "at": [
+      54.7482356,
+      25.3044495
+     ]
+    },
+    {
+     "s": 54436,
+     "right": -1,
+     "at": [
+      54.7481794,
+      25.3045694
+     ]
+    }
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "found": "Turniškė: right a dark pool 6 to 8 m long at the road, then a channel 1.5 to 2 m wide through reeds 2 to 2.5 m high, a pond after 40 to 50 m; water about 1 to 1.3 m below the asphalt, by eye; left water not seen, only reeds [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 54451,
+   "at": [
+    54.74811,
+    25.30476
+   ],
+   "way": 117,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 54427,
+     "right": -3,
+     "at": [
+      54.7482356,
+      25.3044495
+     ]
+    },
+    {
+     "s": 54436,
+     "right": -1,
+     "at": [
+      54.7481794,
+      25.3045694
+     ]
+    }
+   ],
+   "views": 5,
+   "ways looked": [
+    "left",
+    "right"
+   ],
+   "found": "the service way was not seen as a mouth of its own; guard rails and a reed belt here [2024-05]",
+   "builder wrong": [],
+   "not seen": [
+    "the service way"
+   ]
+  },
+  {
+   "s": 54500,
+   "at": [
+    54.74806,
+    25.30551
+   ],
+   "way": 93,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 54529,
+     "right": -2,
+     "at": [
+      54.7480656,
+      25.3059598
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Bend; solid middle line before it, guard rails on both sides at the Turniškė (54420 to 54449); the map line lies up to 5 m right of the real middle at 54416 [2024-05]",
+   "builder wrong": [],
+   "not seen": [
+    "the water left of the road"
+   ]
+  },
+  {
+   "s": 54530,
+   "at": [
+    54.74805,
+    25.30598
+   ],
+   "way": 78,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 54529,
+     "right": -2,
+     "at": [
+      54.7480656,
+      25.3059598
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "54529 ahead [2024-05]: RIGHT a wide lay-by of brown earth and sand 54532 to 54541, mouth of the service way; behind it the guard rail begins",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 54625,
+   "at": [
+    54.74838,
+    25.30728
+   ],
+   "way": 74,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 54635,
+     "right": 1,
+     "at": [
+      54.7483954,
+      25.3074409
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Solid worn middle line, asphalt 5.2 wide, lawn with pines left, pine wood right [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 54637,
+   "at": [
+    54.74841,
+    25.30746
+   ],
+   "way": 69,
+   "what": "junction",
+   "arms in the map": [
+    "no name (path, unpaved)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 54635,
+     "right": 1,
+     "at": [
+      54.7483954,
+      25.3074409
+     ]
+    }
+   ],
+   "views": 1,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "54635 ahead [2024-05]: RIGHT a sandy lay-by 54632 to 54650, 2 to 6 wide, with two or three big field stones and a heap of brushwood. The path of the map was not seen as such",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 54748.5,
+   "at": [
+    54.748745,
+    25.309098
+   ],
+   "way": 74,
+   "what": "view",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 54749,
+     "right": 0,
+     "at": [
+      54.7487471,
+      25.3091
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "first place looked at (the \"700\" of the list of questions)",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 54750,
+   "at": [
+    54.74875,
+    25.30912
+   ],
+   "way": 74,
+   "what": "road",
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 54749,
+     "right": 0,
+     "at": [
+      54.7487471,
+      25.3091
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "Long dashes, asphalt 5.6 wide, leaf wood right 1.5 to 2 m off, straight and nearly level, tall old power pole left [2024-05]",
+   "builder wrong": [],
+   "not seen": []
+  },
+  {
+   "s": 54822,
+   "at": [
+    54.7489,
+    25.31021
+   ],
+   "way": 79,
+   "what": "junction",
+   "arms in the map": [
+    "no name (service, surface not known)"
+   ],
+   "dates": [
+    "2024-05"
+   ],
+   "cameras": [
+    {
+     "s": 54802,
+     "right": 0,
+     "at": [
+      54.7488592,
+      25.3099066
+     ]
+    },
+    {
+     "s": 54847,
+     "right": 1,
+     "at": [
+      54.7489404,
+      25.310599
+     ]
+    }
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead"
+   ],
+   "found": "-90 ahead [2024-05]: RIGHT at about 54820 only a small pale spot of sand and gravel about 3 wide at the edge; no way seen behind it",
+   "builder wrong": [],
+   "not seen": []
+  }
+ ],
+ "ruler": {
+  "about": "metre, latitude, longitude, way of the ride: the line of checked-verkiai.json every 25 m, to convert metres by",
+  "rows": [
+   [
+    0,
+    54.74903,
+    25.31127,
+    77
+   ],
+   [
+    25,
+    54.749082,
+    25.311648,
+    77
+   ],
+   [
+    50,
+    54.749134,
+    25.312026,
+    77
+   ],
+   [
+    75,
+    54.749186,
+    25.312404,
+    76
+   ],
+   [
+    100,
+    54.749238,
+    25.312782,
+    76
+   ],
+   [
+    125,
+    54.74929,
+    25.31316,
+    76
+   ],
+   [
+    150,
+    54.749345,
+    25.313539,
+    75
+   ],
+   [
+    175,
+    54.749401,
+    25.313918,
+    75
+   ],
+   [
+    200,
+    54.749456,
+    25.314297,
+    74
+   ],
+   [
+    225,
+    54.749513,
+    25.314673,
+    74
+   ],
+   [
+    250,
+    54.74958,
+    25.31504,
+    72
+   ],
+   [
+    275,
+    54.749656,
+    25.315408,
+    71
+   ],
+   [
+    300,
+    54.749734,
+    25.315774,
+    70
+   ],
+   [
+    325,
+    54.749813,
+    25.31614,
+    70
+   ],
+   [
+    350,
+    54.749891,
+    25.316505,
+    70
+   ],
+   [
+    375,
+    54.74997,
+    25.31687,
+    70
+   ],
+   [
+    400,
+    54.750044,
+    25.317238,
+    71
+   ],
+   [
+    425,
+    54.750117,
+    25.317605,
+    72
+   ],
+   [
+    450,
+    54.750182,
+    25.31798,
+    73
+   ],
+   [
+    475,
+    54.750246,
+    25.318355,
+    74
+   ],
+   [
+    500,
+    54.75031,
+    25.31873,
+    75
+   ],
+   [
+    525,
+    54.750374,
+    25.319101,
+    75
+   ],
+   [
+    550,
+    54.750433,
+    25.319478,
+    75
+   ],
+   [
+    575,
+    54.750487,
+    25.319857,
+    76
+   ],
+   [
+    600,
+    54.750542,
+    25.320235,
+    76
+   ],
+   [
+    625,
+    54.7506,
+    25.32061,
+    76
+   ],
+   [
+    650,
+    54.750657,
+    25.32099,
+    76
+   ],
+   [
+    675,
+    54.750713,
+    25.321365,
+    76
+   ],
+   [
+    700,
+    54.750768,
+    25.32174,
+    75
+   ],
+   [
+    725,
+    54.750824,
+    25.322115,
+    75
+   ],
+   [
+    750,
+    54.75088,
+    25.32249,
+    75
+   ],
+   [
+    775,
+    54.75094,
+    25.322866,
+    75
+   ],
+   [
+    800,
+    54.751,
+    25.323242,
+    75
+   ],
+   [
+    825,
+    54.75106,
+    25.323618,
+    76
+   ],
+   [
+    850,
+    54.75112,
+    25.323994,
+    76
+   ],
+   [
+    875,
+    54.75118,
+    25.32437,
+    76
+   ],
+   [
+    900,
+    54.751229,
+    25.324756,
+    76
+   ],
+   [
+    925,
+    54.751284,
+    25.325132,
+    76
+   ],
+   [
+    950,
+    54.751339,
+    25.325508,
+    75
+   ],
+   [
+    975,
+    54.751395,
+    25.325884,
+    75
+   ],
+   [
+    1000,
+    54.75145,
+    25.32626,
+    75
+   ],
+   [
+    1025,
+    54.751509,
+    25.326637,
+    76
+   ],
+   [
+    1050,
+    54.751564,
+    25.32702,
+    76
+   ],
+   [
+    1075,
+    54.751619,
+    25.327395,
+    76
+   ],
+   [
+    1100,
+    54.751674,
+    25.32777,
+    76
+   ],
+   [
+    1125,
+    54.75173,
+    25.32815,
+    74
+   ],
+   [
+    1150,
+    54.751807,
+    25.328519,
+    70
+   ],
+   [
+    1175,
+    54.751903,
+    25.328872,
+    68
+   ],
+   [
+    1200,
+    54.751998,
+    25.329224,
+    66
+   ],
+   [
+    1225,
+    54.752094,
+    25.329577,
+    65
+   ],
+   [
+    1250,
+    54.75219,
+    25.32993,
+    63
+   ],
+   [
+    1275,
+    54.752297,
+    25.330266,
+    58
+   ],
+   [
+    1300,
+    54.752423,
+    25.330586,
+    54
+   ],
+   [
+    1325,
+    54.752561,
+    25.330893,
+    52
+   ],
+   [
+    1350,
+    54.752701,
+    25.331197,
+    51
+   ],
+   [
+    1375,
+    54.75284,
+    25.3315,
+    51
+   ],
+   [
+    1400,
+    54.752984,
+    25.331806,
+    52
+   ],
+   [
+    1425,
+    54.753125,
+    25.332113,
+    52
+   ],
+   [
+    1450,
+    54.75326,
+    25.332421,
+    53
+   ],
+   [
+    1475,
+    54.753395,
+    25.33273,
+    53
+   ],
+   [
+    1500,
+    54.75353,
+    25.33304,
+    53
+   ],
+   [
+    1525,
+    54.753664,
+    25.33335,
+    53
+   ],
+   [
+    1550,
+    54.753799,
+    25.33366,
+    53
+   ],
+   [
+    1575,
+    54.753937,
+    25.333969,
+    52
+   ],
+   [
+    1600,
+    54.754077,
+    25.334276,
+    51
+   ],
+   [
+    1625,
+    54.75422,
+    25.33458,
+    50
+   ],
+   [
+    1650,
+    54.754364,
+    25.334877,
+    49
+   ],
+   [
+    1675,
+    54.754516,
+    25.335168,
+    49
+   ],
+   [
+    1700,
+    54.754668,
+    25.335459,
+    49
+   ],
+   [
+    1725,
+    54.75481,
+    25.335758,
+    49
+   ],
+   [
+    1750,
+    54.75495,
+    25.33606,
+    50
+   ],
+   [
+    1775,
+    54.7551,
+    25.33636,
+    50
+   ],
+   [
+    1800,
+    54.755244,
+    25.336656,
+    50
+   ],
+   [
+    1825,
+    54.755384,
+    25.336952,
+    50
+   ],
+   [
+    1850,
+    54.755528,
+    25.337252,
+    50
+   ],
+   [
+    1875,
+    54.75567,
+    25.33755,
+    50
+   ],
+   [
+    1900,
+    54.755816,
+    25.337849,
+    50
+   ],
+   [
+    1925,
+    54.755962,
+    25.338147,
+    50
+   ],
+   [
+    1950,
+    54.756109,
+    25.338446,
+    51
+   ],
+   [
+    1975,
+    54.756255,
+    25.338745,
+    51
+   ],
+   [
+    2000,
+    54.75639,
+    25.33905,
+    52
+   ],
+   [
+    2025,
+    54.756528,
+    25.339359,
+    52
+   ],
+   [
+    2050,
+    54.756667,
+    25.339667,
+    51
+   ],
+   [
+    2075,
+    54.756805,
+    25.339976,
+    51
+   ],
+   [
+    2100,
+    54.756945,
+    25.340284,
+    51
+   ],
+   [
+    2125,
+    54.75709,
+    25.34059,
+    50
+   ],
+   [
+    2150,
+    54.757234,
+    25.340888,
+    50
+   ],
+   [
+    2175,
+    54.757378,
+    25.341186,
+    50
+   ],
+   [
+    2200,
+    54.757522,
+    25.341484,
+    50
+   ],
+   [
+    2225,
+    54.757666,
+    25.341782,
+    50
+   ],
+   [
+    2250,
+    54.75781,
+    25.34208,
+    50
+   ],
+   [
+    2275,
+    54.757947,
+    25.342378,
+    50
+   ],
+   [
+    2300,
+    54.758094,
+    25.342678,
+    50
+   ],
+   [
+    2325,
+    54.758241,
+    25.342977,
+    50
+   ],
+   [
+    2350,
+    54.75838,
+    25.34328,
+    50
+   ],
+   [
+    2375,
+    54.75853,
+    25.34358,
+    50
+   ],
+   [
+    2400,
+    54.758674,
+    25.343876,
+    50
+   ],
+   [
+    2425,
+    54.758818,
+    25.344172,
+    50
+   ],
+   [
+    2450,
+    54.758962,
+    25.344468,
+    50
+   ],
+   [
+    2475,
+    54.759106,
+    25.344764,
+    50
+   ],
+   [
+    2500,
+    54.75925,
+    25.34506,
+    50
+   ],
+   [
+    2525,
+    54.759394,
+    25.34536,
+    50
+   ],
+   [
+    2550,
+    54.759538,
+    25.34566,
+    50
+   ],
+   [
+    2575,
+    54.759682,
+    25.34596,
+    50
+   ],
+   [
+    2600,
+    54.759826,
+    25.34626,
+    50
+   ],
+   [
+    2625,
+    54.75997,
+    25.34656,
+    50
+   ],
+   [
+    2650,
+    54.760119,
+    25.346856,
+    49
+   ],
+   [
+    2675,
+    54.760292,
+    25.347099,
+    43
+   ],
+   [
+    2700,
+    54.760468,
+    25.347336,
+    37
+   ],
+   [
+    2725,
+    54.760644,
+    25.347574,
+    30
+   ],
+   [
+    2750,
+    54.76084,
+    25.34777,
+    26
+   ],
+   [
+    2775,
+    54.761042,
+    25.347924,
+    22
+   ],
+   [
+    2800,
+    54.761252,
+    25.348071,
+    19
+   ],
+   [
+    2825,
+    54.761461,
+    25.348217,
+    15
+   ],
+   [
+    2850,
+    54.761671,
+    25.348364,
+    12
+   ],
+   [
+    2875,
+    54.76188,
+    25.34851,
+    8
+   ],
+   [
+    2900,
+    54.762098,
+    25.348578,
+    19
+   ],
+   [
+    2925,
+    54.762317,
+    25.348647,
+    31
+   ],
+   [
+    2950,
+    54.762535,
+    25.348715,
+    42
+   ],
+   [
+    2975,
+    54.762722,
+    25.348843,
+    54
+   ],
+   [
+    3000,
+    54.76278,
+    25.34921,
+    68
+   ],
+   [
+    3025,
+    54.762855,
+    25.349578,
+    71
+   ],
+   [
+    3050,
+    54.762931,
+    25.349946,
+    74
+   ],
+   [
+    3075,
+    54.76299,
+    25.35032,
+    74
+   ],
+   [
+    3100,
+    54.763048,
+    25.350695,
+    73
+   ],
+   [
+    3125,
+    54.76313,
+    25.35106,
+    61
+   ],
+   [
+    3150,
+    54.763259,
+    25.351373,
+    53
+   ],
+   [
+    3175,
+    54.763404,
+    25.35167,
+    47
+   ],
+   [
+    3200,
+    54.763561,
+    25.351956,
+    45
+   ],
+   [
+    3225,
+    54.763719,
+    25.352227,
+    45
+   ],
+   [
+    3250,
+    54.76388,
+    25.3525,
+    46
+   ],
+   [
+    3275,
+    54.764045,
+    25.352767,
+    44
+   ],
+   [
+    3300,
+    54.764211,
+    25.353034,
+    42
+   ],
+   [
+    3325,
+    54.764379,
+    25.353292,
+    41
+   ],
+   [
+    3350,
+    54.76455,
+    25.353546,
+    40
+   ],
+   [
+    3375,
+    54.76472,
+    25.3538,
+    40
+   ],
+   [
+    3400,
+    54.764888,
+    25.35405,
+    40
+   ],
+   [
+    3425,
+    54.765063,
+    25.3543,
+    40
+   ],
+   [
+    3450,
+    54.765236,
+    25.35455,
+    40
+   ],
+   [
+    3475,
+    54.765408,
+    25.3548,
+    39
+   ],
+   [
+    3500,
+    54.76558,
+    25.35505,
+    39
+   ],
+   [
+    3525,
+    54.765751,
+    25.355306,
+    42
+   ],
+   [
+    3550,
+    54.765908,
+    25.355581,
+    46
+   ],
+   [
+    3575,
+    54.766042,
+    25.355891,
+    52
+   ],
+   [
+    3600,
+    54.766176,
+    25.3562,
+    57
+   ],
+   [
+    3625,
+    54.76631,
+    25.35651,
+    63
+   ],
+   [
+    3650,
+    54.766386,
+    25.356876,
+    66
+   ],
+   [
+    3675,
+    54.766463,
+    25.357242,
+    68
+   ],
+   [
+    3700,
+    54.766539,
+    25.357607,
+    71
+   ],
+   [
+    3725,
+    54.766613,
+    25.357975,
+    74
+   ],
+   [
+    3750,
+    54.76668,
+    25.35835,
+    76
+   ],
+   [
+    3775,
+    54.76674,
+    25.358724,
+    75
+   ],
+   [
+    3800,
+    54.7668,
+    25.359098,
+    74
+   ],
+   [
+    3825,
+    54.76686,
+    25.359472,
+    73
+   ],
+   [
+    3850,
+    54.76692,
+    25.359846,
+    72
+   ],
+   [
+    3875,
+    54.76698,
+    25.36022,
+    71
+   ],
+   [
+    3900,
+    54.767056,
+    25.36059,
+    70
+   ],
+   [
+    3925,
+    54.767134,
+    25.360957,
+    70
+   ],
+   [
+    3950,
+    54.767219,
+    25.361315,
+    68
+   ],
+   [
+    3975,
+    54.767305,
+    25.361672,
+    66
+   ],
+   [
+    4000,
+    54.76739,
+    25.36203,
+    64
+   ],
+   [
+    4025,
+    54.767489,
+    25.362384,
+    66
+   ],
+   [
+    4050,
+    54.767585,
+    25.36274,
+    68
+   ],
+   [
+    4075,
+    54.767646,
+    25.363113,
+    71
+   ],
+   [
+    4100,
+    54.767708,
+    25.363486,
+    74
+   ],
+   [
+    4125,
+    54.76777,
+    25.36386,
+    75
+   ],
+   [
+    4150,
+    54.767834,
+    25.364232,
+    73
+   ],
+   [
+    4175,
+    54.767899,
+    25.364604,
+    72
+   ],
+   [
+    4200,
+    54.767975,
+    25.36497,
+    70
+   ],
+   [
+    4225,
+    54.768054,
+    25.365336,
+    69
+   ],
+   [
+    4250,
+    54.76814,
+    25.3657,
+    69
+   ],
+   [
+    4275,
+    54.768214,
+    25.366061,
+    68
+   ],
+   [
+    4300,
+    54.768301,
+    25.366421,
+    68
+   ],
+   [
+    4325,
+    54.76839,
+    25.36678,
+    68
+   ],
+   [
+    4350,
+    54.768464,
+    25.367152,
+    71
+   ],
+   [
+    4375,
+    54.76853,
+    25.36752,
+    75
+   ],
+   [
+    4400,
+    54.768595,
+    25.3679,
+    74
+   ],
+   [
+    4425,
+    54.76868,
+    25.368256,
+    69
+   ],
+   [
+    4450,
+    54.768767,
+    25.368611,
+    63
+   ],
+   [
+    4475,
+    54.768853,
+    25.368965,
+    58
+   ],
+   [
+    4500,
+    54.76894,
+    25.36932,
+    52
+   ],
+   [
+    4525,
+    54.769098,
+    25.369598,
+    51
+   ],
+   [
+    4550,
+    54.769256,
+    25.369876,
+    49
+   ],
+   [
+    4575,
+    54.769414,
+    25.370154,
+    48
+   ],
+   [
+    4600,
+    54.769572,
+    25.370432,
+    46
+   ],
+   [
+    4625,
+    54.76973,
+    25.37071,
+    45
+   ],
+   [
+    4650,
+    54.76989,
+    25.370984,
+    45
+   ],
+   [
+    4675,
+    54.77005,
+    25.371258,
+    45
+   ],
+   [
+    4700,
+    54.77021,
+    25.371532,
+    44
+   ],
+   [
+    4725,
+    54.77037,
+    25.371806,
+    44
+   ],
+   [
+    4750,
+    54.77053,
+    25.37208,
+    44
+   ],
+   [
+    4775,
+    54.770692,
+    25.372352,
+    44
+   ],
+   [
+    4800,
+    54.770854,
+    25.372624,
+    44
+   ],
+   [
+    4825,
+    54.771016,
+    25.372896,
+    44
+   ],
+   [
+    4850,
+    54.771178,
+    25.373168,
+    44
+   ],
+   [
+    4875,
+    54.77134,
+    25.37344,
+    44
+   ],
+   [
+    4900,
+    54.771498,
+    25.373716,
+    44
+   ],
+   [
+    4925,
+    54.771656,
+    25.373992,
+    44
+   ],
+   [
+    4950,
+    54.771814,
+    25.374268,
+    44
+   ],
+   [
+    4975,
+    54.771972,
+    25.374544,
+    44
+   ],
+   [
+    5000,
+    54.77213,
+    25.37482,
+    44
+   ],
+   [
+    5025,
+    54.77233,
+    25.37498,
+    354
+   ],
+   [
+    54325,
+    54.7485,
+    25.302952,
+    100
+   ],
+   [
+    54350,
+    54.74846,
+    25.303336,
+    102
+   ],
+   [
+    54375,
+    54.74842,
+    25.30372,
+    105
+   ],
+   [
+    54400,
+    54.748318,
+    25.304062,
+    109
+   ],
+   [
+    54425,
+    54.748216,
+    25.304404,
+    113
+   ],
+   [
+    54450,
+    54.748114,
+    25.304746,
+    117
+   ],
+   [
+    54475,
+    54.748086,
+    25.305127,
+    105
+   ],
+   [
+    54500,
+    54.74806,
+    25.30551,
+    93
+   ],
+   [
+    54525,
+    54.748052,
+    25.305902,
+    80
+   ],
+   [
+    54550,
+    54.748119,
+    25.306254,
+    77
+   ],
+   [
+    54575,
+    54.748206,
+    25.306596,
+    76
+   ],
+   [
+    54600,
+    54.748293,
+    25.306938,
+    75
+   ],
+   [
+    54625,
+    54.74838,
+    25.30728,
+    74
+   ],
+   [
+    54650,
+    54.748449,
+    25.307651,
+    70
+   ],
+   [
+    54675,
+    54.748524,
+    25.308018,
+    71
+   ],
+   [
+    54700,
+    54.7486,
+    25.308385,
+    72
+   ],
+   [
+    54725,
+    54.748675,
+    25.308753,
+    73
+   ],
+   [
+    54750,
+    54.74875,
+    25.30912,
+    74
+   ],
+   [
+    54775,
+    54.748802,
+    25.309498,
+    76
+   ],
+   [
+    54800,
+    54.748854,
+    25.309877,
+    77
+   ],
+   [
+    54825,
+    54.748906,
+    25.310256,
+    79
+   ],
+   [
+    54850,
+    54.748952,
+    25.310637,
+    78
+   ],
+   [
+    54875,
+    54.748999,
+    25.311018,
+    77
+   ]
+  ]
+ }
+}
