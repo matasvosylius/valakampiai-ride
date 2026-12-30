@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { MAP } from '../maps';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
-import { CARRIED, kerbed, wearGlsl } from './asphalt';
+import { CARRIED, kerbed, planked, wearGlsl } from './asphalt';
 import { NOISE } from './noise.glsl';
 import { streetMap } from './ground';
 import { Pieces, enough, only } from './pieces';
@@ -49,8 +49,9 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
   tracks.needsUpdate = true;
   const ages = new THREE.DataTexture(state, 2048, Math.max(1, down), THREE.RGBAFormat, THREE.UnsignedByteType);
   ages.needsUpdate = true;
-  const streets = streetMap(data), humps = info.humps.length ? info.humps : [[-1e6, 0]] as const; // a list in a shader can't be empty
-  Object.assign(u, streets.uniforms, { uCentre: { value: centre }, uHump: { value: humps.map(([s, h]) => new THREE.Vector2(s, h)) }, ...(aged && { uAges: { value: ages }, uTracks: { value: tracks } }) });
+  const streets = streetMap(data), humps = info.humps.length ? info.humps : [[-1e6, 0] as (typeof info.humps)[number]]; // a list in a shader can't be empty
+  const decks = info.decks ?? [], tint = (c: string) => { const { r, g, b } = new THREE.Color(c); return `vec3(${[r, g, b].map((v) => v.toFixed(3)).join()})`; };
+  Object.assign(u, streets.uniforms, { uCentre: { value: centre }, uHump: { value: humps.map(([s, h, bands = 0]) => new THREE.Vector3(s, h, bands)) }, ...(aged && { uAges: { value: ages }, uTracks: { value: tracks } }) });
   const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
   env.patch(m, {
     key: 'road',
@@ -59,7 +60,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}
-        uniform sampler2D tA, tN, tLitter; uniform vec2 uCross[${count}]; uniform sampler2D uCentre; ${streets.glsl} uniform vec2 uHump[${humps.length}]; varying vec3 vRoad; vec2 rBump; float rRough;${aged ? `
+        uniform sampler2D tA, tN, tLitter; uniform vec2 uCross[${count}]; uniform sampler2D uCentre; ${streets.glsl} uniform vec3 uHump[${humps.length}]; varying vec3 vRoad; vec2 rBump; float rRough;${aged ? `
         uniform sampler2D uAges, uTracks; vec4 along8(sampler2D t, float s) { float k = s / ${EVERY}.0, i = floor(k); vec4 a = texelFetch(t, ivec2(int(mod(i, 2048.0)), int(i / 2048.0)), 0), b = texelFetch(t, ivec2(int(mod(i + 1.0, 2048.0)), int((i + 1.0) / 2048.0)), 0); return mix(a, b, k - i); }` : ''}
         float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }`)
         .replace('#include <map_fragment>', /* glsl */ `
@@ -119,8 +120,8 @@ ${aged ? wearGlsl() : ''}
           }
           // Checkered paint on the ramps of a speed hump.
           for (int i = 0; i < ${humps.length}; i++) {
-            float hd = abs(s - uHump[i].x) - uHump[i].y, row = floor(hd / 0.5);
-            float on = step(0.0, hd) * step(hd, 1.5) * step(0.5, fract((floor((x + 20.0) / 0.5) + row) * 0.5 + 0.25));
+            float hd = abs(s - uHump[i].x) - uHump[i].y, row = floor((hd - 0.25 * uHump[i].z) / 0.5);
+            float on = step(0.0, hd) * step(hd, 1.5) * (uHump[i].z > 0.5 ? step(0.0, (s - uHump[i].x) * x) * step(0.25, hd) * step(hd, 1.25) : 1.0) * step(0.5, fract((floor((x + 20.0) / 0.5) + row) * 0.5 + 0.25));
             cross_ = max(cross_, on * band(abs(x), hw - 0.15, aax));
             clear_ *= smoothstep(1.7, 2.2, hd);
           }
@@ -142,7 +143,7 @@ ${aged ? '' : '          float ed = hw - abs(x);'}
 ${aged ? `          vec4 joins = along8(uTracks, s); float dirt = x < 0.0 ? joins.r : joins.g;
 ${CARRIED}` : ''}
           diffuseColor.rgb = c;
-          rBump = (texture2D(tN, q).xy * 2.0 - 1.0) * (1.0 - 0.6 * mark);`)
+          rBump = (texture2D(tN, q).xy * 2.0 - 1.0) * (1.0 - 0.6 * mark);${decks.length ? planked(decks.map(([from, to, c]) => [from, to, tint(c)])) : ''}`)
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
           material.specularF90 = 0.45;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rRough;')

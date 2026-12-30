@@ -47,7 +47,7 @@ export interface HouseFact {
   panels?: string;
   /** small: little ones high up, far apart, as a cowshed has them. */
   windows?: 'tall' | 'ribbon' | 'wide' | 'small';
-  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | 'church' | 'panels' | 'hall' | 'docks')[];
+  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | 'church' | 'panels' | 'hall' | 'docks' | /** Upright ribs of render between the windows, from the ground to the roof, and brown tiles between them along its edge. */ 'ribs')[];
   /** Compass directions that a wall without windows faces; a short one keeps a single window at its left end. */
   blind?: number[];
   parapet?: number;

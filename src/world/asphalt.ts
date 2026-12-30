@@ -104,3 +104,16 @@ export const CARRIED = /* glsl */ `
           }
           c = mix(c, mix(lc * 0.9, vec3(0.27, 0.235, 0.18) * (0.3 + 0.75 * grain), 0.6), gone_ * 0.92);
           rRough = mix(rRough, 0.95, max(gone_, fan * 0.8));`;
+
+/** The deck of a bridge for bikes, over all that was painted before: planks across the way, grey and split by the weather, with a gap between any two. Each deck: from, to, colour. */
+export const planked = (decks: [number, number, string][]) => decks.map(([from, to, colour]) => /* glsl */ `
+          if (s > ${from.toFixed(1)} && s < ${to.toFixed(1)}) {
+            float across_ = s / 0.145, plank = floor(across_), off_ = abs(across_ - plank - 0.5) * 0.145, fade = 1.0 - smoothstep(0.04, 0.12, aas);
+            float gap = mix(0.10, smoothstep(0.0665 - aas, 0.0665 + aas, off_), fade), own = hash12(vec2(plank, 9.0));
+            float grain_ = fbm(vec2(x * 1.6 + own * 40.0, s * 34.0)), split = smoothstep(0.62, 0.72, vnoise(vec2(x * 2.2 + own * 17.0, s * 60.0))) * fade;
+            float nail = band(length(vec2(abs(abs(x) - hw * 0.72), off_ - 0.035)), 0.006, aas) * fade;
+            c = ${colour} * (0.72 + 0.42 * own) * (0.70 + 0.62 * grain_) * (1.0 - 0.35 * split) * (1.0 - 0.55 * nail);
+            c *= 1.0 - 0.12 * smoothstep(0.5, 0.0, abs(x)) * (0.5 + n1); // worn where everybody rides
+            c *= 1.0 - 0.82 * gap;
+            rRough = 0.86; rBump = vec2((grain_ - 0.5) * 0.35, (own - 0.5) * 0.16) * fade;
+          }`).join('');

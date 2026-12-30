@@ -27,3 +27,14 @@ describe.each([['the usual way', false], ['the other way', true]] as const)('tra
   });
   it.each([[41, 5], [42, 31]] as const)('copes with riders who change their pace there, ride %i', (seed, every) => { for (const joint of [path.from, path.to]) safe(ride(seed, 8, waves(every), null, (start(joint, 900) + route.length) % route.length), 101); });
 });
+
+/** Metres above an even line from 12 m before a place to 12 m behind it. */
+const lift = (s: number) => { const a = route.at(s - 12).z, b = route.at(s + 12).z; return (at: number) => route.at(at).z - (a + ((b - a) * (at - s + 12)) / 24); };
+
+describe('humps that can be felt', () => {
+  it.each([[25090, 0.1, 4], [32702, 0.1, 3.5], [26196.5, 0.055, 0]] as const)('lifts the road at %i', (s, high, half) => {
+    const up = lift(s); for (const d of [-half, 0, half]) { expect(up(s + d)).toBeGreaterThan(high * 0.7); expect(up(s + d)).toBeLessThan(high * 1.6); }
+    for (const d of [-9, 9]) expect(Math.abs(up(s + d))).toBeLessThan(0.035);
+    expect(facts.humps.some((h) => Math.abs(h - s) < 1)).toBe(true);
+  });
+});

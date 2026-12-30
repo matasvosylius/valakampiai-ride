@@ -62,6 +62,8 @@ describe('sculptures', () => {
 describe('heaps and stacks', () => {
   it.each(Object.keys(LOOSE) as Loose[])('heaps up %s', (kind) => {
     const heap = new Buf(), walls = new Buf(), m = [100, 50, 30, 12, 6, 2.5, kind, null] as const; mound(heap, walls, [...m], flat, 1); expect(sound([heap, walls], 12)).toBeGreaterThan(60);
+    const at = (i: number) => heap.pos.all.subarray(heap.idx.all[i]! * 3, heap.idx.all[i]! * 3 + 3); // its outside looks up, or one would see into it
+    for (let i = 0; i < heap.idx.length; i += 3) { const [a, b, c] = [at(i), at(i + 1), at(i + 2)] as const; expect((b[2]! - a[2]!) * (c[0]! - a[0]!) - (b[0]! - a[0]!) * (c[2]! - a[2]!)).toBeGreaterThan(0); }
     const high = heapHeight([...m]); expect(high(0, 0)).toBeGreaterThan(1); expect(high(0, 0)).toBeLessThan(3.4); expect(high(7, 0)).toBeLessThanOrEqual(0.05);
   });
   it.each(Object.keys(STACKED) as Stacked[])('stacks %s', (kind) => { const b = new Buf(); stack(b, [kind, 2.5, null, [[92, 50], [100, 50.5], [108, 50]]], flat, 1); expect(sound([b], 16)).toBeGreaterThan(20); });

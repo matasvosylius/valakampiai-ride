@@ -7,7 +7,7 @@ import { cut, egg, join, lay, limb, lumps, moved, net, raised, ring, slab, tippe
 import { mul, type V3 } from './fences';
 
 export interface Workshop { carved: Buf; stone: Buf; metal: Buf }
-export const KINDS = ['owl', 'eagle', 'bear', 'mushroom', 'figure', 'angel', 'seated', 'totem', 'post', 'shrine', 'cross', 'sun cross', 'stone', 'hollow oak', 'hat post', 'pile', 'bottle', 'desk', 'spire', 'roots', 'notice board'] as const;
+export const KINDS = ['owl', 'eagle', 'bear', 'mushroom', 'figure', 'angel', 'seated', 'totem', 'post', 'shrine', 'cross', 'sun cross', 'stone', 'hollow oak', 'hat post', 'pile', 'bottle', 'desk', 'spire', 'roots', 'notice board', 'memorial'] as const;
 export type Kind = (typeof KINDS)[number];
 /** East, north, compass heading its face looks, the words, height in metres (0: the usual one) and colour if they were noted. */
 export type Sculpture = [e: number, n: number, face: number, words: string, high: number, colour: string | null];
@@ -19,7 +19,7 @@ const TOLD: [RegExp, Kind][] = [
 ];
 
 /** Shapes of their own, told by what only they are said to be. */
-const RARE: [RegExp, Kind][] = [[/root ?(plate|stock)|blown over/, 'roots'], [/notice ?board|information board/, 'notice board'], [/reading desk|info(rmation)? post/, 'desk'], [/(stump|foot|tree|trunk)\b.*\b(spire|cut to a point)/, 'spire'], [/\b(bottle|lighthouse)\b/, 'bottle'], [/on top of each other/, 'pile'], [/hollow.*trunk|trunk.*hollow/, 'hollow oak'], [/trunk.*\b(board roof|little .{0,20}roof|small .{0,20}roof)/, 'hat post']];
+const RARE: [RegExp, Kind][] = [[/\bman\b.*\bhalf out of\b.*\bslab\b/, 'memorial'], [/root ?(plate|stock)|blown over/, 'roots'], [/notice ?board|information board/, 'notice board'], [/reading desk|info(rmation)? post/, 'desk'], [/(stump|foot|tree|trunk)\b.*\b(spire|cut to a point)/, 'spire'], [/\b(bottle|lighthouse)\b/, 'bottle'], [/on top of each other/, 'pile'], [/hollow.*trunk|trunk.*hollow/, 'hollow oak'], [/trunk.*\b(board roof|little .{0,20}roof|small .{0,20}roof)/, 'hat post']];
 
 /** What the words come to. The first thing they name is what it is; the rest may say more about it. */
 export function meant(words: string): Kind {
@@ -38,7 +38,7 @@ export function meant(words: string): Kind {
   return kind;
 }
 
-const TALL: Record<Kind, number> = { owl: 1.05, eagle: 1.5, bear: 1.2, mushroom: 0.8, figure: 2, angel: 2, seated: 1.2, totem: 2.1, post: 2.6, shrine: 3.4, cross: 3.6, 'sun cross': 4, stone: 1.2, 'hollow oak': 2.9, 'hat post': 2.2, pile: 1.85, bottle: 2.05, desk: 1.45, spire: 1.1, roots: 2, 'notice board': 2.4 };
+const TALL: Record<Kind, number> = { owl: 1.05, eagle: 1.5, bear: 1.2, mushroom: 0.8, figure: 2, angel: 2, seated: 1.2, totem: 2.1, post: 2.6, shrine: 3.4, cross: 3.6, 'sun cross': 4, stone: 1.2, 'hollow oak': 2.9, 'hat post': 2.2, pile: 1.85, bottle: 2.05, desk: 1.45, spire: 1.1, roots: 2, 'notice board': 2.4, memorial: 3.45 };
 interface Part extends Block { cell: number }
 
 const wave = (v: number) => 0.5 - 0.5 * Math.cos(v * Math.PI * 2);
@@ -130,6 +130,29 @@ function post(): Part[] {
   return [{ solid, box: [-0.2, -0.03, -0.2, 0.2, 2.63, 0.2], cell: 0.0205, tone: (x, y, z) => 1 + 0.14 * lumps(x * 7, y * 2, z * 7) - Math.max(0, 0.3 - y) * 0.8 }];
 }
 
+/** A man in a long coat, one and a half times as large as life, who comes half out of the front of a tall slab: all one stone, on a plinth of the same. Nobody's likeness. */
+function memorial(): Part[] {
+  const chips = (x: number, y: number, z: number) => 0.022 * lumps(x * 3.1, y * 2.3, z * 3.1) + 0.012 * lumps(x * 9, y * 9, z * 9);
+  // A little narrower at the foot than at the chest; its top cut off at a slant, both corners broken.
+  const block: Solid = (x, y, z) => Math.max(Math.abs(x - 0.03) - 0.56 - 0.045 * y, Math.abs(z + 0.28) - 0.3 - 0.02 * y, y - 3.38 + 0.16 * (x + 0.6), (x * 0.78 + y * 0.62) - 2.52, (-x * 0.7 + y * 0.72) - 2.74, 0.4 - y) * 0.85;
+  const foot: Solid = (x, y, z) => Math.max(slab(0, 0.2, -0.1, 0.85, 0.25, 0.78, 0.02)(x, y, z), (-z - 0.88 + 0.72 * y) * 0.81);
+  const folds = (x: number, y: number, z: number) => { const low = Math.max(0, Math.min(1, (2 - y) / 1.4)); return 0.024 * low * Math.sin(Math.atan2(z - 0.02, x) * 8 + Math.sin(y * 1.7) * 0.9 + 0.6) + 0.008 * lumps(x * 5, y * 3, z * 5); };
+  const flat = (a: number) => 1 - 0.24 * Math.sin(a) ** 2, skirt = trunk(0.42, 2.45, (y, a) => (y > 1.75 ? 0.365 - 0.1 * ((y - 1.75) / 0.7) ** 2 : 0.365 + 0.08 * ((1.75 - y) / 1.33) ** 1.3) * flat(a), 0, 0.09);
+  const chest = join(0.16, egg(0, 2.16, 0.07, 0.4, 0.5, 0.275), egg(0, 2.38, 0.05, 0.43, 0.24, 0.23), twice(limb(0.06, 2.7, 0.06, 0.38, 2.5, 0.06, 0.1, 0.135)));
+  const sleeve = join(0.05, limb(0.44, 2.45, 0.07, 0.505, 1.96, 0.05, 0.135, 0.112), limb(0.505, 1.96, 0.05, 0.475, 1.52, 0.15, 0.112, 0.09)), hand = join(0.03, egg(0.468, 1.4, 0.185, 0.05, 0.095, 0.065), limb(0.45, 1.45, 0.23, 0.44, 1.36, 0.25, 0.022, 0.018));
+  const wrinkled = raised(sleeve, (x, y, z) => 0.009 * Math.sin(y * 30 + x * 9 + z * 14) * Math.max(0, 1 - Math.abs(y - 1.95) / 0.35)), coat = raised(join(0.18, skirt, chest), folds);
+  // Where the coat closes and is buttoned, its lapels, its collar, its pockets.
+  const collar = join(0.02, twice(limb(0.1, 2.74, 0.17, 0.03, 2.52, 0.29, 0.042, 0.035)), limb(-0.1, 2.76, 0.02, 0.1, 2.76, 0.02, 0.07));
+  const worn = cut(0.02, join(0.025, coat, collar, twice(limb(0.05, 2.5, 0.3, 0.02, 2.16, 0.35, 0.045, 0.02)), ...[2.05, 1.8, 1.55, 1.3].map((y) => egg(-0.045, y, 0.345, 0.024, 0.024, 0.024))), limb(0.02, 0.4, 0.45, 0.02, 2.12, 0.375, 0.017), twice(limb(0.17, 1.66, 0.36, 0.3, 1.63, 0.27, 0.016)));
+  const skull = join(0.04, egg(0, 3.02, 0.13, 0.132, 0.165, 0.16), egg(0, 2.92, 0.16, 0.1, 0.13, 0.13), limb(0, 2.68, 0.06, 0, 2.86, 0.1, 0.105, 0.09), twice(egg(0.135, 2.97, 0.12, 0.02, 0.045, 0.03)));
+  const face = cut(0.03, join(0.025, skull, limb(0, 2.99, 0.282, 0, 2.935, 0.306, 0.012, 0.022), limb(-0.07, 3.035, 0.262, 0.07, 3.035, 0.262, 0.018)), twice(egg(0.052, 2.992, 0.3, 0.03, 0.02, 0.03)), limb(-0.035, 2.868, 0.306, 0.035, 2.868, 0.306, 0.012));
+  const hair = raised(cut(0.015, egg(0, 3.055, 0.105, 0.15, 0.16, 0.175), slab(0, 2.95, 0.33, 0.2, 0.135, 0.13, 0.03)), (x, y) => 0.005 * Math.sin(x * 90 + y * 25)), man = join(0.02, worn, twice(join(0.012, wrinkled, hand)), face, hair);
+  const whole = join(0.045, raised(block, chips), man), solid = join(0.02, whole, raised(foot, (x, y, z) => chips(x, y, z) * 0.6));
+  // Deep in the corners between the figure and the slab little light arrives.
+  const tone = (x: number, y: number, z: number) => { const m = man(x, y, z), k = block(x, y, z); return 1.04 + 0.12 * lumps(x * 12, y * 12, z * 12) + 0.08 * lumps(x * 2, y * 2, z * 2) - 0.34 * Math.exp(-(Math.max(0, m) + Math.max(0, k)) / 0.07) - (hair(x, y, z) < 0.012 ? 0.14 : 0); };
+  return [{ solid, box: [-0.95, -0.05, -0.98, 0.95, 2.78, 0.82], cell: 0.042, tone }, { solid: (x, y, z) => Math.max(whole(x, y, z), 2.74 - y), box: [-0.9, 2.7, -0.75, 0.9, 3.5, 0.5], cell: 0.026, tone }];
+}
+
 /** A boulder, or a stone cut flat in front, with lines of writing in it. */
 function boulder(cutStone: boolean, crossed: boolean): Part[] {
   const block: Solid = cutStone ? raised(slab(0, 0.6, 0, 0.36, 0.6, 0.13, 0.03), (x, y, z) => (z < 0.1 || Math.abs(x) > 0.34 ? 0.014 * lumps(x * 14, y * 14, z * 14) : 0))
@@ -188,9 +211,9 @@ const crucified: Solid = join(0.02, egg(0, 0.02, 0, 0.1, 0.19, 0.075), twice(lim
 
 /** One sculpture, its foot at the middle of `f`, which looks where it looks. `rough` above 1 makes it of fewer pieces. */
 export function sculpture({ carved, stone, metal }: Workshop, f: Frame, words: string, high = 0, colour: string | null = null, rough = 1): Kind {
-  const kind = meant(words), w = words.toLowerCase(), H = high || TALL[kind], hard = kind === 'stone' || kind === 'desk' || (/\b(granite|concrete|marble|bronze|plaster|cast)\b|stone (figure|cross|statue)/.test(w) && !/wood|oak|\blogs?\b|timber|trunk/.test(w)), b = hard ? stone : carved;
+  const kind = meant(words), w = words.toLowerCase(), H = high || TALL[kind], hard = kind === 'stone' || kind === 'desk' || kind === 'memorial' || (/\b(granite|concrete|marble|bronze|plaster|cast)\b|stone (figure|cross|statue)/.test(w) && !/wood|oak|\blogs?\b|timber|trunk/.test(w)), b = hard ? stone : carved;
   // The wood carries a picture of its grain, which takes away a fifth of the light.
-  const c: RGB = hex(colour ?? (kind === 'stone' ? '#8f8a82' : hard ? '#c9c5ba' : '#735741'), hard ? 1 : 1.55), rnd = seeded(Math.round(f.o[0] * 7 + f.o[2] * 3)), g = f.at(0, -0.02, 0);
+  const c: RGB = hex(colour ?? (kind === 'stone' ? '#8f8a82' : hard ? '#c9c5ba' : '#735741'), hard ? 1 : 1.55), rnd = seeded(Math.round(f.o[0] * 7 + f.o[2] * 3)), g = f.at(0, kind === 'memorial' ? Number(/mound ([\d.]+) m high/.exec(w)?.[1] ?? 0) - 0.02 : -0.02, 0);
   const put = (at: Frame, size: number) => shapes(kind, w, c, rough).forEach((n) => lay(b, at, n, c, size));
   if (/\b(plinth|pedestal|(stone|concrete|granite) base|block of (stone|concrete))\b/.test(w) && ['figure', 'angel', 'seated', 'eagle', 'bear'].includes(kind)) { const s = Math.min(0.45, H * 0.2); box(stone, f, -s, s, -0.3, H * 0.18, -s, s, hex('#a5a096'), 'd'); box(stone, f, -s - 0.04, s + 0.04, -0.3, 0.1, -s - 0.04, s + 0.04, hex('#979287'), 'd'); put(f.at(0, H * 0.18, 0), (H * 0.82) / NOMINAL[kind]!); return kind; }
   if (kind === 'cross' || kind === 'sun cross') { cross(kind === 'sun cross', { carved: b, stone, metal }, f, H, c, w, rough, rnd); return kind; }
@@ -206,7 +229,7 @@ export function sculpture({ carved, stone, metal }: Workshop, f: Frame, words: s
   if (/(field |round )stones/.test(w)) for (let q = 0; q < 9; q++) { const a = q * 0.7 + rnd() * 0.3, r = 0.3 * (H / 1.15) + 0.08 + rnd() * 0.07, z = 0.45 + rnd() * 0.5; once('field stone', rough, fieldStone).forEach((n) => lay(stone, f.at(Math.cos(a) * r, 0, Math.sin(a) * r), n, hex(rnd() < 0.35 ? '#a58a80' : '#8f8d88', 0.85 + rnd() * 0.3), z)); }
   return kind;
 }
-const NOMINAL: Partial<Record<Kind, number>> = { owl: 1.05, eagle: 1.44, bear: 1.17, mushroom: 0.8, figure: 1.71, angel: 1.71, seated: 1.07, totem: 2.05, post: 2.58, stone: 1.2, 'hollow oak': 2.9, pile: 1.85, bottle: 2.05, spire: 1.1, roots: 1.95 };
+const NOMINAL: Partial<Record<Kind, number>> = { owl: 1.05, eagle: 1.44, bear: 1.17, mushroom: 0.8, figure: 1.71, angel: 1.71, seated: 1.07, totem: 2.05, post: 2.58, stone: 1.2, 'hollow oak': 2.9, pile: 1.85, bottle: 2.05, spire: 1.1, roots: 1.95, memorial: 3.45 };
 /** One of a kind is cut once, however many stand along the road. */
 const cutBefore = new Map<string, Net[]>();
 export const forgetShapes = () => cutBefore.clear();
@@ -217,7 +240,7 @@ function shapes(kind: Kind, w: string, c: RGB, rough: number): Net[] {
     case 'figure': case 'angel': { const q = { woman: WOMAN.test(w), child: CHILD.test(w), soldier: SOLDIER.test(w), book: /book|bible/.test(w), wings: kind === 'angel' }; return once(`figure ${JSON.stringify(q)}`, rough, () => figure(q)); }
     case 'stone': { const even = /granite|gravestone|obelisk|stele|slab|polished|cut|square|column/.test(w), cross = /cross/.test(w); return once(`stone ${even} ${cross}`, rough, () => boulder(even, cross)); }
     case 'owl': { const log = /\blog\b/.test(w), own = /\blog\b[^:]*?:?[^:]*?(#[0-9a-f]{6})/.exec(w)?.[1]; return once(`owl ${log} ${own}`, rough, () => owl(log ? hex(own ?? '#8a5a3c', 1.4) : null)); }
-    default: return once(kind, rough, kind === 'hollow oak' ? hollowOak : kind === 'pile' ? pile : kind === 'bottle' ? bottle : kind === 'spire' ? spire : kind === 'roots' ? roots : kind === 'eagle' ? eagle : kind === 'bear' ? bear : kind === 'seated' ? seated : kind === 'totem' ? totem : post);
+    default: return once(kind, rough, kind === 'hollow oak' ? hollowOak : kind === 'pile' ? pile : kind === 'bottle' ? bottle : kind === 'spire' ? spire : kind === 'roots' ? roots : kind === 'eagle' ? eagle : kind === 'bear' ? bear : kind === 'seated' ? seated : kind === 'totem' ? totem : kind === 'memorial' ? memorial : post);
   }
 }
 
@@ -314,5 +337,5 @@ function shrine({ carved, stone, metal }: Workshop, f: Frame, H: number, c: RGB,
 }
 
 /** For the tests and the page that shows them all. */
-export const EXAMPLES: Record<Kind, string> = { owl: 'wooden owl on a stump, big round eyes, ears up', eagle: 'eagle with half open wings on a stump', bear: 'wooden bear sitting', mushroom: 'two carved mushrooms', figure: 'standing figure of a robed man with a beard', angel: 'angel with folded wings', seated: 'Rūpintojėlis, sitting with his head in his hand', totem: 'rough round trunk with a carved head', post: 'carved oak post', shrine: 'roofed post shrine with a figure of Mary', cross: 'plain wooden cross', 'sun cross': 'wooden cross with sun rays', stone: 'memorial stone with writing',
+export const EXAMPLES: Record<Kind, string> = { memorial: 'a man in a long coat, half out of the front of a tall slab of brown granite, on a low plinth', owl: 'wooden owl on a stump, big round eyes, ears up', eagle: 'eagle with half open wings on a stump', bear: 'wooden bear sitting', mushroom: 'two carved mushrooms', figure: 'standing figure of a robed man with a beard', angel: 'angel with folded wings', seated: 'Rūpintojėlis, sitting with his head in his hand', totem: 'rough round trunk with a carved head', post: 'carved oak post', shrine: 'roofed post shrine with a figure of Mary', cross: 'plain wooden cross', 'sun cross': 'wooden cross with sun rays', stone: 'memorial stone with writing',
   'hollow oak': 'a thick hollow oak trunk, opened out into crooked limbs, a man carved on it. On top a small gable roof of two brick-red metal sheets; on its ridge a folded piece like a slim chimney', 'hat post': 'a straight natural oak trunk with a small two-sided board roof on top like a pointed hat', pile: 'a dark crooked trunk carved into three figures sitting on top of each other', bottle: 'a carved wooden pillar shaped like a big bottle', desk: 'info post of rusty weathering steel, its top bent into a sloping reading desk', spire: 'a grey stump cut to a spire, with spreading roots', roots: 'root plate of a tree blown over by the wind', 'notice board': 'the village notice board, carved out of whole logs' };

@@ -426,7 +426,7 @@ for row in MORE('sculptures'):
 mounds, stacks = [], []
 for s, side, off, long, wide, high, kind, *colour in MORE('mounds'):
     if kind == 'grass': continue  # part of the land, see world.py
-    if kind not in ('earth', 'sand', 'chips', 'gravel', 'manure', 'rubble'): odd_word('mounds', kind); kind = 'earth'
+    if kind not in ('earth', 'sand', 'chips', 'gravel', 'manure', 'rubble', 'lawn'): odd_word('mounds', kind); kind = 'earth'
     i = at(s % L); mounds.append([*round2(*beside(s % L, side, off), math.degrees(math.atan2(*D[i])) % 360, long, wide, high), kind, *colour[:1]])
 for a, b, side, off, high, kind, *colour in MORE('stacks'):
     if kind not in ('logs', 'planks', 'pallets', 'firewood'): odd_word('stacks', kind); kind = 'logs'
