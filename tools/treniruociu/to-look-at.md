@@ -17,6 +17,7 @@ Questions that came up while building the first part, from Verkiai to Bezdonys. 
 | 23960 | 54.84565, 25.46430 | old Neris bridge, first end | How many lanes, lights or give-way for one direction, footways and their width, railings (kind, colour, height), lines, lamps, signs for weight and speed. |
 | 24021 | 54.84522, 25.46374 | old Neris bridge, middle, to both sides | Piers as far as they can be seen, the river banks, what one sees of the new bridge. |
 | 24083 | 54.84477, 25.46318 | old Neris bridge, other end | As the first end. |
+| 24713 | 54.84050, 25.46830 | small roundabout, about 10 m from its middle | What is in the middle, how many lanes, kerbs, paint, islands in the arms, signs. |
 | 24800 | 54.83992, 25.46931 | under the bridge of the bypass | Piers or walls beside the road, about how high it is above the road, whether the road dips under it, railings on top. |
 | 28043 | 54.83258, 25.51592 | Vilniaus g. over the Bezdonė, 18 m | Railings. Can one see that it is a bridge? |
 | 32054 | 54.80021, 25.51301 | Bezdonys, corner of Kranto, Užupio and Geležinkelio g., coming from the north | The corner from this side: kerbs, signs, who gives way. |

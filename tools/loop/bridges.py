@@ -64,6 +64,7 @@ def others(R, L, Z, far=450):
 
 def banks(H, X, N, decks, keep):
     """The road between and behind such bridges lies on a bank as high as they are, that goes down to the land by 1 m in 45. `keep`: 1 where the land must stay as it is, on and beside the loop's own road."""
+    before = H.copy()
     for road in {d['road'] for d in decks}:
         mine = sorted((d for d in decks if d['road'] == road), key=lambda d: (d['p'][0][0], d['p'][0][1])); streets = [r['g'] for r in load('segment') if r['subtype'] == 'road' and r['name'] == road]; feet = [(np.array(d['p'][k][:2]), d['p'][k][2], d['wide']) for d in mine for k in (0, -1)]
         lines = shapely.union_all(streets).difference(shapely.union_all([d['g'].buffer(1) for d in mine]))
@@ -74,6 +75,12 @@ def banks(H, X, N, decks, keep):
             if len(ends) > 1: a, b = min(ends), max(ends); top = np.interp(t, [a[0], b[0]], [a[1], b[1]]); wide = a[2]
             else: s, h, wide = ends[0]; top = h - np.abs(t - s) / 45
             H[box_] = np.where(keep[box_], H[box_], np.maximum(H[box_], top - .06 - np.maximum(0, d - wide / 2 - .8) / 1.6))
+    for d in decks:  # a footpath goes under a bridge as level as the road beside it, and the bank rises behind it
+        ways = [r['g'].intersection(d['g'].buffer(55)) for r in load('segment') if r['subtype'] == 'road' and r['class'] in ('footway', 'cycleway', 'path', 'pedestrian') and r['g'].intersects(d['g']) and not any('is_bridge' in f['values'] for f in r['road_flags'] or [])]
+        ways = shapely.union_all([g for g in ways if g.length > 4])
+        if ways.is_empty: continue
+        x0, y0, x1, y1 = ways.buffer(12).bounds; box_ = (X > x0) & (X < x1) & (N > y0) & (N < y1)
+        H[box_] = np.maximum(before[box_], np.minimum(H[box_], before[box_] + np.maximum(0, shapely.distance(ways, shapely.points(X[box_], N[box_])) - 1.9) / 1.4))
     for d in decks:  # and under a bridge nothing reaches up to it
         x0, y0, x1, y1 = d['g'].bounds; box_ = (X > x0) & (X < x1) & (N > y0) & (N < y1); inside = shapely.contains_xy(d['g'], X[box_], N[box_]); line = LineString([p[:2] for p in d['p']]); top = np.interp(shapely.line_locate_point(line, shapely.points(X[box_], N[box_])), [0, line.length], [d['p'][0][2], d['p'][-1][2]]); H[box_] = np.where(inside, np.minimum(H[box_], top - THICK - .7), H[box_])
     return H

@@ -71,7 +71,7 @@ def sign(s, side, keys, off=None, height=2.9, face=None, seen=False):
     """A post at `s`; `face` 1 looks at the ride, -1 at those who come the other way, else at the traffic on its own side. Where the signs were noted, no others are made up."""
     if not seen and MORE.covers(s): return
     face = face or -side
-    twin = off is not None and backs.get((round(s, 1), side, off, -face)) if LOOKED else None  # plates back to back on one post
+    twin = backs.get((round(s, 1), side, off, -face)) if LOOKED and off is not None else None  # plates back to back on one post
     if twin is not None: i = at(s); out = -D[i] * face; signs.append([*twin, round(math.degrees(math.atan2(out[0], out[1])) % 360, 1), height, keys]); return
     if planned(beside(s, side, off or 1), keys): return
     if off is None: off = 1.9 if speed(s) > 50 else .9

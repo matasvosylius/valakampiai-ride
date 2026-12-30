@@ -1,6 +1,7 @@
 /** Finds a place beside the loop where somebody can lay down the bike and walk to a tree: on natural ground, away from houses. */
 import { FACES, lying, walk, type Verge } from '../ride/stop';
 import { inValakampiai } from '../maps';
+import { aloft } from './decks';
 import type { Plant } from './understorey';
 import type { WorldContext } from './types';
 import { yardMask } from './yards';
@@ -23,7 +24,7 @@ export class Verges {
   find(s: number, x: number): Verge | null {
     const { ctx } = this, { way, route, meta, paving } = ctx, back = way !== route, L = route.length, on = route.wrap(back ? L - s : s), side = back ? 1 : -1;
     const off = (a: number) => Math.abs(route.close(a, on) - on);
-    if (on > BRIDGE[0] && on < BRIDGE[1]) return null;
+    if (on > BRIDGE[0] && on < BRIDGE[1] || [-12, 0, 12].some((a) => aloft(meta.decks, on + a))) return null;
     if (meta.stops.some(([a, where]) => where === side && off(a) < STOP) || meta.crossings.some((a) => off(a) < CROSSING)) return null;
     if (paving.info.pavements.some(([a, b, where]) => where === side && on > a - 10 && on < b + 10)) return null;
 

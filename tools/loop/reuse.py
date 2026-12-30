@@ -59,14 +59,17 @@ def wires(rows):
             else: d = old.at(s + 1) - old.at(s - 1); d /= np.hypot(*d); i = int(round(s / old.ds)) % len(old.r); p = moved(old.at(s) + np.array([-d[1], d[0]]) * side * (WIDE[side][i] + off)); at.append([round(new.near(p)[0], 1), side, np.round(p, 1).tolist(), *more])
         out.append({**q, 'at': at})
     return out
+def facing(fact):
+    """Single walls of a house are given by their place on the map."""
+    return {**fact, 'faces': [{**w, 'at': np.round(moved(np.array(w['at'], float)), 2).tolist()} for w in fact['faces']]} if isinstance(fact, dict) and 'faces' in fact else fact
 def homes(rows):
     """Houses are given by their middle: all of them that lie nearer to the shared road than to the rest of the old loop."""
     out = []
     for q in rows:
         if not inside(old.near(np.array(q['at']))[0]): continue
-        there = lambda p, k=2: np.round(moved(np.array(p, float)), k).tolist(); walls = lambda f: {**f, 'faces': [{**w, 'at': there(w['at'])} for w in f['faces']]} if 'faces' in f else f
-        q = walls({**q, 'at': there(q['at'], 1)})
-        if 'parts' in q: q['parts'] = [[[there(p) for p in corners], walls(fact)] for corners, fact in q['parts']]
+        there = lambda p, k=2: np.round(moved(np.array(p, float)), k).tolist()
+        q = facing({**q, 'at': there(q['at'], 1)})
+        if 'parts' in q: q['parts'] = [[[there(p) for p in corners], facing(fact)] for corners, fact in q['parts']]
         out.append(q)
     return out
 known = json.load(open(f'public/data/{OLD}/world.json')); WIDE = {1: known['roadLeft'], -1: known['roadRight']}
@@ -82,7 +85,7 @@ def take(key, rows, seen):
     if key == 'half' or key == 'woods' and seen: return steps(rows)
     if key in SPANS or key == 'poles': return spans(rows)
     if key in AWAY: return spans(rows, 3)
-    if key in POINTS: return points(rows)
+    if key in POINTS: return points([[facing(v) for v in q] for q in rows])
     if key in PLACES: return places(rows)
     if key in IDS: return rows
     sys.exit(f'nobody has said how to move {key}')

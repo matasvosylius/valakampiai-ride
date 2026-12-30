@@ -116,7 +116,8 @@ for s0, s1, side, w, *tar in NOTES['pavements']:
         if shut and run is not None:
             if s - run > 6: raised.append([round(run + 1, 1), round(s - 1, 1), side, w] + ([w, 2 if tar == ['own'] else 1] if tar else []))
             run = None
-walk = unary_union([walk] + [beam(a, b, c, .1, w) for a, b, c, w, *own in raised if own[1:] != [2]]).difference(asphalt).difference(homes)
+decks = [shapely.ops.substring(line, a * per_metre(R, L), b * per_metre(R, L)).buffer(wide / 2, cap_style='flat') for a, b, wide, *_ in bridges.own(R, L)]  # beside the asphalt of a bridge there is its footway or kerb, and no grass
+walk = unary_union([walk] + decks + [beam(a, b, c, .1, w) for a, b, c, w, *own in raised if own[1:] != [2]]).difference(asphalt).difference(homes)
 log('asphalt', round(asphalt.area), 'of it loop', round(loop.area), 'footways', round(walk.area), 'gravel', round(dirt.area), 'pavements', len(raised))
 
 SHAPES = [asphalt, walk, dirt]; trees_ = [shapely.STRtree(parts(g)) for g in SHAPES]; polys = [parts(g) for g in SHAPES]
@@ -162,6 +163,11 @@ closed[swing > 80 / 420] = True
 for a, b in [(s - 12, s + 12) for s in crossroads.loop_crossings(JUNCTIONS, L)] + NOTES['solid']: closed[np.arange(at(a), at(a) + int((b - a) / ds)) % n_] = True
 def widen(m, by): k = int(by / ds); c = np.cumsum(np.r_[0, np.tile(m, 3).astype(int)]); i = np.arange(n_, 2 * n_); return c[i + k + 1] - c[i - k] > 0
 closed = ~widen(~widen(closed, 60), 60 - 25); mode = np.where(closed, 2, np.where(widen(closed, 75), 1, 0))
+if ABOUT.get('unseen') == 'map':  # where nobody has looked yet: no line on a road narrower than 6 m, nor round a corner where one turns off or on a small roundabout
+    known = np.array([bool(MORE.covers(i * ds)) for i in range(n_)]); mode[~known & (np.array([edge_(i * ds, 1) + edge_(i * ds, -1) for i in range(n_)]) < 6)] = 3
+    tight = np.abs((np.roll(turn, -3) - np.roll(turn, 3) + math.pi) % (2 * math.pi) - math.pi) > 6 * ds / 15
+    if OPEN: tight[:5] = tight[-5:] = False
+    mode[~known & widen(tight, 9)] = 3
 for a, b, k in NOTES['centre']: mode[at(a):at(b)] = k
 for s0, s1, k, *_ in MORE('lines'): mode[[at(s) for s in MORE.span(s0, s1, ds)]] = {'none': 3, 'long': 0, 'short': 1, 'solid': 2}[k]
 centre = [[round(i * ds), int(mode[i])] for i in range(n_) if i == 0 or mode[i] != mode[i - 1]]

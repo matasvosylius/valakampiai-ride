@@ -29,10 +29,16 @@ export function sizeOfPlate(key: string): PlateSize {
   return (WARNINGS as readonly string[]).includes(key) ? ['warning', 0.9, 0.9] : ['disc', 0.7, 0.7];
 }
 
-/** Where the signs end and how large they may be drawn (1 is full size) for all of them to fit above `room`: `more` plates of 512 by 102 follow them, four to a row. */
-export function signSize(keys: string[], more: number, y0: number, room: number): number {
+/** How the plates with the names of streets and stops lie in the picture: so many in a row, their size, how many fit into the 510 points above the lanes, and the height the others take at the very end. On a road with very many names they are drawn half as large. */
+export function namePlates(count: number): { across: number; wide: number; high: number; above: number; below: number } {
+  const across = count > 60 ? 8 : 4, wide = Math.floor(2048 / across), high = count > 60 ? 51 : 102, above = across * Math.floor(510 / high);
+  return { across, wide, high, above, below: Math.ceil(Math.max(0, count - above) / across) * high };
+}
+
+/** How large the signs may be drawn (1 is full size) for all of them to end above `room`, with the plates of so many names below them. */
+export function signSize(keys: string[], names: number, y0: number, room: number): number {
   const nothing: unknown = new Proxy(() => undefined, { get: (_, key) => (key === 'measureText' ? () => ({ width: 0 }) : nothing), set: () => true, apply: () => nothing });
-  for (let k = 1; k > 0.5; k -= 0.04) if (countrySigns(nothing as CanvasRenderingContext2D, () => undefined, keys, y0, k) + Math.ceil(more / 4) * 102 <= room) return k;
+  for (let k = 1; k > 0.5; k -= 0.04) if (countrySigns(nothing as CanvasRenderingContext2D, () => undefined, keys, y0, k) + namePlates(names).below <= room) return k;
   return 0.5;
 }
 
@@ -89,7 +95,7 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     g.fillStyle = '#f0f0ee'; g.beginPath(); g.arc(128, 128, 97, 0, 7); g.fill();
     g.fillStyle = INK; fitted(n, 128, 134, 170, 124);
   });
-  for (const n of ['30', '40', '50', '60', '70']) put(`end ${n}`, 256, 256, () => {
+  for (const n of ['20', '30', '40', '50', '60', '70']) put(`end ${n}`, 256, 256, () => {
     g.fillStyle = PALE; g.fillRect(0, 0, 256, 256);
     g.strokeStyle = '#5c5e5e'; g.lineWidth = 6; g.beginPath(); g.arc(128, 128, 120, 0, 7); g.stroke();
     g.fillStyle = '#7d8080'; fitted(n, 128, 134, 170, 124);

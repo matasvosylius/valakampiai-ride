@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { Buf, Frame, box, canvas, canvasTexture, hex, procedural, rect, seeded, tube, type RGB } from './buildings';
-import { countrySigns, signSize, sizeOfPlate } from './country-signs';
+import { countrySigns, namePlates, signSize, sizeOfPlate } from './country-signs';
 import { inValakampiai, MAP } from '../maps';
 import { LAMPS_BLACK, LAMPS_LEFT, LAMPS_SEEN, PYLONS, RAILINGS, SEEN, SIGNS_SEEN, type Thing } from './roadside';
 import { mappedTrees } from './data';
@@ -204,9 +204,10 @@ function signAtlas(names: string[], stopNames: string[], country: string[]): { m
     g.fillStyle = '#333'; g.font = '13px Arial';
     for (let r = 0; r < 24; r++) { g.fillText(`${String((r + 5) % 24).padStart(2, '0')}`, 20, 90 + r * 17); for (let k = 0; k < 6; k++) g.fillText(String((r * 7 + k * 11) % 60).padStart(2, '0'), 62 + k * 46, 90 + r * 17); }
   });
-  const below = country.length ? countrySigns(g, slot, country, SIZE, signSize(country, Math.max(0, names.length + stopNames.length - 20), SIZE, high)) : 0;
-  // Five rows of names fit above the lanes; more of them go to the very end.
-  const plate = (key: string, i: number, text: string, bg: string, fg: string) => slot(key, (i % 4) * 512, i < 20 ? 1024 + Math.floor(i / 4) * 102 : below + Math.floor((i - 20) / 4) * 102, 512, 102, () => {
+  const count = names.length + stopNames.length, room = namePlates(count), below = country.length ? countrySigns(g, slot, country, SIZE, signSize(country, count, SIZE, high)) : 0;
+  // Some rows of names fit above the lanes; more of them go to the very end.
+  const plate = (key: string, i: number, text: string, bg: string, fg: string) => slot(key, (i % room.across) * room.wide, i < room.above ? 1024 + Math.floor(i / room.across) * room.high : below + Math.floor((i - room.above) / room.across) * room.high, room.wide, room.high, () => {
+    g.scale(room.wide / 512, room.high / 102);
     g.fillStyle = fg; g.fillRect(0, 0, 512, 102);
     g.fillStyle = bg; round(5, 5, 502, 92, 9); g.fill();
     g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';

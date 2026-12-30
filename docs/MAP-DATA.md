@@ -90,7 +90,7 @@ PYTHONPATH=tools tools/.venv/bin/python tools/streets.py
 PYTHONPATH=tools tools/.venv/bin/python tools/overview.py
 ```
 
-For the two long loops, with `tools/.venv/bin/python` and the folder of the loop at the end, `ruda` or `bezdonys`:
+For the long loops, with `tools/.venv/bin/python` and the folder of the loop at the end, `ruda`, `bezdonys` or `treniruociu`:
 
 ```
 tools/loop/fetch.py ruda       the open data, into data/raw/ruda
