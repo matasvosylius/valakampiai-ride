@@ -48,7 +48,10 @@ function bench(n = 30, runs = 5, step = 0.15) {
   all.sort((a, b) => a - b);
   return [all[0]!, all[Math.floor(runs / 2)]!].map((v) => +v.toFixed(2));
 }
+/** The plants that overlaps() found over paving: which mesh, metres east and north, and how far over the edge. */
+const spots: [string, number, number, number][] = [];
 Object.assign(window, {
+  spots,
   world, view, bench, frame, THREE, groundMatch,
   /** Average colour (0..255) of the picture between two heights (0 top .. 1 bottom), with and without the grass. */
   compare(v: View, y0: number, y1: number, x0 = 0.55, x1 = 1) {
@@ -125,9 +128,10 @@ Object.assign(window, {
   },
   /**
    * Rides a stretch and measures every plant that gets drawn, vertex by vertex, against the street map and the gardens.
-   * Counts those with leaves lower than 2.5 m over asphalt, footway or a garden; `deep` is the worst reach over the edge in metres.
+   * Counts those with leaves lower than 2.5 m over asphalt, footway or a garden; `deep` is the worst reach over the edge in metres. Each of them is in `spots` afterwards.
    */
   overlaps(from = 0, to = world.data.route.length, step = 12) {
+    spots.length = 0;
     const { paving, heightAt } = world.data, seen = new Set<string>(), v = new THREE.Vector3(), m = new THREE.Matrix4();
     const out: Record<string, { all: number; near: number; over: number; deep: number; where: number[]; yard: number; at: number[] }> = {}, garden = yardMask(world.ctx);
     const shapes = new Map<THREE.BufferGeometry, { p: Float32Array; r: number }>();
@@ -159,7 +163,7 @@ Object.assign(window, {
         const base = heightAt(x, -z);
         for (let k = 0; k < g.p.length; k += 3) { v.set(g.p[k]!, g.p[k + 1]!, g.p[k + 2]!).applyMatrix4(m); if (v.y - base < 2.5) { worst = Math.min(worst, paving.gap(v.x, -v.z)); inYard ||= beside && garden(v.x, -v.z); } }
         if (inYard) { o.yard++; o.at = [Math.round(s), Math.round(x), Math.round(-z)]; }
-        if (worst < 0) { o.over++; if (-worst > o.deep) { o.deep = -worst; o.where = [Math.round(s), Math.round(x), Math.round(-z)]; } }
+        if (worst < 0) { spots.push([name, Math.round(x * 10) / 10, Math.round(-z * 10) / 10, Math.round(-worst * 100) / 100]); o.over++; if (-worst > o.deep) { o.deep = -worst; o.where = [Math.round(s), Math.round(x), Math.round(-z)]; } }
       }
     }
     return Object.entries(out).map(([k, o]) => `${k}: ${o.all} seen, ${o.near} close, ${o.over} over paving, worst ${o.deep.toFixed(2)} m at ${o.where.join(' ')}, ${o.yard} in gardens ${o.at.join(' ')}`).join('\n');
