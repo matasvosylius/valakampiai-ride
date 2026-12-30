@@ -16,7 +16,7 @@ type Layer = [shape: Buf, look: THREE.Material, name: string, casts: boolean, re
 export const RAIL = 0.795;
 /** The top of the stones and the head of the rails, above the ground beside them. */
 const BED = 0.24, HEAD = 0.42, HALF_HEAD = 0.036, SLEEPER = 0.545;
-/** Closer to the road than this a sleeper has sides. Where memory is short, the sleepers end so far out: they are thinner than a dot of the screen there. */
+/** Where memory is short, sleepers and rails have sides only this close to the road, and the sleepers end so far out: they are thinner than a dot of the screen there. */
 const NEAR = 60, FAR_SMALL = 130;
 
 const STEEL = hex('#b9bbbd'), RUST = hex('#5d4636'), CONCRETE = hex('#a39e94'), GROOVE = hex('#1b1a19'), RUBBER = hex('#6d6a66'), JOINT = hex('#34322f'), PLAIN: RGB = [1, 1, 1];
@@ -53,9 +53,17 @@ function plates(flat: Buf, line: P2[], surface: Surface, gap: (e: number, n: num
 }
 const mix3 = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
+/** Metres from a place to the loop. The street map only knows distances up to 4 m. */
+function toRoad(data: WorldData, line: P2[]): (e: number, n: number) => number {
+  const { x, n: north } = data.route.data, all = [0, 1].map((k) => line.map((q) => q[k]!)), [e0, n0] = all.map((v) => Math.min(...v) - 300) as P2, [e1, n1] = all.map((v) => Math.max(...v) + 300) as P2, near: P2[] = [];
+  for (let i = 0; i < x.length; i += 2) if (x[i]! > e0 && x[i]! < e1 && north[i]! > n0 && north[i]! < n1) near.push([x[i]!, north[i]!]);
+  return (e, n) => { let d = Infinity; for (const [a, b] of near) d = Math.min(d, Math.hypot(a - e, b - n)); return d; };
+}
+
 export function railway(env: Environment, data: WorldData, surface: Surface): Layer[] {
   const { info } = data.paving, thrifty = small(), gap = (e: number, n: number) => data.paving.asphaltGap(e, n), bed = new Buf(), wood = new Buf(), steel = new Buf(), flat = new Buf();
   for (const line of info.tracks ?? []) {
+    const away = thrifty ? toRoad(data, line) : () => 0;
     const p = pointsOf(line, 2, (e, n) => surface.at(e, n), gap), at = (q: Point, o: number, h: number): V3 => [q.e + q.x * o, q.ground + h, -(q.n + q.y * o)];
     const up = (q: Point) => 0.012 + (HEAD - 0.012) * q.free, stones = (q: Point) => -0.1 + (BED + 0.1) * Math.min(1, q.free * 1.6);
     let far = 0;
@@ -68,7 +76,7 @@ export function railway(env: Environment, data: WorldData, surface: Surface): La
       for (const r of [-RAIL, RAIL]) {
         const top = (q: Point, o: number) => at(q, r + o * HALF_HEAD, up(q)), foot = (q: Point, o: number) => at(q, r + o * HALF_HEAD, Math.min(up(q) - 0.02, stones(q)));
         steel.poly([top(a, 1), top(a, -1), top(b, -1), top(b, 1)], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], STEEL);
-        if ((a.free || b.free) && !(thrifty && gap(a.e, a.n) > NEAR)) for (const k of [-1, 1]) {
+        if ((a.free || b.free) && away(a.e, a.n) < NEAR) for (const k of [-1, 1]) {
           const q = [foot(a, k), foot(b, k), top(b, k), top(a, k)];
           steel.poly(k > 0 ? q.reverse() : q, n(k, 0.1), [[0, 0], [1, 0], [1, 1], [0, 1]], RUST);
         }
@@ -83,11 +91,12 @@ export function railway(env: Environment, data: WorldData, surface: Surface): La
     plates(flat, line, surface, gap);
     // Sleepers of concrete, their tops just above the stones.
     for (const q of pointsOf(line, SLEEPER, (e, n) => surface.at(e, n), gap)) {
-      if (q.free < 0.55 || (thrifty && gap(q.e, q.n) > FAR_SMALL)) continue;
+      const far = away(q.e, q.n);
+      if (q.free < 0.55 || far > FAR_SMALL) continue;
       const h = stones(q) + 0.035, w = 0.13, L = 1.3, along: P2 = [q.y, -q.x], c = (o: number, t: number, y: number): V3 => [q.e + q.x * o + along[0] * t, q.ground + y, -(q.n + q.y * o + along[1] * t)];
       const tone = 0.86 + (((q.e * 7.3 + q.n * 3.1) % 1) + 1) % 1 * 0.2, col: RGB = [CONCRETE[0] * tone, CONCRETE[1] * tone, CONCRETE[2] * tone], uv: P2[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
       wood.poly([c(L, -w, h), c(L, w, h), c(-L, w, h), c(-L, -w, h)], [0, 1, 0], uv, col);
-      if (gap(q.e, q.n) > NEAR || Math.min(...[-9, 9].map((d) => gap(q.e + d, q.n))) > 4) continue;
+      if (far > NEAR) continue;
       for (const t of [-w, w]) { const s = [c(L, t, h - 0.09), c(-L, t, h - 0.09), c(-L, t, h), c(L, t, h)]; wood.poly(t < 0 ? s.reverse() : s, [along[0] * Math.sign(t), 0, -along[1] * Math.sign(t)], uv, col); }
     }
   }

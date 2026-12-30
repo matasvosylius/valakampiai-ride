@@ -92,8 +92,23 @@ Signs that could not be read are left out. A few places were pictured long ago, 
 | The railways, with their tracks and level crossings | Where the open map has them, laid with rails, sleepers and stones |
 | Hills | The two open surveys, with the trees taken off, as on the loop round Bezdonys |
 | The river Šešupė, below the road between Antanavas and Gavaltuva | Its banks are from the open map. It is cut into pieces of 150 m, each as high as the land beside it, so that it falls on its way |
-| What stands along the new road | See `tools/ruda-plus/checked.json`: for every place it says whether somebody looked there, and in which direction |
-| Fields, and the colour and shape of about 760 roofs near the new road | Seen from above in Google's aerial view, only looked at (`tools/ruda-plus/from-above.md`). To 30.9 km that picture is from spring, so there green stands for winter corn, and what is sown on brown land is a guess |
+| What stands along the new road, how wide and worn it is, its paint, which trees grow there | Noted by eye along all 28 km in Street View, in both directions and to both sides, in `tools/ruda-plus/looked/`. Places are good to a few metres, heights and widths are estimates. `tools/ruda-plus/checked.json` says for every place whether somebody looked there, and in which direction |
+| The junctions from Bartininkai on, the zebras, level crossings and both ends of the bike path | Noted one by one from each of their arms, in `tools/ruda-plus/junctions.json`, good to a metre or two |
+| Fields, and the colour and shape of about 760 roofs near the new road | Seen from above in Google's aerial view, only looked at (`tools/ruda-plus/from-above.md`), and from the road where they could be seen from there. To 30.9 km the aerial picture is from spring, so there green stands for winter corn, and what is sown on brown land is a guess |
+| Cars, cyclists, storks, crows, cows and hay bales, apart from the few that were seen | Invented, as on the other loops |
+
+What could not be seen is a guess:
+
+- short pieces of the long straight and of road 230 where nobody looked: 29.50 to 29.56 km, 29.75 to 29.81, 30.01 to 30.15, 30.36 to 30.49, 30.60 to 30.70, 31.85 to 32.00, 33.99 to 34.06, 34.20 to 34.25 and 38.30 to 38.35. They look like what is on both sides of them;
+- the bike path from close by. It was seen from the road for cars, every 200 to 250 m;
+- the painted islands where a road joins from the left at 45.48 to 45.65 km;
+- how houses look that stand behind trees or far from the road, and how deep houses reach back;
+- side streets beyond their first 30 m;
+- where each single tree of a wood stands, as on the loop round Bezdonys;
+- the feet of the poles right of the long straight, which were hidden in the crops: up to 15 m off along the road;
+- the summer, where the pictures were taken in spring or autumn.
+
+Signs that could not be read are left blank or out. `tools/ruda-plus/to-look-at.md` lists the places that should be looked at once more.
 
 ## Rebuilding the scenery
 
