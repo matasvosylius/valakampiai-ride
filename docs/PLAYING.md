@@ -8,7 +8,7 @@ Under **Settings → Ride as**, choose the rider on the white bike, one of the a
 
 It is a July evening with a low sun and summer clouds. You are not alone on the loop:
 
-- **Cars:** a few. In a ten-minute lap about seven come towards you and one or two overtake. On Kazlųrūdietiškas one of them is now and then a black BMW M5 (E60). It runs on diesel: it comes up beside you, the driver floors it, and you ride through the black smoke.
+- **Cars:** a few. In a ten-minute lap about seven come towards you and one or two overtake. About one in eight is a black BMW M5 (E60), on every loop. It runs on diesel: it comes up beside you, the driver floors it, and you ride through the black smoke.
 - **Trucks with logs:** on road 2602 on Kazlųrūdietiškas, every few minutes. They come up from behind, sound the horn and overtake as soon as the other side of the road is free.
 - **Two guys with a speaker:** they live in the flats on M. Valančiaus g. on Kazlųrūdietiškas, a few hundred metres before the lap ends. Ride past and you never see them. But stop there, and a front door on your side of the road opens: they come out with their music, run over to you and stand beside your bike. They dance, flex, shadow box, do push-ups and shout until you ride on. Slower than 25 km/h they come after you; faster than that they give up after a few steps. Then they go back inside.
 - **City bus 15:** a red Solaris that stops at its real stops at its real times, starting at 19:16. The real timetable leaves long gaps, so the game sometimes adds an extra bus ahead of you. If you are faster, you steer round it and overtake as soon as the other lane is free, also while it stands at a stop.
