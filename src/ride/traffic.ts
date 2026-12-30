@@ -63,8 +63,6 @@ export interface RoadFacts {
   trucks?: readonly [number, number];
   /** From where to where cars go the usual way round only: one carriageway of a wide road, a slip road, a roundabout. It may lead across the start. */
   oneWay?: readonly [number, number];
-  /** Whether one car in eight is a certain black BMW. */
-  diesel?: boolean;
 }
 
 /** Most there can be at once, those included that belong to friends. Of its own a computer has five cars at most, one bus and one truck: with more of them, groups and buses only get in each other's way. */
@@ -497,7 +495,7 @@ export class Traffic {
       if (!this.unseen(s) || this.occupied(s, 70, 60, bikes)) continue;
       const c = this.vehicle('car', slot, dir, s, 1.12 + this.random() * 0.24);
       // Told by its looks, so that nobody else on the road drives any differently for it.
-      if (this.facts.diesel && c.look < DIESEL.share) { c.diesel = true; c.mood += DIESEL.hurry; }
+      if (c.look < DIESEL.share) { c.diesel = true; c.mood += DIESEL.hurry; }
       this.cars.push(c);
       return true;
     }

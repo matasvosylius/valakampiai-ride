@@ -26,7 +26,6 @@ export function mirroredFacts(f: RoadFacts, L: number): RoadFacts {
     ...(f.buses === false && { buses: false }),
     ...(f.trucks && { trucks: [L - f.trucks[1], L - f.trucks[0]] as const }),
     ...(f.oneWay && { oneWay: [L - f.oneWay[1], L - f.oneWay[0]] as const }),
-    ...(f.diesel && { diesel: true }),
   };
 }
 export const mirroredLines = (L: number): Line[] => LINES.map((l) => ({ ...l, dir: l.dir > 0 ? -1 : 1, from: L - l.from, to: L - l.to, stops: l.stops.map(([s, t]): [number, number] => [L - s, t]) }));
