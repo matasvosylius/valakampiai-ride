@@ -103,7 +103,14 @@ tools/loop/overview.py ruda    the view from above on the start page: about 4 mi
 tools/shrink.py data/ruda assets/overview/ruda    smaller pictures for phones and weak laptops
 ```
 
-The tools know nothing of a single loop. What belongs to one is in its own folder, `tools/ruda` or `tools/bezdonys`: `loop.json` says where the loop is, which places it goes through and on which kinds of road, and the notes say what stands beside it. For another loop, make another folder.
+The tools know nothing of a single loop. What belongs to one is in its own folder, `tools/ruda` or `tools/bezdonys`: `loop.json` says where the loop is, which places it goes through and on which kinds of road, and the notes say what stands beside it. For another loop, make another folder, and add its name to `LONG` in `src/world/pack.ts`, to `LOOPS` in `tools/shrink.py` and to `src/maps.ts`.
+
+The map of a loop is a square, and `half` in `loop.json` is half its side in metres: a multiple of 768, and at least a kilometre more than the loop reaches from its middle. Up to 6144 every file holds all of the square. **Above that the map is a large one**, up to 16 km and more across, and takes no more room on a phone than a small one:
+
+- heights are kept every 24 m (`height.bin`), and every 6 m only within some 400 m of the road (`near.bin`, `large: true` in `LONG`). The ground farther away is drawn no finer than that on any loop;
+- the coarse picture of the whole land, `wide.png`, has a point every 12 m instead of 8;
+- trees are placed to 16 cm instead of 10, because the numbers have to reach farther (`per` in `world.json`);
+- the squares of ground near the road lie in more columns, so that no picture gets higher than 4096 points.
 
 A few words in `loop.json` change how the tools work, because the Bezdonys loop was looked at more closely from the start:
 
@@ -113,7 +120,8 @@ A few words in `loop.json` change how the tools work, because the Bezdonys loop 
 | `"woods": "full"` | a noted wood goes on some 20 m behind its first trees, as far as it was seen to go or as the map of tree heights knows of trees |
 | `"sand": "bare"`, `"mouths": "loose"` | sand and gravel stays bare where cars turn, and a gravel road meets the asphalt without a paved strip |
 | `"paved": [names]` | side streets of which the open map does not tell the surface are of sand, but for these; without it they are paved |
-| `"hills": "sharp"` | short hills stay: the two surveys are weighed against each other for every length of hill, and the land beside the road is levelled only 28 m wide. Without it hills shorter than some 150 m are evened out |
+| `also` | single ways the loop takes whatever their class, by their number in the open map: a bike path, and the few metres that lead onto it |
+| `"hills": "sharp"` | short hills stay: the two surveys are weighed against each other for every length of hill, and the land beside the road is levelled only 28 m wide. Without it hills shorter than some 150 m are evened out. `[[from, to], …]` in metres instead of `"sharp"` does it only there |
 | `"banks": "slopes"` | the `banks` of the notes climb as steep as grass lies and the land behind goes on at their height; without it they are low walls of earth, for a dam beside a ditch |
 | `"pines": "field"` | young pines that seeded themselves on old fields are trees of their own kind (15 in `trees.bin`): broad, light, with boughs down to the grass. Without it a low pine stands among the garden bushes. Spruces that stand alone are of a broad kind too (16), tall ones in a wood are bare below (14), and the young trees under a wood are of the same kinds as the wood |
 | `yards`, `town`, `halls` | stretches, in metres along the loop: where yards get no fence or hedge by rule, where streets have pavements, where large buildings are blocks of flats or halls |

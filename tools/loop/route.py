@@ -11,13 +11,14 @@ from shapely.geometry import LineString
 DS = 2.0  # metres between output points
 VIA = ABOUT['via']
 WEIGHT = {'secondary': 1, 'tertiary': 1, 'residential': 1.3, 'unclassified': 1.6, **ABOUT.get('weight', {})}
+ALSO = set(ABOUT.get('also', []))  # single ways of the open map, whatever their class: a bike path, and the few metres that lead onto it
 
 adj = {}
 for r in load('segment'):
-    if r['subtype'] != 'road' or r['class'] not in WEIGHT: continue
+    if r['subtype'] != 'road' or r['class'] not in WEIGHT and r['id'] not in ALSO: continue
     g = [(round(x, 1), round(y, 1)) for x, y in r['g'].coords]
     for u, v in zip(g, g[1:]):
-        if u != v: w = math.dist(u, v) * WEIGHT[r['class']]; adj.setdefault(u, []).append((v, w)); adj.setdefault(v, []).append((u, w))
+        if u != v: w = math.dist(u, v) * (.9 if r['id'] in ALSO else WEIGHT[r['class']]); adj.setdefault(u, []).append((v, w)); adj.setdefault(v, []).append((u, w))
 nodes = list(adj); near = cKDTree(nodes)
 
 def path(a, b):
@@ -52,7 +53,9 @@ f = np.clip(tight * 4, 0, 1); R = soft[1] * (1 - f) + soft[0] * f
 R, length = resample(R, DS)
 
 # Height: the surveys are coarse and a road is even, so nothing shorter than some 300 m is believed, or some 80 m where the land is known better.
-z = gaussian_filter1d(Land()(*R.T) + seen_hills(*R.T, R, DS), 20 / DS, mode='wrap') if SHARP else gaussian_filter1d(Ground()(*R.T), 80, mode='wrap')
+sharp = sharpness(np.arange(len(R)) * DS, length); z = np.zeros(len(R))
+if sharp.max() > 0: z += sharp * gaussian_filter1d(Land()(*R.T) + seen_hills(*R.T, R, DS), 20 / DS, mode='wrap')
+if sharp.min() < 1: z += (1 - sharp) * gaussian_filter1d(Ground()(*R.T), 80, mode='wrap')
 grade = np.gradient(np.r_[z[-1], z, z[0]], length / len(R))[1:-1] * 100
 
 os.makedirs(OUT, exist_ok=True)

@@ -452,32 +452,32 @@ def cleared(list_, points, wide):
 cleared(front['fences'], 4, lambda q: 0); cleared(front['hedges'], 3, lambda q: q[2] / 2 * .8); print('stepped aside', moved)
 # Trees too: a planted one moves a little, and none grows through a car park.
 on_sand = shapely.union_all([j.poly(p).buffer(1.4) for j in JUNCTIONS for p in j.q.get('soil', [])]) if ABOUT.get('signs') == 'seen' else Point(1e9, 1e9)  # nor on the bare sand of a side road
-trees = np.fromfile(OUT + 'trees.bin', [('e', '<i2'), ('n', '<i2'), ('y', '<u2'), ('h', 'u1'), ('k', 'u1'), ('f', 'u1'), ('w', 'u1')]); at_ = np.c_[trees['e'], trees['n']] / 5.; keep = np.ones(len(trees), bool); felled = [(j.xy(q[:2]), q[2]) for j in JUNCTIONS for q in j.q.get('felled', [])]; own = cKDTree([j.xy(q[:2]) for j in JUNCTIONS for q in j.q.get('trees', [])] or [[1e9, 1e9]])
+trees = np.fromfile(OUT + 'trees.bin', TREE); at_ = np.c_[trees['e'], trees['n']] / PER; keep = np.ones(len(trees), bool); felled = [(j.xy(q[:2]), q[2]) for j in JUNCTIONS for q in j.q.get('felled', [])]; own = cKDTree([j.xy(q[:2]) for j in JUNCTIONS for q in j.q.get('trees', [])] or [[1e9, 1e9]])
 for i in sorted({int(i) for j in JUNCTIONS for i in np.flatnonzero(np.hypot(*(at_ - j.o).T) < 60)}):
     p = at_[i]; car = any(math.hypot(p[0] - q[0], p[1] - q[1]) < 3 for q in cars)
     if not car and under.clear(p, .7, .25): continue
     to = None if car or trees['w'][i] == 0 and trees['k'][i] not in (7, 12, 13) and under(p)[0] > .5 else under.aside(p, .7, .25, 2.6)
     if to is None: keep[i] = False
-    else: trees['e'][i], trees['n'][i] = np.round(np.array(to) * 5)
+    else: trees['e'][i], trees['n'][i] = np.round(np.array(to) * PER)
 keep &= ~np.any([np.hypot(*(at_ - p).T) < r for p, r in felled] + [np.zeros(len(trees), bool)], axis=0) | (own.query(at_)[0] < 1) | (trees['w'] > 0) & (trees['h'] >= 90); keep &= ~shapely.contains_xy(on_sand, at_) | (own.query(at_)[0] < 1)
 if ABOUT.get('signs') == 'seen':  # a single tree that was seen there stands at its edge instead
     for i in np.flatnonzero(~keep & (trees['w'] > 0)):
         if any(math.dist(at_[i], p) < r for p, r in felled): continue
         spots = [at_[i] + d * np.array([math.cos(t), math.sin(t)]) for d in np.arange(.4, 4.6, .4) for t in np.arange(0, 6.28, .4)]
         to = next((p for p in spots if not on_sand.contains(Point(p)) and under.clear(p, .7, .25)), None)
-        if to is not None: trees['e'][i], trees['n'][i] = np.round(np.array(to) * 5); keep[i] = True
+        if to is not None: trees['e'][i], trees['n'][i] = np.round(np.array(to) * PER); keep[i] = True
         elif ABOUT.get('signs') == 'seen': print('LOST: a tree on paving at', round(along(at_[i]), 1))
 if LOOKED:  # a tree that was seen moves out of a wall, a pavement or the road; the game would leave it out there
-    land = np.fromfile(OUT + 'height.bin', '<u2').reshape(world['grid'], world['grid'])
+    land = land_of(world)
     high = lambda p: float(map_coordinates(land, [[(world['half'] - p[1]) / world['step']], [(p[0] + world['half']) / world['step']]], order=1, mode='nearest')[0])
     walls = shapely.STRtree([shapely.Polygon(b['p']) for b in world['buildings']]); put = 0
     def fits(p): i = int(rtree.query(p)[1]); g = Point(p); return under.clear(p, .5, .3) and abs((np.asarray(p) - R[i]) @ LEFT[i]) > max(HALF[1][i], HALF[-1][i]) + .7 and not len(walls.query(g, 'dwithin', 1.25)) and not on_sand.contains(g)
     for i in np.flatnonzero(keep & (trees['w'] > 0)):
-        p = np.array([trees['e'][i], trees['n'][i]]) / 5.
+        p = np.array([trees['e'][i], trees['n'][i]]) / PER
         if rtree.query(p)[0] > 60 or fits(p): continue
         to = next((q for d in np.arange(.4, 6, .4) for q in (p + d * np.array([math.cos(a), math.sin(a)]) for a in np.arange(0, 6.28, .35)) if fits(q)), None)
         if to is None: print('LOST: no room for a tree at', round(along(p), 1)); continue
-        trees['y'][i] = np.clip(round(trees['y'][i] + high(to) - high(p)), 0, 65535); trees['e'][i], trees['n'][i] = np.round(np.array(to) * 5); put += 1
+        trees['y'][i] = np.clip(round(trees['y'][i] + high(to) - high(p)), 0, 65535); trees['e'][i], trees['n'][i] = np.round(np.array(to) * PER); put += 1
     print('trees moved out of walls and paving', put)
 trees = trees[keep]; trees[by_square(trees['e'], trees['n'])].tofile(OUT + 'trees.bin'); print('trees taken away', int((~keep).sum()))
 

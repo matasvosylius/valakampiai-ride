@@ -64,7 +64,7 @@ opened = Layer([(patch(s0, s1, side, d0, d1), 255) for s0, s1, side, d0, d1 in M
 log('map', len(roads), 'roads,', len(built), 'houses')
 
 # ---------- heights
-H = np.fromfile(OUT + 'height.bin', '<u2').reshape(GRID, GRID).astype('f4') * world['hscale'] + world['hmin']
+H = land_of(world).astype('f4') * world['hscale'] + world['hmin']
 height_at = lambda x, n: map_coordinates(H, [(HALF - n) / STEP, (x + HALF) / STEP], order=1, mode='nearest')
 
 # ---------- fields: near the loop those of the ride, farther out made up in the same way
@@ -149,7 +149,7 @@ if __name__ == '__main__':
     g = np.arange(-FAR, FAR + 1, FAR_STEP); Xf, Nf = np.meshgrid(g, g[::-1]); F = beyond(Xf, Nf); F = np.where(np.maximum(abs(Xf), abs(Nf)) < HALF, F - 14, F); low = math.floor(F.min()); np.round((F - low) * 100).clip(0, 65535).astype('<u2').tofile(TO + 'far.bin')
 
     # ---------- trees near the loop: those of the ride, and behind them as many as the tree map shows
-    T = np.fromfile(OUT + 'trees.bin', [('e', '<i2'), ('n', '<i2'), ('y', '<u2'), ('h', 'u1'), ('k', 'u1'), ('f', 'u1'), ('w', 'u1')]); q = np.c_[T['e'], T['n']] / 5.; T, q = (a[rtree.query(q, workers=4)[0] < NEAR] for a in (T, q)); rng = np.random.default_rng(11)
+    T = np.fromfile(OUT + 'trees.bin', TREE); q = np.c_[T['e'], T['n']] / PER; T, q = (a[rtree.query(q, workers=4)[0] < NEAR] for a in (T, q)); rng = np.random.default_rng(11)
     gap = 5.0; u, v = np.meshgrid(np.arange(-HALF + 3, HALF - 3, gap * .87), np.arange(-HALF + 3, HALF - 3, gap)); v = v + (np.arange(u.shape[1]) % 2) * gap / 2; x, n = ((a + rng.uniform(-.36, .36, a.shape) * gap).ravel() for a in (u, v))
     d = rtree.query(np.c_[x, n], workers=4, distance_upper_bound=OUTER)[0]; m = (d >= NEAR) & (d < OUTER) & (rng.random(len(x)) < 1.15 - .45 * smooth(d, 250, OUTER)); x, n = x[m], n[m]; h = C(x, n)
     shut = shapely.union_all([g for g, _ in paved.items + rails.items + lakes.items if g.distance(LineString(R[::20])) < OUTER + 30] + [g.buffer(1) for g, _ in roofs.items if g.distance(LineString(R[::20])) < OUTER + 30]); shapely.prepare(shut); m = (h > 3.4) & (h < 40); m[m] = ~shapely.contains_xy(shut, x[m], n[m]); x, n, h = x[m], n[m], h[m] * rng.uniform(.92, 1.14, m.sum())

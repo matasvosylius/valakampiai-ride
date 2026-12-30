@@ -6,6 +6,7 @@ import { Line2 } from 'three/addons/lines/Line2.js';
 import { planHouses, type HousePlan } from '../world/buildings';
 import type { WorldContext } from '../world/types';
 import { numbers } from '../world/data';
+import type { Heights } from '../world/heights';
 import { WHOLE_SKY } from '../world/sky';
 import { MAP } from '../maps';
 import { address } from '../world/textures';
@@ -64,7 +65,7 @@ export class Relief {
     this.lines = this.drawRoute(ctx);
   }
 
-  static async create(renderer: THREE.WebGLRenderer, ctx: WorldContext, heights: { half: number; step: number; grid: number; data: Float32Array }, files: Files): Promise<Relief> {
+  static async create(renderer: THREE.WebGLRenderer, ctx: WorldContext, heights: Heights, files: Files): Promise<Relief> {
     const { route } = ctx, { x, n } = route.data, mid = (a: number[]) => (Math.min(...a) + Math.max(...a)) / 2;
     const air = makeAir(ctx.sky, files.meta.sun, ctx.meta.river.level, new THREE.Vector2(mid(x), -mid(n)), new THREE.Vector2(files.meta.reach, files.meta.far.half));
     const relief = new Relief(air, files.meta, ctx.heightAt, ctx);
@@ -148,9 +149,9 @@ const PICTURES = /* glsl */ `
     return mix(linear(texture2D(uGround, q / (2.0 * uHalf.x) + 0.5).rgb), far, smoothstep(uHalf.x - 260.0, uHalf.x - 70.0, edge));
   }`;
 
-function land(air: Air, h: { half: number; step: number; grid: number; data: Float32Array }, pictures: Pictures): THREE.Mesh {
-  const count = (h.grid - 1) / 2 + 1;
-  return gridMesh(count, h.half, (i, j) => h.data[j * 2 * h.grid + i * 2]!, new THREE.ShaderMaterial({
+function land(air: Air, h: Heights, pictures: Pictures): THREE.Mesh {
+  const q = h.grid > 2048 ? 4 : 2, count = (h.grid - 1) / q + 1; // a large map has to do with fewer points
+  return gridMesh(count, h.half, (i, j) => h.at(i * q, j * q), new THREE.ShaderMaterial({
     uniforms: { ...air, ...pictures }, vertexShader: GROUND_VERTEX,
     fragmentShader: /* glsl */ `${AIR} ${PICTURES} varying vec3 vWorld;
       void main() { gl_FragColor = vec4(show(hazed(painted(vWorld.xz), vWorld)), 1.0); }`,

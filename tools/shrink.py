@@ -29,7 +29,7 @@ MAPS = ["data/streets.png", "data/ground.png", "data/sun.png"] + [f"data/{l}/{n}
 HALF = ["data/streets.png"] + [f"data/{l}/streets.png" for l in LOOPS]  # low only: the average of every four points
 WIDE = {"assets/clouds.webp": 4096, "assets/overview/ground.webp": 2048, "assets/overview/far.webp": 1024, **{f"assets/overview/{l}/{n}.webp": w for l in LOOPS for n, w in (("ground", 2048), ("far", 1280))}}  # low only: width there
 POCKET = {"data/streets.png": 1336, "data/ground.png": 1024, "assets/clouds.webp": 2048, "assets/models/fern_02/alpha.png": 512,
-          **{f"data/{l}/{n}.png": w for l in LOOPS for n, w in (("ground", 975), ("sun", 975), ("land", 975), ("wide", 672))}}  # phone: width there
+          **{f"data/{l}/{n}.png": None for l in LOOPS for n in ("ground", "sun", "land", "wide")}}  # phone: width there, or None for half of what it is
 NAMES = {f"data/{l}/{n}.png": c for l in LOOPS for n, c in (("sun", 2), ("wide", 0))}  # the channel that numbers the crops: there is nothing between two of them
 
 
@@ -49,7 +49,8 @@ def same(a, b): return np.array_equal(np.asarray(a), np.asarray(b.convert(a.mode
 
 def pocket(name, im):
     if im.mode.startswith("I"): im = Image.fromarray((np.asarray(im) // 257).astype(np.uint8))  # 16 bits a point
-    small = im.convert("RGB").resize((POCKET[name], round(im.height * POCKET[name] / im.width)), Image.BOX)
+    width = POCKET[name] or im.width // 2
+    small = im.convert("RGB").resize((width, round(im.height * width / im.width)), Image.BOX)
     if name in NAMES: k = im.width // small.width; small = np.asarray(small).copy(); small[..., NAMES[name]] = np.asarray(im)[::k, ::k, NAMES[name]]; small = Image.fromarray(small)
     return webp(small, lossless=True, quality=100) if name in MAPS else webp(small, quality=84)
 

@@ -9,6 +9,7 @@ import { PACKED } from '../src/world/pack';
 import type { StreetData } from '../src/world/paving';
 import { inRows, lapNews } from '../src/ui/loop';
 import type { WorldData } from '../src/world/data';
+import { Heights } from '../src/world/heights';
 import { RoadIndex, Surface } from '../src/world/ground';
 import { coarser, places, type Tiles } from '../src/world/tiles';
 import type { WorldMeta } from '../src/world/types';
@@ -278,7 +279,7 @@ describe('the ground beside the road', () => {
     const count = 101, x = Array.from({ length: count }, (_, i) => i * 2 - 100), at = (s: number) => ({ x: s - 100, n: 0, z: slope(s - 100, 0), dx: 1, dn: 0 });
     const route = { data: { x, n: x.map(() => 0) }, ds: 2, count, length: 202, at, wrap: (s: number) => s, wrapIndex: (i: number) => Math.min(count - 1, Math.max(0, i)), elevation: (s: number) => at(s).z };
     const paving = { gap: () => 9, dirtGap: () => 9 }, meta = { half, step, grid, ...(relief && { relief: { banks: [], ditches: [[60, 130, 1, 2, 1.2, 0.5]], mounds: [] } }) };
-    const data = { meta, heights, route, paving, heightAt: slope, roadHalfAt: () => 3.5 } as unknown as WorldData;
+    const data = { meta, heights: new Heights(meta, heights), route, paving, heightAt: slope, roadHalfAt: () => 3.5 } as unknown as WorldData;
     return new Surface(data, new RoadIndex(data));
   };
   it('has no ledge where the strip along the road ends, however coarse the survey is', () => {

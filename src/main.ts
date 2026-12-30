@@ -940,8 +940,7 @@ async function main() {
       ui.setLoading(0.93, false, 'Drawing the view from above…');
       await new Promise((r) => setTimeout(r, 30)); // time to show that line
       try {
-        const { half, step, grid } = world.data.meta;
-        overview = new Overview(world.renderer, await Relief.create(world.renderer, ctx, { half, step, grid, data: world.data.heights }, files), route, reduced);
+        overview = new Overview(world.renderer, await Relief.create(world.renderer, ctx, world.data.heights, files), route, reduced);
       } catch (e) { console.error(e); }
     }
   } catch (e) {
