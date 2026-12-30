@@ -7,6 +7,7 @@ import { build, type Skin as Surface } from './made';
 import { nameSign, picture } from './names';
 import { sculpture } from './sculptures';
 import { small } from './textures';
+import { pause } from './thrift';
 import type { WorldContext } from './types';
 import { plant } from './works';
 
@@ -16,10 +17,12 @@ export function extras(ctx: WorldContext) {
   const { heightAt, paving: { info } } = ctx, half = small(), rough = half ? 1.6 : 1, carved = new Buf(), boards = new Buf(), letters = new Buf(), heap = new Buf(), logs = new Buf(), bricks = new Buf(), signs = info.names ?? [], art = signs.length ? picture(signs, half) : null;
   return {
     plant: (f: Frame, what: string, colour: string | undefined, b: { paint: Buf; tall: Buf; walls: Buf }) => plant(b, f, what, colour, rough),
-    raise({ paint, metal, walls, wood, glass, mesh }: { paint: Buf; metal: Buf; walls: Buf; wood: Buf; glass: Buf; mesh: Buf }): void {
-      for (const [e, n, face, words, high, colour] of info.sculptures ?? []) { const a = (face * Math.PI) / 180; sculpture({ carved, stone: walls, metal }, Frame.facing(e, n, heightAt(e, n), Math.sin(a), Math.cos(a)), words, high, colour, rough); }
+    async raise({ paint, metal, walls, wood, glass, mesh }: { paint: Buf; metal: Buf; walls: Buf; wood: Buf; glass: Buf; mesh: Buf }): Promise<void> {
+      for (const [e, n, face, words, high, colour] of info.sculptures ?? []) { const a = (face * Math.PI) / 180; sculpture({ carved, stone: walls, metal }, Frame.facing(e, n, heightAt(e, n), Math.sin(a), Math.cos(a)), words, high, colour, rough); await pause(); }
       for (const m of info.mounds ?? []) mound(heap, walls, m, heightAt, rough);
+      await pause();
       for (const s of info.stacks ?? []) stack(logs, s, heightAt, rough);
+      await pause();
       const kit: Record<Surface, Buf> = { paint, metal, wood, plain: walls, brick: bricks, glass, mesh };
       for (const [e, n, face, parts] of info.made ?? []) { const a = (face * Math.PI) / 180; build(kit, Frame.facing(e, n, heightAt(e, n), Math.sin(a), Math.cos(a)), parts, rough); }
       if (!art) return;

@@ -10,6 +10,7 @@ import { LAMPS_BLACK, LAMPS_LEFT, LAMPS_SEEN, PYLONS, RAILINGS, SEEN, SIGNS_SEEN
 import { mappedTrees } from './data';
 import { Pieces } from './pieces';
 import { halved, small as phone } from './textures';
+import { pause } from './thrift';
 import type { WorldContext, WorldPart } from './types';
 
 type P2 = [number, number]; // east, north
@@ -452,6 +453,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     if (q) cornerPost(q.e, q.n, [{ dir: turn > 0.35 ? [to.dx, to.dn] : [-to.dn, to.dx], name }]);
   }
 
+  await pause();
   // ================================================================ bus stops
   const seat = (f: Frame, w: number) => {
     for (let k = 0; k < 4; k++) box(wood, f, -w / 2, w / 2, 0.42, 0.455, -0.2 + k * 0.105, -0.2 + k * 0.105 + 0.085, WOOD);
@@ -570,6 +572,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     marker(q, side);
   }
 
+  await pause();
   // ================================================================ things noted at the roadside
   type Spot = { s: number; side: 1 | -1; q: { e: number; n: number; dx: number; dn: number }; what: Thing; own?: boolean; colour?: string };
   const spots: Spot[] = [...SEEN.map(([s, side, off, what]): Spot => ({ s, side, q: site.beside(s, side, off), what })),
@@ -878,14 +881,14 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     }
   });
 
-  made?.raise({ paint, metal, walls, wood, glass, mesh });
+  await pause(); await made?.raise({ paint, metal, walls, wood, glass, mesh }); await pause();
 
   // ================================================================ materials and meshes
   const std = (o: THREE.MeshStandardMaterialParameters, name: string) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); m.name = `prop-${name}`; return ctx.patch(m); };
   const steel = std({ metalness: 0.7, roughness: 0.42 }, 'metal');
   const pieces = new Pieces('props', ctx.route), { object } = pieces;
   let triangles = 0;
-  const add = (b: Buf, m: THREE.Material, cast = true, reach = 700) => {
+  const add = async (b: Buf, m: THREE.Material, cast = true, reach = 700) => {
     if (!b.idx.length) { m.dispose(); return; }
     const o = new THREE.Mesh(b.geometry(), m);
     o.name = m.name;
@@ -893,19 +896,20 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     o.receiveShadow = true;
     triangles += b.triangles;
     pieces.add(o, reach);
+    await pause();
   };
-  add(metal, steel);
-  add(paint, std({ roughness: 0.5 }, 'paint'));
-  add(faces, std({ map: atlas.map, roughness: 0.42 }, 'signs'), false);
-  add(wood, std({ ...procedural('timber'), roughness: 0.8 }, 'wood'));
-  add(pavers, std({ map: paverTexture(), roughness: 0.92 }, 'pavers'), false, 300);
-  add(walls, std({ roughness: 0.92 }, 'walls'));
-  if (hedge.idx.length) add(hedge, std({ map: leafTexture(), roughness: 0.9 }, 'hedge'));
-  add(cable, std({ roughness: 0.7 }, 'cable'), false, info.pylons ? 1600 : 700);
-  add(tall, std({ roughness: 0.6, metalness: 0.2 }, 'tall'), true, 2600);
-  for (const [b, m, name, cast, reach] of made?.skins() ?? []) add(b, std(m, name), cast, reach);
-  add(glass, std({ color: 0x9fb0ac, transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }, 'glass'), false, 400);
-  add(mesh, std({ map: wireTexture(), transparent: true, forceSinglePass: true, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false }, 'wire'), false, 400);
+  await add(metal, steel);
+  await add(paint, std({ roughness: 0.5 }, 'paint'));
+  await add(faces, std({ map: atlas.map, roughness: 0.42 }, 'signs'), false);
+  await add(wood, std({ ...procedural('timber'), roughness: 0.8 }, 'wood'));
+  await add(pavers, std({ map: paverTexture(), roughness: 0.92 }, 'pavers'), false, 300);
+  await add(walls, std({ roughness: 0.92 }, 'walls'));
+  if (hedge.idx.length) await add(hedge, std({ map: leafTexture(), roughness: 0.9 }, 'hedge'));
+  await add(cable, std({ roughness: 0.7 }, 'cable'), false, info.pylons ? 1600 : 700);
+  await add(tall, std({ roughness: 0.6, metalness: 0.2 }, 'tall'), true, 2600);
+  for (const [b, m, name, cast, reach] of made?.skins() ?? []) await add(b, std(m, name), cast, reach);
+  await add(glass, std({ color: 0x9fb0ac, transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }, 'glass'), false, 400);
+  await add(mesh, std({ map: wireTexture(), transparent: true, forceSinglePass: true, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false }, 'wire'), false, 400);
   // A long row of lamps goes in lengths of its own, so that those far away cost nothing.
   const each = info.lamps ? 24 : lampAt.length, column = lamp.geometry();
   for (let k = 0; k < lampAt.length; k += each) {
