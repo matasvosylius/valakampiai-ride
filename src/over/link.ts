@@ -1,0 +1,107 @@
+/**
+ * Another map while somebody rides: a second page of the game, inside this one and out of sight. The browser gives it a process of its own (Document-Isolation-Policy,
+ * see vercel.json), so it can take half a minute to grow its forest while the ride here goes on without a hitch. Where the roads of the two maps part, the whole ride
+ * goes over to it, and the page it came from waits underneath in case the rider comes back. The two only ever send each other words.
+ */
+import { MAP, type MapId } from '../maps';
+import { INSIDE, SIDE } from './inside';
+import type { Handed as Pictures } from '../record/picture';
+import type { Given } from '../record/keeper';
+import type { Handed, Session } from '../ride/session';
+import type { Passed } from '../ride/traffic';
+import type { View } from '../cameras';
+import type { Reading, SimSettings } from '../trainer/codec';
+import type { TrainerState } from '../trainer/types';
+import type { Shown } from '../ui/types';
+
+/** Where the ride goes on: about how many metres along the other map's lap, the place itself, and which way round they ride there. */
+export interface Place { about: number; at: [lat: number, lon: number]; back: boolean }
+/** A ride on its way to the other map, with everything that belongs to it. */
+export interface Handover extends Place {
+  ride: Handed;
+  /** The lap goes on over there, see Session.over. */
+  whole: boolean;
+  road: Passed;
+  kept: Given | null;
+  counted: boolean;
+  keyed: number;
+  won: number;
+  greeted: number;
+  /** The fastest lap on each map that they have ridden on this ride. */
+  bests: Partial<Record<MapId, Session['best']>>;
+  /** The trainer, or the watts of a rider on the keyboard. */
+  trainer: { name: string; protocol: string; state: TrainerState } | number;
+  view: View;
+  muted: boolean;
+  pictures: Pictures;
+  shown: Shown;
+}
+
+export type Word =
+  /** The page inside has begun, `apart` if it has a process of its own. How much of it is loaded. It is there. */
+  | { is: 'here'; apart: boolean } | { is: 'loads'; part: number } | { is: 'ready' } | { is: 'failed' }
+  /** Get everything ready that can be seen from there. Take the ride. It can be seen by now. */
+  | { is: 'near'; place: Place } | { is: 'ride'; over: Handover } | { is: 'drawn' }
+  /** The page inside was loaded anew after a ride: nobody comes, so it shows its start page. */
+  | { is: 'alone' }
+  /** What the trainer and the heart rate strap say, which only the outer page can hear, and what the trainer shall do. */
+  | { is: 'reading'; reading: Reading } | { is: 'trainer'; state: TrainerState; note?: string } | { is: 'heart'; bpm: number | null }
+  | { is: 'grade'; sim: SimSettings } | { is: 'watts'; watts: number } | { is: 'unplug' }
+  /** Go to this address, the whole window. */
+  | { is: 'open'; url: string };
+
+/** Can this browser do it at all? Only those with the engine of Chrome know how to give a page a process, and phones and small computers have no memory for two maps. */
+export const able = (phone: boolean) => !phone && typeof navigator !== 'undefined' && 'userAgentData' in navigator && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) >= 8;
+
+export class Link {
+  /** The other page: not there, on its way, there, or it can't be had in this browser. */
+  state: 'none' | 'loads' | 'ready' | 'no' = INSIDE ? 'ready' : 'none';
+  /** How much of it is loaded, 0..1. */
+  part = 0;
+  /** Which map it shows. */
+  map: MapId | null = null;
+  private frame: HTMLIFrameElement | null = null;
+
+  constructor(hear: (w: Word) => void) {
+    addEventListener('message', (e: MessageEvent<Word>) => {
+      if (e.origin !== location.origin || !e.source || e.source !== this.other) return;
+      const w = e.data;
+      if (w.is === 'here' && !w.apart) { this.close(); this.state = 'no'; }
+      else if (w.is === 'loads') this.part = w.part;
+      else if (w.is === 'ready') { this.state = 'ready'; this.part = 1; }
+      else if (w.is === 'failed') { this.close(); this.state = 'no'; }
+      hear(w);
+    });
+  }
+
+  private get other(): Window | null { return INSIDE ? window.parent : this.frame?.contentWindow ?? null; }
+  say(w: Word) { this.other?.postMessage(w, location.origin); }
+
+  /** Loads that map out of sight. */
+  open(map: MapId) {
+    if (INSIDE || this.map === map || this.state === 'no') return;
+    this.close();
+    this.map = map;
+    this.state = 'loads';
+    const f = this.frame = document.createElement('iframe');
+    f.id = 'side';
+    f.title = 'The other road';
+    f.allow = 'autoplay; bluetooth; fullscreen; microphone; screen-wake-lock';
+    // Nobody can get into it, not even with Tab, before it is in sight.
+    f.inert = true;
+    f.src = `${location.pathname}?map=${map}&${SIDE}=1`;
+    document.body.append(f);
+  }
+  private close() { this.frame?.remove(); this.frame = null; this.map = null; this.state = 'none'; this.part = 0; }
+
+  /** Brings the page inside into sight, or puts it away again. It fades, so that nobody sees the one follow the other. */
+  show(on: boolean) {
+    const f = this.frame;
+    if (!f) return;
+    f.classList.toggle('on', on);
+    f.inert = !on;
+    // The keys go to the page that is in sight.
+    if (on) f.focus(); else { f.blur(); window.focus(); }
+    history.replaceState(history.state, '', `${location.pathname}?map=${on ? this.map : MAP.id}`);
+  }
+}

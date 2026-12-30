@@ -19,6 +19,7 @@ import { pose, REACH, stretch, withNames, worth } from './record/together';
 import { FRIEND, isFriend, MOST_FRIENDS } from './ride/company';
 import { cueShape } from './ride/cue';
 import { FIRST, holdable } from './ride/erg';
+import { nextFork, type Choice } from './ride/forks';
 import { DEFAULT_RIDER, riderOf } from './ride/physics';
 import { LOST, yardsOn, type Training } from './ride/packs';
 import { isWho, TEAM_NAMES, type Cyclist, type Who } from './ride/road-users';
@@ -40,13 +41,17 @@ import { wild } from './sound/levels';
 import { Sound } from './sound/sound';
 import { stravaConnect, stravaDisconnect, stravaStatus, stravaUpload } from './strava/client';
 import { BleTrainer, connectHeartRate } from './trainer/ble';
+import { FarTrainer } from './trainer/far';
 import { SimulatedTrainer } from './trainer/simulated';
 import type { Trainer } from './trainer/types';
 import type { MapPlace, RideState, Settings, Sign, Summary, UiActions } from './ui/types';
 import { nameClear } from './ui/friends';
 import { Ui } from './ui/ui';
 import { parseWorkout, type Workout } from './workouts/parse';
-import { isMap, MAP, mapFile, mapGone } from './maps';
+import { isMap, MAP, type MapId, mapFile, mapGone, outside } from './maps';
+import { BEFORE, Crossing, landed } from './over/crossing';
+import { INSIDE } from './over/inside';
+import { able, Link, type Handover, type Place as Spot, type Word } from './over/link';
 import { buildBuildings, seeded } from './world/buildings';
 import { buildBuses, type BusesPart } from './world/buses';
 import { buildTrucks, type TrucksPart } from './world/trucks';
@@ -97,6 +102,14 @@ const json = async <T>(url: string): Promise<T> => {
 };
 
 async function main() {
+  /** The page with the other map, once somebody wants to go over to its road. */
+  const link = new Link((w) => hearOther(w));
+  if (INSIDE) {
+    // Without a process of its own this page would bring the ride in the other one to a halt. That one puts it away then.
+    link.say({ is: 'here', apart: crossOriginIsolated });
+    if (!crossOriginIsolated) return;
+    outside.open = (url) => link.say({ is: 'open', url });
+  }
   let settings = loadSettings();
   // Phones and tablets have a game of their own, whatever quality somebody has chosen before.
   const pocket = TOUCH || handheld() || around() !== null;
@@ -112,7 +125,8 @@ async function main() {
   // The game rides without its map, so a missing picture is only noted.
   const above = pocket ? Promise.resolve(null) : fetchOverview().catch((e: unknown) => { console.error(e); return null; });
 
-  let mode: 'menu' | 'flight' | 'explore' | 'ride' | 'summary' = 'menu';
+  /** 'away': the ride is on the other map, or has not come over yet, and this page waits out of sight. */
+  let mode: 'menu' | 'flight' | 'explore' | 'ride' | 'summary' | 'away' = 'menu';
   let session: Session | null = null;
   let trainer: Trainer | null = null;
   let workout: Workout | null = null;
@@ -173,9 +187,12 @@ async function main() {
     const { metres, seconds, avgPower } = s.summary(), first = s.samples[0];
     return !!first && keepRide({ at: first.time * 1000, map: MAP.id, metres, seconds, watts: avgPower, keyed: Math.min(metres, meter.keyed), done });
   };
+  /** Which road to take at the next fork. The ride is just leaving for the other map. The fastest laps on the other maps of this ride. */
+  const crossing = new Crossing();
+  let leaving = false, bests: Partial<Record<MapId, Session['best']>> = {};
   /** What the ride has counted is written down first: so nothing counts twice when it goes on from there. */
   const keep = () => {
-    if (mode !== 'ride' || !session) return;
+    if (mode !== 'ride' || !session || leaving) return;
     meter.keep();
     enter(session, false);
     keeper.write(session, { counted: meter.counted, keys: trainer instanceof SimulatedTrainer ? trainer.watts : null, won: rep.won, greeted: rep.greeted }, performance.now() / 1000);
@@ -192,8 +209,14 @@ async function main() {
     if (trainer && trainer !== t) await trainer.disconnect();
     trainer = t;
     // Trainer messages also arrive while the tab is in the background, where timers nearly stop. Let them carry the ride.
-    t.onReading = (r) => { tick(); session?.reading(r, !(t instanceof SimulatedTrainer)); };
-    t.onState = (s, note) => ui.setTrainer(s, t.name, note ?? (s === 'connected' ? t.protocol : undefined));
+    t.onReading = (r) => {
+      if (mode === 'away') { if (!(t instanceof SimulatedTrainer)) link.say({ is: 'reading', reading: r }); return; }
+      tick(); session?.reading(r, !(t instanceof SimulatedTrainer));
+    };
+    t.onState = (s, note) => {
+      ui.setTrainer(s, t.name, note ?? (s === 'connected' ? t.protocol : undefined));
+      if (mode === 'away' && !(t instanceof SimulatedTrainer)) link.say({ is: 'trainer', state: s, ...(note !== undefined && { note }) });
+    };
     try { await t.connect(); } catch (e) { if (trainer === t) trainer = null; throw e; }
   };
 
@@ -240,6 +263,7 @@ async function main() {
     together = false;
     rideClock = owed = 0;
     halt.reset();
+    crossing.reset();
     stood = false;
     legsRest(false);
     saddle.reset();
@@ -278,7 +302,7 @@ async function main() {
 
   const actions: UiActions = {
     async connectTrainer() { await attach(await BleTrainer.choose()); },
-    async connectHeartRate() { ui.setHeartRateName(await connectHeartRate((bpm) => session?.heart(bpm))); },
+    async connectHeartRate() { ui.setHeartRateName(await connectHeartRate((bpm) => { if (mode === 'away') link.say({ is: 'heart', bpm }); else session?.heart(bpm); })); },
     async useKeyboard() { await attach(new SimulatedTrainer()); },
     async start(from, beside = false) {
       await dressed;
@@ -293,6 +317,7 @@ async function main() {
         else { s.erg.hold(steady, 0); localStorage.setItem(ERG, String(held = steady)); }
       }
       heard = null;
+      bests = {};
       keeper.begin();
       meter.start();
       rep.start();
@@ -314,6 +339,7 @@ async function main() {
         if (trainer instanceof SimulatedTrainer) { trainer.watts = ride.erg ?? kept.keys ?? trainer.watts; s.erg.off(); }
         else if (ride.erg !== null) held = ride.erg;
         heard = ride.best?.seconds ?? null;
+        bests = {};
         // One from before the rides were listed one by one doesn't say how much of it was ridden with the keyboard.
         meter.start(s.distance, s.elapsed, kept.counted, rides().find((r) => r.at === kept.samples[0]!.time * 1000)?.keyed ?? (kept.counted ? 0 : s.distance));
         rep.start();
@@ -386,6 +412,13 @@ async function main() {
     },
     exploreTo(s) { glide = route.wrap(s); tour.jumped = true; cameras?.jump(); },
     explorePace(speed) { tour.speed = speed; },
+    takeRoad(side) {
+      if (mode !== 'ride' || !session || session.paused && !crossing.waits || !crossing.choice) return;
+      crossing.take(side);
+      const { wants, choice } = crossing;
+      if (!wants) return;
+      if (link.state === 'ready') link.say({ is: 'near', place: spotOf(choice, BEFORE) }); else link.open(choice.other.map);
+    },
     nextCamera() { cameras?.next(); },
     greet() { greet(null); },
     // It takes a hand, so not while they wave.
@@ -494,11 +527,112 @@ async function main() {
     const i = invite();
     if (i?.in && keptName()) actions.joinFriends(i.ride, keptName()).catch((e: Error) => ui.toast(e.message, 'error'));
   };
-  rejoin();
+  if (!INSIDE) rejoin();
+
+  // ---- over to the road of another map
+  /** The place `metres` before a fork, or where the rider is just now, as the other map finds it. */
+  const spotOf = ({ other, metres }: Choice, before = 0): Spot => {
+    const s = onMap(session!.at) + (ways!.back ? -1 : 1) * (metres - before);
+    return { about: other.at - (other.back ? -1 : 1) * before, at: route.latLon(s), back: other.back };
+  };
+  /** Looks for forks ahead, and goes over to the other map where the rider wants to. With friends everybody stays on their loop. */
+  const lookAhead = () => {
+    if (mode !== 'ride' || !session || !ways || leaving || (session.paused && !crossing.waits)) return;
+    const open = !friends && !ways.turn.busy && !halt.away && link.state !== 'no' && able(pocket), was = crossing.waits;
+    const go = crossing.step(open ? nextFork(MAP.id, onMap(session.at), ways.back, route.length) : null, link.state === 'ready');
+    if (crossing.waits) session.paused = true;
+    else if (was) session.paused = false;
+    if (go) leave(crossing.choice!);
+  };
+  const leave = (c: Choice) => {
+    const s = session!, road = ways!, { traffic } = road, shared = c.shared > 0;
+    keep();
+    leaving = true;
+    link.say({ is: 'ride', over: {
+      ...(shared ? spotOf(c, c.metres) : spotOf(c)),
+      ride: s.handed(), whole: shared && !s.leads && !s.returns && s.lapMetres < c.shared - c.metres, road: traffic.handed(c.metres + 25),
+      kept: keeper.give(), counted: meter.counted, keyed: meter.keyed, won: rep.won, greeted: rep.greeted, bests: { ...bests, [MAP.id]: s.best },
+      trainer: trainer instanceof SimulatedTrainer ? trainer.watts : { name: trainer?.name ?? '', protocol: trainer?.protocol ?? '', state: trainer?.state ?? 'idle' },
+      view: cameras!.view, muted: sound.muted, pictures: album.handed(), shown: ui.handed(),
+    } });
+  };
+  /** The other map shows the ride by now, so this page rests. */
+  const sleep = () => {
+    if (!leaving) return;
+    leaving = false;
+    mode = 'away';
+    session = null;
+    world?.renderer.setAnimationLoop(null);
+    sound.quiet();
+    void wake?.release();
+  };
+  /** Draws the place where the ride will come over, so that nothing has to be loaded onto the graphics card at that moment. */
+  const getReady = async (p: Spot) => {
+    if (mode !== 'away' || !world || !cameras || !ways) return;
+    const { s } = landed(route, p);
+    overview?.close();
+    emptyRoad(undefined, p.back);
+    standAt(p.back ? route.length - s : s, false);
+    world.expose(s, 99);
+    aimAt();
+    await world.settle(focus);
+    if (mode === 'away') world.render(focus, 0);
+  };
+  const arrive = async (h: Handover) => {
+    if (mode !== 'away' || !world || !cameras || !ways) return;
+    settings = loadSettings();
+    if (settings.rideAs !== wears) await (dressed = dressed.then(dress));
+    const { s: here, right } = landed(route, h), { length } = route, at = h.back ? length - here : here, own = trainer && !(trainer instanceof SimulatedTrainer) && !(trainer instanceof FarTrainer);
+    if (typeof h.trainer === 'number') { if (!(trainer instanceof SimulatedTrainer)) await attach(new SimulatedTrainer()); (trainer as unknown as SimulatedTrainer).goOn(h.trainer, h.ride.now.power); }
+    else if (!own) await attach(new FarTrainer(h.trainer.name, h.trainer.protocol, h.trainer.state, (w) => link.say(w)));
+    bests = h.bests;
+    const s = Session.over(ways.routes, h.ride, { back: h.back, at, line: h.back ? length - MAP.line : MAP.line, whole: h.whole }, Date.now() / 1000);
+    s.best = bests[MAP.id] ?? null;
+    heard = s.best?.seconds ?? null;
+    meter.start(s.distance, s.elapsed, h.counted, h.keyed);
+    rep.start();
+    Object.assign(rep, { points: Math.max(0, Math.round(Number(localStorage.getItem(REP)) || 0)), won: h.won, greeted: h.greeted });
+    if (h.kept) void keeper.adopt(h.kept);
+    setOff(s);
+    ui.goOn(h.shown);
+    ways.traffic.receive({ ...h.road, x: h.road.x + (h.back ? -right : right) }, at);
+    album.receive(h.pictures);
+    crossing.reset(true);
+    halt.foot = 0;
+    cameras.view = h.view;
+    sound.muted = h.muted;
+    sound.setVolume(settings.sound);
+    world.expose(here, 99);
+    steer();
+    const seen = () => { if (!INSIDE) link.show(false); link.say({ is: 'drawn' }); };
+    // In the background nothing is drawn, and nobody sees which of the two pages it is.
+    if (document.hidden) { world.renderer.setAnimationLoop(loop); seen(); return; }
+    let frames = 0;
+    world.renderer.setAnimationLoop(() => { loop(); if (++frames < 3) return; world!.renderer.setAnimationLoop(loop); seen(); });
+  };
+  function hearOther(w: Word) {
+    switch (w.is) {
+      case 'ready':
+        // It was loaded anew by itself, after a ride. Nothing of the ride is here any more.
+        if (mode === 'away') link.say({ is: 'alone' }); else if (crossing.wants && crossing.choice) link.say({ is: 'near', place: spotOf(crossing.choice, BEFORE) });
+        break;
+      case 'near': void getReady(w.place); break;
+      case 'ride': void arrive(w.over); break;
+      case 'drawn': if (!INSIDE) link.show(true); setTimeout(sleep, 450); break;
+      case 'alone': if (mode === 'away') { mode = 'menu'; overview?.open(true); ui.showStart(); void offer(); world?.renderer.setAnimationLoop(loop); } break;
+      case 'reading': if (trainer instanceof FarTrainer) trainer.onReading(w.reading); break;
+      case 'trainer': if (trainer instanceof FarTrainer) trainer.tell(w.state, w.note); break;
+      case 'heart': session?.heart(w.bpm); break;
+      case 'grade': if (mode === 'away') trainer?.setGrade(w.sim); break;
+      case 'watts': if (mode === 'away') trainer?.setTargetPower(w.watts); break;
+      case 'unplug': void trainer?.disconnect(); trainer = null; break;
+      case 'open': location.assign(w.url); break;
+    }
+  }
 
   /** Send the trainer its hill or its watts. Called once a second and whenever that changes at once. */
   function steer() {
-    if (!trainer || trainer.state !== 'connected' || !session) return;
+    if (!trainer || trainer.state !== 'connected' || !session || leaving) return;
     // Off the bike there is nothing to push against, or an interval would be waiting for them in the pedals.
     const c = session.hold ? { kind: 'grade', grade: 0 } as const : session.command(settings.difficulty), p = session.rider;
     if (c.kind === 'power') trainer.setTargetPower(c.watts);
@@ -562,6 +696,7 @@ async function main() {
     // The list of the most kilometres hears of a long ride on the way.
     if (now - toldAt > TELL) { toldAt = now; void rideDone(); }
     if (now - steerAt > 1000 || session.sprint.on !== sprinting) { steerAt = now; steer(); }
+    if (document.hidden) lookAhead();
   };
   setInterval(() => { if (document.hidden || !world) tick(); }, 500);
 
@@ -616,7 +751,7 @@ async function main() {
       ghostGap: s.ghostGap(), ghostLapS: g === null ? null : route.wrap(g), street,
       mode: s.workoutWatts !== null || erg !== null ? 'target' : 'hills', erg,
       workout: p && s.workout ? { workout: s.workout, t: s.elapsed, index: p.index, target: p.target, left: p.left, done: p.done } : null,
-      paused: s.paused, draft: s.draft, saved: s.saved, training: ways?.traffic.training ?? null, ...near(s), rep: rep.points,
+      paused: s.paused, draft: s.draft, saved: s.saved, fork: crossing.now(link.part), training: ways?.traffic.training ?? null, ...near(s), rep: rep.points,
     };
   };
 
@@ -797,6 +932,8 @@ async function main() {
   };
   let lastGhost: number | null = null, ghostSpeed = 0, line = LINE;
   const focus = new THREE.Vector3();
+  /** To the stretch of road in view, for the shadows. */
+  const aimAt = () => { const { camera } = world!; focus.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), 30); };
   /** What there is to hear, or silence on the map, in a pause and after the ride. */
   const listen = () => {
     if (!world || !ways || !land || !(mode === 'explore' || (mode === 'ride' && session && !session.paused))) { sound.quiet(); return; }
@@ -818,6 +955,7 @@ async function main() {
       return true;
     }
     if (session && mode === 'ride') {
+      lookAhead();
       ui.update(state(session));
       // As long as the ride has moved on, however long the last picture took: or the others would fall back with every hitch.
       const time = session.paused ? 0 : Math.min(owed, 1);
@@ -886,8 +1024,7 @@ async function main() {
     }
     if (mode === 'ride') takeTogether();
     // Aim the shadows at the stretch of road in view.
-    const dir = world.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
-    focus.copy(world.camera.position).addScaledVector(dir, 30);
+    aimAt();
     ghost?.look(world.camera);
     world.render(focus, dt);
     if (mode === 'ride' && session && !session.paused && !halt.away && ways && !ways.turn.busy && !world.gone) {
@@ -903,7 +1040,7 @@ async function main() {
   
 
   try {
-    world = await World.create(document.getElementById('game')!, settings.quality, (f) => ui.setLoading(f * 0.9, false, !world && f > 0.05 ? 'Growing the forest…' : undefined));
+    world = await World.create(document.getElementById('game')!, settings.quality, (f) => { ui.setLoading(f * 0.9, false, !world && f > 0.05 ? 'Growing the forest…' : undefined); if (INSIDE) link.say({ is: 'loads', part: f * 0.6 }); });
     cameras = new CameraMan(world.camera, world.data);
     world.onLost = (lost) => {
       if (lost && world!.gone) {
@@ -919,6 +1056,7 @@ async function main() {
     };
     const { ctx } = world;
     ui.setLoading(0, false, 'Building the houses…');
+    if (INSIDE) link.say({ is: 'loads', part: 0.62 });
     const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildTrucks(ctx, MAP.trucks ? TRUCKS : 0), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
       (part) => world!.add(part));
     [cars, buses, trucks, others] = made;
@@ -935,6 +1073,7 @@ async function main() {
     // Somebody may have come back to their friends before all this was there.
     shareRoad();
     await (dressed = dressed.then(dress));
+    if (INSIDE) link.say({ is: 'loads', part: 0.8 });
     await World.filesReady();
     const files = await above;
     if (files) {
@@ -946,6 +1085,7 @@ async function main() {
     }
   } catch (e) {
     console.error(e);
+    if (INSIDE) link.say({ is: 'failed' });
     ui.setFailed(e instanceof NoPicture ? e.message : 'The 3D scene could not start. Close other heavy tabs and reload the page.');
     return;
   }
@@ -974,16 +1114,17 @@ async function main() {
     plan(MAP.home, false, () => standAt(MAP.home))(1e3);
     overview.open(true);
   }
+  if (INSIDE) link.say({ is: 'loads', part: 0.9 });
   world.warm();
   // How fast is this computer? Better to know now than to stutter through the first minute.
   standAt(MAP.home);
   world.expose(MAP.home, 99);
-  focus.copy(world.camera.position).addScaledVector(world.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), 30);
+  aimAt();
   await world.settle(focus);
   draw(overview ? 0 : 99);
   world.tidy();
   ui.setLoading(1, true);
-  world.renderer.setAnimationLoop(loop);
+  if (INSIDE) { mode = 'away'; link.say({ is: 'ready' }); } else world.renderer.setAnimationLoop(loop);
   if (import.meta.env.DEV) {
     Object.assign(window, { game: { world, cameras, overview, actions, ways, get traffic() { return ways!.traffic; }, others, greet, halt, verges, sound, listen, get session() { return session; }, get trainer() { return trainer; }, get dog() { return dog; }, get party() { return party; }, get friends() { return friends; }, draw,
       /** Test helper: ride on by this many seconds at once. */

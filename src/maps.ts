@@ -75,10 +75,14 @@ export const MAP: RideMap = MAPS[typeof location === 'undefined' ? 'valakampiai'
 /** What the address has to say about a map: nothing for the first one. */
 export const inAddress = (id: MapId) => (id === 'valakampiai' ? '' : `map=${id}`);
 
+/** Who goes to another address for a page that is inside another one (over/link.ts). */
+export const outside: { open: ((url: string) => void) | null } = { open: null };
+
 /** Go to another map. The address says it too, so that the page can be kept or passed on. */
 export function changeMap(id: MapId) {
   if (id === MAP.id) return;
   const to = `${location.pathname}?${inAddress(id)}`.replace(/\?$/, '');
+  if (outside.open) { outside.open(to); return; }
   if (!onPhone()) { location.assign(to); return; }
   // Browsers keep the page one leaves, to show it again at once, and two maps at a time are more than the memory of a phone holds. A page that is loaded anew is not kept.
   history.pushState(null, '', to);

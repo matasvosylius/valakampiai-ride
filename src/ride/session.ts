@@ -43,6 +43,13 @@ export interface Written {
   erg: number | null;
 }
 
+/** A ride as another map takes it over while they ride: all of it, and how they roll at that moment. */
+export interface Handed {
+  ride: Written;
+  samples: Sample[];
+  now: { speed: number; rolls: number; power: number; cadence: number; heartRate: number | null; weight: number };
+}
+
 /** Any slower and they stand. m/s */
 const STILL = 0.5;
 
@@ -144,6 +151,34 @@ export class Session {
     Object.assign(s, was, { line: was.base + lapFrom + whole });
     for (const q of samples) { s.samples.push(q); s.pushed += q.power; }
     if (erg !== null) s.erg.hold(erg, 0);
+    return s;
+  }
+
+  /** To go on over the road of another map. */
+  handed(): Handed {
+    const { speed, rolls, power, cadence, heartRate, weight } = this;
+    return { ride: this.written(), samples: [...this.samples], now: { speed, rolls, power, cadence, heartRate, weight } };
+  }
+  /**
+   * The same ride on the road of this map, without a stop. `at`: where they are on it, counted the way they go, and `line`, where laps begin and end there.
+   * `whole`: the lap goes on, because all of it so far was on the road that both maps have. Otherwise the next one begins at the line, as after the start.
+   */
+  static over(ways: readonly [Route, Route], { ride, samples, now }: Handed, { back, at, line, whole }: { back: boolean; at: number; line: number; whole: boolean }, startedAt: number): Session {
+    const s = Session.again(ways, { ...ride, back, ghost: null, returns: false, best: null }, samples, startedAt), { route } = s;
+    s.base = at - s.distance;
+    if (whole && !ride.leads) {
+      s.line = at - (ride.distance - ride.lapFrom);
+      // The parts of this loop are as long as its own lap, so the seconds are dealt out anew, one for every sample of the lap.
+      const first = Math.max(0, Math.ceil(s.lapStart)), lap = samples.slice(first), parts = new Array<number>(PARTS).fill(0);
+      const on = (place: number) => { const k = partAt(route.wrap(place), route.length); return back ? PARTS - 1 - k : k; };
+      for (const q of lap) parts[on(at - (s.distance - q.distance))]! += 1;
+      parts[on(at)]! += Math.max(0, s.lapTime - lap.length);
+      s.parts = parts;
+    } else Object.assign(s, { leads: true, lapCounted: false, keys: false, line: at + route.wrap(line - at) });
+    Object.assign(s, now, { age: 0, heartAge: 0 });
+    // What the trainer holds stays as it is, too.
+    if (ride.erg !== null) s.erg.hold(ride.erg, now.power);
+    if (s.workoutWatts !== null) s.erg.resume(s.workoutWatts, now.power);
     return s;
   }
 

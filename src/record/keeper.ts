@@ -36,6 +36,8 @@ export interface Head extends Beside {
 /** Samples from number `from` on. */
 export interface Piece { id: string; from: number; samples: Sample[] }
 export interface Shelf { write(head: Head, piece: Piece): Promise<void>; heads(): Promise<unknown[]>; pieces(id: string): Promise<unknown[]>; remove(id: string): Promise<void> }
+/** A ride on the shelf, and how many of its samples are safe there. */
+export interface Given { id: string; safe: number }
 /** A ride that was not finished, with all its samples. */
 export interface Kept extends Head { samples: Sample[] }
 /** The browser's own locks. They are gone together with the tab, however it ends. */
@@ -134,6 +136,17 @@ export class Keeper {
     } catch { /* it stays where it is */ }
     this.free();
     return null;
+  }
+
+  /** Another page of the game writes the ride down from here on, see `adopt`. Null if there is none to write down. */
+  give(): Given | null { const { id, safe } = this; this.leave(); return id === null ? null : { id, safe }; }
+  /** Goes on writing down a ride that another page has just given away. */
+  async adopt({ id, safe }: Given): Promise<void> {
+    this.leave();
+    if (!this.locks) return;
+    Object.assign(this, { id, safe, far: -1, wait: EVERY });
+    // The other page may need a moment to let go of it.
+    for (let tries = 0; tries < 20 && this.id === id; tries++) { if (await this.hold(id)) return; await new Promise((r) => setTimeout(r, 100)); }
   }
 
   /** The rider has the ride somewhere else now, or doesn't want it. */

@@ -1,0 +1,61 @@
+/** Where the roads of two maps part: up to there both have the same road, so a rider can go on over either of them. No drawing here. */
+import { MAPS, type MapId } from '../maps';
+
+/** Where a map's own road begins, metres along its lap, and the compass bearing in which it leads away from there. */
+interface Arm { at: number; bearing: number }
+interface Fork {
+  /** The bearing in which the road that both have leads away, and how long it is. */
+  shared: number;
+  long: number;
+  /** It lies beyond this place, the usual way round. Otherwise it ends here. */
+  after: boolean;
+  roads: Partial<Record<MapId, Arm>>;
+}
+
+/** tests/forks.test.ts holds these against the roads themselves. */
+export const FORKS: readonly Fork[] = [
+  // Antanavo g. and Kazlų Rūdos g.: left on the short loop, straight on for Antanavas on the long one.
+  { shared: 33, long: 22_066, after: false, roads: { ruda: { at: 21_178, bearing: 103 }, 'ruda-plus': { at: 21_182, bearing: 214 } } },
+  // The same two on the other side, for those who ride the other way round.
+  { shared: 74, long: 22_066, after: true, roads: { ruda: { at: 30_902, bearing: 254 }, 'ruda-plus': { at: 48_475, bearing: 139 } } },
+];
+
+/** One of the two roads: on which map it goes on, and how far it turns off, degrees, to the right if more than 0. */
+export interface Road { map: MapId; turn: number }
+export interface Choice {
+  /** Metres to the place where the roads part. */
+  metres: number;
+  /** The road of the map they are on. */
+  stay: Road;
+  /** The road of the other one: where it begins there, and whether it leads the other way round. */
+  other: Road & { at: number; back: boolean };
+  /** They come over the road that both maps have. Then the other map looks the same before the fork, and this many metres back. */
+  shared: number;
+}
+
+/** Whoever comes over a road that only one map has can go on over the other one's as long as it leads nearly straight on. */
+const STRAIGHT = 30;
+const round = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
+
+/** The next fork ahead of somebody at `s`, as the map counts it, or null if the map has none. `length`: of its lap. `back`: they ride the other way round. */
+export function nextFork(map: MapId, s: number, back: boolean, length: number): Choice | null {
+  let next: Choice | null = null;
+  for (const { shared, long, after, roads } of FORKS) {
+    const own = roads[map];
+    if (!own) continue;
+    const metres = ((((back ? s - own.at : own.at - s) % length) + length) % length), both = back === after;
+    if (next && next.metres <= metres) continue;
+    const heading = (both ? shared : own.bearing) + 180;
+    for (const [id, arm] of Object.entries(roads) as [MapId, Arm][]) {
+      const turn = round(arm.bearing - heading);
+      if (id === map || (!both && Math.abs(turn) > STRAIGHT)) continue;
+      next = { metres, stay: { map, turn: round((both ? own.bearing : shared) - heading) }, other: { map: id, turn, at: arm.at, back: after }, shared: both ? long : 0 };
+    }
+  }
+  return next;
+}
+
+/** The one of the two that lies on this hand of the other. */
+export const roadOn = (side: 'left' | 'right', { stay, other }: Choice): Road => ((stay.turn < other.turn) === (side === 'left') ? stay : other);
+export const wayOf = ({ turn }: Road) => (Math.abs(turn) < STRAIGHT ? 'Straight on' : turn < 0 ? 'Turn left' : 'Turn right');
+export const nameOf = ({ map }: Road) => MAPS[map].name;

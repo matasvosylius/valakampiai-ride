@@ -29,6 +29,14 @@ They train with you for one to two hours: Zone 2 (2 h), an easy spin (1 h), temp
 
 Behind another rider you save up to about a third of the air resistance, and close to half behind several. You go faster for the same watts, and the panel shows how many watts you save.
 
+## Choosing your road
+
+Where the roads of two loops part, you can go over to the other one without stopping. Kazlųrūdietiškas and Kazlųrūdietiškas+ share 22 km and part at two places. From 2 km before each of them the display shows both roads: press **←** or **→**, or click one. Do nothing and you stay on your loop.
+
+The other map loads while you ride on, in about half a minute. Choose too late and you wait at the junction until it is there. Your ride goes on as one: distance, time, watts, workout, heart rate and the trainer. A lap goes on too if you began it on the road that both loops share, and then ends after the length of the new loop. Otherwise your first lap there begins at its start line.
+
+This works in Chrome and Edge on a computer with at least 8 GB of memory, and not while you ride with friends. A team you ride with stays on its own loop.
+
 ## Riding with friends
 
 Up to eight of you can ride on the same road at the same time, everybody at home on their own trainer, or with the keyboard or a phone.
@@ -119,6 +127,7 @@ The line of keys at the bottom folds away after a few seconds. **H** brings it b
 | Key | Button | What it does |
 |---|---|---|
 | **→** | Bus stop | Pulls in at the bus stop where teams wait |
+| **← →** | Choose your road | Before a junction where two loops part, see [Choosing your road](#choosing-your-road) |
 | **←** | Ride on alone | Back onto the road from the bus stop |
 | **1 2 3** | | Picks a team at the bus stop |
 | **J**, **L** | Join, Leave | Joins the group near you, or leaves it |

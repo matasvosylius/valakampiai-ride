@@ -40,6 +40,8 @@ export interface Shot {
   display: { el: Element; width: number; height: number };
 }
 
+export type Handed = (Omit<Shot, 'display'> & { score: number; display: { html: string; width: number; height: number } })[];
+
 /** Finds the top of something that goes up and down. */
 class Peak {
   private top = 0;
@@ -77,6 +79,18 @@ export class Album {
     this.looked = this.watts = 0;
     this.laps = laps;
     this.ride++;
+  }
+
+  /** All pictures so far, for the page that goes on with the ride. A display is sent as it is written in HTML. */
+  handed(): Handed { return [...this.kept.values(), ...this.friends].map(({ display: { el, width, height }, ...shot }) => ({ ...shot, display: { html: el.outerHTML, width, height } })); }
+  receive(shots: Handed) {
+    for (const { display: { html, width, height }, ...shot } of shots) {
+      const el = document.createRange().createContextualFragment(html).firstElementChild;
+      if (!el) continue;
+      const whole = { ...shot, display: { el, width, height } };
+      if (shot.reason === 'friends') this.friends.push(whole); else this.kept.set(shot.reason, whole);
+      this.last = Math.max(this.last, shot.at);
+    }
   }
 
   /** What this moment is worth a picture for, or null. */
