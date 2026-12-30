@@ -124,8 +124,18 @@ ponds = []
 for s, side, d, long_, wide_ in MORE('ponds'):  # small ones that the map leaves out
     q = beside(s, side, d); i_ = int(round(s / ds)) % len(R); a_ = np.arange(0, 2 * np.pi, .25); k_ = 1 + .12 * np.sin(3 * a_ + s) + .07 * np.sin(5 * a_)
     lakes.append({'g': shapely.Polygon(q + D[i_] * (np.cos(a_) * k_ * long_ / 2)[:, None] + LEFT[i_] * (np.sin(a_) * k_ * wide_ / 2)[:, None]), 'small': True})
+def reaches(g):
+    """A river falls on its way, so it is cut into pieces of 150 m at most, each with its own level: that of its banks, evened out over its neighbours."""
+    x0, y0, x1, y1 = g.bounds; cut = [q for x in np.arange(x0, x1, 150) for y in np.arange(y0, y1, 150) for q in parts(g.intersection(box(x, y, x + 150, y + 150))) if q.area > 4 and q.distance(line) < 420]
+    at = np.array([q.centroid.coords[0] for q in cut]).reshape(-1, 2); bank = [np.concatenate([np.array(p.coords) for p in shapely.get_parts(q.boundary.intersection(g.boundary)) if p.geom_type == 'LineString' and not p.is_empty] or [np.array(q.exterior.coords)]) for q in cut]
+    lv = np.array([np.percentile(map_coordinates(H, [(HALF - c[:, 1]) / STEP, (c[:, 0] + HALF) / STEP], order=1), 20) for c in bank]); near_ = np.exp(-((at[:, None] - at[None]) ** 2).sum(2) / 2 / 250 ** 2) * np.array([len(c) for c in bank])
+    return list(zip(cut, near_ @ lv / near_.sum(1) - .5)) if len(cut) else []
 for w in lakes:
     if w['g'].distance(line) > 420: continue
+    if w.get('class') == 'river' and w['g'].length > 2000:
+        for q, lv in reaches(w['g'].buffer(0).simplify(.6).intersection(box(-HALF + 20, -HALF + 20, HALF - 20, HALF - 20))):
+            wet = paint([(q, 255)], -HALF - STEP / 2, HALF + STEP / 2, STEP, n_, n_) > 0; H[wet] = np.minimum(H[wet], lv - .9); ponds.append({'level': round(float(lv), 2), 'ring': np.round(np.array(q.exterior.coords)[:-1], 1).tolist()})
+        continue
     for q in parts(w['g'].buffer(0).simplify(.6).intersection(box(-HALF + 20, -HALF + 20, HALF - 20, HALF - 20))):
         for s0, s1, side, d in MORE('shores'): q = max(parts(q.difference(patch(s0, s1, side, -9, d))), key=lambda g: g.area)  # no nearer to the road than somebody saw it
         if q.area < 120 and 'small' not in w: continue

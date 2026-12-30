@@ -80,6 +80,21 @@ What could not be seen from the road is a guess:
 
 Signs that could not be read are left out. A few places were pictured long ago, one of them on Pušų g. about 2012, and may look different by now.
 
+## The long loop from Kazlų Rūda
+
+**Kazlųrūdietiškas+** shares its first 21 km with Kazlųrūdietiškas, and is made in the same way from there on.
+
+| Part | Where it comes from |
+|---|---|
+| The first 21 km, to the corner in Bartininkai | The notes of Kazlųrūdietiškas, moved to the metres of this loop by a script (`carry.py`). Change them in `tools/ruda`, never here |
+| The rest of the way, 28 km | The roads in the open map: 2612 to Antanavas, 136 to the southernmost corner, 230 and 183 through Ąžuolų Būda, and the bike path beside road 183 to Kazlų Rūda. There the loop goes over the level crossing on Žemaitės g., because the straight way leads over a bridge with stairs |
+| The bike path | The rider rides on it, and cars drive on the road beside it |
+| The railways, with their tracks and level crossings | Where the open map has them, laid with rails, sleepers and stones |
+| Hills | The two open surveys, with the trees taken off, as on the loop round Bezdonys |
+| The river Šešupė, below the road between Antanavas and Gavaltuva | Its banks are from the open map. It is cut into pieces of 150 m, each as high as the land beside it, so that it falls on its way |
+| What stands along the new road | See `tools/ruda-plus/checked.json`: for every place it says whether somebody looked there, and in which direction |
+| Fields, and the colour and shape of about 760 roofs near the new road | Seen from above in Google's aerial view, only looked at (`tools/ruda-plus/from-above.md`). To 30.9 km that picture is from spring, so there green stands for winter corn, and what is sown on brown land is a guess |
+
 ## Rebuilding the scenery
 
 Run these from the game folder after changing anything in `tools/`, in this order:
