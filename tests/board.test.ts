@@ -390,6 +390,11 @@ describe('the list', () => {
     expect(await lists()).toEqual([[[called, 610]], [[called, 3]]]);
     expect(await nameMe('Ona')).toBe('Ona');
     expect(await lists()).toEqual([[['Ona', 610]], [['Ona', 3]]]);
+    // They can change it later, and what they ride from then on carries the new one.
+    await nameMe('Ona K.');
+    expect(await lists()).toEqual([[['Ona K.', 610]], [['Ona K.', 3]]]);
+    expect(await settle()).toMatchObject({ name: 'Ona K.' });
+    await nameMe('Ona');
     // Also when the connection was gone for a while. Nothing is added twice.
     net.works = false;
     await done(of(590));
