@@ -39,7 +39,7 @@
 | Part | Where it comes from |
 |---|---|
 | The way of the loop | The roads in the open map, 31.8 km. The idea came from a ride of the author's; the recording itself isn't part of the game |
-| Hills | Two open surveys of the land, with the trees taken off and evened out along the road. Checked against the heights recorded on that ride: the same hills, usually within about 2 m. Short steep bits are rounder than in reality |
+| Hills | Two open surveys of the land, with the trees taken off and evened out along the road. Heights measured on the road itself put 18 places right (`hills` in the notes), only those where a second, independent source agrees: the hills were off by 1.3 m on average, up to 4 m, and are now off by 0.8 m. Smaller differences are left as they are. Short steep bits are still rounder than in reality |
 | Ditches, banks and mounds beside the road | Too small for those surveys. Noted by eye like the things beside the road; their depths and heights are estimates |
 | Side roads, tracks, paths, water, bus stops, pylons, speed limits, street names, buildings | Overture Maps, which is made from OpenStreetMap. Buildings missing there come from Microsoft's outlines |
 | Woods: where the trees stand and how tall they are | The same open tree-height map as in Valakampiai. Which trees grow on each side of the road, how tall they are, how close to it the wood begins and how thick the undergrowth is, was judged by eye from Street View. About 5,000 trees along the edges were added for that |
@@ -148,7 +148,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `names` | writing on shops and boards: place, side, distance, lower edge above the ground, width, height, which way it looks (180 towards the rider coming, 90 right, 270 left), and `{kind, lines: [[text, colour, size]], bg, logo, font, stripe}`. `kind` is `letters`, `board`, `totem`, `post` or `banner`. What hangs higher than 0.4 m is moved onto the nearest wall that looks the same way |
 | `fields` | from, to, side, what grows there. Where two reach the same land, the nearer one wins |
 | `no fences` | from, to, side, from and to in metres off the asphalt: fences of the open map that nobody saw there |
-| `hills` | place, metres up (below 0 for down), how far it reaches: where the surveys miss a crest or a hollow that was seen. Only with `"hills": "sharp"` |
+| `hills` | place, metres up (below 0 for down), how far it reaches: where the surveys miss a crest or a hollow that was seen or measured. Added to the road and to the land around it |
 | `loose roads` | the number in the open map of a side road or drive that is of gravel or sand there, though the map calls it paved |
 | `no roads` | the number in the open map of a road that is not there |
 | `no street signs` | place of a street sign that is not there |
