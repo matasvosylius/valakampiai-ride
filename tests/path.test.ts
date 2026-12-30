@@ -1,5 +1,8 @@
 /** Kazlųrūdietiškas+: country roads, and four kilometres on a path for bikes while the cars drive on the road beside it. Each way round, because against the usual way the path begins across the road. */
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { isleAt } from '../src/ride/beside';
+import { sizeOf } from '../src/ride/traffic';
 import { mirrored, mirroredFacts } from '../src/ride/turning';
 import { facts, goTo, ride, route, safe, turnBack } from './traffic-ride';
 
@@ -23,6 +26,20 @@ describe('humps that can be felt', () => {
     for (const d of [-9, 9]) expect(Math.abs(up(s + d))).toBeLessThan(0.035);
     expect(facts.humps.some((h) => Math.abs(h - s) < 1)).toBe(true);
   });
+});
+
+it('drives on both sides of the islands in the road beside the path, clear of every post and sign on them', () => {
+  const road = facts.road!, info = JSON.parse(readFileSync('public/data/ruda-plus/streets.json', 'utf8')) as { flex: [number, number][]; signs: [number, number, number, number, string[]][] };
+  const stands = [...info.flex, ...info.signs.filter((q) => q[4].includes('keep right'))].map(([e, n]) => {
+    let near = Infinity, at = { s: 0, off: 0 };
+    for (let i = Math.floor(path.from / road.ds); i * road.ds < path.to; i++) { const p = road.at(i * road.ds), d = Math.hypot(e - p.x, n - p.n); if (d < near) { near = d; at = { s: i * road.ds, off: (e - p.x) * p.dn - (n - p.n) * p.dx }; } }
+    return at;
+  }).filter(({ off }) => Math.abs(off) < 3);
+  expect(stands.length).toBeGreaterThan(30);
+  const half = sizeOf({ kind: 'car' } as Parameters<typeof sizeOf>[0]).wide / 2, lane = (s: number) => Math.max(1.58, isleAt(path, s) && isleAt(path, s) + 0.2 + half);
+  for (const { s, off } of stands) expect(lane(s) - half - Math.abs(off), `${s.toFixed(0)} m, ${off.toFixed(2)} m off the middle`).toBeGreaterThan(0.02);
+  const back = mirroredFacts(facts, route.length).paths![0]!; for (const s of [43_770, 43_870, 45_550, 46_546]) expect(isleAt(back, route.length - s)).toBeCloseTo(isleAt(path, s), 6);
+  expect(isleAt(path, 43_400)).toBe(0); expect(isleAt(path, 46_700)).toBe(0);
 });
 
 describe.each([['the usual way', false], ['the other way', true]] as const)('traffic on Kazlųrūdietiškas+, %s', (_, back) => {

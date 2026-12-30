@@ -11,7 +11,7 @@ import type { Cueing } from './cue';
 import { shelter } from './draft';
 import { ahead, HALT, joins, LINES, planned, RIDE_FROM, ROLL, SHORT, type Line } from './bus15';
 import { within, Bunch, CYCLISTS, type Other, type Seen } from './bunch';
-import type { Path } from './beside';
+import { halfAt, isleAt, type Path } from './beside';
 import { YARD, yardBack, type Yard } from './packs';
 import { owned, type Guests, type Owned } from './owned';
 import { GHOST_LINE, LINE, Passing, type Slow } from './passing';
@@ -251,7 +251,7 @@ export class Traffic {
   private get met(): Driven[] { return this.facts.paths ? this.cars.filter((c) => !this.aside(c.s)) : this.cars; }
   private asphalt(edge?: number[]) {
     const { paths } = this.facts, { ds } = this.route;
-    return paths && edge ? edge.map((v, i) => paths.find((p) => i * ds > p.from - 4 && i * ds < p.to + 4)?.half ?? v) : edge;
+    return paths && edge ? edge.map((v, i) => { const p = paths.find((q) => i * ds > q.from - 4 && i * ds < q.to + 4); return p ? halfAt(p, i * ds) : v; }) : edge;
   }
   /** Where a path leaves the road or comes back to it, a car stops for whoever crosses the road there, and lets those go first who join its lane: how fast it may go. */
   private gives(c: Driven, everyone: readonly Seen[]): number {
@@ -278,8 +278,10 @@ export class Traffic {
   private wish(c: Driven) { return Math.min(this.likes(c.s, c.mood), c.kind === 'truck' ? LADEN : Infinity, this.pace[c.dir > 0 ? 0 : 1][this.index(c.s)]! * (c.kind === 'car' ? 1 : 0.85), this.teases(c) ? this.speed + DIESEL.creep : Infinity); }
   /** The driver of the black BMW comes up beside the rider slowly and floors it only then. */
   private teases(c: Driven) { const gap = c.s - this.me; return !!c.diesel && c.dir > 0 && gap > -45 && gap < DIESEL.floors; }
+  /** How far from the middle a car keeps that drives past an island or a lane for turning; 0 where there is none. */
+  private isle(w: number) { const p = this.facts.paths?.find((q) => w > q.from && w < q.to), wide = p ? isleAt(p, w) : 0; return wide && wide + 0.2 + SIZE.car.wide / 2; }
   /** Middle of the lane, wider on the bridge; closer to the middle of the road where it is so narrow that a wheel would leave the asphalt. */
-  private lane(s: number) { const w = this.route.wrap(s), { left, right } = this.wide, half = Math.min(...[-50, -25, 0, 25, 50].map((d) => { const i = this.index(s + d); return Math.min(left?.[i] ?? 9, right?.[i] ?? 9); })); return Math.min(1.58, half - SIZE.car.wide / 2 - 0.15) + (this.bridge ? 0.3 * clamp(Math.min(w - this.bridge[0] - 40, this.bridge[1] - 15 - w) / 25, 0, 1) : 0); }
+  private lane(s: number) { const w = this.route.wrap(s), { left, right } = this.wide, half = Math.min(...[-50, -25, 0, 25, 50].map((d) => { const i = this.index(s + d); return Math.min(left?.[i] ?? 9, right?.[i] ?? 9); })); return Math.max(Math.min(1.58, half - SIZE.car.wide / 2 - 0.15), this.isle(w)) + (this.bridge ? 0.3 * clamp(Math.min(w - this.bridge[0] - 40, this.bridge[1] - 15 - w) / 25, 0, 1) : 0); }
 
   /** Nobody at all; they come back by themselves. Used at every start, `clock` being the time of day. */
   clear(clock = RIDE_FROM) { this.cars.length = 0; this.bunch.clear(); this.company.clear(); this.draft = 0; this.fresh = true; this.left = 0; this.came = { trucks: 0, bmws: 0 }; this.clock = clock; this.offRoad = this.tame = false; this.swing = null; this.rider.reset(); this.ghost.reset(); }

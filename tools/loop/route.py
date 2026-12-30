@@ -73,7 +73,7 @@ def road_beside(a, b):
     if noted:  # seen to run closer to the path than the open map has it, or farther off
         gap = np.hypot(*(p - R[k % len(R)]).T); nearer = [[int(q), 0 if far is None else round(float(gap[q] - far), 2)] for q, far in noted]; p = p - (p - R[k % len(R)]) / np.maximum(gap, .1)[:, None] * np.interp(np.arange(len(k)), *zip([0, 0], *nearer, [len(k) - 1, 0]))[:, None]
     print(f'path from {i0 * DS:.0f} to {i1 * DS:.0f}: the road beside it is {road.length:.0f} m long, {np.median(np.hypot(*(p - R[k % len(R)]).T)):.1f} m away, at most {np.hypot(*(p - R[k % len(R)]).T).max():.1f}')
-    return {'from': int(i0), 'half': facts('seen.json', {}).get('beside', [3.5])[0], 'x': np.round(p[:, 0], 2).tolist(), 'n': np.round(p[:, 1], 2).tolist(), **({'nearer': nearer} if nearer else {})}
+    return {'from': int(i0), 'half': facts('seen.json', {}).get('beside', [3.5])[0], 'x': np.round(p[:, 0], 2).tolist(), 'n': np.round(p[:, 1], 2).tolist(), **({'nearer': nearer} if nearer else {}), **({'isles': isles} if (isles := facts('seen.json', {}).get('beside isles', [])) else {})}
 on = [ways[u, v] in ALSO for u, v in zip(line, line[1:] + line[:1])]; beside, k = [], 0
 while k < len(on):
     e = k

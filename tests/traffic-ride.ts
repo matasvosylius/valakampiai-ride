@@ -1,4 +1,5 @@
 /** Simulated rides among cars, buses and other cyclists, shared by the traffic tests. */
+import { halfAt } from '../src/ride/beside';
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { MAPS, type MapId } from '../src/maps';
@@ -42,7 +43,7 @@ export function join(t: Traffic, seed: number) { const o = t.offer; if (!o || o.
 
 type Being = Vehicle | Cyclist;
 /** Metres right of the centre line to the edge of the asphalt, the bay at the teams' stop included. */
-const kerb = (i: number, car = false) => { if (car && onPath(i * route.ds)) return facts.paths![0]!.half; const s = i * route.ds, bay = facts.yards?.[0].bay, k = bay ? bay.findIndex(([to]) => to > s) : 0; if (!bay || k < 1) return world.roadRight[i]!; const [a, from] = bay[k - 1]!, [b, to] = bay[k]!; return from + ((to - from) * (s - a)) / (b - a); };
+const kerb = (i: number, car = false) => { if (car && onPath(i * route.ds)) return halfAt(facts.paths![0]!, i * route.ds); const s = i * route.ds, bay = facts.yards?.[0].bay, k = bay ? bay.findIndex(([to]) => to > s) : 0; if (!bay || k < 1) return world.roadRight[i]!; const [a, from] = bay[k - 1]!, [b, to] = bay[k]!; return from + ((to - from) * (s - a)) / (b - a); };
 /** Is that place where the loop follows a path for bikes, and the cars drive on the road beside it? */
 const onPath = (s: number, more = 0) => !!facts.paths?.some((p) => s > p.from - more && s < p.to + more);
 /** Metres between a car and a bike as they really lie on the ground, each on its own way. */
@@ -99,7 +100,7 @@ export function ride(seed: number, minutes: number, pace: (t: number, s: number)
       }
       out.fastest = Math.max(out.fastest, c.v);
       // The crew waits on the pavement and rolls down from it where the road is widest.
-      if (isVehicle(c) || c.x < 3.4) note('edge', Math.min(kerb(i, isVehicle(c)) - (c.x + half), (isVehicle(c) && onPath(i * route.ds) ? facts.paths![0]!.half : world.roadLeft[i]!) + (c.x - half)));
+      if (isVehicle(c) || c.x < 3.4) note('edge', Math.min(kerb(i, isVehicle(c)) - (c.x + half), (isVehicle(c) && onPath(i * route.ds) ? halfAt(facts.paths![0]!, i * route.ds) : world.roadLeft[i]!) + (c.x - half)));
       if (isVehicle(c)) {
         // A bike is 1.8 m long; beside it only the gap to the side counts.
         const { len, wide } = sizeOf(c), side = (b: { s: number; x: number }) => (Math.abs(apart(c.s, b.s)) < len / 2 + 0.9 ? Math.abs(c.x - b.x) - wide / 2 : Infinity);
