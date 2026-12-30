@@ -106,7 +106,7 @@ tools/shrink.py data/ruda assets/overview/ruda    smaller pictures for phones an
 Two more help with a new loop. Both need its `route.json`:
 
 ```
-tools/loop/reuse.py treniruociu bezdonys 9355 20022    takes over what was noted between those metres of another loop, where both run along the same road the same way round
+tools/loop/reuse.py treniruociu bezdonys 9355 925      takes over what was noted between those metres of another loop, where both run along the same road the same way round; past its start line if the second number is the smaller one
 tools/loop/tolook.py treniruociu 125                   the list of places to look at, every 125 m and at every side road, in checked.json; what has been looked at stays written there
 ```
 
@@ -131,6 +131,13 @@ A few words in `loop.json` change how the tools work, because the Bezdonys loop 
 | `"hills": "sharp"` | short hills stay: the two surveys are weighed against each other for every length of hill, and the land beside the road is levelled only 28 m wide. Without it hills shorter than some 150 m are evened out. `[[from, to], …]` in metres instead of `"sharp"` does it only there |
 | `"banks": "slopes"` | the `banks` of the notes climb as steep as grass lies and the land behind goes on at their height; without it they are low walls of earth, for a dam beside a ditch |
 | `"pines": "field"` | young pines that seeded themselves on old fields are trees of their own kind (15 in `trees.bin`): broad, light, with boughs down to the grass. Without it a low pine stands among the garden bushes. Spruces that stand alone are of a broad kind too (16), tall ones in a wood are bare below (14), and the young trees under a wood are of the same kinds as the wood |
+| `open` | the road is no loop but has two ends: where its start line and its finish line lie. The road goes on for some hundred metres beyond both |
+| `"ways": "driven"`, `links`, `weight`, `rounded` | the way keeps to the side of a divided road that cars drive on; `links` are crossings that are no road in the open map; `weight` says which classes of road it takes rather than others; `rounded` are corners that the map draws as a point, with their radius |
+| `later` | the part of a loop that is still to be built: route.py leaves it out |
+| `like` | another loop that runs along the same road: the road lies at the same height there, and changes over to its own within 200 m |
+| `bridges`, `rivers` | `"level"`: the road goes level over its long bridges and stays below those of other roads, whose decks stand in the picture (`tools/loop/bridges.py`). `rivers` names the wide rivers, whose water falls with the land |
+| `"unseen": "map"` | where nobody has looked yet the road is as wide as the open map says, or as roads of its class are |
+| `"places": "exact"` | things stand exactly at their metre, not at the nearest of the points 2 m apart |
 | `yards`, `town`, `halls` | stretches, in metres along the loop: where yards get no fence or hedge by rule, where streets have pavements, where large buildings are blocks of flats or halls |
 
 What was noted by eye is in two files of that folder: `seen.json` for what holds over long stretches, and `notes.json` for single things. Where both speak of the same place, `notes.json` wins. Change it there, then run the last six again.
