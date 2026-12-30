@@ -111,7 +111,8 @@ The map of a loop is a square, and `half` in `loop.json` is half its side in met
 - heights are kept every 24 m (`height.bin`), and every 6 m only within some 400 m of the road (`near.bin`, `large: true` in `LONG`). The ground farther away is drawn no finer than that on any loop;
 - the coarse picture of the whole land, `wide.png`, has a point every 12 m instead of 8;
 - trees are placed to 16 cm instead of 10, because the numbers have to reach farther (`per` in `world.json`);
-- the squares of ground near the road lie in more columns, so that no picture gets higher than 4096 points.
+- the squares of ground near the road lie in more columns, so that no picture gets higher than 4096 points;
+- the view from above is taken from farther away, with as much more land behind it (`picture` in `loop.json` above 6600).
 
 A few words in `loop.json` change how the tools work, because the Bezdonys loop was looked at more closely from the start:
 
