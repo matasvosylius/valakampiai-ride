@@ -253,11 +253,33 @@
 .look.day .spot strong { font-weight: 750; }
 .look.day :is(.play, .choice button) { min-height: 3rem; border-radius: 1rem; }
 
+/* What the list calls the rider */
+.naming { display: flex; flex-direction: column; gap: .6rem; padding: 1rem 1.1rem; border-radius: 1.1rem; background: var(--pine-deep); }
+.naming .said { line-height: 1.35; overflow-wrap: anywhere; }
+.naming .said b { font-weight: 750; }
+.naming .ask { margin-top: -.5rem; font: 750 1.3rem/1.3 var(--head); letter-spacing: -.015em; }
+.naming .answer { display: flex; align-items: center; gap: .6rem; }
+.naming .field { flex: 1; min-width: 0; }
+.naming .box { background: #fff; }
+.day .naming .quiet { padding: .4rem .2rem; font-size: .95rem; }
+
 /* After the ride */
 .sheet.done.day { inset: 1.2rem auto 1.2rem 1.2rem; width: min(100% - 2.4rem, 62rem); border-radius: 1.6rem; background: #fff; box-shadow: 0 10px 40px rgb(10 22 34 / .3); }
 .sheet.done.day > .lead { height: calc(100dvh - 2.4rem); background: none; border-right: 1px solid var(--hair); }
 .done.day h1 { font-size: 3rem; font-weight: 800; letter-spacing: -.035em; }
 .done.day .totals dd { font-weight: 800; letter-spacing: -.03em; }
+/* The two large numbers fit beside each other, also on a phone and after more than an hour. */
+.done.day .totals { container-type: inline-size; }
+.done.day .totals div:nth-child(-n+2) dd { font-size: min(4.4rem, 17.5cqi); }
+.done.day .totals div:nth-child(-n+2) dd.long { font-size: min(4.4rem, 13.5cqi); line-height: 1.3; }
+/* On a small laptop everything is a little tighter while the card is there, so that the button below stays in sight. */
+@media (max-height: 820px) and (min-width: 761px) {
+  .done.day .lead > button { position: sticky; bottom: 0; box-shadow: 0 0 0 .6rem #fff, 6rem 0 0 .6rem #fff, 12rem 0 0 .6rem #fff, 18rem 0 0 .6rem #fff; }
+  .done.day .lead:has(.naming:not([hidden])) { gap: 1rem; padding-block: 1.5rem; }
+  .done.day .lead:has(.naming:not([hidden])) .totals { gap: .8rem 1.5rem; }
+  .done.day .lead:has(.naming:not([hidden])) .totals div:nth-child(n+3) dd { font-size: 1.9rem; }
+  .done.day .lead:has(.naming:not([hidden])) .totals div:nth-child(-n+2) dd { font-size: min(3.4rem, 13.5cqi); line-height: 1.1; }
+}
 
 /* The question before leaving a ride that is not saved */
 .band.day { background: rgb(21 32 43 / .55); inset: 0; translate: none; transform: none; border: 0; padding: 1.2rem; display: grid; place-content: center; gap: 0; }

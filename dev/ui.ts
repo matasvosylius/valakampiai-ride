@@ -5,6 +5,7 @@
  *   &group (riding with others)  &group=lead (in front)
  *   &left (on the start page: a ride that was not finished)  &left=keys (ridden with the keyboard)  &left=ruda (on the other map)
  *   &board (made-up riders on the leaderboard)  &board=0 (an empty one)
+ *   &board&me (you are on it, as a number)  &board&me=Ona (with a name)
  *   &strava=off|unconfigured|disconnected|connected  &speed=20 (time runs 20 times faster)  &at=2000 (metres)
  */
 import { keepTalk } from '../src/friends/invite';
@@ -26,8 +27,20 @@ const { streets } = (await json('/data/world.json')) as { streets: [number, stri
 if (q.has('board')) {
   // Made-up riders on the list, so that a lap has somebody to be compared with. &board=0: nobody.
   const names = ['Marius Kazlauskas', 'Rūta', 'Tomas', 'Rider 4821', 'Aistė', 'Jonas', 'Eglė'].slice(0, q.get('board') === '0' ? 0 : 7), rows = names.map((name, i) => ({ who: `r${i}`, name, seconds: 548 + i * 13, watts: 240 - i * 9, day: '2026-12-27', parts: new Array<number>(20).fill((548 + i * 13) / 20) }));
-  const real = window.fetch;
-  window.fetch = async (url, o) => (String(url).startsWith('/api/board') ? new Response(JSON.stringify({ on: true, week: rows, all: rows, most: [], riders: 7, laps: 49 })) : real(url, o));
+  const real = window.fetch, KEY = 'valakampiai-board', { getItem, setItem } = Storage.prototype;
+  if (q.has('me')) {
+    // Kept in memory, so that the entry of whoever tries this stays as it is.
+    let me = JSON.stringify({ id: 'bench', name: q.get('me'), who: 'r3', called: q.get('me') || 'Rider 4821' });
+    Storage.prototype.getItem = function (key) { return key === KEY ? me : getItem.call(this, key); };
+    Storage.prototype.setItem = function (key, value) { if (key === KEY) me = value; else setItem.call(this, key, value); };
+    rows[3]!.name = q.get('me') || 'Rider 4821';
+  }
+  window.fetch = async (url, o) => {
+    if (!String(url).startsWith('/api/board')) return real(url, o);
+    const sent = o?.body ? JSON.parse(String(o.body)) as { rename?: boolean; name?: string } : null;
+    if (sent?.rename) { await wait(400); if (q.has('fail')) return new Response(JSON.stringify({ error: 'The list can’t be reached right now. Try again in a few minutes.' }), { status: 502 }); return new Response(JSON.stringify({ who: 'r3', name: sent.name })); }
+    return new Response(JSON.stringify({ on: true, week: rows, all: rows, most: [], riders: 7, laps: 49 }));
+  };
 }
 const settings: Settings = { riderKg: 74, bikeKg: 8.2, ftp: 250, difficulty: 0.5, ghostLap: q.has('noghost') ? null : 2, quality: 'high', sound: 0.5, rideAs: 'own' };
 
@@ -127,7 +140,7 @@ function end() {
   const counts = q.get('counts'), best = { seconds: 598.3, watts: 214, riderKg: 74, bikeKg: 8.2, parts: new Array<number>(20).fill(598.3 / 20) };
   const laps = q.has('laps') ? Array.from({ length: Number(q.get('laps')) }, (_, i) => 598 + ((i * 37) % 61)) : [];
   ui.showSummary({
-    seconds: Math.max(s.t, 1926), metres: Math.max(s.distance, 15806), avgPower: 187.4, maxPower: 612, avgHeartRate: q.get('hr') === '0' ? null : 144.2, avgCadence: 87.6, ascent: 74.3, laps,
+    seconds: Math.max(s.t, Number(q.get('time') ?? 1926)), metres: Math.max(s.distance, 15806), avgPower: 187.4, maxPower: 612, avgHeartRate: q.get('hr') === '0' ? null : 144.2, avgCadence: 87.6, ascent: 74.3, laps,
     best: counts === '' ? best : null, short: counts === 'short', saved: counts !== null, ridden: counts === null ? null : counts === 'keys' ? 'keyboard' : { rides: 6, metres: 43_210, seconds: 5190, since: '2026-12-27' },
   });
 }
