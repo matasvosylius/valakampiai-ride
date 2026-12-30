@@ -1,0 +1,15 @@
+# Seen in Street View, 30 December 2026
+
+Metres are those of `../checked.json`: 0 is the corner of Ožkinių g. and Grūšiakalnio g.
+
+| File | What it holds | From to |
+|---|---|---|
+| `pass-a.json` | The character of the road, stretch by stretch. From 5000 m on it rests on one view about every 250 m. | 0 to 26,200 m |
+| `looked-notes.json`, `looked-seen.json`, `looked-junctions.json` | Everything in detail, in the shape of `notes.json`, `seen.json` and `junctions.json` | 0 to 5,000 m |
+| `looked-checked.json` | What each view showed. "not seen" means that nobody has looked there. | 0 to 26,200 m |
+| `junction-sources.json` | The views each junction plan rests on | 0 to 5,000 m |
+| `looked-extra.md` | How exact the numbers are, what is uncertain, what was not seen | |
+| `wrong-in-the-map.md` | Where the road differs from the open map | |
+| `raw-a.md`, `raw-b.md` | The notes as they were made. If anything differs, these are right. | |
+
+**Before building:** the houses in `looked-seen.json` under `homes` have no measured size and stand only roughly at their distance. Match each one with its outline in the open map, or it is drawn twice. The road from 4,826 to 4,925 m was not seen in its present state.
