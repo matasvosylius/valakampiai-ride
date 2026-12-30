@@ -166,7 +166,8 @@ def heading(p):
     return math.degrees(math.atan2(v[0], v[1]))
 paved = [q for k, g in made['by'].items() for q in crossroads.pieces(g, k, heading)]
 # The old slabs in a park just lie in the grass, and where a path is edged with stones only on its far side (`'far'`), the verge grows over the near one.
-unedged = unary_union([wood_lawn.difference(unary_union([band(s0, s1, side, off - .3, off + width + .3) for s0, s1, side, off, width, *_, kerb in WALKS if kerb]))] + [band(s0, s1, side, off - .3, off + .3) for s0, s1, side, off, _, _, kerb in WALKS if kerb == 'far'])
+unedged = unary_union([wood_lawn.difference(unary_union([band(s0, s1, side, off - .3, off + width + .3) for s0, s1, side, off, width, *_, kerb in WALKS if kerb]))] + [band(s0, s1, side, off - .3, off + .3) for s0, s1, side, off, _, _, kerb in WALKS if kerb == 'far']
+                       + [band(s0, s1, side, off - .3, off + width + .3) for s0, s1, side, off, width, kind, kerb in WALKS if kind == 'tar' and not kerb and LOOKED(s0 % L)])  # a path of asphalt just ends in the grass
 rim = unary_union([g for k, g in made['by'].items() if k not in ('setts', 'chips', 'white stone')]).buffer(.02).boundary.difference(asphalt.buffer(.45)).difference(unedged); edging = [np.round(q.simplify(.03).coords, 2).tolist() for q in crossroads.lines_in(rim) if q.length > 1.2]
 log('kerb stones', round(sum(LineString(k).length for k in kerbs)), 'm, paving', {k: round(g.area) for k, g in made['by'].items()}, 'in', sum(len(q['p']) for q in paved), 'pieces, edging', round(sum(LineString(k).length for k in edging)), 'm, lines', len(made['paint'].lines))
 # ---------- the centre line: long gaps where one sees far, a solid line in bends and at crossings with short gaps ahead of it, and what was noted

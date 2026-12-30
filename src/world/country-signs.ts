@@ -22,7 +22,7 @@ export function sizeOfPlate(key: string): PlateSize {
   if (key.startsWith('street:')) return ['plate', 1, 0.2];
   if (key === 'zone parking' || key === 'end zone parking') return ['plate', 0.6, 0.8];
   if (key === 'one way') return ['plate', 1, 0.33];
-  if (key === 'one way ahead') return ['square', 0.6, 0.6];
+  if (key === 'one way ahead' || key.startsWith('main road turns ')) return ['square', 0.6, 0.6];
   if (key === 'lanes merge') return ['plate', 0.62, 0.95];
   if (key === 'stripes up' || key === 'stripes left' || key === 'stripes right') return ['plate', 0.24, 0.62];
   if (key.startsWith('long chevron')) return ['plate', 1.9, 0.5];
@@ -205,6 +205,11 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
   });
   put('one way', 384, 128, () => { g.fillStyle = PALE; g.fillRect(0, 0, 384, 128); g.fillStyle = BLUE; g.fillRect(6, 6, 372, 116); g.fillStyle = g.strokeStyle = PALE; stroke(26, 60, 64, 280, 64); arrow(270, 64, 1, 0, 52); });
   put('one way ahead', 192, 192, () => { g.fillStyle = PALE; g.fillRect(0, 0, 192, 192); g.fillStyle = BLUE; g.fillRect(5, 5, 182, 182); g.fillStyle = g.strokeStyle = PALE; stroke(24, 96, 164, 96, 70); arrow(96, 74, 0, -1, 48); });
+  // Under the sign of the main road, where that one bends and another goes straight on.
+  for (const way of ['left', 'right'] as const) put(`main road turns ${way}`, 192, 192, () => {
+    g.fillStyle = PALE; g.fillRect(0, 0, 192, 192); g.strokeStyle = INK; g.lineCap = 'butt'; g.lineWidth = 5; g.strokeRect(6, 6, 180, 180); if (way === 'left') { g.translate(192, 0); g.scale(-1, 1); }
+    stroke(9, 96, 22, 96, 100); stroke(30, 96, 172, 96, 96, 172, 96);
+  });
   for (const key of ['zone parking', 'end zone parking']) put(key, 192, 256, () => {
     g.fillStyle = PALE; g.fillRect(0, 0, 192, 256); g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(5, 5, 182, 246);
     g.fillStyle = key === 'zone parking' ? BLUE : '#8a8d8e'; g.fillRect(44, 24, 104, 104); g.fillStyle = PALE; fitted('P', 96, 79, 90, 92); g.fillStyle = INK; fitted('ZONA', 96, 166, 150, 46);

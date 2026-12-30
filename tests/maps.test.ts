@@ -110,7 +110,9 @@ describe.each(['ruda', 'bezdonys', 'ruda-plus'] as const)('the long loop: %s', (
   it('leaves the road clear of the fences, hedges and gardens noted beside it', () => {
     const near = (e: number, n: number) => { let best = Infinity, at = 0; for (let i = 0; i < route.count; i++) { const d = (data.x[i]! - e) ** 2 + (data.n[i]! - n) ** 2; if (d < best) { best = d; at = i; } } return Math.sqrt(best) - Math.min(world.roadLeft[at]!, world.roadRight[at]!); };
     const { fences, gates, hedges, plants } = streets.front!, bad: string[] = [];
-    for (const [what, points] of [['fence', fences.flatMap((f) => f[4])], ['gate', gates.flatMap((g) => [g[3], g[4]])], ['hedge', hedges.flatMap((h) => h[3])], ['plant', plants.map((q): [number, number] => [q[0], q[1]])]] as const) for (const [e, n] of points) if (near(e, n) < 0.3) bad.push(`${what} ${e} ${n}`);
+    // The railings of a narrow path stand right at its edge.
+    for (const f of fences) if (f[0] === 'rail') for (const [e, n] of f[4]) if (near(e, n) < 0.1) bad.push(`railing ${e} ${n}`);
+    for (const [what, points] of [['fence', fences.filter((f) => f[0] !== 'rail').flatMap((f) => f[4])], ['gate', gates.flatMap((g) => [g[3], g[4]])], ['hedge', hedges.flatMap((h) => h[3])], ['plant', plants.map((q): [number, number] => [q[0], q[1]])]] as const) for (const [e, n] of points) if (near(e, n) < 0.3) bad.push(`${what} ${e} ${n}`);
     expect(bad).toEqual([]);
     expect(fences.length).toBeGreaterThan(LEAST.fences);
   });

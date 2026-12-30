@@ -7,7 +7,7 @@ import { Frame, box, hex, seeded, tube, type Buf, type P2, type RGB } from './bu
 import { CONC, GRAPHITE, broadThuja, card, clipped, cone, fruitTree, lath, mul, oldThuja, panel, shrub, type Look, type Mat, type V3 } from './fences';
 import { isWild, runs } from './hedges';
 
-/** chain: soft netting on posts. mesh: stiff panels on a low base. sheet: ribbed steel. concrete: cast slabs between posts. rail: a pole or two. churchyard: pickets between white pillars. pillar boards: upright boards between masonry pillars. gabion: stones in cages of wire. noise wall: ribbed panels in bands of green and white on a concrete foot. blinds: upright slats against the glare of headlights, on the rail between two carriageways. */
+/** chain: soft netting on posts. mesh: stiff panels on a low base. sheet: ribbed steel. concrete: cast slabs between posts. rail: a pole or two. churchyard: pickets between white pillars. pillar boards: upright boards between masonry pillars. gabion: stones in cages of wire. noise wall: ribbed panels in bands of green and white on a concrete foot, or boards and clear panes if its colour is no green. blinds: upright slats against the glare of headlights, on the rail between two carriageways. */
 export const KINDS = ['mesh', 'chain', 'pickets', 'boards', 'slats', 'pillars', 'iron', 'sheet', 'concrete', 'wall', 'rail', 'churchyard', 'pillar boards', 'gabion', 'noise wall', 'blinds', 'bridge'] as const;
 export type Kind = (typeof KINDS)[number];
 /** Trees too small for the wood, planted one by one in understorey.ts. */
@@ -99,14 +99,16 @@ function length(buf: Bufs, f: Frame, len: number, kind: Kind, high: number, colo
     for (const w of [-D, D]) { box(plain, f, 0, len, high - 0.012, high + 0.004, w - 0.008, w + 0.008, hex('#8d9193')); for (const u of ends) box(plain, f, u - 0.008, u + 0.008, -0.1, high, w - 0.008, w + 0.008, hex('#8d9193')); }
   } else if (kind === 'noise wall') {
     // From below: concrete, dark green, light green, almost white. Every panel is ribbed along its length.
-    const bands: [number, RGB][] = [[0.13, CONC], [0.5, hex('#1f7a34')], [0.77, hex('#8fbf8a')], [1, hex('#cfdccb')]];
+    // One that is not green: boards in its colour, clear panes in the middle, and a grey edge on top.
+    const green = c[1] > c[0], bands: [number, RGB | null][] = green ? [[0.13, CONC], [0.5, hex('#1f7a34')], [0.77, hex('#8fbf8a')], [1, hex('#cfdccb')]] : [[0.15, CONC], [0.4, c], [0.76, null], [0.89, c], [1, hex('#b4b9bb')]];
     let v = -0.3;
     for (const [top, tone] of bands) {
+      if (!tone) { v = top * high; continue; } // one sees through these
       const to = top * high, n = tone === CONC ? 1 : 3, h = (to - v) / n;
       for (let k = 0; k < n; k++) { box(plain, f, 0.05, len - 0.05, v + k * h, v + (k + 1) * h - (n > 1 ? 0.03 : 0), -0.05, 0.05, mul(tone, k % 2 ? 0.95 : 1.02), 'dlr'); if (n > 1) box(plain, f, 0.05, len - 0.05, v + (k + 1) * h - 0.03, v + (k + 1) * h, -0.035, 0.035, mul(tone, 0.62), 'dlr'); }
       v = to;
     }
-    for (const u of ends) box(plain, f, u - 0.06, u + 0.06, -0.4, high + 0.04, -0.09, 0.09, hex('#c9d2c6'), 'd');
+    for (const u of ends) box(plain, f, u - 0.06, u + 0.06, -0.4, high + 0.04, -0.09, 0.09, hex(green ? '#c9d2c6' : '#8d9294'), 'd');
   } else if (kind === 'blinds') {
     for (let k = 0, n = Math.max(1, Math.round(len / 1.25)); k < n; k++) { const u = ((k + 0.5) / n) * len; box(plain, f, u - 0.012, u + 0.012, 0.72, 0.72 + high, -0.13, 0.13, mul(c, shade()), ''); }
   } else if (kind === 'churchyard') {

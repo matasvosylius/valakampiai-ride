@@ -193,7 +193,7 @@ for a, b, step, only, kind in MORE('posts'):
 SHELTER = {'glass': 'steel shelter', 'steel': 'grey shelter', 'wood': 'wood shelter', 'brick': 'brick shelter', 'panels': 'panel shelter'}
 spots += [[s % L, side, max(off, 1) + .8, SHELTER[kind], *colour] for s, side, off, kind, *colour in MORE('shelters') if kind != 'none']
 NAMES = {'big bin': 'container', 'tyre': 'tyres', 'logs': 'logs', 'log pile': 'logs', 'bus shelter': 'steel shelter', 'notice board': 'board', 'roadside cross': 'cross', 'letterbox': 'letterboxes', 'post box': 'letterboxes', 'car': 'parked car'}
-KNOWN = 'bench bin container recycling board billboard cross shrine boulder stone well transformer cabinet flag mirror bales logs tractor trailer swings greenhouse mast tyres stump carving letterboxes'.split() + ['water tower', 'wheelie bin', 'stork nest', 'picnic table', 'climbing frame', 'parked car', 'grey box', 'transformer tower', 'dark containers', 'satellite dish', 'fountain', 'statue', 'flower bed', 'pallets', 'field stone', 'black bin', 'half tyre', 'silo', 'chimney', 'gas box', 'beehives', 'low post', 'statue small', 'flower bowl', 'grave', 'camera pole', 'gazebo', 'washing line', 'trampoline', 'ball bush', 'oak pillars', 'price tower', 'pumps', 'direction board', 'brushwood', 'heap', 'pole barrier', 'culvert', 'bare trunk', 'war memorial', 'pine shrine', 'striped mast', 'pollard', 'factory chimney', 'steel chimney', 'tank', 'steel box', 'meter box', 'small cabinet', 'tall cabinet', 'letterbox', 'pipe end', 'wood chips', 'log wall', 'info pillar', 'advertising pillar', 'gantry', 'silos', 'cyclones', 'conveyor', 'lattice pylon', 'substation', 'steep hut', 'hydrant', 'cable drums', 'portable toilet']
+KNOWN = 'bench bin container recycling board billboard cross shrine boulder stone well transformer cabinet flag mirror bales logs tractor trailer swings greenhouse mast tyres stump carving letterboxes'.split() + ['water tower', 'wheelie bin', 'stork nest', 'picnic table', 'climbing frame', 'parked car', 'grey box', 'transformer tower', 'dark containers', 'satellite dish', 'fountain', 'statue', 'flower bed', 'pallets', 'field stone', 'black bin', 'half tyre', 'silo', 'chimney', 'gas box', 'beehives', 'low post', 'statue small', 'flower bowl', 'grave', 'camera pole', 'gazebo', 'washing line', 'trampoline', 'ball bush', 'oak pillars', 'price tower', 'pumps', 'direction board', 'brushwood', 'heap', 'pole barrier', 'culvert', 'bare trunk', 'war memorial', 'pine shrine', 'striped mast', 'pollard', 'factory chimney', 'steel chimney', 'tank', 'steel box', 'meter box', 'small cabinet', 'tall cabinet', 'letterbox', 'pipe end', 'wood chips', 'log wall', 'info pillar', 'advertising pillar', 'gantry', 'silos', 'cyclones', 'conveyor', 'lattice pylon', 'substation', 'steep hut', 'hydrant', 'cable drums', 'portable toilet', 'crossing barrier']
 cars, odd = own_cars, {}; mouths = [a['short'] for j in JUNCTIONS for a in j.arms]
 for s, side, off, what, *colour in MORE('things'):
     what = NAMES.get(what, what)
@@ -228,7 +228,7 @@ for s, side, off, kind, high, wide in MORE('trees'):  # trees that died standing
         for k in range(int(8 + high)):
             t = own.uniform(.28, .97); a = own.uniform(0, 2 * math.pi); far = wide / 2 * own.uniform(.5, 1) * (1.15 - t); x, z = lean * t; parts_.append(['bar', 'wood', '#857d70', round(.012 + .012 * (1 - t), 3), round(x, 2), round(high * t, 2), round(z, 2), round(x + math.cos(a) * far, 2), round(high * t + own.uniform(-.12, .2) * far, 2), round(z + math.sin(a) * far, 2)])
         made.append([*np.round(beside(s % L, side, off), 2).tolist(), 0, parts_])
-rails = [np.round(np.array(t['g'].coords), 2).tolist() for t in things if t['class'] == 'guard_rail' and t['g'].distance(line) < 30]
+rails = [np.round(np.array(t['g'].coords), 2).tolist() for t in things if t['class'] == 'guard_rail' and t['g'].distance(line) < 30 and not told(along(t['g'].interpolate(.5, normalized=True)))]
 beside_path = lambda a, b, side: any(q[2] == side and q[0] - 60 < a and b < q[1] + 20 for q in NOTES['paths'])
 # Between the road and the path beside it runs a rail, open wherever somebody turns off.
 barriers = []
@@ -312,9 +312,11 @@ ways_ = shapely.unary_union([o['g'].buffer(WIDE.get(o['class'], 6) / 2 + .3, cap
 cuts, cuts_seen = (shapely.unary_union(open_
                            + [LineString([beside(s % L, side, -.5), beside(s % L, side, max(long, 2) + 6)]).buffer(width / 2 + .1, cap_style='flat') for s, side, width, _, long, _ in MORE('drives')]
                            + [shapely.Polygon(b['p']).buffer(.2) for b in world['buildings'] if b['d'] < 60]) for open_ in ([ways_], []))
+arms_seen = shapely.unary_union([a['short'].buffer(a['width'] / 2 + .2, cap_style='flat') for j in JUNCTIONS for a in j.arms if LOOKED(j.q['s'] % L)])
 def pieces(a, b, side, off, step, most):
     """The line from a to b beside the road, open at every way in, in pieces of at most so many lengths; its outside looks at the road. With each: whether it begins and ends a run."""
     whole = LineString([beside(s, side, off) for s in MORE.span(a, b, 2)][::side]).simplify(.04); left = whole.difference(cuts_seen if LOOKED(a % L) else cuts)
+    if LOOKED(a % L): left = left.difference(arms_seen)  # also where a road leaves at a sharp angle
     if LOOKED(a % L): across = whole.intersection(ways_); left = left.difference(shapely.unary_union([g for g in getattr(across, 'geoms', [across]) if g.length < 9]))  # a way that runs along the fence is no way through it
     for run in getattr(left, 'geoms', [left]):
         if run.is_empty or run.length < .8: continue

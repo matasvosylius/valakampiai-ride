@@ -219,6 +219,10 @@ export function farmThing({ paint, wood, metal, glass, walls, tall }: Pots, f: F
     }
     case 'heap': tube(walls, [f.p(0, -0.4, 0), f.p(0.1, 0.5, 0), f.p(0.2, 1.4, 0.1), f.p(0.2, 2.2, 0.1), f.p(0.2, 2.45, 0.1)], [4.6, 3.6, 2.2, 0.8, 0.1], 13, c('#a48f6a'), true); return true;
     case 'pole barrier': for (const u of [-2.4, 2.4]) box(paint, f, u - 0.05, u + 0.05, -0.3, 1.1, -0.05, 0.05, WHITE, 'd'); box(paint, f, -2.6, 2.6, 0.95, 1.05, 0.05, 0.12, WHITE); for (const u of [-0.7, 0.7]) box(paint, f, u - 0.25, u + 0.25, 0.72, 1.1, 0.12, 0.13, WHITE); return true;
+    case 'crossing barrier': // the boom of a level crossing, raised, on its grey machine
+      box(paint, f, -0.3, 0.3, -0.3, 1.15, -0.25, 0.25, c('#8d9294'), 'd'); box(paint, f, -0.42, 0.42, 0.75, 1.05, -0.34, -0.26, c('#55595b'));
+      for (let k = 0; k < 9; k++) tube(paint, [f.p(0.02 + k * 0.012, 0.8 + k * 0.62, 0.32), f.p(0.032 + k * 0.012, 0.8 + (k + 1) * 0.62, 0.32)], 0.055 - k * 0.003, 6, k % 2 ? WHITE : hex('#b3201f'), k === 8);
+      return true;
     case 'letterbox': box(wood, f, -0.03, 0.03, -0.3, 1.0, -0.05, 0.01, WOOD, 'd'); box(paint, f, -0.15, 0.15, 1.0, 1.36, -0.06, 0.09, c('#33363a')); box(paint, f, -0.17, 0.17, 1.36, 1.38, -0.08, 0.12, mul(c('#33363a'), 0.8)); box(paint, f, -0.11, 0.11, 1.26, 1.285, 0.09, 0.094, BLACK, 'b'); return true;
     case 'tall cabinet': box(paint, f, -0.25, 0.25, -0.1, 1.5, -0.15, 0.15, c('#c3c5bf')); box(paint, f, -0.27, 0.27, 1.5, 1.54, -0.17, 0.17, mul(c('#c3c5bf'), 0.82)); box(paint, f, -0.21, 0.21, 0.42, 1.44, 0.15, 0.156, mul(c('#c3c5bf'), 0.93), 'b'); return true;
     case 'pipe end': case 'culvert': if (MAP.wild) { // the end of a pipe under a way in, half grown over
