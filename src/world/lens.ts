@@ -3,7 +3,8 @@
  * brightness of everything. From how far away each point of it is follow the shade in corners and under leaves, and the sunlight that hangs in
  * the air between the trunks. Bright places glow over their edges, and only then is it all brought down to what a screen can show.
  *
- * Shade and shafts are worked out at half the size, as neither has sharp edges of its own. They are for the finest step only (see pace.ts).
+ * Shade and shafts are worked out at a third of the size, as neither has sharp edges of its own, with a few looks more in every picture. They are for
+ * the finest step only (see pace.ts).
  *
  * Edges are smoothed over time: every picture is drawn a part of a pixel further to the side and laid over the ones before, each point where it was
  * then. That costs far less than looking at every pixel four times, and whatever is worked out with a few looks here and there, such as soft
@@ -16,16 +17,18 @@ import { CHANCE } from './sunlight';
 
 /** Sizes of corner that shade: under a tuft of grass or a tyre, and between trees and walls. Metres. */
 const NOOK = 0.28, ROOM = 1.7;
-/** Pairs of points looked at for each of them, and steps along a ray through the sunlit air. */
-const PAIRS = 4, STEPS = 7;
+/** Pairs of points looked at for each of them, and steps along a ray through the sunlit air. In every picture other ones, and so many pictures count. */
+const PAIRS = 3, STEPS = 4, MEMORY = 12;
+/** They are worked out for one point in so many, each way. */
+const SHARE = 3;
 /** How many places inside a pixel are drawn in turn, and how much of a new picture goes over the old ones: standing still, at a crawl, and riding, where laying them over each other makes them soft. */
 const PLACES = 8, STILL = 0.045, FRESH = 0.1, MOVING = 0.18;
 /** So many riders, those nearest to the camera, are followed on their way. The others are too small for it to matter. */
 const RIDERS = 5, REACH = 30;
 /** Metres up to which the air is looked through for sunlight, and up to which corners shade. */
 const AIR = 62, SHADE = 95;
-/** Each picture of the glow is half as large as the one before. */
-const GLOWS = 6, GLARE = 0.03;
+/** The first picture of the glow has a quarter of the size, each one after it half that of the one before. */
+const GLOWS = 6, GLARE = 0.0186;
 /** Brightness of an ordinary view, as a power of two, and how fast the eye gets used to another one, share a second. */
 const USUAL = -3.2, SETTLE = 1.1;
 
@@ -36,11 +39,15 @@ const DEEP = /* glsl */ `
 uniform highp sampler2D tDepth; uniform vec2 uClip;
 float away(vec2 uv) { return uClip.x * uClip.y / (uClip.y - texture2D(tDepth, uv).x * (uClip.y - uClip.x)); }`;
 
-/** Red: how open a place is, 0 to 1. Green: metres of sunlit air in front of it. Blue: how far away it is. */
+/** How far away everything is, in a picture so small that looking about in it is quick. */
+const SMALL = `${DEEP} varying vec2 vUv; void main() { gl_FragColor = vec4(away(vUv), 0.0, 0.0, 1.0); }`;
+
+/** Red: how open a place is, 0 to 1. Green: how much of the air in front of it is in the sun, 0 to 1. Blue: how far away it is. Alpha: in how many pictures it was seen. */
 const LOOK = /* glsl */ `
 #include <packing>
-${DITHER}${DEEP}
-uniform sampler2D tSun; uniform mat4 uSunView, uEye; uniform vec3 uAt; uniform vec2 uLens, uPx; uniform float uTurn; varying vec2 vUv;
+${DITHER}
+uniform highp sampler2D tSmall; uniform sampler2D tSun, tPast; uniform mat4 uSunView, uEye, uBack; uniform vec3 uAt; uniform vec2 uLens, uPx; uniform float uTurn, uPast; varying vec2 vUv;
+float away(vec2 uv) { return texture2D(tSmall, uv).x; }
 float nook(vec2 uv, float z, float size, vec2 dice) {
   vec2 reach = size / (z * uLens * 2.0);
   float small = max(reach.y / uPx.y, 0.001);
@@ -48,7 +55,7 @@ float nook(vec2 uv, float z, float size, vec2 dice) {
   reach *= min(1.0, 110.0 / small);
   float open = 0.0;
   for (int i = 0; i < ${PAIRS}; i++) {
-    float a = (float(i) + dice.x) * ${(Math.PI / PAIRS).toFixed(6)}, r = sqrt((mod(float(i) * 2.0 + 0.5, ${PAIRS}.0) + dice.y) / ${PAIRS}.0) * 0.96, h = size * sqrt(1.0 - r * r);
+    float a = (float(i) + dice.x) * ${(Math.PI / PAIRS).toFixed(6)}, r = sqrt((float(i) + dice.y) / ${PAIRS}.0) * 0.96, h = size * sqrt(1.0 - r * r);
     vec2 o = vec2(cos(a), sin(a)) * r * reach;
     // Two points opposite each other: on any plain surface one lies as much in front as the other behind, whichever way it faces.
     float p = away(uv + o), q = away(uv - o), front = z - h, open1 = clamp((p - front) / (2.0 * h), 0.0, 1.0), open2 = clamp((q - front) / (2.0 * h), 0.0, 1.0);
@@ -69,20 +76,33 @@ void main() {
     // Where nothing is known about the sun, as much as usual in a wood.
     lit += at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0 ? 0.45 : step(at.z - 0.0012, unpackRGBAToDepth(texture2D(tSun, at.xy)));
   }
-  gl_FragColor = vec4(open, lit * one * length(ray), z, 1.0);
+  vec3 now = vec3(open, lit / ${STEPS}.0, 1.0);
+  // The same place in the picture before. What goes along with the camera was where it is now.
+  vec4 was = uBack * vec4(vec3((vUv * 2.0 - 1.0) * uLens, -1.0) * z, 1.0); vec2 from = was.xy / was.w * 0.5 + 0.5;
+  vec4 past = texture2D(tPast, from), still = texture2D(tPast, vUv);
+  float wrong = abs(past.b - was.w) / was.w, other = abs(still.b - z) / z;
+  if (z < 30.0 && other < wrong * 0.5) { past = still; wrong = other; }
+  if (uPast > 0.5 && from.x > 0.0 && from.y > 0.0 && from.x < 1.0 && from.y < 1.0) {
+    now.z = mix(min(past.a + 1.0, ${MEMORY}.0), 1.0, smoothstep(0.08, 0.6, wrong)); now.x = mix(past.r, now.x, 1.0 / now.z);
+    // Leaves are now here, now gone, but the air in front of them and of what is behind them is much the same.
+    now.y = mix(past.g, now.y, max(1.0 / min(uPast + 1.0, ${MEMORY}.0), smoothstep(0.25, 1.5, wrong)));
+  }
+  gl_FragColor = vec4(now.xy, z, now.z);
 }`;
 
 /** Evens out the grain of the picture above, but not across the edges of things. */
 const EVEN = /* glsl */ `
-uniform sampler2D tLook; uniform vec2 uStep; varying vec2 vUv;
+uniform sampler2D tLook; uniform vec2 uPx; varying vec2 vUv;
 void main() {
-  vec4 here = texture2D(tLook, vUv); vec2 sum = here.rg; float all = 1.0;
-  for (int i = 1; i < 4; i++) for (float side = -1.0; side < 2.0; side += 2.0) {
-    vec3 c = texture2D(tLook, vUv + uStep * float(i) * side).rgb;
-    float w = exp(-float(i * i) * 0.09) * max(0.0, 1.0 - abs(c.b - here.b) / (0.12 + 0.035 * here.b));
+  // Nine neighbours have nine different numbers of the dither, spread evenly.
+  vec4 here = texture2D(tLook, vUv); vec2 sum = here.rg, all = vec2(1.0);
+  for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) {
+    if (x == 0 && y == 0) continue;
+    vec3 c = texture2D(tLook, vUv + vec2(float(x), float(y)) * uPx).rgb;
+    vec2 w = max(vec2(0.0), 1.0 - abs(c.b - here.b) / vec2(0.12 + 0.035 * here.b, 0.12 + 0.5 * here.b));
     sum += c.rg * w; all += w;
   }
-  gl_FragColor = vec4(sum / all, here.b, 1.0);
+  gl_FragColor = vec4(sum / all, here.ba);
 }`;
 
 /** Half the size, soft enough that single bright points don't flicker. */
@@ -129,7 +149,7 @@ void main() {
  */
 const KEEP = /* glsl */ `
 ${DITHER}${DEEP}
-uniform sampler2D tShot, tLook, tOld; uniform mat4 uEye, uBack; uniform vec3 uSunDir, uGlow, uHaze; uniform vec2 uLens, uHalf, uSize, uSlip; uniform float uFine, uFresh, uRoom; uniform mat4 uRider[${RIDERS}], uWas[${RIDERS}]; uniform int uRiders; varying vec2 vUv;
+uniform sampler2D tShot, tLook, tOld; uniform mat4 uBack; uniform vec3 uSunward, uGlow, uHaze; uniform vec2 uLens, uThird, uSize, uSlip; uniform float uFine, uFresh, uRoom; uniform mat4 uRider[${RIDERS}], uWas[${RIDERS}]; uniform int uRiders; varying vec2 vUv;
 // The sun and what it glitters on count no more than the rest, or single points would flicker.
 vec3 pressed(vec3 c) { return c / (1.0 + 3.0 * max(c.r, max(c.g, c.b))); }
 vec3 freed(vec3 c) { return c / max(0.004, 1.0 - 3.0 * max(c.r, max(c.g, c.b))); }
@@ -149,21 +169,25 @@ void main() {
   vec3 c = clamp(texelFetch(tShot, here, 0).rgb, 0.0, 1000.0), shade = vec3(1.0), beam = vec3(0.0);
   float z = away(vUv);
   if (uFine > 0.5) {
-    // Of the four points around, those that are as far away as this one.
-    float all = 1e-4; vec2 q = vUv * uHalf - 0.5, i = floor(q), f = q - i, look = vec2(0.0);
-    for (int k = 0; k < 4; k++) {
-      vec2 o = vec2(k == 1 || k == 3 ? 1.0 : 0.0, k > 1 ? 1.0 : 0.0), g = mix(1.0 - f, f, o); vec3 t = texture2D(tLook, (i + o + 0.5) / uHalf).rgb;
-      float w = (g.x * g.y + 0.02) / (0.02 + abs(t.b - z) / z * 12.0); look += t.rg * w; all += w;
+    vec3 look = texture2D(tLook, vUv).rgb;
+    // At an edge only those of the four points around that are as far away as this one.
+    if (abs(look.b - z) > 0.02 * z) {
+      vec2 all = vec2(1e-4), q = vUv * uThird - 0.5, i = floor(q), f = q - i; look = vec3(0.0);
+      for (int k = 0; k < 4; k++) {
+        vec2 o = vec2(k == 1 || k == 3 ? 1.0 : 0.0, k > 1 ? 1.0 : 0.0), g = mix(1.0 - f, f, o); vec3 t = texture2D(tLook, (i + o + 0.5) / uThird).rgb;
+        vec2 w = (g.x * g.y + 0.02) / (0.02 + abs(t.b - z) / z * vec2(12.0, 0.4)); look.rg += t.rg * w; all += w;
+      }
+      look.rg /= all;
     }
-    look /= all;
     // Corners get less light from the sky, but the sun reaches them all the same. What is bright here is in the sun.
     float sunny = smoothstep(0.10, 0.75, dot(c, vec3(0.2126, 0.7152, 0.0722))), open = mix(look.x, 1.0, 0.72 * sunny);
     // Light that bounces about in a corner takes on the colour of what is there, so it is never black.
     vec3 own = c / (max(c.r, max(c.g, c.b)) + 1e-4);
-    if (z < 1500.0) shade = pow(max(vec3(open), own * 0.22 * (1.0 - open) + open), vec3(1.35));
-    vec3 ray = normalize((uEye * vec4((vUv * 2.0 - 1.0) * uLens, -1.0, 0.0)).xyz);
-    float s = max(0.0, dot(ray, uSunDir));
-    beam = (uGlow * (0.10 + 0.55 * pow(s, 4.0) + 1.5 * pow(s, 24.0)) + uHaze * 0.10) * (1.0 - exp(-look.y * 0.0021));
+    if (z < 1500.0) { shade = max(vec3(open), own * 0.22 * (1.0 - open) + open); shade *= 0.427 + shade * (0.844 - 0.271 * shade); } // to the power of 1.35
+    vec3 ray = vec3((vUv * 2.0 - 1.0) * uLens, -1.0);
+    float way = length(ray), s = max(0.0, dot(ray, uSunward) / way), lit = look.y * min(z * way, ${AIR}.0) * 0.0021;
+    s *= s; s *= s; float close = s * s; // to the power of 4 and of 8
+    beam = (uGlow * (0.10 + 0.55 * s + 1.5 * close * close * close) + uHaze * 0.10) * lit * (1.0 - 0.5 * lit);
   }
   // The points around: together they say what this one is made of, and what it cannot be.
   vec3 now = vec3(0.0), mean = vec3(0.0), wide = vec3(0.0); float sum = 0.0;
@@ -248,7 +272,10 @@ export class Lens {
   private readonly riders = Array.from({ length: RIDERS }, () => ({ now: new THREE.Matrix4(), was: new THREE.Matrix4() }));
   /** Where each of them was in the last picture. */
   private readonly before = new WeakMap<THREE.Object3D, THREE.Matrix4>();
+  /** How far away everything is, and for the shade and the shafts what was seen just now, and that evened out. */
+  private small: THREE.WebGLRenderTarget | null = null;
   private looks: THREE.WebGLRenderTarget[] = [];
+  private looked = false;
   private down: THREE.WebGLRenderTarget[] = [];
   private up: THREE.WebGLRenderTarget[] = [];
   /** One pixel each: what the eye is used to, and what it was a moment ago. */
@@ -258,6 +285,7 @@ export class Lens {
   private readonly scene = new THREE.Scene();
   private readonly flat = new THREE.Camera();
   private readonly sheet: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly shrink: THREE.ShaderMaterial;
   private readonly look: THREE.ShaderMaterial;
   private readonly even: THREE.ShaderMaterial;
   private readonly halve: THREE.ShaderMaterial;
@@ -270,9 +298,10 @@ export class Lens {
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly env: Environment, private readonly goers: ReadonlySet<THREE.Object3D>) {
     const pass = (fragmentShader: string, uniforms: Uniforms, name: string) => new THREE.ShaderMaterial({ name: `lens-${name}`, vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
-    const v = (value: unknown = null) => ({ value }), depth = v(), clip = v(new THREE.Vector2()), lens = v(new THREE.Vector2()), eye = v(new THREE.Matrix4());
-    this.look = pass(LOOK, { tDepth: depth, uClip: clip, tSun: v(), uSunView: v(this.sunView), uEye: eye, uAt: v(new THREE.Vector3()), uLens: lens, uPx: v(new THREE.Vector2()), uTurn: env.uniforms.uTurn! }, 'look');
-    this.even = pass(EVEN, { tLook: v(), uStep: v(new THREE.Vector2()) }, 'even');
+    const v = (value: unknown = null) => ({ value }), depth = v(), clip = v(new THREE.Vector2()), lens = v(new THREE.Vector2());
+    this.shrink = pass(SMALL, { tDepth: depth, uClip: clip }, 'small');
+    this.look = pass(LOOK, { tSmall: v(), tPast: v(), uPast: v(0), uBack: v(this.back), tSun: v(), uSunView: v(this.sunView), uEye: v(new THREE.Matrix4()), uAt: v(new THREE.Vector3()), uLens: lens, uPx: v(new THREE.Vector2()), uTurn: env.uniforms.uTurn! }, 'look');
+    this.even = pass(EVEN, { tLook: v(), uPx: v(new THREE.Vector2()) }, 'even');
     this.halve = pass(HALVE, { tFrom: v(), uPx: v(new THREE.Vector2()), uFirst: v(0) }, 'halve');
     this.double = pass(DOUBLE, { tFrom: v(), tFine: v(), uPx: v(new THREE.Vector2()) }, 'double');
     this.meter = pass(METER, { tFrom: v(), tFine: v(), uKeep: v(0) }, 'meter');
@@ -280,8 +309,8 @@ export class Lens {
       tShot: v(), tGlow: v(), tMeter: v(), uPx: v(new THREE.Vector2()), uGlare: v(GLARE), uCrisp: v(0.5), uClock: v(0), uGrain: v(2.2),
     }, 'film');
     this.keep = pass(KEEP, {
-      tDepth: depth, uClip: clip, tShot: v(), tLook: v(), tOld: v(), uEye: eye, uBack: v(this.back), uLens: lens, uHalf: v(new THREE.Vector2()), uSize: v(this.size), uSlip: v(new THREE.Vector2()), uFine: v(1), uFresh: v(1), uRoom: v(1), uRider: v(this.riders.map((r) => r.now)), uWas: v(this.riders.map((r) => r.was)), uRiders: v(0),
-      uSunDir: env.uniforms.uSunDir!, uGlow: env.uniforms.uGlow!, uHaze: env.uniforms.uHaze!,
+      tDepth: depth, uClip: clip, tShot: v(), tLook: v(), tOld: v(), uBack: v(this.back), uLens: lens, uThird: v(new THREE.Vector2()), uSize: v(this.size), uSlip: v(new THREE.Vector2()), uFine: v(1), uFresh: v(1), uRoom: v(1), uRider: v(this.riders.map((r) => r.now)), uWas: v(this.riders.map((r) => r.was)), uRiders: v(0),
+      uSunward: v(new THREE.Vector3()), uGlow: env.uniforms.uGlow!, uHaze: env.uniforms.uHaze!,
     }, 'keep');
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -299,14 +328,15 @@ export class Lens {
     this.meters = [plain(1, 1), plain(1, 1)]; this.used = false;
     this.shot = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
     this.kept = [plain(w, h), plain(w, h)]; this.count = 0;
-    const a = Math.ceil(w / 2), b = Math.ceil(h / 2);
-    this.looks = [plain(a, b, THREE.NearestFilter), plain(a, b, THREE.NearestFilter)];
-    for (let i = 1; i <= GLOWS && Math.min(w, h) >> i > 3; i++) { this.down.push(plain(w >> i, h >> i)); this.up.push(plain(w >> i, h >> i)); }
+    const a = Math.ceil(w / SHARE), b = Math.ceil(h / SHARE);
+    this.small = new THREE.WebGLRenderTarget(a, b, { type: this.renderer.extensions.has('EXT_color_buffer_float') ? THREE.FloatType : THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+    this.looks = [plain(a, b, THREE.NearestFilter), plain(a, b)]; this.looked = false;
+    for (let i = 2; i <= GLOWS && Math.min(w, h) >> i > 3; i++) { this.down.push(plain(w >> i, h >> i)); this.up.push(plain(w >> i, h >> i)); }
   }
   dispose() {
     this.shot?.depthTexture?.dispose();
-    for (const t of [this.shot, ...this.kept, ...this.looks, ...this.down, ...this.up, ...this.meters]) t?.dispose();
-    this.shot = null; this.kept = []; this.looks = []; this.down = []; this.up = [];
+    for (const t of [this.shot, this.small, ...this.kept, ...this.looks, ...this.down, ...this.up, ...this.meters]) t?.dispose();
+    this.shot = this.small = null; this.kept = []; this.looks = []; this.down = []; this.up = [];
   }
 
   private run(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.sheet.material = m; this.renderer.setRenderTarget(to); this.renderer.render(this.scene, this.flat); }
@@ -346,22 +376,25 @@ export class Lens {
     set(this.keep, 'tDepth').value = shot.depthTexture;
     vec(this.keep, 'uClip').set(camera.near, camera.far);
     vec(this.keep, 'uLens').set(1 / lens[0]!, 1 / lens[5]!);
-    (set(this.keep, 'uEye').value as THREE.Matrix4).copy(camera.matrixWorld);
+    (set(this.look, 'uEye').value as THREE.Matrix4).copy(camera.matrixWorld);
+    (set(this.keep, 'uSunward').value as THREE.Vector3).copy(this.env.uniforms.uSunDir!.value as THREE.Vector3).transformDirection(camera.matrixWorldInverse);
     const sun = this.env.sun.shadow, fine = this.fine && !!sun.map;
     if (fine) {
       this.sunView.copy(sun.matrix);
       set(this.look, 'tSun').value = sun.map!.texture;
       (set(this.look, 'uAt').value as THREE.Vector3).copy(at);
       const [a, b] = looks as [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
+      this.run(this.shrink, this.small);
+      set(this.look, 'tSmall').value = this.small!.texture; set(this.look, 'tPast').value = b.texture;
+      set(this.look, 'uPast').value = this.looked ? this.count : 0;
       vec(this.look, 'uPx').set(1 / a.width, 1 / a.height);
       this.run(this.look, a);
-      set(this.even, 'tLook').value = a.texture; vec(this.even, 'uStep').set(1 / a.width, 0);
+      set(this.even, 'tLook').value = a.texture; vec(this.even, 'uPx').set(1 / a.width, 1 / a.height);
       this.run(this.even, b);
-      set(this.even, 'tLook').value = b.texture; vec(this.even, 'uStep').set(0, 1 / a.height);
-      this.run(this.even, a);
-      set(this.keep, 'tLook').value = a.texture;
-      vec(this.keep, 'uHalf').set(a.width, a.height);
+      set(this.keep, 'tLook').value = b.texture;
+      vec(this.keep, 'uThird').set(a.width, a.height);
     }
+    this.looked = fine;
     const [old, now] = this.kept as [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
     set(this.keep, 'tShot').value = shot.texture; set(this.keep, 'tOld').value = old.texture;
     set(this.keep, 'uFine').value = fine ? 1 : 0;

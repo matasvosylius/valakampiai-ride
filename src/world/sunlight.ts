@@ -10,7 +10,7 @@ import * as THREE from 'three';
 const SPREAD = 0.0047;
 /** Metres: the softest edge, and the sharpest one that the points of the shadow picture allow. */
 const SOFTEST = 0.14, SHARPEST = 0.02;
-const SEEKS = 6, TAPS = 10;
+const SEEKS = 6, TAPS = 10, SURE = 4;
 /** For leaves and grass, of which many lie behind each other: an even edge of so many metres, with so many looks. three.js takes 16. */
 const EVEN = 0.06, FEW = 4;
 
@@ -47,7 +47,11 @@ export function softSun(span: { x: number; y: number; z: number }) {
     float lit = 1.0;
     if (n > 0.5) { // else it is out in the open
     float wide = clamp(sum / n * ${f(span.z * SPREAD)}, ${f(SHARPEST)}, ${f(SOFTEST)}); lit = 0.0;
-    for (int i = 0; i < ${TAPS}; i++) { vec2 o = onDisc(float(i), ${TAPS}.0, turn) * wide * METRE; lit += step(at.z + dot(slope, o), unpackRGBAToDepth(texture2D(map, at.xy + o))); }
+    for (int i = 0; i < ${TAPS}; i++) {
+      // Where nothing at all has seen the sun so far, deep in the shade, it stops looking.
+      if (i == ${SURE} && lit < 0.5 && n > ${SEEKS - 0.5}) break;
+      vec2 o = onDisc(mod(float(i) * 3.0, ${TAPS}.0), ${TAPS}.0, turn) * wide * METRE; lit += step(at.z + dot(slope, o), unpackRGBAToDepth(texture2D(map, at.xy + o)));
+    }
     lit /= ${TAPS}.0;
     }
     return lit;
