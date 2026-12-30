@@ -23,3 +23,11 @@ Metres are those of `../checked.json`: 0 is the corner of Ožkinių g. and Grū�
 ## 19500 to 26200
 
 `19500-26200/` holds the same files, seen from near, for roads 5220 and 5206 and the village of Bezdonys. Its metres are those of the first list (0 = corner of Ožkinių g. and Grūšiakalnio g.); `ruler` in its `looked-checked.json` gives the place on the map every 25 m. It replaces what `pass-a.json` says there.
+
+## 5000 to 12900 and 12900 to 19500
+
+`5000-12900/` (Juozapiškės, Skirgiškės, the road along the Neris) and `12900-19500/` (road 108, Nemenčinė, the Neris bridge, the roundabout) hold the same files, seen from near. Metres are those of the first list. They replace what `pass-a.json` says there, so that now the whole way from the start to Bezdonys is seen from near.
+
+## Hills
+
+`hills.json` says where the road of the game lies too high or too low, as corrections in the shape of `hills` in `../notes.json`.

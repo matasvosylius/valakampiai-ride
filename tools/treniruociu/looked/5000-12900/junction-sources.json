@@ -1,0 +1,107 @@
+[
+ [
+  5031,
+  "Street to the right (Juozapiškių g. in the map), asphalt",
+  "5002 ahead, 5051 all four ways, 5122 back zoom [2026-04]: mouth 5022 to 5040; the street turns far left behind the rest place, its course there and its width (5.5) are by eye"
+ ],
+ [
+  7407.5,
+  "Side street to Europos parkas (left)",
+  "7369.6, 7390.7, 7401.3, 7422.3, 7442.3 and 36 m inside the side street [2026-04]; the two round signs in the street were seen from behind only and are not in the list; boards and signs for the rider in looked-notes.json"
+ ],
+ [
+  5512.5,
+  "Gravel street left, Juozapiškių g. right (asphalt); hump 5518 to 5528 behind it",
+  "5504 all four ways, 5534 back, zooms from both ends of the hump [2026-04]; the hump itself is in humps of looked-notes.json, the mirror in things"
+ ],
+ [
+  7949,
+  "Lane to the right (Agrastų g. in the map)",
+  "7950 all four ways [2026-04]: asphalt apron R 3 to 6, then a sandy lane 3 wide"
+ ],
+ [
+  8060,
+  "Skirgiškės: Saulės al. left, loop lane with the bus stop right, zebra on a raised piece 8047 to 8076",
+  "8001 zoom, 8040, 8066 all four ways [2026-04]; the chequered bands 8047 and 8076 are in humps, the four zebra signs, shelter, flag, mast and lamps in looked-notes.json; the corners of the loop lane are by eye (2 to 3 m)"
+ ],
+ [
+  9025,
+  "Panerio g. (right), lane to the left",
+  "9014 ahead and zoom [2023-05, name plate read], 9041 back: right mouth 9020.5 to 9029, asphalt for 5 m, then pale gravel; left lane 9024 to 9029; the round sign on the post with the name plate was seen from its edge only and is not in the list"
+ ],
+ [
+  9133,
+  "Skardžio g. (right), closed by a gate",
+  "9121 ahead, 9131 right [2023-05]: the street is an asphalt lane 3.5 wide behind a closed two-wing gate of dark mesh; before it an apron of concrete 9128 to 9143"
+ ],
+ [
+  8473.8,
+  "Zebra by the Žalesa, on a low raised piece",
+  "8465 ahead, 8484 back [2026-04]; bands in humps, the four signs in signs of looked-notes.json; the pavement changes from right to left here"
+ ],
+ [
+  8631,
+  "Lane to the right (Ramuvos 2-oji g. in the map)",
+  "8621 all four ways [2026-04]: 3.5 wide, sandy asphalt"
+ ],
+ [
+  8732,
+  "Lane to the left (Sodiečių 7-oji g. in the map)",
+  "8742 all four ways [2023-05], 8738 [2024-05]: gravel, 4 wide; the give-way sign stands on its south corner, which way it faces was not seen clearly"
+ ],
+ [
+  8862.8,
+  "Lane to the left (Sodiečių 5-oji g. in the map)",
+  "8862 all four ways [2023-05]: gravel, 3 wide; the give-way sign was seen from its edge only"
+ ],
+ [
+  9228.5,
+  "Auksinio Reneto 1-oji g. (left)",
+  "9221 all four ways [2023-05]: asphalt, 6 to 7 wide at the mouth"
+ ],
+ [
+  9611,
+  "Toliasodžio 4-oji g. in the map (left), end of the left pavement, drive right",
+  "9578 zoom, 9599 ahead, 9629 back [2026-04]: asphalt and earth, about 6 wide, old mesh gate 9 to 13 m from the line; no give-way sign seen for certain"
+ ],
+ [
+  10003.3,
+  "Red raised piece at 10000",
+  "9985 zoom ahead, 10026 zoom back [2026-04]: white squares 9998.6 to 10000.8 and 10007.5 to 10008, red between; four marker posts; no zebra, no pavement, no sign, no side street: nothing more to draw here than humps and posts of looked-notes.json"
+ ],
+ [
+  10523,
+  "Pavasario 1-oji g. (left), bus stops on both sides",
+  "10479 ahead, 10520 (ahead, left, back), 10530 zoom, 10570 [all 2026-04]; stops, benches, boulders, boards, diamonds and rails are in looked-notes.json"
+ ],
+ [
+  10731.6,
+  "Red raised piece at 10730",
+  "10701 zoom, 10781 zoom back [2026-04]: white squares 10724.3 to 10726 (four left), worn red 10728 to 10737, white rest at 10739; marker posts in looked-notes.json"
+ ],
+ [
+  10755,
+  "Neries g. (left)",
+  "10701 ahead, 10781 back zoom [2026-04]; seen from the ridden road only"
+ ],
+ [
+  11382,
+  "Lane to the left (Pavasario 16-oji g. in the map)",
+  "11365 ahead, 11376 left [2026-04]: mouth 11378 to 11386, asphalt for about 3 m, then a pale lane 5 wide between fences; mirror in looked-notes.json; no sign seen"
+ ],
+ [
+  11513,
+  "Side street left (Pavasario 18-oji g. in the map), lane right, zebra 11520 to 11524",
+  "11496 zoom, 11526 (ahead, right, back zoom) [2026-04]; zebra signs, mirror, bus stop and platform are in looked-notes.json; the board on the right-hand corner says PAVASARIO 18-oji g. too; no give-way sign seen"
+ ],
+ [
+  11757.6,
+  "Red raised piece at 11757",
+  "11718 zoom, 11738 ahead, 11790 zoom back [2026-04]: 11752.5 to 11762.7 after all three; worn white squares at both ends, red-brown between, no zebra; its warning sign for the rider stands at 11723.5 right; left pavement goes on past it"
+ ],
+ [
+  12868,
+  "Skirgiškių g. ends on road 108: the ride gives way and turns right",
+  "12828 (ahead, zoom, right), 12855 ahead [2026-04], on road 108: 12888 (261°, 81°, zooms 238°, 264°) and 21 m west of the mouth (54.86374,25.40036, 90°) [2026-07]; the north edge of road 108 and the course of the west arm are by the two cameras"
+ ]
+]
