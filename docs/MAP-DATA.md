@@ -170,8 +170,9 @@ A few words in `loop.json` change how the tools work, because the Bezdonys loop 
 | `later` | the part of a loop that is still to be built: route.py leaves it out |
 | `like` | another loop that runs along the same road: the road lies at the same height there, and changes over to its own within 200 m |
 | `bridges`, `rivers` | `"level"`: the road goes level over its long bridges and stays below those of other roads, whose decks stand in the picture (`tools/loop/bridges.py`). `rivers` names the wide rivers, whose water falls with the land |
+| `shared` | from this metre on everything was taken over from another loop and looked at there: fences and hedges stay where they were noted |
 | `streams` | how many metres wide the small rivers and brooks are that run under the road, by name; `""` is for those without one. Their beds are cut into the land beside the road and water stands in them (`tools/loop/streams.py`). Where the lie of the land was noted, that wins |
-| `"unseen": "map"` | where nobody has looked yet the road is as wide as the open map says, or as roads of its class are |
+| `"unseen": "map"` | where nobody has looked yet the road is as wide as the open map says, or as roads of its class are. Along the whole road signs, lamps and things step off the asphalt, and fences, hedges and guard rails open where a street joins (`tests/posts.test.ts`) |
 | `"places": "exact"` | things stand exactly at their metre, not at the nearest of the points 2 m apart |
 | `yards`, `town`, `halls` | stretches, in metres along the loop: where yards get no fence or hedge by rule, where streets have pavements, where large buildings are blocks of flats or halls |
 

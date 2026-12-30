@@ -34,6 +34,7 @@
  "rivers": ["Neris"],
  "streams": {"Žalesa": 7, "Nemenčia": 8, "Bezdonė": 4, "Riešė": 2.4, "": 1.6},
  "like": "bezdonys",
+ "shared": 32065,
  "unseen": "map",
  "places": "exact"
 }

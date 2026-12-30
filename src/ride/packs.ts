@@ -440,7 +440,7 @@ export class Packs {
   private club(me: number, speed: number, vehicles: readonly Vehicle[]): boolean {
     const n = this.random() < 0.3 ? 1 : 2 + Math.floor(this.random() * 2), s = this.place(me, false, vehicles), slots = this.slots(n), team = n === 1 && this.random() < 0.4 ? null : this.team(), v = clamp(speed - 1.3 - this.random() * 0.8, 4.5, 9.6);
     if (s === null || slots.length < n) return false;
-    return this.pack('club', 'cruise', 0, v, this.pick(PLANS.zone2, PLANS.zone2, PLANS.recovery, PLANS.tempo, PLANS.sprints), slots.map((slot, i) => { const back = Math.floor(i / 2) * 2.75, lane = i === 1 ? RIGHT : LEFT; return Object.assign(this.mate(slot, s - back, n === 1 ? 1.7 : lane, v, team, (i + this.random()) / n), { back, lane: n === 1 ? 1.7 : lane }); }));
+    return this.pack('club', 'cruise', 0, v, this.pick(PLANS.zone2, PLANS.zone2, PLANS.recovery, PLANS.tempo, PLANS.sprints), slots.map((slot, i) => { const back = Math.floor(i / 2) * 2.75, lane = i === 1 ? RIGHT : LEFT, at = i || n === 1 ? lane : Math.min(lane, this.keep(s, 1) + LEFT - RIGHT); return Object.assign(this.mate(slot, s - back, n === 1 ? 1.7 : at, v, team, (i + this.random()) / n), { back, lane: n === 1 ? 1.7 : lane }); }));
   }
 
   // ---- how they ride
@@ -750,6 +750,8 @@ export class Packs {
       // Far enough ahead to slow down gently: the rider close behind can't brake, and needs time to go round.
       if (gap > -HALF && gap < 60) follow(gap, o.v, 0.55);
     }
+    // On a road as narrow as this nobody goes out past the rider with a car coming: they wait behind until it is by.
+    if (rider && road && room < Infinity && p.mode !== 'with' && m.s < rider.s - 2 && x < rider.x - 0.6 && m.x > rider.x - 0.6 && vehicles.some((c) => c.dir < 0 && c.s > m.s && c.s - m.s < 200)) x = Math.max(rider.x - 0.3, Math.min(m.x, room));
     if (rider && (road || rider.x > 4.2)) {
       const gap = rider.s - m.s - 2 * HALF, beside = Math.abs(rider.x - m.x) < 0.78;
       if (beside && gap > -HALF && gap < 30 && (x > rider.x - 0.8 || gap < 0.4 + Math.max(0, m.v - rider.v) * (m.x - rider.x + 0.8) * 1.3)) follow(gap, rider.v, p.mode === 'with' ? 0.6 : 1.2);

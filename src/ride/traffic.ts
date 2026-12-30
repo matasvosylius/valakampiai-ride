@@ -741,12 +741,16 @@ export class Traffic {
         const first = group[0]!, last = group.at(-1)!, slow = Math.max(...group.map((b) => b.v));
         // Whoever is behind already needs no more room.
         const still = group.filter((b) => at(b) > nose - len - 1.5), side = Math.min(...(still.length ? still : group).map(right)) - ROOM - wide / 2;
-        const fits = side - wide / 2 > -3.05;
+        // Where the road is narrower than that they stay on the asphalt, and pass closer by if there still is a metre.
+        const far = d > 0 ? this.facts.left : this.facts.right;
+        let brink = 3.05;
+        if (far) for (let k = 0; k < Math.max(20, c.v * 3); k += 6) brink = Math.min(brink, far[this.index(c.s + d * k)]! - 0.14);
+        const fits = side - wide / 2 > -brink - (brink < 3.05 ? ROOM - 1.05 : 0);
         if (!c.passing && fits && !this.swing && at(first) - nose < (truck ? 88 : 34) && !this.stopsSoon(c, 170) && this.clearAhead(c, first, last, slow, meeting)) { c.passing = true; c.past = last.id; }
         // They sped up and there is no longer time before the next car: drop back in behind.
         else if (c.passing && at(first) > nose + 3 && (!fits || shut || room < at(first) - nose || !this.roomFor(c, last, slow, 8, meeting))) c.passing = false;
         if (c.passing) {
-          want = Math.max(side, wide / 2 - 2.96);
+          want = Math.max(side, wide / 2 - Math.min(2.96, brink));
           v = Math.min(v < wish ? v : 22, Math.max(wish, slow + 3.6));
           // Not beside the bike before the car is over far enough.
           const near = right(c) > side + 0.42 ? group.find((b) => at(b) > nose) : undefined;

@@ -430,12 +430,17 @@ print('names', len(names_), 'on walls', sum('wall' in q[7] for q in names_), 'sc
 
 # ---------- in town, nothing stands on the asphalt or in the way of those who walk
 under = crossroads.Underfoot(streets, np.asarray(Image.open(OUT + 'streets.png'))); in_town = lambda p: any(np.hypot(*(np.asarray(p[:2]) - j.o)) < 48 for j in JUNCTIONS); moved = 0
-def step_aside(list_, get=lambda q: q, road=.45, walk=.1):
+ANYWHERE = ABOUT.get('unseen') == 'map'  # where the junctions come from the open map, nobody has planned what stands beside them
+def step_aside(list_, get=lambda q: q, road=.45, walk=.1, but=lambda q: False):
     global moved
     for q in list(list_):
         p = get(q)
-        if not in_town(p) or under.clear(p, road, walk): continue
+        if but(q) or not (ANYWHERE or in_town(p)) or under.clear(p, road, walk): continue
         to = under.aside(p, road, walk); moved += 1
+        if ANYWHERE and not in_town(p):  # it stays on its own side of the road
+            i = int(rtree.query(p[:2])[1]); side_ = np.sign((np.asarray(p[:2]) - R[i]) @ LEFT[i]); beside_ = lambda v: ((np.asarray(v) - R[i]) @ LEFT[i]) * side_ > HALF[int(side_)][i] + .3
+            if to is None or not beside_(to): to = next((np.round(v, 2).tolist() for r in np.arange(.5, 16, .5) for a in np.arange(0, 6.28, .3) if under.clear(v := np.asarray(p[:2]) + r * np.array([math.cos(a), math.sin(a)]), road, walk) and beside_(v)), None)
+        if to is None and list_ is poles: continue  # the wires count them
         if to is None: list_.remove(q); print('LOST: no room for', q, 'at', round(along(p[:2]), 1)) if LOOKED else None
         else: p[:2] = to
 for q in list(lamps):
@@ -443,15 +448,17 @@ for q in list(lamps):
     ahead_ = D[int(rtree.query(q[:2])[1])]; to = next((p for k in (5, -5, 9, -9, 14, -14) if not water_.contains(Point(p := np.asarray(q[:2]) + ahead_ * k))), None)
     if to is None: lamps.remove(q)
     else: q[:2] = np.round(to, 2).tolist()
-if LOOKED: step_aside(signs, road=.3, walk=-9); step_aside(corners, road=.3, walk=-9); step_aside(lamps, road=.3, walk=-9); step_aside(poles, lambda q: q['p'], road=.3, walk=-9); step_aside(out, road=.2, walk=-9)
+if LOOKED: step_aside(signs, road=.3, walk=-9); step_aside(corners, road=.3, walk=-9); step_aside(lamps, road=.3, walk=-9); step_aside(poles, lambda q: q['p'], road=.3, walk=-9); step_aside(out, road=.2, walk=-9, but=lambda q: ANYWHERE and 'barrier' in q[3])
 else: step_aside(signs, walk=-.45); step_aside(corners, walk=-.3); step_aside(lamps, road=.6); step_aside(poles, lambda q: q['p'], road=.6) if len(poles) else None; step_aside(out, walk=-.2)
+if ANYWHERE: step_aside(names_, road=.3, walk=-9, but=lambda q: 'wall' in q[7] or q[7]['kind'] == 'letters')
 step_aside(front['plants'], road=.8, walk=.4)
+FRESH = ABOUT.get('shared', L)  # from there on everything was taken over from another loop, and looked at there
 def cleared(list_, points, wide):
     """A fence or a hedge in the way moves back from the road by as much as it takes, or has a gap there."""
     global moved
     for q in list(list_):
         p = q[points]
-        if not any(in_town(v) and not under.clear(v, .3 + wide(q), .05 + wide(q)) for v in p): continue
+        if not any(in_town(v) and not under.clear(v, .3 + wide(q), .05 + wide(q)) or ANYWHERE and along(v) < FRESH and under(v)[0] > .1 for v in p): continue
         list_.remove(q); moved += 1; run = []
         for v in p + [None]:
             if v is not None:
@@ -461,6 +468,13 @@ def cleared(list_, points, wide):
             if len(run) > 1: list_.append([*q[:points], run, *q[points + 1:]])
             run = []
 cleared(front['fences'], 4, lambda q: 0); cleared(front['hedges'], 3, lambda q: q[2] / 2 * .8); print('stepped aside', moved)
+if ANYWHERE:  # and no guard rail runs on across a street that joins
+    for q in list(rails):
+        p = np.array(shapely.segmentize(LineString([v[:2] for v in q]), 1).coords); on = np.array([under(v)[0] > .75 for v in p])
+        if not on.any(): continue
+        rails.remove(q); print('guard rail opened at', round(along(p[int(np.argmax(on))]), 1), 'by', int(on.sum()), 'm')
+        for run in np.split(np.arange(len(p)), np.flatnonzero(np.diff(on.astype(int))) + 1):
+            if not on[run[0]] and len(run) > 3: rails.append(np.round(p[run], 2).tolist())
 # Trees too: a planted one moves a little, and none grows through a car park.
 on_sand = shapely.union_all([j.poly(p).buffer(1.4) for j in JUNCTIONS for p in j.q.get('soil', [])]) if ABOUT.get('signs') == 'seen' else Point(1e9, 1e9)  # nor on the bare sand of a side road
 trees = np.fromfile(OUT + 'trees.bin', TREE); at_ = np.c_[trees['e'], trees['n']] / PER; keep = np.ones(len(trees), bool); felled = [(j.xy(q[:2]), q[2]) for j in JUNCTIONS for q in j.q.get('felled', [])]; own = cKDTree([j.xy(q[:2]) for j in JUNCTIONS for q in j.q.get('trees', [])] or [[1e9, 1e9]])
@@ -485,7 +499,7 @@ if LOOKED:  # a tree that was seen moves out of a wall, a pavement or the road; 
     round_ = [np.array([math.cos(a), math.sin(a)]) for a in np.arange(0, 6.28, .5)]
     def roomy(p, r): return under.clear(p, min(r, 3.5), max(.3, min(r, 3.5) - .1)) and all(under.clear(np.asarray(p) + (r - 2) * q, 2, 2) if r > 3.5 else under.clear(np.asarray(p) + r * q, .02, .02) for q in round_)  # the picture of the streets knows distances up to 4 m, and none in a square without paving
     def fits(p, r=.5): i = int(rtree.query(p)[1]); g = Point(p); return roomy(p, r) and abs((np.asarray(p) - R[i]) @ LEFT[i]) > max(HALF[1][i], HALF[-1][i]) + .7 and not len(walls.query(g, 'dwithin', 1.25)) and not on_sand.contains(g)
-    LOW = {0: .4, 3: 1.35, 4: 1, 5: 1.4, 9: 1.2, 10: 1.2, 12: 1, 13: 1.2, 15: 1.2, 16: 1.4}  # by kind of tree: how much of the half width of the crown there is down there
+    LOW = {0: .4, 3: 1.35, 4: 1, 5: 1.4, 9: 1.2, 10: 1.2, 12: 1, 13: 1.2, 15: 1.2, 16: 1.65}  # by kind of tree: how much of the half width of the crown there is down there
     for i in np.flatnonzero(keep & (trees['w'] == 0) & (trees['k'] == 0) & (trees['h'] < 50)):  # a young pine from the map of tree heights
         p = np.array([trees['e'][i], trees['n'][i]]) / PER
         if rtree.query(p)[0] < 75 and not roomy(p, 3.2): keep[i] = False
@@ -493,9 +507,9 @@ if LOOKED:  # a tree that was seen moves out of a wall, a pavement or the road; 
         p = np.array([trees['e'][i], trees['n'][i]]) / PER; k_ = int(trees['k'][i]); r = min(6, max(.5, trees['w'][i] / 20 * LOW.get(k_, 0)))  # one with boughs lower than somebody on a bicycle keeps them off the paving
         if rtree.query(p)[0] > 60 or fits(p, r): continue
         seen_ = np.flatnonzero(keep & (trees['w'] > 0)); near = np.c_[trees['e'], trees['n']][seen_[seen_ != i]] / PER; near = near[np.hypot(*(near - p).T) < 9]; apart_ = lambda q: not len(near) or np.hypot(*(near - q).T).min() > 1.6
-        spots = [p + d * np.array([math.cos(a), math.sin(a)]) for d in np.arange(0, 6, .4) for a in (np.arange(0, 6.28, .35) if d else (0,))]
+        spots = [p + d * np.array([math.cos(a), math.sin(a)]) for d in np.arange(0, 9 if r > 2.5 else 6, .4) for a in (np.arange(0, 6.28, .35) if d else (0,))]
         to, r_ = next(((q, r_) for r_ in (r, r * .8, r * .6, .5) for q in spots if fits(q, r_) and apart_(q)), (None, .5))
-        if r_ < r and k_ == 13: trees['k'][i] = 7; to = next((q for q in spots if fits(q, .5) and apart_(q)), to)  # no room for low boughs: the street tree, whose crown begins above people's heads
+        if r_ < r and k_ == 13: trees['k'][i] = 7; to = next((q for r_ in (2, 1.3, .5) for q in spots if fits(q, r_) and apart_(q)), to)  # no room for low boughs: the street tree, whose crown begins above people's heads
         elif r_ < r: trees['w'][i] = max(round(trees['w'][i] * r_ / r), min(int(trees['w'][i]), int(trees['h'][i]) // 2))  # or they are cut back, to no less than three tenths of its height
         if to is None: print('LOST: no room for a tree at', round(along(p), 1)); continue
         trees['y'][i] = np.clip(round(trees['y'][i] + high(to) - high(p)), 0, 65535); trees['e'][i], trees['n'][i] = np.round(np.array(to) * PER); put += 1
