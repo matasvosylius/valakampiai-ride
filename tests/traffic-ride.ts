@@ -8,7 +8,7 @@ import { DEFAULT_RIDER, stepSpeed } from '../src/ride/physics';
 import { mirrored, mirroredFacts } from '../src/ride/turning';
 import { Route, type RouteData } from '../src/ride/route';
 import type { Cyclist, Vehicle } from '../src/ride/road-users';
-import { sizeOf, Traffic, type Bike, type RoadFacts } from '../src/ride/traffic';
+import { DIESEL, sizeOf, Traffic, type Bike, type RoadFacts } from '../src/ride/traffic';
 import type { StreetData } from '../src/world/paving';
 
 const read = <T>(f: string) => JSON.parse(readFileSync(new URL(`../public/data/${f}`, import.meta.url), 'utf8')) as T;
@@ -29,6 +29,10 @@ export function turnBack() {
   [facts, route] = [mirroredFacts(facts, L), mirrored(route)]; [world.roadLeft, world.roadRight] = [facts.left!, facts.right!]; junctions = junctions.map(([a, b]) => [L - b, L - a]);
 }
 goTo('');
+const { share } = DIESEL;
+/** Whether the black BMW comes along. The rides in these tests are remembered for what once happened in them, and one more hurried driver would change that, so only its own tests ask for it. */
+export function bmw(on: boolean) { DIESEL.share = on ? share : 0; }
+bmw(false);
 export const apart = (a: number, b: number) => ((((a - b) % L) + L * 1.5) % L) - L / 2;
 
 export function dice(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

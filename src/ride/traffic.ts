@@ -64,8 +64,6 @@ export interface RoadFacts {
   trucks?: readonly [number, number];
   /** From where to where cars go the usual way round only: one carriageway of a wide road, a slip road, a roundabout. It may lead across the start. */
   oneWay?: readonly [number, number];
-  /** Whether one car in eight is a certain black BMW. */
-  diesel?: boolean;
   /** Where the loop follows a path for bikes, and the way of the cars, who keep to the road beside it (see beside.ts). */
   paths?: readonly Path[];
   road?: Route;
@@ -539,7 +537,7 @@ export class Traffic {
       if (!this.unseen(s) || this.occupied(s, 70, 60, bikes)) continue;
       const c = this.vehicle('car', slot, dir, s, 1.12 + this.random() * 0.24);
       // Told by its looks, so that nobody else on the road drives any differently for it.
-      if (this.facts.diesel && c.look < DIESEL.share) { c.diesel = true; c.mood += DIESEL.hurry; }
+      if (c.look < DIESEL.share) { c.diesel = true; c.mood += DIESEL.hurry; }
       this.cars.push(c);
       return true;
     }
