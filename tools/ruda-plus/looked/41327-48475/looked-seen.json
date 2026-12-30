@@ -156,9 +156,9 @@
  [48143, -1, 4.5, 14, 8, {"seen": "clear", "look": "cottage", "storeys": 1, "roof": "gable", "roofColour": "#4b423d", "wall": "timber", "colour": "#e6e0cf"}],
  [48152, -1, 21, 20, 10, {"seen": "partly", "look": "cottage", "storeys": 1, "roof": "gable", "roofColour": "#4b4a48", "colour": "#8c8378"}],
  [48205, 1, 65, 175, 15, {"seen": "clear", "look": "institution", "storeys": 2, "roof": "flat", "roofColour": "#b8bcbe", "wall": "plaster", "colour": "#eef1f4"}],
- [48231, 1, 9, 20, 12, {"seen": "clear", "look": "institution", "storeys": 2, "roof": "flat", "roofColour": "#8d8c88", "wall": "plaster", "colour": "#b9b1a3"}],
+ [48231, 1, 9, 20, 12, {"seen": "clear", "look": "institution", "storeys": 3, "storeyHeight": 3.9, "roof": "flat", "roofColour": "#8d8c88", "wall": "plaster", "colour": "#b9b1a3", "plinth": "#b0593f"}],
  [48245, -1, 40, 20, 30, {"seen": "clear", "look": "institution", "storeys": 1, "roof": "gable", "roofColour": "#a9afb2", "wall": "timber", "colour": "#e6d9a6", "cover": "sheet", "extras": ["church", "tower"]}],
- [48256, 1, 9, 26, 12, {"seen": "clear", "look": "block", "storeys": 3, "roof": "flat", "roofColour": "#8d8c88", "wall": "plaster", "colour": "#c4b9a4", "extras": ["balcony"]}],
+ [48256, 1, 9, 26, 12, {"seen": "clear", "look": "institution", "storeys": 4, "storeyHeight": 3.7, "roof": "flat", "roofColour": "#8d8c88", "wall": "plaster", "colour": "#b9b1a3", "plinth": "#b0593f"}],
  [48300, 1, 90, 60, 60, {"seen": "clear", "look": "shed", "storeys": 3, "roof": "flat", "roofColour": "#3a3e42", "colour": "#3a3e42", "extras": ["hall"]}],
  [48323, -1, 9, 34, 11, {"seen": "clear", "look": "institution", "storeys": 2, "roof": "gable", "roofColour": "#8d9294", "wall": "plaster", "colour": "#dcdcd6"}],
  [48405, -1, 50, 45, 13, {"seen": "partly", "look": "block", "storeys": 5, "roof": "flat", "roofColour": "#a9a9a5", "colour": "#c9cac6", "extras": ["panels"]}]

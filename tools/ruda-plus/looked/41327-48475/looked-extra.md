@@ -85,7 +85,7 @@ Between road and path it is the same nearly everywhere: gravel 0.7 to 1.5, grass
 - 45040-45326 L: young pines 3 to 5 m; the single tall pines among them are in no list.
 - 41614-41647 R: red sheet fence, 13.2 m off at its N end from one camera, 9.5 m from another.
 - 47116-47127 L: the low brown house stands 14 m off by the first round and 20 m by the second; left as it was.
-- 47905 R: the block was seen from the side only, 7 to 18 m from the kerb; 12 is written to fit its neighbours. 48205 L: which part is the cinema and which the culture house was not read.
+- 47905 R: the block was seen from the side only, 7 to 18 m from the kerb; 12 is written to fit its neighbours. 48205 L: settled, see "Looked at again" below.
 - Surface of the drives 41883 R, 47683, 47724, 47742 L and 47724 R was not noted; gravel is a guess for the tool only.
 - Heights by eye, not measured: fences in the gardens of 47565-47777 and 47355-47420, trees 46945, 46951, 46952, spruces 41620 R, lamp 48207. Kind not sure: trees 41603.8, 41636.3, 41845.5, 41862.5 L, the group 40075-40100 L.
 - Length, depth and roof of all new `homes` are rough, as in the first round.
@@ -100,3 +100,25 @@ Between road and path it is the same nearly everywhere: gravel 0.7 to 1.5, grass
 - The side streets and lanes at 39876, 41587, 41606, 41696, 41970, 46707, 46981, 47331, 47605, 47890: looked into from the ride only, their far ends and names not seen; that they leave at right angles is assumed.
 - The fronts of the houses behind hedges and trees; what stands behind the first row of houses.
 - The bike path from its own height (no camera ever rode on it).
+
+## Looked at again on 2026-12-30: two places that were unclear
+### 45402 to 45718, where road 2621 from Bebruliškė joins (plan 45560 in `looked-junctions.json`)
+Across the road, everything was measured from the RIGHT edge line of the car road, so it does not matter where a camera is said to stand. In the plan that line lies where the game has it now. Order along the ride, distances in metres left of that line:
+- To 45409 one solid middle line at 3.45. From there two solid lines that open slowly; white slanting bars between them from 45434 on, one every 4 m, about 0.45 wide. At 45474: 3.1 and 4.8.
+- Red-brown posts with white bands on both lines at 45474, 45482 and 45489. At 45490 a blue arrow sign over a black and white striped plate, facing those who come from the N.
+- From 45490 the right line runs over to the left one and meets it at about 45512. Here the lane for turning left begins: its left line solid at 6.1 up to 45567, its right one dashes at 3.2 (1 long, 2.6 gap) from 45495 to 45538, then solid up to 45566.5. White arrows left and straight on side by side at 45531 and 45558.
+- 45563 to 45576: thirteen white triangles across the mouth of the side road, 9.2 to 10 left, points to the W. North of them short dashes at 9.55 up to 45588.
+- 45583 to 45614: a real ISLAND, not only paint: red pavers, pale kerb, 1.8 wide (3.35 to 5.2), white lines round it. Five pairs of red-brown posts. Blue arrow sign over a striped plate at its S end (faces the ride), a blue arrow sign on a yellow foot at its N end (faces the others).
+- 45614 to 45644.5: painted part behind it, 3.1 to 5.2, later 5.5; bars every 3.6 m; its N end is round.
+- 45642 to 45656: two rows of short dashes (0.9 long, 0.9 gap) at 3.5 and 5.3. Here a sandy track leaves to the RIGHT, over the bike path into the wood.
+- 45657 to 45701.5: the last painted part, 2 wide at its S end, runs to a point. Then one solid line to 45704, then dashes.
+- In the side road a second ISLAND of red pavers with a kerb, 13.4 to 28.6 left, 2 to 3 wide, six red-brown posts, a blue arrow sign over a striped plate at each end. The road is 5.6 wide behind it and bends to the SW.
+- Signs: give-way sign and a blue board on two posts in the side road, "← KAZLŲ RŪDA / ĄŽUOLŲ BŪDA →"; blue board on two posts at 45598, 11.8 left, "BEBRULIŠKĖ 5 →", facing those from the N; round 60 sign at 45618 between road and path (faces the ride); round blue sign for walkers and bikes at about 45592 just right of the bike path (faces the ride); a round sign from behind at 45583 between road and path.
+- The sandy track crosses the bike path at about 45650 to 45656. Just S of it, at the right edge of the path, a grey stone bench at 45646 to 45648 with a stone bin at its N end; about 8 right of the path, beside the track, an information board on two wooden posts at about 45653 (its distance is rough).
+### 48215 to 48270 left: one building, neither a cinema nor a culture house
+The culture centre is the one at 47050 to 47103 right. A search on the web found no cinema in the town. What stands here:
+- Shops and offices of the 1980s: grey-beige render, tall render ribs from the ground to the roof, between them big windows with bands of pale yellow brick below; brick-red plinth; flat roof with a narrow edge of brown tiles between the ribs.
+- S wing, 48215 to 48240: THREE storeys, about 12 high. At its corner to the road a lower porch with steps and a glass door: car parts shop, red letters VISKAS AUTOMOBILIUI over the door. Its ground-floor windows N of the porch are full of coloured advertising.
+- Between the wings a set-back joint with the entrance to the offices, stairs and a straight paved path to it; low stone flower boxes on both sides, a white flagpole at 48247, 8.5 left.
+- N wing, 48245 to 48268: FOUR storeys, about 15 high. Purple board LIETUVOS DRAUDIMAS over the first windows; further N a white board with green letters "Antonio" (pizza) over wide concrete steps with railings and a ramp.
+- So the game had each wing one storey too low.
