@@ -8,7 +8,7 @@ import { CONC, GRAPHITE, broadThuja, card, clipped, cone, fruitTree, lath, mul, 
 import { isWild, runs } from './hedges';
 
 /** chain: soft netting on posts. mesh: stiff panels on a low base. sheet: ribbed steel. concrete: cast slabs between posts. rail: a pole or two. churchyard: pickets between white pillars. pillar boards: upright boards between masonry pillars. gabion: stones in cages of wire. noise wall: ribbed panels in bands of green and white on a concrete foot. blinds: upright slats against the glare of headlights, on the rail between two carriageways. */
-export const KINDS = ['mesh', 'chain', 'pickets', 'boards', 'slats', 'pillars', 'iron', 'sheet', 'concrete', 'wall', 'rail', 'churchyard', 'pillar boards', 'gabion', 'noise wall', 'blinds'] as const;
+export const KINDS = ['mesh', 'chain', 'pickets', 'boards', 'slats', 'pillars', 'iron', 'sheet', 'concrete', 'wall', 'rail', 'churchyard', 'pillar boards', 'gabion', 'noise wall', 'blinds', 'railing'] as const;
 export type Kind = (typeof KINDS)[number];
 /** Trees too small for the wood, planted one by one in understorey.ts. */
 export type Seedling = 'pine' | 'spruce' | 'young';
@@ -107,6 +107,20 @@ function length(buf: Bufs, f: Frame, len: number, kind: Kind, high: number, colo
       v = to;
     }
     for (const u of ends) box(plain, f, u - 0.06, u + 0.06, -0.4, high + 0.04, -0.09, 0.09, hex('#c9d2c6'), 'd');
+  } else if (kind === 'railing') {
+    // The edge of a small bridge: a rim of concrete whose face goes down to the water, and on it upright bars, level tubes or two box beams between broad posts. A `tube` is one alone, without a rim.
+    const pale = c[0] + c[1] + c[2] > 1.1;
+    if (noted !== 'tube') box(buf('stone'), f, 0, len, -1.9, 0.07, -0.16, 0.18, CONC, `d${first ? '' : 'l'}${last ? '' : 'r'}`);
+    if (noted === 'beams') {
+      for (const u of ends) { const m = Math.max(0.08, Math.min(len - 0.08, u)); box(plain, f, m - 0.055, m + 0.055, 0.07, high, -0.1, 0.02, mul(c, 0.92), 'd'); }
+      for (const v of [0.46, high - 0.17]) box(plain, f, 0, len, v, v + 0.13, 0.02, 0.1, mul(c, shade()), `${first ? '' : 'l'}${last ? '' : 'r'}`);
+    } else {
+      for (const u of ends) tube(plain, [f.p(u, 0, 0), f.p(u, high, 0)], 0.026, 6, c);
+      tube(plain, [f.p(0, high, 0), f.p(len, high, 0)], 0.03, 6, c);
+      if (noted === 'tube') return;
+      if (noted === 'tubes') for (const v of [0.3, 0.55, 0.8]) tube(plain, [f.p(0, v * high, 0), f.p(len, v * high, 0)], 0.017, 5, c);
+      else { box(plain, f, 0, len, 0.15, 0.18, -0.015, 0.015, c, 'lr'); for (let k = 0, n = Math.round(len / 0.13); k < n; k++) { const u = ((k + 0.5) / n) * len; both(plain, f, u - 0.009, u + 0.009, 0.15, high, 0, 0.018, pale && rnd() < 0.08 ? hex('#9c8672') : c); } } // pale paint has some rust on it
+    }
   } else if (kind === 'blinds') {
     for (let k = 0, n = Math.max(1, Math.round(len / 1.25)); k < n; k++) { const u = ((k + 0.5) / n) * len; box(plain, f, u - 0.012, u + 0.012, 0.72, 0.72 + high, -0.13, 0.13, mul(c, shade()), ''); }
   } else if (kind === 'churchyard') {

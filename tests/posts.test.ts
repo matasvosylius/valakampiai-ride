@@ -50,8 +50,8 @@ describe('beside the way from Verkiai', () => {
     for (let i = 1; i < x.length - 1; i += step) { const d = Math.hypot(x[i + 1]! - x[i - 1]!, n[i + 1]! - n[i - 1]!); expect(inside(x[i]!, n[i]!)).toBeGreaterThan(1); all++; if (inside(x[i]! - ((n[i + 1]! - n[i - 1]!) / d) * 30, n[i]! + ((x[i + 1]! - x[i - 1]!) / d) * 30) > 0) beside++; }
     expect(beside / all).toBeLessThan(0.15);
   });
-  it('no sign, street name or lamp stands on the asphalt', () => {
-    for (const what of ['signs', 'corners', 'lamps'] as const) expect(streets[what].filter(([e, n]) => inside(e, n) > 0).map(([e, n]) => `${what} at ${along(e, n).s.toFixed(0)}`)).toEqual([]);
+  it('no sign, street name or lamp stands on the asphalt, but for the signs of an island', () => {
+    for (const what of ['signs', 'corners', 'lamps'] as const) expect(streets[what].filter(([e, n, , , keys]) => inside(e, n) > 0 && !(Array.isArray(keys) && (keys.includes('keep right') || keys.includes('pass both')))).map(([e, n]) => `${what} at ${along(e, n).s.toFixed(0)}`)).toEqual([]);
   });
   it('no guard rail, fence or hedge runs across a street that joins', () => {
     const bad: string[] = [];
@@ -65,6 +65,14 @@ describe('beside the way from Verkiai', () => {
     for (const r of streets.rails) look('rail', r, 1);
     for (const f of streets.front.fences) look(f[0], f[4], 0.5);
     for (const f of streets.front.hedges) look(f[0], f[3], 0.5);
+    expect(bad).toEqual([]);
+  });
+  it('no street runs through a house', () => {
+    const { buildings } = read<{ buildings: { p: [number, number][] }[] }>('world.json'), bad: string[] = [];
+    for (const { p } of buildings) {
+      const e = p.reduce((a, q) => a + q[0], 0) / p.length, n = p.reduce((a, q) => a + q[1], 0) / p.length;
+      if (inside(e, n) > 0.5) { const { s, off } = along(e, n); if (off < 90) bad.push(`house at ${s.toFixed(0)}, ${off.toFixed(0)} m away`); }
+    }
     expect(bad).toEqual([]);
   });
 });

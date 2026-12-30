@@ -63,6 +63,8 @@ export interface RoadFacts {
   trucks?: readonly [number, number];
   /** From where to where cars go the usual way round only: one carriageway of a wide road, a slip road, a roundabout. It may lead across the start. */
   oneWay?: readonly [number, number];
+  /** More such places, each within the road. */
+  roundabouts?: readonly (readonly [number, number])[];
 }
 
 /** Most there can be at once, those included that belong to friends. Of its own a computer has five cars at most, one bus and one truck: with more of them, groups and buses only get in each other's way. */
@@ -504,7 +506,8 @@ export class Traffic {
   }
   /** Does the traffic go one way somewhere between here and so many metres on? */
   private oneWay(s: number, on: number) {
-    const { facts: { oneWay }, route: { length: L, open } } = this;
+    const { facts: { oneWay, roundabouts }, route: { length: L, open } } = this;
+    if (roundabouts?.some(([from, to]) => Math.min(s, s + on) < to && Math.max(s, s + on) >= from)) return true;
     if (!oneWay) return false;
     if (open) return Math.min(s, s + on) < oneWay[1] && Math.max(s, s + on) >= oneWay[0];
     const [from, to] = oneWay, start = this.route.wrap(Math.min(s, s + on) - from), long = (to - from + L) % L;

@@ -1,6 +1,6 @@
 /** The long bridges of a large map: the one the ride goes over and those of other roads in sight of it. tools/loop/bridges.py says where they are, how wide and how high. */
 import type { Route } from '../ride/route';
-import { Buf, cross, hex, tube, type RGB } from './buildings';
+import { Buf, Frame, box, cross, hex, tube, type RGB } from './buildings';
 import type { Deck } from './types';
 
 type V3 = [number, number, number];
@@ -64,11 +64,36 @@ export function raiseDecks(decks: Deck[], route: Route, { deck, posts, strip }: 
       const lift = (e: number, n: number) => { const st = line.reduce((a, b) => (Math.hypot(a.at[0] - e, a.at[2] + n) < Math.hypot(b.at[0] - e, b.at[2] + n) ? a : b)); return st.at[1] + 0.012; };
       line.slice(1).forEach((b, i) => { const a = line[i]!; for (const w of [-edge + 1.1, edge - 1.1]) { const [q, r] = [p(a, w, 0), p(b, w, 0)]; strip([q[0], -q[2]], [r[0], -r[2]], 0.12, lift); } });
     }
-    // Railings: posts every two metres and three bars.
+    // Railings: posts every two metres and three bars, or upright bars under a level tube.
     const at = (u: number, w: number, v: number): V3 => { let i = 1; while (i < line.length - 1 && line[i]!.u < u) i++; const a = line[i - 1]!, b = line[i]!, t = (u - a.u) / (b.u - a.u), q = p(a, w, v), r = p(b, w, v); return [q[0] + (r[0] - q[0]) * t, q[1] + (r[1] - q[1]) * t, q[2] + (r[2] - q[2]) * t]; };
+    const right: V3 = [line[0]!.right[0], 0, line[0]!.right[1]], ahead: V3 = [right[2], 0, -right[0]];
+    /** A bar of steel or a beam from one point to another. */
+    const member = (a: V3, b: V3, high: number, wide: number, c: RGB) => {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1, u: V3 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l], w = Math.abs(u[0] * right[0] + u[2] * right[2]) > 0.7 ? ahead : right;
+      box(posts, new Frame(a, u, cross(w, u)), 0, l, -high / 2, high / 2, -wide / 2, wide / 2, c);
+    };
     for (const w of [-edge + 0.12, edge - 0.12]) {
-      for (const [v, r] of [[RIM + 0.35, 0.02], [RIM + 0.7, 0.02], [RIM + RAIL, 0.035]] as const) tube(posts, line.map((st) => p(st, w, v)), r, 5, rail);
+      for (const [v, r] of d.bars ? ([[RIM + 0.12, 0.018], [RIM + RAIL, 0.032]] as const) : ([[RIM + 0.35, 0.02], [RIM + 0.7, 0.02], [RIM + RAIL, 0.035]] as const)) tube(posts, line.map((st) => p(st, w, v)), r, 5, rail);
       for (let u = 0.2, n = Math.round((long - 0.4) / 2), k = 0; k <= n; k++) { const v = u + ((long - 0.4) * k) / n; tube(posts, [at(v, w, RIM - 0.05), at(v, w, RIM + RAIL)], 0.035, 5, rail); }
+      if (d.bars) for (let k = 0, n = Math.round(long / 0.14); k < n; k++) box(posts, new Frame(at(((k + 0.5) / n) * long, w, 0), ahead, [0, 1, 0]), -0.009, 0.009, RIM + 0.12, RIM + RAIL, -0.009, 0.009, rail, 'td');
+      if (d.guard) {
+        const g = Math.sign(w) * (edge - 0.55), steel = hex('#a3a8a8');
+        for (let k = 0, n = Math.round(long / 2); k <= n; k++) { const u = Math.min(long - 0.05, Math.max(0.05, (k * long) / n)); tube(posts, [at(u, g, 0), at(u, g, 0.74)], 0.05, 4, steel); }
+        for (let i = 1; i < line.length; i++) member(p(line[i - 1]!, g - Math.sign(w) * 0.07, 0.6), p(line[i]!, g - Math.sign(w) * 0.07, 0.6), 0.3, 0.05, steel);
+      }
+    }
+    // Trusses: chords, uprights and slanting bars that lean towards the middle of the span, with plates where they meet. The upper chord is highest in the middle.
+    if (d.truss) for (let q = 0; q < d.truss.spans; q++) {
+      const { off, high, spans, colour } = d.truss, from = (q * long) / spans + 0.35, to = ((q + 1) * long) / spans - 0.35, n = 2 * Math.round((to - from) / 11), step = (to - from) / n, low = 0.42, steel = hex(colour);
+      const tone = (c: number): RGB => [steel[0] * c, steel[1] * c, steel[2] * c], top = (k: number) => (k <= 0 || k >= n ? low : high * (0.6 + 0.4 * Math.sin((k / n) * Math.PI)));
+      for (const w of [-off, off]) for (let k = 0; k <= n; k++) {
+        const node = (j: number, v: number, more = 0) => at(from + step * j + more, w, v);
+        if (k < n) { member(node(k, low), node(k + 1, low), 0.42, 0.34, steel); member(node(k, top(k)), node(k + 1, top(k + 1)), 0.36, 0.36, steel); }
+        if (k && k < n) member(node(k, low), node(k, top(k)), 0.2, 0.24, tone(0.94));
+        if (k && k < n - 1) { const [a, b] = k < n / 2 ? [k, k + 1] : [k + 1, k]; member(node(a, top(a)), node(b, low), 0.2, 0.14, tone(0.9)); }
+        for (const v of k && k < n ? [low, top(k)] : [low]) member(node(k, v, k ? -0.42 : 0), node(k, v, k < n ? 0.42 : 0), 0.7, 0.38, tone(0.97));
+      }
+      if (q) member(at((q * long) / spans, 1 - edge, 0.004), at((q * long) / spans, edge - 1, 0.004), 0.02, 0.16, hex('#5f5a55')); // a joint of steel across the road
     }
     // Piers in the water, and a wall under each end.
     const piers = d.piers ?? Array.from({ length: Math.max(0, Math.round(long / 32) - 1) }, (_, k, n = Math.round(long / 32)) => ((k + 1) * long) / n);
@@ -80,7 +105,11 @@ export function raiseDecks(decks: Deck[], route: Route, { deck, posts, strip }: 
         posts.poly(right ? q : [...q].reverse(), n, [[0, 0], [l, 0], [l, 1], [0, 1]], concrete);
       });
     };
-    for (const u of piers) wall(u, 1.3, d.wide * 0.74);
+    if (!d.columns) for (const u of piers) wall(u, 1.3, d.wide * 0.74);
+    for (const u of d.columns ?? []) { // rows of three slim round columns under a beam
+      member(at(u, -edge * 0.8, -DEEP - 0.25), at(u, edge * 0.8, -DEEP - 0.25), 0.5, 0.7, concrete);
+      for (const w of [-edge * 0.62, 0, edge * 0.62]) { const foot = at(u, w, 0); tube(posts, [[foot[0], ground(foot[0], -foot[2]) - 0.5, foot[2]], at(u, w, -DEEP - 0.1)], 0.32, 14, concrete); }
+    }
     for (const u of [0.35, long - 0.35]) wall(u, 0.7, d.wide);
   }
 }

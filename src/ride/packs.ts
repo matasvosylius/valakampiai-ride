@@ -166,13 +166,13 @@ export const girinaiciai = (L: number): [Yard, Yard] => [{
   stand: [L - 3493, 4.65], along: 4.82, narrows: L - 3472, end: L - 3462, bay: [[L - 3516, 3.35], [L - 3510, 4.3], [L - 3469, 4.3], [L - 3464, 3.35]],
   teams: [[[L - 3487, 5.7, 0.3, 2], [L - 3489.2, 5.5, -0.22, 0]], [[L - 3481, 5.55, -0.3, 0], [L - 3483.2, 5.75, 0.34, 1]], [[L - 3475.2, 5.7, 0.28, 1], [L - 3477.4, 5.5, -0.26, 2]]],
 }];
-/** On the way out of Verkiai: the two Staviškės stops on Ožkinių g., one on each side. */
+/** On the way out of Verkiai: the two Staviškės stops on Ožkinių g., one on each side. The bays are the ones in tools/treniruociu/seen.json; only the stop on the left has a shelter, at the back of its platform. */
 export const staviskes = (L: number): [Yard, Yard] => {
-  const at = (mid: number): Yard => ({
-    stand: [mid - 8.5, 6], along: 6.18, narrows: mid + 10, end: mid + 20, bay: [[mid - 22, 2.6], [mid - 13, 5.7], [mid + 13, 5.7], [mid + 25, 2.6]],
-    teams: [[[mid - 2.4, 7.12, 0.3, 2], [mid - 4.6, 6.92, -0.22, 0]], [[mid + 3.6, 6.95, -0.3, 0], [mid + 1.4, 7.16, 0.34, 1]], [[mid + 9.4, 7.12, 0.28, 1], [mid + 7.2, 6.92, -0.26, 2]]],
-  });
-  return [at(4116), at(L - 4017)];
+  const teams = (at: number, off: number): Yard['teams'] => [[[at, off + 0.2, 0.3, 2], [at - 2.2, off, -0.22, 0]], [[at + 6, off + 0.03, -0.3, 0], [at + 3.8, off + 0.24, 0.34, 1]], [[at + 11.8, off + 0.2, 0.28, 1], [at + 9.6, off, -0.26, 2]]];
+  return [
+    { stand: [4092, 6.65], along: 7.05, narrows: 4120, end: 4132, bay: [[4068, 2.6], [4083, 6.35], [4123, 6.35], [4136, 2.6]], teams: teams(4098, 7.85) },
+    { stand: [L - 4040, 5.9], along: 6.25, narrows: L - 4021, end: L - 4008, bay: [[L - 4056, 2.6], [L - 4043, 5.6], [L - 4019, 5.6], [L - 4004, 2.6]], teams: teams(L - 4034, 7.02) },
+  ];
 };
 /** Where the teams wait on each map, the usual way round and the other; the first map has them at `YARD`. */
 export const yardsOn = (map: MapId, L: number): [Yard, Yard] | undefined => (map === 'ruda' ? ligonine(L) : map === 'bezdonys' ? girinaiciai(L) : map === 'treniruociu' ? staviskes(L) : undefined);

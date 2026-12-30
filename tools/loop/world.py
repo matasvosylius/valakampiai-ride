@@ -59,7 +59,7 @@ WIDTH = {'motorway': 12, 'primary': 9, 'secondary': 7, 'tertiary': 6.5, 'unclass
 paved_ = [(s['g'].buffer(WIDTH[s['class']] / 2, cap_style='flat'), 255) for s in roads if s['class'] in WIDTH and surface(s) not in LOOSE and not (s['class'] in ('unclassified', 'service', 'unknown') and surface(s) is None and s['g'].length > 160)] + [(g, 255) for g in paths]
 dirt_ = [(s['g'].buffer(1.5 if s['class'] == 'track' else .8 if s['class'] == 'path' else 2.4, cap_style='flat'), 255) for s in roads if s['class'] in ('track', 'path') or surface(s) in LOOSE or (s['class'] in ('unclassified', 'service', 'unknown') and surface(s) is None and s['g'].length > 160)]
 lakes = [w for w in water if w['g'].geom_type in ('Polygon', 'MultiPolygon') and w['g'].area > 120]; brooks = streams.under(line, lakes, MORE.covers, lambda p: line.project(p) / per_metre(R, L)); lakes = streams.with_brooks(lakes, brooks, line); lake = unary_union([w['g'].buffer(0) for w in lakes])
-LOOKS = facts('notes.json', {}).get('bridges', {}); SPANS, DECKS = bridges.own(R, L), bridges.others(R, L, Z); under = [d['g'].buffer(.3) for d in DECKS]; paved_ = [(g.difference(unary_union(under)), v) for g, v in paved_] if under else paved_
+LOOKS = bridges.LOOKS; SPANS, DECKS = bridges.own(R, L), bridges.others(R, L, Z); under = [d['g'].buffer(.3) for d in DECKS]; paved_ = [(g.difference(unary_union(under)), v) for g, v in paved_] if under else paved_
 AIR = np.zeros(len(R), bool)  # where the road runs over a long bridge the land lies far below it
 for a, b, *_ in SPANS: AIR[int(math.ceil(a / ds)):int(b / ds) + 1] = True
 
@@ -102,7 +102,7 @@ def slopes(lays, banks):
             if across: out.append([side, across])
     return out
 beds_, stands = streams.beds(brooks, H, Z, beside, HALF, STEP, ds)
-if brooks: MORE.all['lays'] = MORE('lays') + beds_; MORE.all['banks'] = streams.beside_beds(MORE('banks'), brooks); log('brooks', [(round(s), wide, round(float(Z[int(s / ds)] - stands[s]), 1)) for s, _, wide in brooks])
+if brooks: MORE.all['lays'] = MORE('lays') + beds_; MORE.all['banks'] = streams.beside_beds(MORE('banks'), brooks); log('brooks', [(round(s), wide, round(float(Z[int(s / ds)] - stands[s]), 1)) for s, _, wide, _ in brooks])
 if ABOUT.get('banks') == 'slopes': MORE.all['lays'] = MORE('lays') + slopes(MORE('lays'), MORE('banks')); MORE.all['banks'] = []
 own_ = np.random.default_rng(77); ROLL = gaussian_filter(own_.standard_normal(X.shape), 1.5); ROLL /= ROLL.std()  # lawns are never quite even: knolls and hollows some 20 m across
 for side, across in MORE('lays'):  # the lie of the land across a stretch: cross-sections, and between them what lies between them

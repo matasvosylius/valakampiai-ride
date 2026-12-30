@@ -44,6 +44,8 @@ export interface RideMap {
   wild?: boolean;
   /** From where to where cars drive the usual way round only, metres along the lap; the stretch may lead across its start. */
   oneWay?: readonly [number, number];
+  /** The roundabouts it leads round, from where to where: only one half of each belongs to the way, and nobody comes towards the rider on it. */
+  roundabouts?: readonly (readonly [number, number])[];
   /** Its shape for the loading screen and the badge, in the frame of the drawing in index.html, which is the one of Valakampiai. */
   outline: string | null;
   /** Where the loading screen counts the kilometres, the middle of the number's foot in the same frame, when there is no room for it inside the loop. */
@@ -60,7 +62,7 @@ export const MAPS: Record<MapId, RideMap> = {
   valakampiai: { id: 'valakampiai', name: 'Valakampių žiedas', place: 'Vilnius', where: 'Loop in Vilnius', short: 'Valakampiai', file: 'valakampiu-ziedas', km: '5.27', folder: '/data/', home: 2680, line: 2780, glide: 420, overview: '/assets/overview/', stop: 'the bus stop by Lizdeikos g. 14', bus: true, dog: false, party: false, outline: null },
   ruda: { id: 'ruda', name: 'Kazlųrūdietiškas', place: 'Kazlų Rūda', where: 'Loop from Kazlų Rūda', short: 'Kazlų Rūda', file: 'kazlurudietiskas', km: '31.8', folder: '/data/ruda/', home: 180, line: 280, glide: 3300, overview: '/assets/overview/ruda/', stop: 'the Ligoninė bus stop in Kazlų Rūda', bus: false, trucks: [2700, 9300], dog: true, party: true, outline: RUDA },
   bezdonys: { id: 'bezdonys', wild: true, name: 'Bezdonių - Tapelių ratas', place: 'Bezdonys', where: 'Loop through Bezdonys and Tapeliai', short: 'Bezdonys', file: 'bezdoniu-tapeliu-ratas', km: '20.3', folder: '/data/bezdonys/', home: 20_280, line: 64, glide: 14_800, overview: '/assets/overview/bezdonys/', stop: 'the Girinaičių bus stop on Balžio g.', stopBack: 'the Balžio bus stop on Balžio g.', bus: false, dog: false, party: false, oneWay: [20_040, 180], outline: BEZDONYS, count: [200, 328] },
-  treniruociu: { id: 'treniruociu', wild: true, name: 'Treniruočių ratas', place: 'Verkiai', where: 'From Verkiai to the Bezdonys loop', short: 'Verkiai', file: 'treniruociu-ratas', km: '42.1', folder: '/data/treniruociu/', home: 843, line: 943.2, finish: 43_091.2, glide: 37_500, overview: '/assets/overview/treniruociu/', stop: 'the Staviškės bus stop on Ožkinių g.', bus: false, dog: false, party: false, oneWay: [42_751, 43_207], outline: TRENIRUOCIU },
+  treniruociu: { id: 'treniruociu', wild: true, name: 'Treniruočių ratas', place: 'Verkiai', where: 'From Verkiai to the Bezdonys loop', short: 'Verkiai', file: 'treniruociu-ratas', km: '42.1', folder: '/data/treniruociu/', home: 843, line: 943.2, finish: 43_091.2, glide: 37_500, overview: '/assets/overview/treniruociu/', stop: 'the Staviškės bus stop on Ožkinių g.', bus: false, dog: false, party: false, oneWay: [42_751, 43_207], roundabouts: [[24_690, 24_740]], outline: TRENIRUOCIU },
 };
 
 export const isMap = (id: unknown): id is MapId => typeof id === 'string' && Object.hasOwn(MAPS, id);

@@ -103,6 +103,7 @@ describe.each(['ruda', 'bezdonys', 'treniruociu'] as const)('the long loop: %s',
     for (const [, v] of world.limits!) expect(LEAST.limits).toContain(v);
   });
   it('keeps everything that stands beside it off the asphalt', () => {
+    const onIsland = (q: unknown[]) => Array.isArray(q[4]) && q[4].some((k) => k === 'keep right' || k === 'pass both'); // in the middle, between the two ways
     const half = (i: number, left: boolean) => (left ? world.roadLeft : world.roadRight)[i]!, bad: string[] = [];
     const off = (e: number, n: number) => { // metres from the edge of the road, less than 0 on it
       let best = Infinity, at = 0;
@@ -110,7 +111,7 @@ describe.each(['ruda', 'bezdonys', 'treniruociu'] as const)('the long loop: %s',
       const p = route.at(at * route.ds), left = (e - p.x) * -p.dn + (n - p.n) * p.dx > 0;
       return Math.sqrt(best) - half(at, left);
     };
-    for (const [what, list] of [['sign', streets.signs], ['lamp', streets.lamps ?? []], ['thing', streets.things], ['pole', streets.poles.map((q) => q.p)], ['rail', (streets.barriers ?? []).flat()]] as const) for (const q of list as [number, number, ...unknown[]][]) if (off(q[0], q[1]) < (what === 'rail' ? 0.25 : 0.35)) bad.push(`${what} ${q.join(' ')}`);
+    for (const [what, list] of [['sign', streets.signs], ['lamp', streets.lamps ?? []], ['thing', streets.things], ['pole', streets.poles.map((q) => q.p)], ['rail', (streets.barriers ?? []).flat()]] as const) for (const q of list as [number, number, ...unknown[]][]) if (!onIsland(q) && off(q[0], q[1]) < (what === 'rail' ? 0.25 : 0.35)) bad.push(`${what} ${q.join(' ')}`);
     expect(bad).toEqual([]);
   });
   // Beside Nemenčinės pl. two really run along each other, one for each side: the road along the Bezdonys loop has that place in two pieces.

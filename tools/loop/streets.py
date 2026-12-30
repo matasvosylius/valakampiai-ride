@@ -25,8 +25,8 @@ WIDTH = {'primary': 9, 'secondary': 7, 'tertiary': 6.5, 'unclassified': 5.5, 're
 
 ring = lambda w: [R + LEFT * (SIDES[s] * s)[:, None] for s in (1, -1)]
 def strip_(a, b, i0, i1):
-    k = np.arange(i0, i1 + 1) % len(R); return Polygon(np.r_[a[k], b[k][::-1]]).buffer(0)
-a_, b_ = ring(0); loop = unary_union([strip_(a_, b_, i, min(i + 25, len(R))).buffer(.004) for i in range(0, len(R), 25)])
+    k = np.arange(i0, min(i1, len(R) - 1) + 1) if OPEN else np.arange(i0, i1 + 1) % len(R); return Polygon(np.r_[a[k], b[k][::-1]]).buffer(0)
+a_, b_ = ring(0); loop = unary_union([strip_(a_, b_, i, min(i + 25, len(R))).buffer(.004) for i in range(0, len(R) - OPEN, 25)])
 near = [s for s in load('segment') if s['subtype'] == 'road' and s['g'].distance(line) < 95]; along = line.buffer(2.5)
 streets, drives, tracks, walks, trails, mouths = [], [], [], [], [], []
 for s in near:

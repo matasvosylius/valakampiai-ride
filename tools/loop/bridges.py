@@ -10,6 +10,7 @@ from shapely.geometry import LineString
 
 ON, BANK, CLEAR, THICK = ABOUT.get('bridges') == 'level', 35, 5.1, .9  # metres before a bridge from where the road runs straight onto it; free height over a road; depth of a deck
 DRIVEN = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential')
+LOOKS = facts('notes.json', {}).get('bridges', {})  # by the name in the map; "wide" there wins over the outline, which can leave out the footways
 _outlines = None
 def outlines():
     """The bridges the map has an outline of, with the road over each as a line: [{name, g, line, wide}]."""
@@ -19,7 +20,7 @@ def outlines():
         for o in load('infrastructure'):
             if o['subtype'] != 'bridge' or not o['g'].geom_type.endswith('Polygon'): continue
             cut = [q for q in (r['g'].intersection(o['g'].buffer(.5)) for r in roads) if q.geom_type == 'LineString' and q.length >= 30]
-            if cut: line = max(cut, key=lambda q: q.length); _outlines.append({'name': o['name'], 'road': next(r['name'] for r in roads if r['g'].intersects(o['g'])), 'g': o['g'], 'line': line, 'wide': round(o['g'].area / line.length, 1)})
+            if cut: line = max(cut, key=lambda q: q.length); _outlines.append({'name': o['name'], 'road': next(r['name'] for r in roads if r['g'].intersects(o['g'])), 'g': o['g'], 'line': line, 'wide': LOOKS.get(o['name'], {}).get('wide', round(o['g'].area / line.length, 1))})
     return _outlines
 
 def own(R, L):

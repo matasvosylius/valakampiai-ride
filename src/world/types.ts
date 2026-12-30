@@ -56,7 +56,15 @@ export interface WorldMeta {
  * A long bridge. p: its middle line as [east, north, height of the asphalt]; wide: all of it, railings and footways too; own: from where to where the road of the ride runs over it;
  * piers: metres from its beginning, and the colour of the railing, where somebody has seen them.
  */
-export interface Deck { p: [number, number, number][]; wide: number; own?: [number, number]; piers?: number[]; rail?: string }
+export interface Deck { p: [number, number, number][]; wide: number; own?: [number, number]; piers?: number[]; rail?: string;
+  /** Its railing has upright bars, not three level ones. */
+  bars?: boolean;
+  /** A guard rail along both sides of its asphalt. */
+  guard?: boolean;
+  /** Rows of three round columns under it, in metres along it. */
+  columns?: number[];
+  /** Trusses of steel between the road and the footways: metres from the middle, height in the middle of a span, number of spans, colour. */
+  truss?: { off: number; high: number; spans: number; colour: string } }
 
 /**
  * Handed to every world builder.

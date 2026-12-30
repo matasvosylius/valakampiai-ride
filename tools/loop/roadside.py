@@ -280,7 +280,7 @@ for row in MORE('poles'):  # each as [distance, side, metres off, lamp, strut], 
 lamps, twins = [], []
 for s, side, off, kind, *tall_ in MORE('lamps') + [[a + k * step, side, off, kind] for a, b, step, side, off, kind, *_ in MORE('lamp rows') for k in range(int((b - a) % L // step) + 1)]:
     p = beside(s % L, side, off); i = at(s % L); to = -LEFT[i] * side; taken.append(p)
-    if kind == 'twin': twins.append([round(float(p[0]), 2), round(float(p[1]), 2), tall_[0] if LOOKED and tall_ and tall_[0] > 11 else 11]); continue  # an arm to each side, between two carriageways
+    if kind == 'twin': twins.append([round(float(p[0]), 2), round(float(p[1]), 2), tall_[0] if LOOKED and tall_ and tall_[0] > 11 else 11, *tall_[1:]]); continue  # an arm to each side, between two carriageways
     lamps.append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.degrees(math.atan2(to[0], to[1])) % 360, 1), kind])
 for a, b, step, side, off, kind in NOTES['lit']:
     if MORE.covers((a + b) / 2): continue
@@ -317,7 +317,7 @@ def pieces(a, b, side, off, step, most):
         n = max(1, round(run.length / step)); p = [np.array(run.interpolate(k / n, normalized=True).coords[0]) for k in range(n + 1)]; k = 0
         while k < n:
             m = n if n - k < most * 1.4 else k + most; yield p[k:m + 1], (k == 0) + 2 * (m == n); k = m
-FENCES = ('mesh', 'chain', 'pickets', 'boards', 'slats', 'pillars', 'iron', 'sheet', 'concrete', 'wall', 'rail', 'churchyard', 'pillar boards', 'gabion', 'noise wall', 'blinds')
+FENCES = ('mesh', 'chain', 'pickets', 'boards', 'slats', 'pillars', 'iron', 'sheet', 'concrete', 'wall', 'rail', 'churchyard', 'pillar boards', 'gabion', 'noise wall', 'blinds', 'railing')
 for a, b, side, off, kind, high, colour, *second in MORE('fences'):
     if kind not in FENCES: odd_word('fences', kind); kind = 'boards'
     for p, ends in pieces(a, b, side, off, 2 if kind in ('concrete', 'wall') else 3 if kind in ('pillars', 'pillar boards') else 3.7 if kind == 'churchyard' else 2.5, 10): front['fences'].append([kind, high, colour, ends, [r2(q) for q in p], *second[:1]])
@@ -448,7 +448,8 @@ for q in list(lamps):
     ahead_ = D[int(rtree.query(q[:2])[1])]; to = next((p for k in (5, -5, 9, -9, 14, -14) if not water_.contains(Point(p := np.asarray(q[:2]) + ahead_ * k))), None)
     if to is None: lamps.remove(q)
     else: q[:2] = np.round(to, 2).tolist()
-if LOOKED: step_aside(signs, road=.3, walk=-9); step_aside(corners, road=.3, walk=-9); step_aside(lamps, road=.3, walk=-9); step_aside(poles, lambda q: q['p'], road=.3, walk=-9); step_aside(out, road=.2, walk=-9, but=lambda q: ANYWHERE and 'barrier' in q[3])
+ON_ISLAND = lambda q: bool({'keep right', 'pass both'} & set(q[4]))
+if LOOKED: step_aside(signs, road=.3, walk=-9, but=ON_ISLAND); step_aside(corners, road=.3, walk=-9); step_aside(lamps, road=.3, walk=-9); step_aside(poles, lambda q: q['p'], road=.3, walk=-9); step_aside(out, road=.2, walk=-9, but=lambda q: ANYWHERE and 'barrier' in q[3])
 else: step_aside(signs, walk=-.45); step_aside(corners, walk=-.3); step_aside(lamps, road=.6); step_aside(poles, lambda q: q['p'], road=.6) if len(poles) else None; step_aside(out, walk=-.2)
 if ANYWHERE: step_aside(names_, road=.3, walk=-9, but=lambda q: 'wall' in q[7] or q[7]['kind'] == 'letters')
 step_aside(front['plants'], road=.8, walk=.4)

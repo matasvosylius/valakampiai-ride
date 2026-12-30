@@ -8,7 +8,7 @@ import { mirrored, mirroredFacts } from '../src/ride/turning';
 import { fine, visit } from './visit';
 
 goTo('treniruociu/');
-const [there, back] = staviskes(route.length), L = route.length, [from, to] = MAPS.treniruociu.oneWay!;
+const [there, back] = staviskes(route.length), L = route.length;
 
 describe('the stops where the teams wait', () => {
   it('have room for them behind the kerb', () => {
@@ -48,8 +48,8 @@ describe('traffic on that road', () => {
     expect(r.met).toBeGreaterThan(5);
     expect(r.buses).toBe(0);
   });
-  it.each([1, 2])('does not come the wrong way where the road goes one way only (%i)', (seed) => {
-    for (const other of [false, true]) {
+  it.each([1, 2, 3, 4])('does not come the wrong way where the road goes one way only, nor round a roundabout (%i)', (seed) => {
+    for (const [from, to] of [MAPS.treniruociu.oneWay!, ...MAPS.treniruociu.roundabouts!]) for (const other of [false, true]) {
       const road = other ? mirrored(route) : route, t = new Traffic(road, other ? mirroredFacts(facts, L) : facts, dice(seed)), against = other ? 1 : -1, seen: string[] = [];
       let s = other ? L - to - 500 : from - 500;
       for (let k = 0; k < 90 * 30; k++) {

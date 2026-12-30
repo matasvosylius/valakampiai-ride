@@ -65,7 +65,7 @@ export interface StreetData {
   /** Tall lamps with an arm to each side. */
   twins: [number, number][];
   /** The same between the two carriageways of a main road, higher: [east, north, height]. */
-  masts?: [number, number, number][];
+  masts?: [number, number, number, string?][];
   poles: { p: [number, number]; strut?: [number, number]; /** An A of two legs. */ legs?: 2; /** stub: of wood, bolted to a short foot of concrete. */ kind?: 'wood' | 'concrete' | 'stub'; /** Height and number of wires, if not 9.2 m and 4. */ high?: number; wires?: number; /** Old concrete, streaked by the rain. */ colour?: string; /** Compass heading its lamp faces. */ lamp?: number }[];
   wires: [number, number][];
   /** Only on the long loop: name posts at corners as [east, north, [way the blade points, name][]], lamps as [east, north, compass heading they face, kind], guard rails, and high-voltage lines as [thousands of volts, cables, pylons]. */

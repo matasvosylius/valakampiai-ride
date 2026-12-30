@@ -16,8 +16,8 @@ let world: Edges, junctions: [number, number][], L: number;
 /** Every test file starts in Valakampiai; those about another loop go there first. */
 export function goTo(folder: '' | 'ruda/' | 'bezdonys/' | 'treniruociu/') {
   route = new Route(read<RouteData>(`${folder}route.json`)); streets = read<StreetData>(`${folder}streets.json`); world = read<Edges>(`${folder}world.json`); L = route.length;
-  const map = (folder.slice(0, -1) || 'valakampiai') as MapId, { oneWay } = MAPS[map];
-  facts = { humps: streets.humps.map((h) => h[0]), centre: streets.centre, crossings: world.crossings, left: world.roadLeft, right: world.roadRight, ...(folder ? { limits: world.limits!, yards: yardsOn(map, L)!, buses: false, ...(oneWay && { oneWay }) } : {}) };
+  const map = (folder.slice(0, -1) || 'valakampiai') as MapId, { oneWay, roundabouts } = MAPS[map];
+  facts = { humps: streets.humps.map((h) => h[0]), centre: streets.centre, crossings: world.crossings, left: world.roadLeft, right: world.roadRight, ...(folder ? { limits: world.limits!, yards: yardsOn(map, L)!, buses: false, ...(oneWay && { oneWay }), ...(roundabouts && { roundabouts }) } : {}) };
   // Lakštingalų g., the bridge, and the other places where the centre line announces a junction.
   junctions = streets.centre.flatMap(([a, kind], i): [number, number][] => (kind === 1 ? [[a, streets.centre[i + 1]?.[0] ?? route.length]] : []));
 }
