@@ -27,16 +27,19 @@ export function spans(on: ArrayLike<number>, sizes: ArrayLike<number>, most: num
 
 /** Puts the triangles of a shape in the order of the squares they lie in, and the squares in the order that `along` gives. */
 export function sorted(geometry: THREE.BufferGeometry, size: number, along: (x: number, z: number) => number): number[] {
-  const at = geometry.getAttribute('position').array, idx = geometry.index!.array, by = new Map<number, number[]>();
+  const at = geometry.getAttribute('position').array, idx = geometry.index!.array, by = new Map<number, number>(), sizes: number[] = [], square = new Uint32Array(idx.length / 3);
   for (let i = 0; i < idx.length; i += 3) {
     const a = idx[i]! * 3, b = idx[i + 1]! * 3, c = idx[i + 2]! * 3;
-    const k = (Math.floor((at[a]! + at[b]! + at[c]!) / 3 / size) + 1024) * 4096 + Math.floor((at[a + 2]! + at[b + 2]! + at[c + 2]!) / 3 / size) + 1024, list = by.get(k);
-    if (list) list.push(idx[i]!, idx[i + 1]!, idx[i + 2]!); else by.set(k, [idx[i]!, idx[i + 1]!, idx[i + 2]!]);
+    const k = (Math.floor((at[a]! + at[b]! + at[c]!) / 3 / size) + 1024) * 4096 + Math.floor((at[a + 2]! + at[b + 2]! + at[c + 2]!) / 3 / size) + 1024;
+    let q = by.get(k);
+    if (q === undefined) by.set(k, (q = sizes.push(0) - 1));
+    square[i / 3] = q; sizes[q]! += 3;
   }
-  const squares = [...by].map(([k, list]) => ({ list, s: along((Math.floor(k / 4096) - 1024 + 0.5) * size, ((k % 4096) - 1024 + 0.5) * size) })).sort((a, b) => a.s - b.s);
+  const squares = [...by].map(([k, q]) => ({ q, s: along((Math.floor(k / 4096) - 1024 + 0.5) * size, ((k % 4096) - 1024 + 0.5) * size) })).sort((a, b) => a.s - b.s), next: number[] = [], was = idx.slice();
   let o = 0;
-  for (const { list } of squares) for (const v of list) (idx as Uint32Array)[o++] = v;
-  return squares.map((q) => q.list.length);
+  for (const { q } of squares) { next[q] = o; o += sizes[q]!; }
+  square.forEach((q, i) => { for (let k = 0; k < 3; k++) (idx as Uint32Array)[next[q]!++] = was[i * 3 + k]!; });
+  return squares.map(({ q }) => sizes[q]!);
 }
 
 /** Shadows fall into the picture from things this far away, so they count as in view. */
