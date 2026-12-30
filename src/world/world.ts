@@ -132,6 +132,36 @@ export class World {
   /** Gets everything ready that is out of view just now, so that nothing has to be prepared while riding. */
   warm() { this.renderer.compile(this.scene, this.camera); }
 
+  /**
+   * The same, and everything onto the graphics card, a little at a time: a ride goes on in another page (over/link.ts), and both draw with the same card.
+   * Every picture and every part of the world is sent by itself, with time for a few pictures of the ride in between.
+   */
+  async ease() {
+    const { renderer, scene, camera } = this, turn = () => new Promise<void>((r) => setTimeout(r, 40)), sent = new Set<THREE.Texture>();
+    await renderer.compileAsync(scene, camera);
+    const pictures: THREE.Texture[] = [];
+    scene.traverse((o) => {
+      for (const m of [(o as THREE.Mesh).material].flat()) if (m) for (const t of Object.values(m)) if (t instanceof THREE.Texture && !t.isRenderTargetTexture && t.version && !sent.has(t)) { sent.add(t); pictures.push(t); }
+    });
+    for (const t of pictures) { renderer.initTexture(t); await turn(); }
+    const parts = scene.children.filter((o) => !(o as THREE.Light).isLight), shown = parts.map((o) => o.visible), size = renderer.getSize(new THREE.Vector2());
+    // Only the shapes are wanted, so a corner of the picture will do.
+    renderer.setViewport(0, 0, 32, 32);
+    for (const o of parts) o.visible = false;
+    for (const [i, o] of parts.entries()) {
+      if (!shown[i]) continue;
+      const culled = new Map<THREE.Object3D, boolean>();
+      o.traverse((c) => { culled.set(c, c.frustumCulled); c.frustumCulled = false; });
+      o.visible = true;
+      renderer.render(scene, camera);
+      o.visible = false;
+      for (const [c, was] of culled) c.frustumCulled = was;
+      await turn();
+    }
+    parts.forEach((o, i) => { o.visible = shown[i]!; });
+    renderer.setViewport(0, 0, size.x, size.y);
+  }
+
   /** On a phone, once everything stands and has been drawn: lets go of what was only needed to make it. */
   tidy() {
     if (!onPhone()) return;

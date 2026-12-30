@@ -35,13 +35,15 @@ export interface Handover extends Place {
   muted: boolean;
   pictures: Pictures;
   shown: Shown;
+  /** How finely the pictures are drawn on this computer, see World.go. */
+  step: number;
 }
 
 export type Word =
   /** The page inside has begun, `apart` if it has a process of its own. How much of it is loaded. It is there. */
   | { is: 'here'; apart: boolean } | { is: 'loads'; part: number } | { is: 'ready' } | { is: 'failed' }
   /** Get everything ready that can be seen from there. Take the ride. It can be seen by now. */
-  | { is: 'near'; place: Place } | { is: 'ride'; over: Handover } | { is: 'drawn' }
+  | { is: 'near'; place: Place; step: number } | { is: 'ride'; over: Handover } | { is: 'drawn' }
   /** The page inside was loaded anew after a ride: nobody comes, so it shows its start page. */
   | { is: 'alone' }
   /** What the trainer and the heart rate strap say, which only the outer page can hear, and what the trainer shall do. */

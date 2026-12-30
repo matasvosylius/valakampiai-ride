@@ -417,7 +417,7 @@ async function main() {
       crossing.take(side);
       const { wants, choice } = crossing;
       if (!wants) return;
-      if (link.state === 'ready') link.say({ is: 'near', place: spotOf(choice, BEFORE) }); else link.open(choice.other.map);
+      if (link.state === 'ready') link.say({ is: 'near', place: spotOf(choice, BEFORE), step: world!.step }); else link.open(choice.other.map);
     },
     nextCamera() { cameras?.next(); },
     greet() { greet(null); },
@@ -501,7 +501,7 @@ async function main() {
     uploadToStrava: (name) => stravaUpload(fit(), name).then((url) => { void keeper.drop(); return url; }).finally(() => void stravaStatus().then((s) => ui.setStrava(s))),
     disconnectStrava: () => stravaDisconnect().finally(async () => ui.setStrava(await stravaStatus())),
     connectStrava: () => stravaConnect().then(async () => ui.setStrava(await stravaStatus())),
-    async newRide() { const dropped = keeper.drop(); if (world?.gone) { await dropped; location.reload(); return; } session = null; album.reset(); void wake?.release(); await toMap(); mode = 'menu'; ui.showStart(); void offer(); },
+    async newRide() { const dropped = keeper.drop(); if (world?.gone) { await dropped; location.reload(); return; } session = null; album.reset(); void wake?.release(); await lookDown(); await toMap(); mode = 'menu'; ui.showStart(); void offer(); },
   };
   const places: MapPlace[] = (await above)?.meta.places ?? [];
   const ui = new Ui(document.getElementById('ui')!, route, meta.streets, actions, settings, places);
@@ -553,7 +553,7 @@ async function main() {
       ride: s.handed(), whole: shared && !s.leads && !s.returns && s.lapMetres < c.shared - c.metres, road: traffic.handed(c.metres + 25),
       kept: keeper.give(), counted: meter.counted, keyed: meter.keyed, won: rep.won, greeted: rep.greeted, bests: { ...bests, [MAP.id]: s.best },
       trainer: trainer instanceof SimulatedTrainer ? trainer.watts : { name: trainer?.name ?? '', protocol: trainer?.protocol ?? '', state: trainer?.state ?? 'idle' },
-      view: cameras!.view, muted: sound.muted, pictures: album.handed(), shown: ui.handed(),
+      view: cameras!.view, muted: sound.muted, pictures: album.handed(), shown: ui.handed(), step: world!.step,
     } });
   };
   /** The other map shows the ride by now, so this page rests. */
@@ -567,7 +567,7 @@ async function main() {
     void wake?.release();
   };
   /** Draws the place where the ride will come over, so that nothing has to be loaded onto the graphics card at that moment. */
-  const getReady = async (p: Spot) => {
+  const getReady = (p: Spot, step: number) => {
     if (mode !== 'away' || !world || !cameras || !ways) return;
     const { s } = landed(route, p);
     overview?.close();
@@ -575,8 +575,8 @@ async function main() {
     standAt(p.back ? route.length - s : s, false);
     world.expose(s, 99);
     aimAt();
-    await world.settle(focus);
-    if (mode === 'away') world.render(focus, 0);
+    world.go(step);
+    world.render(focus, 0);
   };
   const arrive = async (h: Handover) => {
     if (mode !== 'away' || !world || !cameras || !ways) return;
@@ -598,6 +598,7 @@ async function main() {
     ways.traffic.receive({ ...h.road, x: h.road.x + (h.back ? -right : right) }, at);
     album.receive(h.pictures);
     crossing.reset(true);
+    world.go(h.step);
     halt.foot = 0;
     cameras.view = h.view;
     sound.muted = h.muted;
@@ -614,12 +615,12 @@ async function main() {
     switch (w.is) {
       case 'ready':
         // It was loaded anew by itself, after a ride. Nothing of the ride is here any more.
-        if (mode === 'away') link.say({ is: 'alone' }); else if (crossing.wants && crossing.choice) link.say({ is: 'near', place: spotOf(crossing.choice, BEFORE) });
+        if (mode === 'away') link.say({ is: 'alone' }); else if (crossing.wants && crossing.choice) link.say({ is: 'near', place: spotOf(crossing.choice, BEFORE), step: world!.step });
         break;
-      case 'near': void getReady(w.place); break;
+      case 'near': getReady(w.place, w.step); break;
       case 'ride': void arrive(w.over); break;
       case 'drawn': if (!INSIDE) link.show(true); setTimeout(sleep, 450); break;
-      case 'alone': if (mode === 'away') { mode = 'menu'; overview?.open(true); ui.showStart(); void offer(); world?.renderer.setAnimationLoop(loop); } break;
+      case 'alone': if (mode === 'away') void lookDown().then(() => { mode = 'menu'; overview?.open(true); ui.showStart(); void offer(); world?.renderer.setAnimationLoop(loop); }); break;
       case 'reading': if (trainer instanceof FarTrainer) trainer.onReading(w.reading); break;
       case 'trainer': if (trainer instanceof FarTrainer) trainer.tell(w.state, w.note); break;
       case 'heart': session?.heart(w.bpm); break;
@@ -815,6 +816,17 @@ async function main() {
     mode = 'flight';
     ui.showFlight();
     return new Promise((done) => { flight = { step, done, skip: false }; });
+  };
+  /** Makes the view from above, once. The page with the other map does it only when somebody wants to see it, because a ride has no use for it. */
+  const lookDown = async () => {
+    const files = await above;
+    if (!files || !world || overview) return;
+    ui.setLoading(0.93, false, 'Drawing the view from above…');
+    await new Promise((r) => setTimeout(r, 30)); // time to show that line
+    try {
+      overview = new Overview(world.renderer, await Relief.create(world.renderer, world.ctx, world.data.heights, files), route, reduced);
+    } catch (e) { console.error(e); }
+    if (INSIDE && overview) { ui.attachMap(overview); ui.setLoading(1, true); }
   };
   const toMap = async () => { await fly(glide, true, () => {}); overview?.open(false); emptyRoad(); };
   for (const kind of ['pointerdown', 'keydown'] as const) addEventListener(kind, (e) => { if (flight && !(e instanceof KeyboardEvent && (e.repeat || e.metaKey || e.ctrlKey))) { flight.skip = true; e.preventDefault(); } });
@@ -1075,14 +1087,7 @@ async function main() {
     await (dressed = dressed.then(dress));
     if (INSIDE) link.say({ is: 'loads', part: 0.8 });
     await World.filesReady();
-    const files = await above;
-    if (files) {
-      ui.setLoading(0.93, false, 'Drawing the view from above…');
-      await new Promise((r) => setTimeout(r, 30)); // time to show that line
-      try {
-        overview = new Overview(world.renderer, await Relief.create(world.renderer, ctx, world.data.heights, files), route, reduced);
-      } catch (e) { console.error(e); }
-    }
+    if (!INSIDE) await lookDown();
   } catch (e) {
     console.error(e);
     if (INSIDE) link.say({ is: 'failed' });
@@ -1101,30 +1106,39 @@ async function main() {
     const drew = draw(Math.min(0.1, gap / 1000));
     listen();
     // The first seconds stutter while the page settles; that says nothing about the ride.
-    if (now < settled || !drew || mode === 'flight') { pace.reset(); return; }
+    if (now < settled || !drew || mode === 'flight' || link.state === 'loads') { pace.reset(); return; }
     // Draw more coarsely when it takes too long, more finely again when there is room. The setting itself stays as it was chosen.
     const steps = pace.frame(gap, world!.step, world!.finest);
     if (steps < 0 || (steps > 0 && !pace.excuse(world!.time(focus, 60), world!.step))) world!.go(world!.step + steps);
   };
-  if (overview) {
-    // Rehearse the way down out of sight, so that it starts at once when the button is pressed.
-    ui.setLoading(0.97, false);
-    ui.attachMap(overview);
-    overview.open(false);
-    plan(MAP.home, false, () => standAt(MAP.home))(1e3);
-    overview.open(true);
+  const show = overview as Overview | null;
+  if (INSIDE) {
+    link.say({ is: 'loads', part: 0.9 });
+    standAt(MAP.home);
+    await world.ease();
+    mode = 'away';
+    ui.setLoading(1, true);
+    link.say({ is: 'ready' });
+  } else {
+    if (show) {
+      // Rehearse the way down out of sight, so that it starts at once when the button is pressed.
+      ui.setLoading(0.97, false);
+      ui.attachMap(show);
+      show.open(false);
+      plan(MAP.home, false, () => standAt(MAP.home))(1e3);
+      show.open(true);
+    }
+    world.warm();
+    // How fast is this computer? Better to know now than to stutter through the first minute.
+    standAt(MAP.home);
+    world.expose(MAP.home, 99);
+    aimAt();
+    await world.settle(focus);
+    draw(show ? 0 : 99);
+    world.tidy();
+    ui.setLoading(1, true);
+    world.renderer.setAnimationLoop(loop);
   }
-  if (INSIDE) link.say({ is: 'loads', part: 0.9 });
-  world.warm();
-  // How fast is this computer? Better to know now than to stutter through the first minute.
-  standAt(MAP.home);
-  world.expose(MAP.home, 99);
-  aimAt();
-  await world.settle(focus);
-  draw(overview ? 0 : 99);
-  world.tidy();
-  ui.setLoading(1, true);
-  if (INSIDE) { mode = 'away'; link.say({ is: 'ready' }); } else world.renderer.setAnimationLoop(loop);
   if (import.meta.env.DEV) {
     Object.assign(window, { game: { world, cameras, overview, actions, ways, get traffic() { return ways!.traffic; }, others, greet, halt, verges, sound, listen, get session() { return session; }, get trainer() { return trainer; }, get dog() { return dog; }, get party() { return party; }, get friends() { return friends; }, draw,
       /** Test helper: ride on by this many seconds at once. */
