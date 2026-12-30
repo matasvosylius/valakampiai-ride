@@ -534,16 +534,15 @@ class Lawn {
     }
   }
   geometry(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos.all, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(this.nor.all, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(this.uv.all, 2));
-    g.setAttribute('color', new THREE.BufferAttribute(this.col.all, 3));
-    g.setAttribute('aEdge', new THREE.BufferAttribute(this.edge.all, 1));
-    g.setIndex(new THREE.BufferAttribute(this.pos.length / 3 > 65535 ? this.idx.all : Uint16Array.from(this.idx.all), 1));
+    const g = new THREE.BufferGeometry(), many = this.pos.length / 3 > 65535;
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos.take(), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.nor.take(), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.uv.take(), 2));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col.take(), 3));
+    g.setAttribute('aEdge', new THREE.BufferAttribute(this.edge.take(), 1));
+    g.setIndex(new THREE.BufferAttribute(many ? this.idx.take() : Uint16Array.from(this.idx.take()), 1));
     g.computeBoundingBox();
     g.computeBoundingSphere();
-    this.pos = decimals(); this.nor = decimals(); this.uv = decimals(); this.col = decimals(); this.edge = decimals(); this.idx = counts(); // done with
     return g;
   }
 }

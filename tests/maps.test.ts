@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Friend } from '../src/friends/friend';
 import { read, write, type News } from '../src/friends/wire';
 import { trace, VIEW } from '../src/loading/lap';
-import { asked, chosen, inAddress, MAPS } from '../src/maps';
+import { asked, chosen, inAddress, mapGone, MAPS } from '../src/maps';
 import { Route, type RouteData } from '../src/ride/route';
 import { PACKED } from '../src/world/pack';
 import type { StreetData } from '../src/world/paving';
@@ -39,6 +39,19 @@ describe('which map a page shows', () => {
     expect(chosen('?ride=ABC234')).toBe('valakampiai');
     expect(inAddress('valakampiai')).toBe('');
     expect(chosen(`?ride=ABC234&${inAddress('ruda')}`)).toBe('ruda');
+  });
+  it('is left for another one, and a phone keeps nothing of the one before', async () => {
+    const did: string[] = [], put = (what: string) => (...to: unknown[]) => { did.push([what, to.at(-1)].filter(Boolean).join(' ')); };
+    vi.stubGlobal('location', { pathname: '/', assign: put('open'), reload: put('load anew') });
+    vi.stubGlobal('history', { pushState: put('address') });
+    vi.resetModules(); // or everything after this would take itself for a phone
+    const { changeMap } = await import('../src/maps'), { usePhone } = await import('../src/world/device');
+    try {
+      changeMap('valakampiai'); expect(did).toEqual([]); // already there
+      changeMap('ruda'); expect(did.splice(0)).toEqual(['open /?map=ruda']);
+      usePhone(); changeMap('ruda'); expect(did).toEqual(['address /?map=ruda', 'load anew']);
+    } finally { vi.unstubAllGlobals(); }
+    expect([mapGone(''), mapGone('?ride=ABC234'), mapGone('?map=ruda')]).toEqual([false, false, true]);
   });
 });
 

@@ -2,6 +2,8 @@
  * The roads one can ride. Each has its own folder of baked files and its own few facts that no map file knows.
  * A page shows one of them; choosing another one loads the page anew, so that a phone never holds two worlds at once.
  */
+import { onPhone } from './world/device';
+
 export type MapId = 'valakampiai' | 'ruda' | 'bezdonys' | 'treniruociu';
 
 export interface RideMap {
@@ -78,8 +80,14 @@ export const inAddress = (id: MapId) => (id === 'valakampiai' ? '' : `map=${id}`
 /** Go to another map. The address says it too, so that the page can be kept or passed on. */
 export function changeMap(id: MapId) {
   if (id === MAP.id) return;
-  location.assign(`${location.pathname}?${inAddress(id)}`.replace(/\?$/, ''));
+  const to = `${location.pathname}?${inAddress(id)}`.replace(/\?$/, '');
+  if (!onPhone()) { location.assign(to); return; }
+  // Browsers keep the page one leaves, to show it again at once, and two maps at a time are more than the memory of a phone holds. A page that is loaded anew is not kept.
+  history.pushState(null, '', to);
+  location.reload();
 }
+/** After that the way back changes only the address, so the page has to look for itself whether it still shows the right map. */
+export const mapGone = (search: string) => chosen(search) !== MAP.id;
 
 /** Notes taken along the loop in Valakampiai mean nothing on another one. */
 export const inValakampiai = <T>(notes: T, otherwise: T): T => (MAP.id === 'valakampiai' ? notes : otherwise);

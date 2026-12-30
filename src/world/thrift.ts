@@ -14,27 +14,56 @@ export const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 /** The same in the middle of a long step, where memory is short. */
 export const pause = () => (small() ? breathe() : undefined);
 
-/** A list of numbers that only grows, kept the way the graphics card takes them: half the room of an ordinary one. */
+/** So many numbers to a sheet. */
+const SHEET = 1 << 15;
+/**
+ * A list of numbers that only grows, kept the way the graphics card takes them: half the room of an ordinary one. It grows by whole sheets.
+ * One long list would have to be copied each time it is full, and would leave behind several times as much as it holds.
+ */
 export class Numbers<T extends Float32Array | Uint32Array = Float32Array> {
   length = 0;
+  private full: T[] = []; private from = 0;
   constructor(private list: T) {}
   /** Up to six at a time. */
   push(...v: [number, number?, number?, number?, number?, number?]): void;
   push(a: number, b?: number, c?: number, d?: number, e?: number, f?: number) {
-    if (this.length + 6 > this.list.length) { const more = new (this.list.constructor as new (n: number) => T)(Math.ceil(this.list.length * 1.6) + 64); more.set(this.list); this.list = more; }
-    const q = this.list; let n = this.length;
+    if (this.length - this.from + 6 > this.list.length) { this.next(a, b, c, d, e, f); return; }
+    const q = this.list, { from } = this; let n = this.length - from;
     q[n++] = a;
     if (b !== undefined) q[n++] = b;
     if (c !== undefined) q[n++] = c;
     if (d !== undefined) q[n++] = d;
     if (e !== undefined) q[n++] = e;
     if (f !== undefined) q[n++] = f;
-    this.length = n;
+    this.length = from + n;
+  }
+  private room(n: number) { return new (this.list.constructor as new (n: number) => T)(n); }
+  /** The same where the sheet ends. */
+  private next(...v: (number | undefined)[]) {
+    for (const x of v) {
+      if (x === undefined) return;
+      if (this.length - this.from === this.list.length) {
+        if (this.list.length < SHEET) { const more = this.room(Math.min(SHEET, this.list.length * 2)); more.set(this.list); this.list = more; }
+        else { this.full.push(this.list); this.from += SHEET; this.list = this.room(SHEET); }
+      }
+      this.list[this.length++ - this.from] = x;
+    }
   }
   /** Changes one that is already there. */
-  put(i: number, v: number) { this.list[i] = v; }
-  /** All of them, just as long as it has to be: a copy, so ask once and don't write into it. */
-  get all(): T { return this.list.slice(0, this.length) as T; }
+  put(i: number, v: number) { (i < this.from ? this.full[Math.floor(i / SHEET)]! : this.list)[i % SHEET] = v; }
+  /** All of them in one piece, just as long as it has to be: a copy, so ask once and don't write into it. */
+  get all(): T {
+    const all = this.room(this.length);
+    this.full.forEach((s, i) => all.set(s, i * SHEET));
+    all.set(this.list.subarray(0, this.length - this.from), this.from);
+    return all;
+  }
+  /** The same, and the list is empty afterwards. */
+  take(): T {
+    const { all } = this;
+    this.full = []; this.from = this.length = 0; this.list = this.room(256);
+    return all;
+  }
 }
 export const decimals = () => new Numbers(new Float32Array(256));
 export const counts = () => new Numbers(new Uint32Array(256));
@@ -43,7 +72,7 @@ export const counts = () => new Numbers(new Uint32Array(256));
 export async function makeAll<T extends readonly (() => Promise<unknown>)[]>(makers: T, done: (made: Awaited<ReturnType<T[number]>>) => void): Promise<{ -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> }> {
   type Made = Awaited<ReturnType<T[number]>>;
   const out: Made[] = [];
-  if (small()) for (const make of makers) { const p = await make() as Made; out.push(p); done(p); await breathe(); }
+  if (small()) for (const make of makers) { const p = await make() as Made; await breathe(); out.push(p); done(p); await breathe(); }
   else { out.push(...await Promise.all(makers.map((m) => m())) as Made[]); out.forEach(done); }
   return out as { -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> };
 }
