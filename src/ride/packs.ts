@@ -7,7 +7,7 @@
  * Triathletes pass alone. A rival on a Pinarello follows the rider and keeps trying to get back in front. No drawing here; see traffic.ts for how distances count.
  */
 import type { MapId } from '../maps';
-import { ALONG, CYCLISTS, effort, manners, newcomer, type Other, type Seen } from './bunch';
+import { ALONG, AROUND, CYCLISTS, effort, glances, manners, newcomer, type Other, type Seen } from './bunch';
 import { cueing, give, NOTICE, type Cue, type Cueing } from './cue';
 import { shelter } from './draft';
 import { Formation, LEFT, RIGHT, type Seat } from './formation';
@@ -25,7 +25,15 @@ interface Mate extends Other {
   wait: number;
   still: number;
 }
-type Mode = 'wait' | 'cruise' | 'chase' | 'surge' | 'ease' | 'with' | 'leave';
+/** `busy` are guests who ride with the friend they belong to, or have been picked by them. */
+type Mode = 'wait' | 'cruise' | 'chase' | 'surge' | 'ease' | 'with' | 'leave' | 'busy';
+/** What the other computers have to know of that: they wait for somebody at the stop, ride for themselves and would take somebody along, or have a rider already. */
+export const STATES = ['wait', 'free', 'busy'] as const;
+export type State = (typeof STATES)[number];
+/**
+ * A few who ride together. All of them are of the same party, and the party is what the group goes by on the other computers. If it belongs to one of
+ * those, it is only a list here, and nothing in this file moves it.
+ */
 interface Pack {
   kind: 'crew' | 'club' | 'train';
   mates: Mate[];
@@ -64,6 +72,7 @@ interface Pack {
   /** Seconds after something hard during which they roll until everybody is back. */
   breather: number;
 }
+type Place = { s: number; x: number; v: number };
 type Sizes = (v: Vehicle) => { len: number; wide: number };
 interface Goal { v: number; x: number; /** Lets the one beside go first, whoever pushes from behind. */ yields?: boolean }
 
@@ -103,7 +112,7 @@ export interface Offer {
 /** The teams at the bus stop. */
 export interface Meeting { /** Metres to where the rider stops there, less than 0 once they are past it. */ off: number; teams: Offer[] }
 /** What has just changed between the rider and a group. */
-export interface News { what: 'together' | 'dropped' | 'away' | 'done' | 'missed'; team: Team | null }
+export interface News { what: 'together' | 'dropped' | 'away' | 'done' | 'missed' | 'taken'; team: Team | null }
 
 /** Metres between the rider and the nearest of them at which it is over. */
 export const LOST = 40;
@@ -239,7 +248,7 @@ export class Packs {
     if (this.mine) return null;
     let best: Pack | null = null, least = Infinity;
     for (const p of this.packs) {
-      if (p.mode === 'leave' || p.mates.some((m) => m.solo) || (this.busy && p.mode !== 'wait')) continue;
+      if (p.mode === 'leave' || p.mode === 'busy' || p.mates.some((m) => m.solo) || (this.busy && p.mode !== 'wait')) continue;
       const off = p.mates.map((m) => m.s - me), first = Math.max(...off), last = Math.min(...off);
       // Whoever has been dropped has to get back by themselves first.
       if (p.mode === 'wait' ? last > 170 || first < (p.asked ? -25 : -6) : last > (p.over ? 12 : 60) || first < -14) continue;
@@ -262,7 +271,7 @@ export class Packs {
     return off > 170 || Math.max(...all.flatMap((p) => p.mates.map((m) => m.s))) < me - 6 ? null : { off, teams: all.map((p) => this.describe(p, me)) };
   }
   /** Picks one of the teams at the stop, or none of them. */
-  choose(team: number | null) { this.waiting.forEach((p, i) => { p.asked = i === team; }); }
+  choose(team: number | null) { this.waiting.forEach((p, i) => { p.asked = i === team; if (p.asked) this.claim(p); }); }
   private describe(p: Pack, me: number): Offer {
     const blocks = p.plan.blocks, all = blocks.reduce((a, b) => a + b.seconds, 0), watts = (share: number) => five(this.ftp * p.level * share), off = p.mates.map((m) => m.s - me);
     return {
@@ -275,8 +284,37 @@ export class Packs {
   accept(me: number): boolean {
     const p = this.near(me);
     if (!p) return false;
-    if (p.mode === 'wait') this.choose(p.asked ? null : this.waiting.indexOf(p)); else this.join(p, me);
+    if (p.mode === 'wait') this.choose(p.asked ? null : this.waiting.indexOf(p)); else { this.claim(p); this.join(p, me); }
     return true;
+  }
+
+  // ---- guests
+  private find(party: string) { return this.packs.findIndex((p) => p.mates[0]!.party === party); }
+  /** Whoever picks a group of guests gets it: from now on this computer looks after them. */
+  private claim(p: Pack) { if (p.mates[0]!.from) for (const m of p.mates) Object.assign(m, { from: null, hand: m.hand + 1, lost: 0, itch: 12 + this.random() * 200 }); }
+  doing(party: string): { state: State; plan: Plan } {
+    const p = this.packs[this.find(party)];
+    return { state: !p ? 'free' : p.mode === 'wait' && !p.asked ? 'wait' : ['wait', 'with', 'leave', 'busy'].includes(p.mode) ? 'busy' : 'free', plan: p?.plan ?? PLANS.zone2 };
+  }
+  /** Has the rider picked them, or are they riding together already? */
+  tied(party: string) { const p = this.packs[this.find(party)]; return !!p && (p.mode === 'with' || p.asked); }
+  /** A friend was a moment quicker. */
+  lose(party: string) { const p = this.packs[this.find(party)]; if (p) this.say('taken', p); }
+  drop(party: string) { const i = this.find(party); if (i >= 0) this.packs.splice(i, 1); }
+  /** Teams of this computer who stand where some of those guests do. */
+  sameSpot(riders: readonly { s: number; x: number }[]) { return this.packs.filter((p) => p.mode === 'wait' && !p.mates[0]!.from && p.mates.some((m) => riders.some((r) => Math.abs(r.x - m.x) < 1.2 && Math.abs(this.close(r.s, m.s) - m.s) < 2))).map((p) => ({ party: p.mates[0]!.party, asked: p.asked })); }
+  guest(party: string, riders: Other[], state: State, plan: Plan) {
+    const mates = riders.map((r) => ('still' in r ? r as Mate : Object.assign(r, { back: 0, lane: r.x, wait: 0, still: 0 }))), mode: Mode = state === 'free' ? 'cruise' : state, i = this.find(party), pace = clamp(mates[0]!.pace, 4.5, 11);
+    if (i < 0) this.pack(mode === 'wait' ? 'crew' : 'club', mode, 0, pace, plan, mates); else Object.assign(this.packs[i]!, { mates, mode, plan, pace, form: new Formation<Mate>([...mates, null]) });
+  }
+  /** Those who waited go on waiting. The others ride on by themselves, each where they are just now. */
+  inherit(party: string) {
+    const p = this.packs[this.find(party)];
+    if (!p) return;
+    const by = [...p.mates].sort((a, b) => b.s - a.s), stands = p.mates.every((m) => m.x > 4.2 && m.v < 0.3), rival = by[0]!.solo === 'rival';
+    if (stands) { Object.assign(p, { kind: 'crew', mode: 'wait', asked: false }); p.mates.forEach((m, i) => { m.wait = i * 0.35; }); return; }
+    for (const m of by) { m.back = by[0]!.s - m.s; m.lane = Math.min(m.x, 2.1); m.wait = 0; }
+    Object.assign(p, { mates: by, kind: rival ? 'train' : 'club', mode: rival ? 'chase' : 'cruise', t: 0, go: false, asked: false, over: false, pace: clamp(by[0]!.v, 5, 11) });
   }
   /** The whole training a little harder or easier, for everybody: the plan says when, the rider how much. So nobody is dropped for wanting less. */
   harder(by: number) { const p = this.mine; if (p) p.level = clamp(Math.round((p.level + by) * 100) / 100, EASIEST, HARDEST); }
@@ -302,15 +340,16 @@ export class Packs {
   leaving(r: Other) { return this.packs.some((p) => p.mode === 'leave' && p.mates.includes(r as Mate)); }
 
   // ---- who comes and goes
-  come(dt: number, me: number, speed: number, vehicles: readonly Vehicle[]) {
+  come(dt: number, me: number, speed: number, vehicles: readonly Vehicle[], viewers: readonly number[] = [me], quiet = false) {
     const stop = this.close(this.yard.stand[0], me), ahead = stop - me;
     const nearStop = this.edge && ahead > -50 && ahead < 1300;
     for (let i = this.packs.length; i--;) {
       const p = this.packs[i]!;
+      if (p.mates[0]!.from) continue;
       if (p.mode === 'wait') {
         for (const m of p.mates) m.s = this.close(m.s, me);
-        // Others will be there when the rider comes by the next time.
-        if (p.mates.every((m) => m.s < me - 60 && this.unseen(m.s))) this.packs.splice(i, 1);
+        // Others will be there when the rider comes by the next time. Friends who are still on their way to the stop meet the same ones.
+        if (p.mates.every((m) => m.s < me - 60 && viewers.every((at) => m.s < at - 60 || m.s > at + 720) && this.unseen(m.s))) this.packs.splice(i, 1);
         continue;
       }
       if (p.mode === 'with') continue;
@@ -322,13 +361,13 @@ export class Packs {
       if (done && p.mates.every((m) => Math.abs(m.s - me) > 90 && this.unseen(m.s))) { this.packs.splice(i, 1); this.next = Math.max(this.next, 60 + this.random() * 90); }
     }
     const waits = this.waiting.length > 0;
-    if (this.edge && (this.crewDue || (!waits && ahead > 150 && ahead < 720 && (ahead > FAR || [0, 12, 24].every((d) => this.unseen(stop + d)))))) this.meet(me);
+    if (this.edge && !quiet && ((this.crewDue && !waits) || (!waits && ahead > 150 && ahead < 720 && (viewers.every((at) => Math.abs(stop - at) > FAR) || [0, 12, 24].every((d) => this.unseen(stop + d)))))) this.meet(me);
     this.crewDue = false;
     this.next -= dt;
-    if (this.next > 0 || speed < 3) return;
+    if (this.next > 0 || speed < 3 || quiet) return;
     this.next = 5;
     // Nor is there anybody to catch at a speed no group rides at.
-    if (this.packs.some((p) => p.mode !== 'wait') || (waits && nearStop) || speed > 12.5) return;
+    if (this.packs.some((p) => p.mode !== 'wait' && (!p.mates[0]!.from || p.mates.some((m) => Math.abs(m.s - me) < AROUND))) || (waits && nearStop) || speed > 12.5) return;
     // A bus close in front would only hold everybody up.
     if (vehicles.some((c) => c.kind === 'bus' && c.dir > 0 && c.s > me && c.s < me + 160)) return;
     if (this.tries-- <= 0) {
@@ -344,7 +383,7 @@ export class Packs {
     if (sent) { this.next = 70 + this.random() * 90; this.tries = 0; }
   }
 
-  private slots(n: number) { const taken = this.taken(), out: number[] = []; if (this.riders.length + n <= ALONG) for (let i = 0; out.length < n && i < CYCLISTS; i++) if (!taken.includes(i)) out.push(i); return out; }
+  private slots(n: number) { const taken = this.taken(), out: number[] = []; if (this.riders.filter((m) => !m.from).length + n <= ALONG) for (let i = 0; out.length < n && i < CYCLISTS; i++) if (!taken.includes(i)) out.push(i); return out; }
   /** Somebody on their own who goes the rider's way from now on. */
   alone(r: Other) {
     r.greeted = false;
@@ -359,6 +398,7 @@ export class Packs {
   }
   private pick(...plans: Plan[]) { return plans[Math.floor(this.random() * plans.length)]!; }
   private pack(kind: Pack['kind'], mode: Mode, t: number, pace: number, plan: Plan, mates: Mate[]) {
+    for (const m of mates) m.party = mates[0]!.party;
     this.packs.push({ kind, mode, t, pace, plan, level: 1, mates, go: false, stuck: 0, clock: 0, turn: 0, told: false, warned: 0, form: new Formation<Mate>([...mates, null]), at: 0, v: 0, meet: 0, asked: false, over: false, fast: 0, slow: 0, past: 0, yields: 0, breather: 0 });
     return true;
   }
@@ -368,7 +408,8 @@ export class Packs {
   private meet(me: number) {
     this.yard.teams.forEach((places, k) => {
       const n = places.length, slots = this.slots(n);
-      if (slots.length < n) return;
+      // Somebody whom a friend has picked may still stand there.
+      if (slots.length < n || this.riders.some((m) => places.some(([s, x]) => Math.abs(m.x - x) < 1.2 && Math.abs(this.close(s, m.s) - m.s) < 2))) return;
       const team = this.team();
       this.pack('crew', 'wait', 0, 9, this.pick(...MENU[k]!), slots.map((slot, i) => { const [s, x, turn, way] = places[i]!; return Object.assign(this.mate(slot, this.close(s, me), x, 9, team, (i + this.random()) / n), { v: 0, rest: 1, turn, way, wait: i * 0.35, friendly: true, power: 0, cadence: 0 }); }));
     });
@@ -395,18 +436,22 @@ export class Packs {
   }
 
   // ---- how they ride
-  move(dt: number, me: number, rider: Seen | null, vehicles: readonly Vehicle[], sizes: Sizes, rush: ReadonlyMap<number, number>, passing: Passing) {
+  /** Friends from other computers who ride the same way on the road. */
+  private friends: readonly Place[] = [];
+  move(dt: number, me: number, rider: Seen | null, vehicles: readonly Vehicle[], sizes: Sizes, rush: ReadonlyMap<number, number>, passing: Passing, friends: readonly Place[] = []) {
+    this.friends = friends;
     cueing(this.cue, dt);
     const all = this.riders;
     this.busy = !!passing.claim || !rider || rider.v < 2;
     // The rider has moved on already in this step; here everybody looks at where the others were at its start, and then all move at once.
     if (rider) { rider = { ...rider, s: rider.s - rider.v * dt }; me -= rider.v * dt; }
     for (const p of this.packs) {
+      if (p.mates[0]!.from) continue;
       const goals = p.kind === 'crew' || p.mode === 'with' || p.mode === 'leave' ? this.company(p, dt, me, rider, vehicles, sizes, passing, all) : this.column(p, dt, me, rider, vehicles, sizes, rush, passing);
       const share = p.mode === 'with' && !this.pause ? p.level * planAt(p.plan, p.clock).block.share : 0;
       p.mates.forEach((m, i) => { m.holds = m.v > 4 ? share : 0; this.roll(m, goals[i]!, p, dt, rider, vehicles, sizes, rush, all, p.mode === 'with' && passing.claim ? passing : null); this.body(m, goals[i]!.v, dt, me, rider, all); });
     }
-    for (const m of all) { m.s += m.v * dt; m.x += m.drift * dt; }
+    for (const m of all) if (!m.from) { m.s += m.v * dt; m.x += m.drift * dt; }
     for (const p of this.packs) if (p.mode === 'with') p.at += p.v * dt;
   }
 
@@ -505,7 +550,7 @@ export class Packs {
       // They set off so that both meet at the same speed. Without an answer they only wave.
       // Whoever has stopped among them sets off together with them.
       const v = rider.v, far = Math.min(...p.mates.map((m) => m.s)) - me, stood = rider.x > 4.2;
-      if (p.asked && !this.stay && v > (stood ? 0.5 : 2) && far < (v * v) / 2.1 + (stood ? 30 : 5) && far > -25 && !this.packs.some((q) => q.mode !== 'wait' && q.mates.some((m) => Math.abs(m.s - me) < 90))) {
+      if (p.asked && !this.stay && v > (stood ? 0.5 : 2) && far < (v * v) / 2.1 + (stood ? 30 : 5) && far > -25 && !this.packs.some((q) => q.mode !== 'wait' && q.mode !== 'busy' && q.mates.some((m) => Math.abs(m.s - me) < 90))) {
         // One of them brings up the rear, unless they all stand in front of the rider.
         const last = p.mates.at(-1)!;
         this.begin(p, new Formation<Mate>(stood && last.s > me ? [...p.mates, null] : [...p.mates.slice(0, -1), null, last]));
@@ -609,7 +654,12 @@ export class Packs {
     p.at = clamp(p.at, Math.min(...spots) - 3, Math.max(...spots) + 3);
     // Somebody who was held up far away from everybody is on their own.
     const stray = by.length > 1 && by.find((m) => Math.abs(m.s - me) > 1.5 * LOST && by.every((o) => o === m || Math.abs(o.s - m.s) > LOST));
-    if (stray) { p.mates = by.filter((m) => m !== stray); form.without(stray); this.alone(stray); return false; }
+    if (stray) {
+      p.mates = by.filter((m) => m !== stray); form.without(stray);
+      // Whoever the party was named after may be the one who goes.
+      if (stray.party === stray.id) for (const m of p.mates) m.party = p.mates[0]!.id; else stray.party = stray.id;
+      this.alone(stray); return false;
+    }
     if (by.at(-1)!.s - me > LOST) this.part(p, 'dropped'); else if (me - by[0]!.s > LOST) this.part(p, 'away');
     return false;
   }
@@ -716,12 +766,19 @@ export class Packs {
       const hurry = rush.get(10 + m.slot) ?? 0;
       if (hurry > v && !goal.yields && !(rider && m.s < rider.s && m.s > rider.s - 30)) { v = hurry; hurried = true; }
     }
+    // A slower friend in front: to the left of them and past, and no closer behind them than there is time to get out of the line.
+    if (road) for (const f of this.friends) {
+      const gap = f.s - m.s, quicker = m.v - f.v;
+      if (gap < -2.2 || gap > 3 + clamp(quicker, 0, 9) * 4 || (gap < 2 * HALF && f.x < m.x - 0.45)) continue;
+      x = Math.min(x, f.x - 0.98);
+      if (Math.abs(f.x - m.x) < 0.78 && gap > HALF && gap - 2 * HALF < quicker * ((m.x - f.x + 0.78) / 0.8 + 0.5) + 0.5) follow(gap - 2 * HALF, f.v, 0.8);
+    }
     // However much they hurry, never into the one in front.
     v = Math.min(v, most);
     const near = rider && p.mode === 'with' && Math.abs(m.s - rider.s) < 16;
     m.v = Math.max(0, m.v + clamp(v - m.v, -3.2 * dt, (road ? (p.mode === 'with' ? clamp(1.7 + (near ? rider.v - m.v : 0) * 2.5, 1.7, 4.5) : hurried ? 2.6 : 1.3) : 1.6) * dt));
     // Never sideways into somebody who rides there already.
-    for (const o of [...all, ...(rider ? [rider] : [])]) if (o !== m && Math.abs(o.s - m.s) < (p.mode === 'leave' ? 3 : 2.3) + Math.max(0, (o.v - m.v) * Math.sign(m.s - o.s)) * 1.5 && Math.abs(o.x - m.x) > 0.45) x = o.x > m.x ? Math.min(x, Math.max(Math.min(m.x, 1), o.x - 0.98)) : Math.max(x, Math.min(m.x, o.x + 0.98));
+    for (const o of [...all, ...this.friends, ...(rider ? [rider] : [])]) if (o !== m && Math.abs(o.s - m.s) < (p.mode === 'leave' ? 3 : 2.3) + Math.max(0, (o.v - m.v) * Math.sign(m.s - o.s)) * 1.5 && Math.abs(o.x - m.x) > 0.45) x = o.x > m.x ? Math.min(x, Math.max(Math.min(m.x, 1), o.x - 0.98)) : Math.max(x, Math.min(m.x, o.x + 0.98));
     x = Math.min(x, room);
     // Nor to a car that is beside them, but no farther out while another one comes towards them.
     const met = vehicles.some((c) => c.dir < 0 && c.s - m.s > -8 && c.s - m.s < 70);
@@ -744,10 +801,6 @@ export class Packs {
     m.turn += clamp(-m.turn, -0.5 * dt, 0.5 * dt) * clamp(m.v, 0, 1);
     effort(m, this.route.grade(m.s), v, dt, shelter(m, rider ? [rider, ...all] : all));
     manners(m, off, dt, this.random);
-    if (m.rest > 0.5) {
-      // At the stop they look down the road, at each other, and at whoever comes.
-      const near = rider !== null && off > -30 && off < 75, want = near ? clamp((Math.atan2(rider.x - m.x, -off) - m.turn) / 0.9, -1, 1) : Math.sin(m.age * 0.37 + m.phase) * 0.55 * Math.sin(m.age * 0.11 + 2 * m.phase);
-      m.gaze += clamp(want - m.gaze, -0.8 * dt, 0.8 * dt);
-    }
+    if (m.rest > 0.5) glances(m, off, rider && rider.x, dt);
   }
 }

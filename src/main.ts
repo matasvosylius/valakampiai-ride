@@ -47,7 +47,7 @@ import { nameClear } from './ui/friends';
 import { Ui } from './ui/ui';
 import { parseWorkout, type Workout } from './workouts/parse';
 import { isMap, MAP, mapFile } from './maps';
-import { buildBuildings } from './world/buildings';
+import { buildBuildings, seeded } from './world/buildings';
 import { buildBuses, type BusesPart } from './world/buses';
 import { buildTrucks, type TrucksPart } from './world/trucks';
 import type { WorldMeta } from './world/types';
@@ -152,6 +152,12 @@ async function main() {
   let lean = 0;
   /** The ride with friends. Nothing of it is loaded before somebody wants one. */
   let friends: Friends | null = null;
+  /** Everybody in it sees the same cars, the same cyclists, the same dog and the same two lads. */
+  const shareRoad = () => {
+    if (friends && ways) friends.share(ways, () => mode === 'ride' && !!session?.paused, (slot) => others?.plays(slot) ?? -1);
+    // What the lads say changes from minute to minute, but is the same for everybody.
+    if (party) party.are.dice = friends && ((id) => seeded(parseInt(id.slice(0, 7), 16) + Math.floor(Date.now() / 60_000)));
+  };
   /** Voices are as loud as the sound of the ride, and off together with it. */
   const hearFriends = () => friends?.voice.loud(sound.muted ? 0 : settings.sound);
   let wake: WakeLockSentinel | null = null;
@@ -330,12 +336,13 @@ async function main() {
       f.onNews = (what, who) => ui.toast(what === 'came' ? `${who} is here` : `${who} has left`);
       f.voice.onProblem = (text) => ui.toast(text, 'error');
       f.voice.onTalk = (somebody) => { sound.under = somebody; };
+      shareRoad();
       hearFriends();
       try { await f.join(); } catch (e) {
         f.leave();
         // Without the internet for a moment the invitation still stands, but not if there is no such ride.
         if ((e as { status?: number }).status === 404) { keepInvite(null); if (code === lastRide()) keepLast(null); }
-        if (friends === f) { friends = null; ui.showFriends(null); }
+        if (friends === f) { friends = null; shareRoad(); ui.showFriends(null); }
         throw e;
       }
       if (friends !== f) return;
@@ -344,7 +351,7 @@ async function main() {
       keepLast(code);
       f.onChange();
     },
-    leaveFriends() { friends?.leave(); friends = null; keepInvite(null); ui.showFriends(null); ui.showSigns([]); },
+    leaveFriends() { friends?.leave(); friends = null; shareRoad(); keepInvite(null); ui.showFriends(null); ui.showSigns([]); },
     // An open microphone can stop all other sound on a phone for a moment.
     chooseTalk(how) { if (friends) void friends.voice.choose(how).then(() => sound.wake()); else keepTalk(how); },
     talk(down) {
@@ -680,20 +687,22 @@ async function main() {
   let seen: Cyclist[] = [];
   const showTraffic = (dt: number) => { const all = ways?.traffic.shown; seen = all?.cyclists ?? []; cars?.drive(all?.cars ?? [], dt); buses?.drive(all?.cars ?? [], dt); trucks?.drive(all?.cars ?? [], dt); others?.drive(all?.cyclists ?? [], dt); };
   /** The names of the friends over their heads, once the rider gets near. */
-  /** The rider, or null if nobody rides, and the cars, as the map counts them: along its own route and to the right of it, whichever way round they go. */
-  const onRoute = (): { rides: Runner | null; cars: Runner[] } => {
+  /** The rider, if somebody rides, the friends on the road, and the cars, as the map counts them: along its own route and to the right of it, whichever way round they go. */
+  const onRoute = (): { riders: Runner[]; cars: Runner[] } => {
     const back = !!ways?.back, dir = (d: number) => (back ? -d : d) as 1 | -1;
-    return { rides: mode === 'ride' && session && !halt.away ? { s: onMap(session.at), x: back ? -line : line, v: session.speed, dir: dir(1) } : null, cars: (ways?.traffic.shown.cars ?? []).map((c) => ({ s: onMap(c.s), x: back ? -c.x : c.x, v: c.v, dir: dir(c.dir) })) };
+    const riders = (friends?.road(false) ?? []).map(({ id, s, x, v, dir }): Runner => ({ id: id!, s, x, v: Math.max(0, v), dir }));
+    if (mode === 'ride' && session && !halt.away) riders.push({ id: friends?.me ?? '', s: onMap(session.at), x: back ? -line : line, v: session.speed, dir: dir(1) });
+    return { riders, cars: (ways?.traffic.shown.cars ?? []).map((c) => ({ s: onMap(c.s), x: back ? -c.x : c.x, v: c.v, dir: dir(c.dir) })) };
   };
-  /** The dog minds only somebody who rides. Whoever just looks around sees it in its yard. */
+  /** The dog minds only somebody who rides, the rider here or a friend. Whoever just looks around sees it in its yard. */
   const showDog = (dt: number) => {
     if (!dog || !world) return;
-    const { rides, cars } = onRoute();
-    dog.is.step(dt, rides, cars);
+    const { riders, cars } = onRoute();
+    dog.is.step(dt, dog.is.pick(riders), cars);
     dog.figure.drive(dog.is, world.camera, dt);
   };
   /** The two lads by the flats mind only somebody who rides, too. */
-  const showParty = (dt: number) => { if (party && world) { const { rides, cars } = onRoute(); party.are.step(dt, rides, cars); party.figures.drive(world.camera.position, dt); } };
+  const showParty = (dt: number) => { if (party && world) { const { riders, cars } = onRoute(); party.are.step(dt, party.are.pick(riders), cars); party.figures.drive(world.camera.position, dt); } };
   const showNames = () => { if (friends) ui.showSigns(namesInView()); };
   /** `up` and `ahead`: from the middle of the bike to where the name goes, metres. */
   const namesInView = (up = 1.95, ahead = 0): Sign[] => {
@@ -749,6 +758,7 @@ async function main() {
         away: `You dropped ${who}: they are more than ${LOST} m behind`,
         done: `Training done. ${who} says goodbye.`,
         missed: `${who} stayed at the stop`,
+        taken: `${who} ride with a friend of yours, who was quicker`,
       }[what]);
     }
   };
@@ -921,6 +931,8 @@ async function main() {
     world.add(lapLine = new LapLine(ctx));
     if (MAP.dog) { dog = { is: new Dog(route.length), figure: new DogFigure(ctx, !pocket) }; world.place(dog.figure.object); }
     if (MAP.party) { const are = new Lads(route.length); party = { are, figures: new Party(ctx, are, !pocket) }; world.place(party.figures.object); }
+    // Somebody may have come back to their friends before all this was there.
+    shareRoad();
     await (dressed = dressed.then(dress));
     await World.filesReady();
     const files = await above;

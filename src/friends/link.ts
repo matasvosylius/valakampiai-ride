@@ -6,10 +6,12 @@
  *
  * Every direct connection has room for a voice each way from the start, so nobody has to exchange letters again when somebody begins to talk.
  */
+import { isRoad, readRoad } from './road';
+import type { RoadNews } from './shared';
 import { read, write, type News } from './wire';
 
 export interface Letter { from: string; text: string }
-export interface Answer { me: string; letters?: Letter[]; riders?: string[]; at?: Record<string, [string, number]> }
+export interface Answer { me: string; letters?: Letter[]; riders?: string[]; /** Where somebody is, how many milliseconds ago, and what drives there. */ at?: Record<string, [string, number, string?]> }
 
 /** What the class below needs of the world, so that tests can bring their own. Times in milliseconds. */
 export interface World {
@@ -24,6 +26,8 @@ export interface Line { sender: RTCRtpSender; receiver: RTCRtpReceiver }
 export interface Hears {
   /** `age` in seconds. */
   news(id: string, news: News, age: number): void;
+  /** The cars and cyclists that belong there. `every`: seconds until the next word about them. */
+  road(id: string, road: RoadNews, age: number, every: number): void;
   gone(id: string): void;
   /** What is wrong with the connection to the site, or null when all is well again. */
   trouble(text: string | null): void;
@@ -60,6 +64,8 @@ const HERE = 30_000;
 /** For an answer to an offer, for the connection after that, for a word over it, and until the next try. */
 const ANSWERS = 32_000, CONNECTS = 12_000, QUIET = 12_000, AGAIN = 15_000;
 const TRIES = 3;
+/** Seconds between two words about the cars and cyclists of somebody who is connected directly, at most (see Friends.tell). */
+const NEXT_ROAD = 1;
 /** More messages a second than any game sends. */
 const FLOOD = 40;
 
@@ -111,6 +117,8 @@ export class Meeting {
   private seen = -Infinity;
   private since = 0;
   private fails = 0;
+  /** What to leave in the letterbox about the cars and cyclists that belong to this browser. */
+  road: () => string | null = () => null;
 
   constructor(readonly ride: string, private readonly key: string, private readonly say: () => News, private readonly hears: Hears, private readonly world: World = browser) {}
 
@@ -155,10 +163,13 @@ export class Meeting {
   /** Tells everybody who can be reached directly; the others read it in the letterbox. */
   tell(news: News, only?: Link) {
     const t = this.world.now();
-    for (const l of only ? [only] : this.links.values()) {
-      if (!l.open || !l.channel || l.channel.bufferedAmount > 8000) continue;
-      try { l.channel.send(write(news, { t, echo: l.clock, held: l.clock ? t - l.heard : 0 })); } catch { /* it is about to close */ }
-    }
+    for (const l of only ? [only] : this.links.values()) this.send(l, write(news, { t, echo: l.clock, held: l.clock ? t - l.heard : 0 }));
+  }
+  /** The same with what drives here. */
+  tellRoad(road: string) { for (const l of this.links.values()) this.send(l, road); }
+  private send(l: Link, text: string) {
+    if (!l.open || !l.channel || l.channel.bufferedAmount > 8000) return;
+    try { l.channel.send(text); } catch { /* it is about to close */ }
   }
 
   /** The page is in front again, or the internet is back: whatever failed before deserves another try. */
@@ -267,6 +278,7 @@ export class Meeting {
     const t = this.world.now(), second = Math.floor(t / 1000);
     if (second !== l.second) { l.second = second; l.count = 0; }
     if (++l.count > FLOOD) return;
+    if (isRoad(raw)) { const road = readRoad(raw); if (road) this.hears.road(l.id, road, this.age(l), NEXT_ROAD); return; }
     const m = read(raw);
     if (!m) return;
     const { stamp, news } = m;
@@ -274,8 +286,10 @@ export class Meeting {
     if (stamp.echo) { const trip = Math.max(0, t - stamp.echo - stamp.held); l.trip = l.trip === null ? trip : Math.min(trip, l.trip * 1.02 + 0.5); }
     l.clock = stamp.t; l.heard = t;
     if (news.bye) { this.forget(l.id); return; }
-    this.hears.news(l.id, news, Math.min(1, (l.trip ?? 80) / 2000));
+    this.hears.news(l.id, news, this.age(l));
   }
+  /** How old a message is when it arrives, in seconds. */
+  private age(l: Link) { return Math.min(1, (l.trip ?? 80) / 2000); }
 
   private forget(id: string) {
     const l = this.links.get(id);
@@ -296,21 +310,24 @@ export class Meeting {
   private async look() {
     if (this.busy) { this.next(200); return; }
     this.busy = true;
-    const { world } = this, t = world.now(), far = [...this.links.values()].filter((l) => !l.open).map((l) => l.id), here = t - this.seen > HERE, letters = this.outbox.splice(0), news = this.say();
+    const { world } = this, t = world.now(), far = [...this.links.values()].filter((l) => !l.open).map((l) => l.id), here = t - this.seen > HERE, letters = this.outbox.splice(0), news = this.say(), road = far.length ? this.road() : null;
     try {
       const a = await world.post({
         ride: this.ride, key: this.key, ...(here ? { here } : {}), ...(letters.length ? { letters } : {}),
-        ...(far.length ? { at: write(news, { t: 0, echo: 0, held: 0 }), want: far } : {}),
+        ...(far.length ? { at: write(news, { t: 0, echo: 0, held: 0 }), want: far, ...(road && { road }) } : {}),
       });
       if (this.over) return;
       const took = world.now() - t;
       if (this.fails) { this.fails = 0; this.hears.trouble(null); }
       if (here) this.seen = t;
       for (const l of a.letters ?? []) this.read(l);
-      for (const [id, [raw, age]] of Object.entries(a.at ?? {})) {
+      for (const [id, [raw, age, there]] of Object.entries(a.at ?? {})) {
         const m = read(raw);
         if (!m || this.direct(id) || !this.links.has(id)) continue;
-        if (m.news.bye) this.forget(id); else this.hears.news(id, m.news, (age + took / 2) / 1000);
+        if (m.news.bye) { this.forget(id); continue; }
+        this.hears.news(id, m.news, (age + took / 2) / 1000);
+        const drives = readRoad(there);
+        if (drives) this.hears.road(id, drives, (age + took / 2) / 1000, THROUGH / 1000);
       }
       if (a.riders) this.compare(a.riders);
     } catch (e) {

@@ -1,7 +1,7 @@
 /**
  * Friends who ride along from their own computers (src/friends). Where they are and how fast they go is decided there. Here they become part of this
- * road: they go round the buses and the cyclists of this computer, which the others don't have, and drivers mind them as they mind the rider. No
- * drawing here; see traffic.ts for how distances count.
+ * road: they go round the buses and the cyclists, and drivers mind them as they mind the rider. No drawing here; see traffic.ts for how distances
+ * count.
  */
 import type { Seen } from './bunch';
 import { Nose } from './nose';
@@ -10,6 +10,8 @@ import type { Cyclist, Team, Who } from './road-users';
 
 /** A friend, as the rider here sees the road. */
 export interface Companion {
+  /** What every computer in the ride knows them as. */
+  id?: string;
   /** 0 to 7, the same for as long as they stay. */
   slot: number;
   dir: 1 | -1;
@@ -49,6 +51,10 @@ export class Company {
   seen(): Seen[] { return [...this.along.values()].map(({ c }) => ({ id: c.slot, dir: c.dir, s: c.s, v: c.v, x: c.x, blind: c.dir > 0 })); }
   /** How this one gets past whoever is slower. */
   passing(id: number) { return this.along.get(id)?.pass; }
+  /** Those who go the rider's way, and how they get past. */
+  get passes(): { pass: Passing; c: Cyclist }[] { return [...this.along.values()].filter((a) => a.c.dir > 0); }
+  /** Where the friend is whom the others know by this name, or null if they are not on the road. */
+  where(id: string): number | null { for (const a of this.along.values()) if (a.given.id === id) return a.c.s; return null; }
 
   /** Everybody who is on the road just now. `near` counts a place like the other distances here. */
   set(friends: readonly Companion[], near: (s: number) => number) {

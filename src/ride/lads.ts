@@ -114,6 +114,10 @@ export class Lads {
   private part = 0;
   private more = 0;
   private there = false;
+  /** In a ride with friends: the dice for whoever they come out for, the same on every computer, so that everybody hears the same words. */
+  dice: ((id: string) => () => number) | null = null;
+  /** Whom they came out for. */
+  private after = '';
   constructor(private length: number, private random: () => number = Math.random) { this.first = random() < 0.5 ? 0 : 1; }
 
   /** Whether there is anything of them to see or hear. */
@@ -123,6 +127,15 @@ export class Lads {
   private along(a: number, b: number) { const d = (((b - a) % this.length) + this.length) % this.length; return d > this.length / 2 ? d - this.length : d; }
   /** The one that others would call their mood: what the one who is most upset does. */
   get mood(): Mood { const [a, b] = this.both; for (const m of ['face', 'run', 'out', 'watch', 'back'] as const) if (a.mood === m || b.mood === m) return m; return 'in'; }
+
+  /** Which of several riders they mind: whoever they came out for, or else somebody who stands there, the first of them by name. Friends who ride together see the same two. */
+  pick(riders: readonly Runner[]): Runner | null {
+    const name = (r: Runner) => r.id ?? '', stands = (r: Runner) => { const here = this.along(AREA.from, r.s); return here >= 0 && here <= AREA.to - AREA.from && r.v < STILL; };
+    const far = (r: Runner) => Math.abs(this.along(AREA.from, r.s)), by = [...riders].sort((a, b) => (name(a) < name(b) ? -1 : 1));
+    const r = (this.here && by.find((q) => name(q) === this.after)) || by.find(stands) || by.sort((a, b) => far(a) - far(b))[0];
+    this.after = r ? name(r) : '';
+    return r ?? null;
+  }
 
   /** Call it with every picture. `rider` is null where nobody rides. */
   step(dt: number, rider: Runner | null, cars: readonly Runner[] = []) {
@@ -155,6 +168,7 @@ export class Lads {
         // Out of the door on the rider's own side of the road.
         this.flat = r!.dir === FLATS[0].side ? 0 : 1; this.quiet = 1.1; this.kind = 'last'; this.dash = DASH;
         for (const l of this.both) { l.home(this.flat); l.mood = 'out'; }
+        if (this.dice) { this.random = this.dice(r!.id ?? ''); this.first = this.random() < 0.5 ? 0 : 1; this.next.clear(); }
       }
     } else if (was === 'back') {
       if (stands) { this.left = PATIENCE; this.dash = DASH; this.quiet = 0.1; this.kind = 'last'; for (const l of this.both) l.mood = l.on === null ? 'run' : 'out'; }

@@ -4,7 +4,7 @@
  *
  * Distances are metres along the map's own route, `x` is metres right of the centre line, both whichever way round the rider goes.
  */
-export interface Runner { s: number; x: number; /** Speed in its own direction. */ v: number; dir: 1 | -1 }
+export interface Runner { s: number; x: number; /** Speed in its own direction. */ v: number; dir: 1 | -1; /** What every computer in a ride with friends knows them as. */ id?: string }
 export type Mood = 'home' | 'chase' | 'bay' | 'watch' | 'back';
 
 /** As fast as it runs, m/s. */
@@ -41,6 +41,19 @@ export class Dog {
 
   /** The shorter way from `a` to `b` along the loop. */
   private along(a: number, b: number) { const d = (((b - a) % this.length) + this.length) % this.length; return d > this.length / 2 ? d - this.length : d; }
+
+  /** Whom it runs after. */
+  private after = '';
+  /**
+   * Which of several riders it minds: whoever it runs after already, or else the one nearest to its drive. Friends who ride together
+   * see the same dog, so of two side by side it is the one whose name comes first, on every computer.
+   */
+  pick(riders: readonly Runner[]): Runner | null {
+    const far = (r: Runner) => Math.abs(this.along(YARD.s, r.s)), least = Math.min(...riders.map(far));
+    const r = (this.mood !== 'home' && riders.find((q) => (q.id ?? '') === this.after)) || riders.filter((q) => far(q) < least + 2.5).sort((a, b) => ((a.id ?? '') < (b.id ?? '') ? -1 : 1))[0];
+    this.after = r?.id ?? '';
+    return r ?? null;
+  }
 
   /** Call it with every picture. `rider` is null where nobody rides. */
   step(dt: number, rider: Runner | null, cars: readonly Runner[] = []) {

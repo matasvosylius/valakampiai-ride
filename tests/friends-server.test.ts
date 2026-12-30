@@ -19,7 +19,7 @@ beforeEach(() => {
 /** Everybody has their own address unless told otherwise. */
 const request = (body: unknown, { ip = '10.0.0.1', origin = 'https://ride.test', ...rest }: { ip?: string; origin?: string; method?: string } = {}) =>
   new Request('https://ride.test/api/friends', { method: 'POST', headers: { 'content-type': 'application/json', origin, host: 'ride.test', 'x-real-ip': ip }, body: typeof body === 'string' ? body : JSON.stringify(body), ...rest });
-interface Said { ride: string; me: string; riders: string[]; letters: { from: string; text: string }[]; at?: Record<string, [string, number]>; error?: string }
+interface Said { ride: string; me: string; riders: string[]; letters: { from: string; text: string }[]; at?: Record<string, [string, number, string?]>; error?: string }
 const say = async (body: unknown, o = {}) => { const r = await site(request(body, o)); return { status: r.status, ...(await r.json() as Said) }; };
 const key = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const open = async () => (await say({ open: true })).ride;
@@ -104,6 +104,13 @@ describe('the letterbox', () => {
     now += 61_000;
     expect((await say({ ride, key: key(2), want: [a.me] })).at).toEqual({});
   });
+  it('passes on what drives where they are, in the same message and for the same few commands', async () => {
+    const ride = await open(), a = await join(ride, 1), b = await join(ride, 2), used = async (more: object) => { const was = commands; await say({ ride, key: key(1), at: 'by the bridge', want: [b.me], ...more }); return commands - was; };
+    const plain = await used({});
+    expect((await say({ ride, key: key(2), at: 'x', want: [a.me] })).at![a.me]).toHaveLength(2);
+    expect(await used({ road: 'a red car' })).toBe(plain);
+    expect((await say({ ride, key: key(2), at: 'x', want: [a.me] })).at).toEqual({ [a.me]: ['by the bridge', 0, 'a red car'] });
+  });
 });
 
 describe('the site', () => {
@@ -122,6 +129,8 @@ describe('the site', () => {
     expect((await say('nonsense')).status).toBe(400);
     expect((await site(new Request('https://ride.test/api/friends'))).status).toBe(405);
     expect((await say({ ride, key: key(1), at: 'x'.repeat(401) })).status).toBe(400);
+    expect((await say({ ride, key: key(1), at: 'x', road: 'x'.repeat(5001) })).status).toBe(400);
+    expect((await say({ ride, key: key(1), at: 'x', road: ['x'] })).status).toBe(400);
     expect((await say({ ride, key: key(1), letters: [{ to: 'somebody', text: 'x' }] })).status).toBe(400);
     expect((await say({ ride, key: key(1), letters: [{ to: '0123456789abcdef', text: 'x'.repeat(8001) }] })).status).toBe(400);
     expect((await say({ ride, key: key(1), more: 'x'.repeat(41_000) })).status).toBe(413);

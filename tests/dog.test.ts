@@ -73,4 +73,22 @@ describe('the dog at the farm in Skindeliškė', () => {
   it('runs smoothly: no jumps from one picture to the next', () => {
     for (const kmh of [10, 16, 28]) { const { log } = pass(kmh, 1, { seconds: 1500 / kmh }); for (let i = 1; i < log.length; i++) { expect(Math.hypot(log[i]!.s - log[i - 1]!.s, log[i]!.x - log[i - 1]!.x)).toBeLessThan(0.2); expect(Math.abs(log[i]!.v - log[i - 1]!.v)).toBeLessThan(0.2); } }
   });
+  it('is the same dog for friends who ride together: it picks one of them on every computer, and stays with that one', () => {
+    const one = new Dog(L, seeded(5)), other = new Dog(L, seeded(77)), a: Runner = { id: 'a', s: YARD.s - 90, x: 1.5, v: 5, dir: 1 }, b: Runner = { id: 'b', s: YARD.s - 89, x: 0.4, v: 5, dir: 1 }, c: Runner = { id: 'c', s: YARD.s - 130, x: 1.5, v: 5, dir: 1 };
+    const after = new Set<string>();
+    let worst = 0, out = 0;
+    for (let t = 0; t < 60; t += 1 / 60) {
+      for (const r of [a, b, c]) r.s += r.v / 60;
+      const p = one.pick([a, b, c])!, q = other.pick([c, b, a])!;
+      expect(q.id).toBe(p.id);
+      one.step(1 / 60, p); other.step(1 / 60, q);
+      if (one.mood === 'home') continue;
+      out++; after.add(p.id!); worst = Math.max(worst, Math.hypot(one.s - other.s, one.x - other.x));
+    }
+    expect(out).toBeGreaterThan(600);
+    expect([...after]).toEqual(['a']);
+    expect(worst).toBeLessThan(2.5);
+    // Alone it minds whoever there is, and nobody if there is nobody.
+    expect(one.pick([])).toBeNull();
+  });
 });

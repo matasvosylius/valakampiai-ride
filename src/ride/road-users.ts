@@ -15,6 +15,8 @@ interface Moving {
   drift: number;
   /** 0 to 1, chosen anew for everyone who appears, so the look varies. */
   look: number;
+  /** The friend whose computer drives it, or null if this one does. */
+  from?: string | null;
 }
 
 /** The amateur teams of Vilnius that ride here. */
@@ -55,6 +57,10 @@ export interface Cyclist extends Moving, Cueing {
   team: Team | null;
   /** Somebody who rides along from another computer: whom they ride as. */
   who?: Who | null;
+  /** What every computer in a ride with friends knows them as. */
+  id?: string;
+  /** Who of the people in world/cyclists.ts plays them on the computer they come from, or -1. */
+  as?: number;
   /** These riders pass on their own and never offer a group ride. */
   solo: 'tri' | 'rival' | null;
   /** 0 rides, 1 has stopped with a foot on the ground, and in which of the three ways: leaning on the bars, sitting up, or standing over the frame. */

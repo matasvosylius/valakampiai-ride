@@ -177,4 +177,24 @@ describe('the way from their doors to the road', () => {
       for (const [a, b, u, v] of bays) { const x = Math.abs((e - a) * u + (n - b) * v), y = Math.abs((e - a) * v - (n - b) * u); expect(x > 2.4 + 0.5 || y > 0.95 + 0.5, `${flat} ${d.toFixed(1)} car`).toBe(true); }
     }
   });
+  it('are the same two for friends who ride together, with the same words, whoever of them stops', () => {
+    const all = [new Lads(L, seeded(1)), new Lads(L, seeded(2))], said: Word[][] = [[], []], riders: Runner[] = [{ id: 'b', s: MID + 40, x: 1.25, v: 8, dir: 1 }, { id: 'a', s: MID - 60, x: 1.25, v: 0, dir: 1 }];
+    for (const l of all) l.dice = (id) => seeded(id.charCodeAt(0));
+    const had = [[0, 0], [0, 0]];
+    let worst = 0;
+    for (let t = 0; t < 70; t += 1 / 30) {
+      riders[0]!.s += riders[0]!.v / 30;
+      all.forEach((l, i) => {
+        // On each computer another one of them is the rider there.
+        l.step(1 / 30, l.pick(i ? [...riders].reverse() : riders));
+        l.both.forEach((m, k) => { if (m.said > had[i]![k]!) said[i]!.push(m.word); had[i]![k] = m.said; });
+      });
+      expect(all[0]!.mood).toBe(all[1]!.mood);
+      if (all[0]!.here) for (const k of [0, 1]) worst = Math.max(worst, Math.hypot(all[0]!.both[k]!.s - all[1]!.both[k]!.s, all[0]!.both[k]!.x - all[1]!.both[k]!.x));
+    }
+    expect(all[0]!.mood).not.toBe('in');
+    expect(said[0]!.length).toBeGreaterThan(4);
+    expect(said[1]).toEqual(said[0]);
+    expect(worst).toBeLessThan(0.01);
+  });
 });

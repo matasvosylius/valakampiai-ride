@@ -32,6 +32,8 @@ export interface CyclistsPart extends WorldPart {
   prepare(who: readonly Who[]): Promise<void>;
   /** A Farmer's Blow by somebody who is not in the list: the rider. */
   puff(who: THREE.Object3D, speed: number): void;
+  /** Who plays the cyclist in this slot, as a number that means the same on every computer, or -1. See `Cyclist.as`. */
+  plays(slot: number): number;
 }
 
 // ───────────────────────────────────────────────────────────── who they are
@@ -96,6 +98,8 @@ for (const team of TEAMS) RIDES[team].forEach((paint, i) => PEOPLE.push({ ...BOD
 /** On a phone one of each kind has to do, with as many doubles as there can be on the road at once. */
 const few = () => { const seen = new Set<string>(); return PEOPLE.filter((p) => { const k = typeof p.kit === 'string' ? p.kit : `${p.build} ${p.bike}`; return !(p.lid === 'open' || (p.bike === 'tt' && p.build !== 'man')) && !seen.has(k) && !!seen.add(k); }); };
 const DOUBLES = 3;
+/** Everybody there is. Their places in here go from one computer to the other. */
+const EVERYBODY = [...PEOPLE, ...RIVALS];
 
 // ───────────────────────────────────────────────────────────── one mesh for everything
 
@@ -287,12 +291,18 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
   const known = new Set<Who>();
   let making = Promise.resolve();
   /** Who plays the cyclist in this slot. Chosen by team and `look`, but never the same person twice at a time. */
-  const cast = (c: Cyclist): Actor | undefined => {
+  const cast = (c: Cyclist, list: readonly Cyclist[]): Actor | undefined => {
     const friend = c.who ? crowd.find((q) => q.person.who === c.who && (q.slot < 0 || q.slot === c.slot)) : undefined;
     let a = crowd.find((q) => q.slot === c.slot);
-    if (a && (a.look !== c.look || (friend ? a !== friend : a.person.who))) { a.slot = -1; a = undefined; }
+    // The same one as on the friend's computer that this cyclist belongs to. If they are out already as somebody else, the first by name has them,
+    // and whoever only stands in for another gives them back.
+    const same = c.from && c.as !== undefined && a?.person !== EVERYBODY[c.as] ? crowd.filter((q) => q.person === EVERYBODY[c.as!]).find((q) => {
+      const other = q.slot < 0 ? undefined : list.find((o) => o.slot === q.slot);
+      return !other || (other.from && other.as !== c.as) || (other.id ?? '') > (c.id ?? '');
+    }) : undefined;
+    if (a && (same || a.look !== c.look || (friend ? a !== friend : a.person.who))) { a.slot = -1; a = undefined; }
     if (a) return a;
-    a = friend;
+    a = friend ?? same;
     const want = c.solo ?? c.team ?? 'own';
     // If a whole team is out already, somebody in their own kit comes along.
     for (const group of a ? [] : [want, 'own', null]) {
@@ -310,7 +320,7 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
     drive(list, dt) {
       for (const a of crowd) { a.on = false; if (a.slot >= 0 && !list.some((c) => c.slot === a.slot && c.look === a.look)) a.slot = -1; }
       for (const c of list.slice(0, count)) {
-        const a = cast(c);
+        const a = cast(c, list);
         if (!a) continue;
         a.on = true;
         const { rider } = a, d = c.dir, p = ctx.way.at(c.s), q = ctx.way.at(c.s - 3 * d), r = ctx.way.at(c.s + 3 * d), dx = p.dx * d, dn = p.dn * d;
@@ -342,6 +352,7 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
       return making;
     },
     puff(who, speed) { drops.puff(who, 1, speed, 2); },
+    plays(slot) { const a = crowd.find((q) => q.slot === slot); return a ? EVERYBODY.indexOf(a.person) : -1; },
     pick(ray) {
       let best = Infinity, slot: number | null = null;
       for (const a of crowd) {
