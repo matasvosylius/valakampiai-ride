@@ -39,7 +39,7 @@
 | Part | Where it comes from |
 |---|---|
 | The way of the loop | The roads in the open map, 31.8 km. The idea came from a ride of the author's; the recording itself isn't part of the game |
-| Hills | Two open surveys of the land, with the trees taken off and evened out along the road. Heights measured on the road itself put the rest right (`hills` in the notes): the hills were off by 1.3 m on average, up to 4 m, and are now off by 0.3 m. Short steep bits are still rounder than in reality |
+| Hills | Two open surveys of the land, with the trees taken off and evened out along the road. Heights measured on the road itself put 18 places right (`hills` in the notes), only those where a second, independent source agrees: the hills were off by 1.3 m on average, up to 4 m, and are now off by 0.8 m. Smaller differences are left as they are. Short steep bits are still rounder than in reality |
 | Ditches, banks and mounds beside the road | Too small for those surveys. Noted by eye like the things beside the road; their depths and heights are estimates |
 | Side roads, tracks, paths, water, bus stops, pylons, speed limits, street names, buildings | Overture Maps, which is made from OpenStreetMap. Buildings missing there come from Microsoft's outlines |
 | Woods: where the trees stand and how tall they are | The same open tree-height map as in Valakampiai. Which trees grow on each side of the road, how tall they are, how close to it the wood begins and how thick the undergrowth is, was judged by eye from Street View. About 5,000 trees along the edges were added for that |
