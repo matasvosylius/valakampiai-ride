@@ -751,7 +751,7 @@ async function main() {
       ghostGap: s.ghostGap(), ghostLapS: g === null ? null : route.wrap(g), street,
       mode: s.workoutWatts !== null || erg !== null ? 'target' : 'hills', erg,
       workout: p && s.workout ? { workout: s.workout, t: s.elapsed, index: p.index, target: p.target, left: p.left, done: p.done } : null,
-      paused: s.paused, draft: s.draft, saved: s.saved, fork: crossing.now(link.part), training: ways?.traffic.training ?? null, ...near(s), rep: rep.points,
+      paused: s.paused && !crossing.waits, draft: s.draft, saved: s.saved, fork: crossing.now(link.part), training: ways?.traffic.training ?? null, ...near(s), rep: rep.points,
     };
   };
 
