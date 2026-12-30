@@ -767,7 +767,10 @@ interface Opening { u0: number; u1: number; y0: number; y1: number; kind: 'windo
 
 /** Houses beside the road that come and go together, and the middle of them. */
 interface Row { slots: number[]; meshes: THREE.Mesh[] | null; x: number; z: number }
-const AHEAD = 450, BEHIND = 600;
+/** Metres before the rider where they are made, metres behind where they go, and the size of the square whose houses go together. */
+const PHONE = { ahead: 450, behind: 600, size: 96 }, DESK = { ahead: 900, behind: 1150, size: 160 };
+/** So many houses with frames and gutters a computer keeps all at once. A way through towns has four times as many, which would take a gigabyte. */
+const KEPT = 1500;
 
 export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
   const { heightAt } = ctx, plans = planHouses(ctx);
@@ -1448,11 +1451,11 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       }
     }
   };
-  // On the long loop a phone has no room for all of those at once: they come ahead of the rider and go behind them.
-  const come = new Map<string, Row>(), passing = onPhone() && !!ctx.meta.tiles;
+  // On the long loop a phone has no room for all of those at once: they come ahead of the rider and go behind them. So they do on a computer where there are very many.
+  const come = new Map<string, Row>(), passing = !!ctx.meta.tiles && (onPhone() || plans.filter(fine).length > KEPT), { ahead, behind, size } = onPhone() ? PHONE : DESK;
   for (const [slot, h] of plans.entries()) {
     if (passing && fine(h)) {
-      const { cx, cy } = h.R, key = `${Math.floor(cx / 96)},${Math.floor(cy / 96)}`, row = come.get(key) ?? { slots: [], meshes: null, x: 0, z: 0 };
+      const { cx, cy } = h.R, key = `${Math.floor(cx / size)},${Math.floor(cy / size)}`, row = come.get(key) ?? { slots: [], meshes: null, x: 0, z: 0 };
       row.x += (cx - row.x) / (row.slots.length + 1); row.z += (-cy - row.z) / (row.slots.length + 1);
       row.slots.push(slot);
       come.set(key, row);
@@ -1485,13 +1488,13 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     object,
     update(camera) {
       pieces.update(camera);
-      let next: Row | null = null, least = AHEAD;
+      let next: Row | null = null, least = ahead;
       for (const r of come.values()) {
         const d = away(r, camera.position);
-        if (r.meshes) { if (d > BEHIND) { for (const m of r.meshes) { object.remove(m); m.geometry.dispose(); } r.meshes = null; } } else if (d < least) { least = d; next = r; }
+        if (r.meshes) { if (d > behind) { for (const m of r.meshes) { object.remove(m); m.geometry.dispose(); } r.meshes = null; } } else if (d < least) { least = d; next = r; }
       }
       // A row that is half built is finished first, unless the view has jumped to another place.
-      if (half && away(half.row, camera.position) > BEHIND) { half = null; chunks.clear(); }
+      if (half && away(half.row, camera.position) > behind) { half = null; chunks.clear(); }
       if (!half && next) half = { row: next, done: 0 };
       const till = performance.now() + (least < 200 ? 1e4 : 3);
       while (half) {
