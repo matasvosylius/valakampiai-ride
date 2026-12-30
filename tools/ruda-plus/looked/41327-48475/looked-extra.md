@@ -1,16 +1,17 @@
-# Notes to the files of stretch a, metres 41327 to 48475
+# Notes to the files of stretch a, metres 39880 to 48475 (first round 41327 to 48475)
 
 ## How exact
 - Pictures are from 2024-05, except Vilties g. (from its own arm) and the camera in the corner at 47497: 2022-08.
-- `done` holds ONLY the stretches that were looked at. Between them nothing was looked at: 41561-42004, 42145-42205, 42700-43004, 43092-43459, 43540-43836, 44133-44965, 45040-46449, 46650-46740, 46930-46998, 47125-47157, 47290-47459, 47565-47777, 47840-48026, 48200-48215. A few `road` and `lines` rows run through short gaps where both ends looked the same (42671-46815, 47056-47215).
+- `done` is now one piece, 39880 to 48475. **How densely it was looked at:** first round all junctions, stops and zebras; second round (2026-12-30, all pictures 2024-05) the villages every 40 to 100 m in all four directions, the bike path (16 cameras 42855 to 46398) and the open road 39880 to 41292 (7 cameras) every 200 to 250 m, **ahead and back only**. There small things (posts, low signs, drives) more than about 60 m from a camera can be missing. Cameras of the second round: 39896, 40146, 40400, 40650, 40896, 41146, 41251; 41581, 41625, 41656, 41697, 41780, 41810, 41861, 41944, 41964, 42172, 42206; 42855, 43145, 43304, 43427, 43621, 43763, 44249, 44446, 44646, 44853, 45204, 45448, 45699, 45949, 46204, 46398; 46662, 46694, 46710, 46731, 46965, 47136, 47321, 47397, 47437, 47603, 47678, 47739, 47880, 47950, 48002, 48205.
+- Where the paint changes between two cameras the border was put in the MIDDLE of the piece that was not seen: 40290 (+-80), 40520 (+-100), 41020 (+-90), 41195 (+-30), 41660 (+-25), 41900 (+-22), 47360 and 47425 (+-15), 47640 and 47712 (+-22).
 - Places were measured from the pictures with a camera height of 2.35 m. Near (up to 15 m) about half a metre, at 30 m about 2 m along the road, at 60 m 5 m and more. Road signs from two cameras agreed within 4 to 8 m along the road.
 - The asphalt does not lie even on both sides of the map line: `half` has its own value left and right. In the town the line lies about 1 m left of the middle.
 - On the bike path (42584-46815) distances count from the edge of the PATH; the car road lies on its left.
 - Zebras are in the junction plans (`across`, or `zebra` of an arm), `crossings` is empty.
 - `homes`: side, storeys, roof, wall and colours were seen. Length, depth and distance are rough, please match them with the outlines of the map. Not measured at all: 47138 L, 47195 L, 48300 L (dark hall behind the gate), 48205 L (its S end is hidden).
 - Heights of trees, hedges and fences are by eye. Ways of the side arms come from the cameras and the way they looked; if the open map has the arm, its line is better.
-- `beside` is not in looked-seen.json, as it holds one word for the whole path: edge lines of the car road are BROKEN from 42365 to 43092 (dash 2.5 to 3 m, gap 2.7 m) and SOLID where seen from 43459 to 46700; no edge lines from about 46740 on. Middle: dashes 2 to 3 m with gaps of 6 m at 42480 and 42543, one solid line at 44060, 44965 and up to 46495.
-- Dashes in the town are 2.4 to 3 m with gaps of 1 to 1.4 m (word `short`). Not to be said with the words: 42085-42117 has dashes of half a metre, 48150-48165 1 m and 1 m.
+- `beside` is not in looked-seen.json, as it holds one word for the whole path: edge lines of the car road are BROKEN from 42365 to 43141 (dash 2.5 to 3 m, gap 2.7 m) and SOLID from 43143 to 46698; no edge lines from about 46740 on. Middle: dashes 2 to 3 m with gaps of 6 m at 42480 and 42543, solid from 43137 to 46380 with short dashes at the mouths 43600-43615, S of 44430, 44836-44843, 45705-45711 and 46184-46193; dashes of 5.7 m with gaps of 2 at 46380-46416; solid 46655-46692 and from 46718 on.
+- Dashes in the town are 2.4 to 3 m with gaps of 1 to 1.4 m (word `short`), but 2 m with gaps of 5 to 6 m (word `long`) at 47125-47160, 47360-47425 and 47640-47712. On road 230 `short` stands also for the LONG dashes of 5 to 9 m with gaps of 2.5 to 3 m (before a solid line) at 40374-40418, 41130-41160 and 41925-41957: no word fits them. Not to be said with the words: 42085-42117 has dashes of half a metre, 48150-48165 1 m and 1 m.
 
 ## Seen, but no word for it
 - Bicycle hoops of grey tube at 42436 R (11 m from the line) and 48436 R; one at the S arm of 47811.
@@ -37,3 +38,65 @@
 - Deck of the footbridge over the Pilvė (planks or tar). A give-way sign for Miško g., for V. Borisevičiaus g. and for the left arm of K. Donelaičio g. (not seen is not the same as not there).
 - The bike path from close by: the camera drives on the car road, 5 to 10 m left of it.
 - Slopes: nothing looked different from the climb given; the path at the Pilvė is level with the road.
+
+# Second round (2026-12-30)
+
+## Where the bike path lies
+Measured in the pictures, metres from the ride's line (right +, left -), edges of the path and right edge of the car road's asphalt. The path is 2.4 to 2.6 wide everywhere. Between the cameras the line and the path cross each other, so the numbers may hold only at the place itself; the place of the camera is good to 1 to 2 m.
+
+| metre | path from-to | asphalt | between |
+|---|---|---|---|
+| 42855 | -2.6 / +0.5 | -8.2 | 5.6, ditch with water and reeds |
+| 43145 | -2.8 / -0.3 | -8.0 | 5.2 |
+| 43304 | -2.5 / -0.2 | -7.6 | 5.1 |
+| 43427 | +1.4 / +4.0 | -3.3 | 4.7 |
+| 43621 | -2.9 / -0.7 | -8.2 | 5.3 |
+| 43763 | -0.9 / +1.5 | -6.0 | 5.1, grassy ditch, pipe mouth 43742 |
+| 44249 | -1.0 / +1.6 | -6.0 | 5, steel guard rail 44212-44285, 3.5 from the path |
+| 44446 | -6.4 / -3.6 | -10.7 | 4.3 |
+| 44646 | -1.2 / +1.3 | -5.9 | 4.7 |
+| 44853 | -2.3 / +0.1 | -6.5 | 4.2 |
+| 45204 | -4.5 / -2.0 | -9.0 | 4.5 |
+| 45448 | -7.2 / -4.3 | -11.4 | 4.2 |
+| 45699 | -6.0 / -3.6 | -11.1 | 5.1 |
+| 45949 | +2.5 / +4.4 | -1.5 | 4.0 |
+| 46204 | -2.7 / -0.6 | -6.8 | 4.1 |
+| 46398 | -2.3 / +0.1 | -6.8 | 4.5 |
+| 46710 | -3.3 / -0.9 | -8.0 | 4.6 |
+
+Between road and path it is the same nearly everywhere: gravel 0.7 to 1.5, grass, a dry shallow strip; no tree, no lamp, no fence.
+
+## On the far side of the car road along the path (no list holds it: the lists count from the path)
+- Mouths L: 42876-42886 gravel and tar; 44822-44830 drive to a building with a brown roof (44802, about 28 m); 45699-45712 wide sandy forest track; 46184-46194 sandy forest track.
+- Marker posts L of the road opposite those in `posts`: 42860.6, 42877, 43294.9, 43605.6, 44640.7, 45195.5, 45714.5, 46194.3, 46184, 46381.
+- A second steel guard rail L of the road from about 44265 on, seen from afar. Brown wooden post 44844.6. Big round dark tree about 43700. Row of young spruces 43787 on.
+- 43588 between road and path: a triangle over a white plate, seen from behind; it faces the ride; not read, in no list.
+- 43140-43215 and 43346-43386 R: single dead trees 12 to 15 m high in the thicket.
+
+## Uncertain
+- Bent places 47290-47459: distances there are from the kerb, read in each picture, and not from the line.
+- 40124 L: triangle "side road" for those coming the other way; that the bar points left was taken from the lane at 39876, it was not read surely.
+- 39886.7 R, 7.6 m from the line: round sign seen from behind (faces the ride), in the plan 39876 only as words. 43748 and 43774: round signs of the painted island, taken as blue arrows like the one read at 45462.
+- Not read: blue plates 40486 R, 40877 L, 41191 R, 46700 R (kilometre plate, drawn as `blue plate`), the boards 48192 and 48197 R, blue and yellow signs 47852 L, street plates at 41603 R, 41967 R, 47607 R.
+- Blue board with three lane arrows: 45480, by another picture 45486.
+- 42165-42195 R: brown plank fence 26 to 35 m off, the ground is higher there. Behind it stands an orange-brown boarded house with a dark red-brown gable roof: its place was not measured, so it is NOT in `homes`; dress the outline of the map with it.
+- 40121-40140 R: height of the clipped hedge 3 to 4 m (3.3 written), its foot is hidden in the ditch. The board fence N of it was seen only from 40153.4 to its corner 40155.3; how far S it goes was not seen.
+- 42785-42843 R: trees behind the sandy yard; their kinds were not noted, alder and birch are taken from the wood N of it. The shares of the kinds in all `woods` are by eye.
+- 45040-45326 L: young pines 3 to 5 m; the single tall pines among them are in no list.
+- 41614-41647 R: red sheet fence, 13.2 m off at its N end from one camera, 9.5 m from another.
+- 47116-47127 L: the low brown house stands 14 m off by the first round and 20 m by the second; left as it was.
+- 47905 R: the block was seen from the side only, 7 to 18 m from the kerb; 12 is written to fit its neighbours. 48205 L: which part is the cinema and which the culture house was not read.
+- Surface of the drives 41883 R, 47683, 47724, 47742 L and 47724 R was not noted; gravel is a guess for the tool only.
+- Heights by eye, not measured: fences in the gardens of 47565-47777 and 47355-47420, trees 46945, 46951, 46952, spruces 41620 R, lamp 48207. Kind not sure: trees 41603.8, 41636.3, 41845.5, 41862.5 L, the group 40075-40100 L.
+- Length, depth and roof of all new `homes` are rough, as in the first round.
+
+## Seen, but in no list (second round)
+- 46715 L yellow-cream two-storey house with a pale hip roof and red-brown balconies, about 32 m off, seen between trees; the lamp and wires of the pole 46714 L (number of wires not seen, 0 written); a mast with a white box 46714.5 L.
+- 47143 L big broad tree about 18 m high, 32 m from the kerb, kind not seen. 47398.8 R low small sign on two legs, 47370-47380 R green picture board between the pines: not read. 47658 L green bin at the kerb.
+- 41905 R dark clipped hedge across the plot, 10 to 20 m off. 40190 R and on: belt of trees 21 to 56 m off.
+
+## Not seen
+- The paint of road 230 at 40210-40374, 40418-40622, 40918-41095; the paint in the town at 47335-47377 and 47618-47663.
+- The side streets and lanes at 39876, 41587, 41606, 41696, 41970, 46707, 46981, 47331, 47605, 47890: looked into from the ride only, their far ends and names not seen; that they leave at right angles is assumed.
+- The fronts of the houses behind hedges and trees; what stands behind the first row of houses.
+- The bike path from its own height (no camera ever rode on it).

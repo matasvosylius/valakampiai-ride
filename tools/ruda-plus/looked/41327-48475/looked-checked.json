@@ -635,7 +635,7 @@
    "found": [
     "town sign KAZLŲ RŪDA right of the car road at 46472, between road and path, white with black letters",
     "right behind it a small island in the car road, 46544 to 46551, with white hatching 46505 to 46558 and blue arrow signs",
-    "path 4 m right of the car road, plain, no lamps, no crossing 46449 to 46700; pine wood 3 to 4 m behind it"
+    "path 4 m right of the car road, plain, no lamps, no crossing 46449 to 46698; pine wood 3 to 4 m behind it"
    ],
    "builder wrong": [
     "the town begins at 46472, not at 46835",
@@ -733,14 +733,17 @@
     "faded red paint patches at both ends of the mouth",
     "zebra over Miško g. only, 10 to 14 m left",
     "N of the mouth kerbs, red paver pavement right, slab pavement left; no edge lines from about 46740 on",
-    "left S of Miško g. white-grey shop house with bays before it"
+    "left S of Miško g. white-grey shop house with bays before it",
+    "SECOND ROUND (46662, 46694, 46710, 46731): a raised junction at Daumanto g. (left), 46698 to 46718: white squares over the car road at both feet, a zebra of seven bars at 46713 to 46715 and a tar link from it to the path"
    ],
    "builder wrong": [
     "edge lines 46840 to 47600: there are none",
     "road between the kerbs is 11 to 12 m wide, not 7.4",
-    "pavements are missing"
+    "pavements are missing",
+    "the raised junction with zebra at Daumanto g., 46698 to 46718, is missing"
    ],
    "not seen": [
+    "how high the table at Daumanto g. is",
     "a give-way sign for Miško g.",
     "Miško g. from its own far end"
    ]
@@ -790,7 +793,7 @@
    "seen from": "ahead, left and right",
    "found": [
     "right the culture centre: long low glass front with warm brown boards, black higher block behind, about 28 m off the kerb; S of it a pale pink-white block of four storeys",
-    "left a block of flats with five storeys, yellow and cream; pines and birches; low brown building at 47103 to 47125",
+    "left a block of flats with five storeys, yellow and cream, 46990 to 47031, about 24 m off the kerb; pines and birches; low brown building at 47103 to 47125",
     "ONE zebra, 47050.5 to 47054.5",
     "right strip of grass and red paver path, left grass and slab pavement; tall grey lamps right about every 40 m, none left"
    ],

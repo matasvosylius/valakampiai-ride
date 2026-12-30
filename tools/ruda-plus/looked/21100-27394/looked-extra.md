@@ -1,8 +1,8 @@
-# What fits no list, and how far the numbers can be trusted (stretch b, 21100 to 27394 m)
+# What fits no list, and how far the numbers can be trusted (stretch b, 21100 to 28800 m)
 
 ## How exact it is
 - `raw.md` holds the notes as they were made. Its block CORRECTIONS beats the lines above it, and the block ROUND 2 beats both. If a JSON file differs from it, `raw.md` is right.
-- `done` is now one piece, 21100 to 27545. On the open road the cameras stood 100 to 250 m apart and looked **ahead and back only**: small things (posts, low signs) more than about 60 m from a camera can be missing. Cameras there: 21328, 21563, 21715, 21744, 22083, 22167, 22218, 22249, 22454, 22600, 22703, 22847, 22940, 22981, 23053, 23290, 23351, 23465, 23496, 23536, 23752, 23804, 23835, 23897, 23991, 24175, 24360, 24442; then 26634, 26691, 26750, 26905, 26954, 27063, 27104, 27186, 27227, 27322, 27364.
+- `done` is now one piece, 21100 to 28800. On the open road the cameras stood 100 to 250 m apart and looked **ahead and back only**: small things (posts, low signs) more than about 60 m from a camera can be missing. Cameras there: 21328, 21563, 21715, 21744, 22083, 22167, 22218, 22249, 22454, 22600, 22703, 22847, 22940, 22981, 23053, 23290, 23351, 23465, 23496, 23536, 23752, 23804, 23835, 23897, 23991, 24175, 24360, 24442; then 26634, 26691, 26750, 26905, 26954, 27063, 27104, 27186, 27227, 27322; third round 27649, 27905, 28152 (2026-07), 28399, 28645, 28903, 29082 (2024-05), 27364.
 - **Metres less sure than 5 m** (all in bends, or far away in high grass, where the foot of a thing is hidden and it reads too far off):
   - bends 21760-21875, 22200-22400, 23000-23085, 23600-23750, 25680-25745, 25990-26110: `v.py` knows the ride only every 125 m, the straight chord lies up to 10 m beside the road. Distances in the JSON files are from the asphalt edge, not from the chord.
   - 22045 (boards with two stripes, 10 m) and 22125 (three stripes, 8 m); in raw.md 22017-22047 and 22132-22143.
@@ -36,6 +36,8 @@ The hollow at 23500 (-3.2 m) is not there: road and gardens run level from 23440
 | 24330-24540 | rape | rape and green crop |
 | 26158-26510 | ripe grain, then grazed meadow without a fence, small houses 250 | wood to 26214, then meadow, park trees 18 to 35 |
 | 26600-27380 | ripe grain, open far | wood, from 27000 fields, wood 100 or more at 27320 |
+| 27545-28280 (2026-07) | tall green weeds or catch crop to about 27760, then ripe grain, open far | yellow-green crop with weeds to about 27760, then a high ripe brown crop (looks like ripe rape), wood 300 |
+| 28280-28800 (2024-05) | ploughed, open far | ploughed to 28397, meadow to about 28598, then green grain |
 
 ## Uncertain
 - 21190: the number on the board Kazlų Rūda 16; the direction of the gravel track opposite; a worn thin line at the N curve.
@@ -94,3 +96,14 @@ Both sides: pale concrete band 0.4 high and 0.5-0.6 wide, on it grey square post
 - Name on the school. Front of the plate at 25283 L.
 - A triangle with three stripes before the level crossing for us: none between 21575 and 21700.
 - The open road to the left and right (only ahead and back was looked).
+
+## Third round: the open road 27545 to 28800 (looked at up to 29105, ahead and back)
+- The lists end at 28800: from there on folder c has looked from nearer cameras (28805, 28847, 29004). What was seen from here up to 29105 stands in raw.md only. One thing c does not have: R a row of dark spruces about 15 m high that stands ACROSS the road direction at about 28830 (+-15), from about 28 to 90 m off, behind the cut hedge and the house.
+- Nothing but fields: no edge lines, signs, lamps, rails, kerbs, bays or houses at the road. Straight and level. Middle line dashes of 3 to 3.5 m with gaps of 9 to 9.5 m all the way (word `long`).
+- The asphalt lies more to the LEFT of the line the further one goes: edges -3.75/+2.75 at 27649, -3.3/+2.75 at 27905, -3.65/+2.75 at 28152, -4.2/+1.95 at 28399, -4.3/+1.55 at 28645, -4.65/+1.4 at 28903, -4.25/+1.65 at 29082. `half` holds only half the width on both sides, as before.
+- Two summers are joined at about 28280: W of it 2026-07 (ripe), E of it 2024-05 (ploughed, green). What grows there changes every year.
+- `grass` L and R 27545-27760 stands for high weeds and a tall green crop, `grain` R 27760-28280 for the brown ripe crop (looks like ripe rape): there is no better word. The border at 27760 is good to 40 m.
+- Poles R: all feet are hidden in the crops; places +-15 m along and +-5 m across, height taken as 8.5 m. Between 28233 and 28473 and at about 28750 one or two more must stand; not seen.
+- Marker posts only in pairs at 27614, 27919, 28129, 28188 and 28386. The grass track R at 28206 (+-5): only its mouth seen.
+- 28680-28740 R: leafy trees 6 to 8 m high about 38 m off, kind not seen, in no list.
+- Not looked at: straight to the left and right. Small things more than 60 m from a camera can be missing.
