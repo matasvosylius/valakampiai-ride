@@ -1429,6 +1429,10 @@ function paintMaterial(ctx: WorldContext, ink: THREE.Texture, moving: Moving) {
         // Rubber and grained plastic hardly shine.
         material.specularColor *= mix(1.0, 0.3, smoothstep(0.45, 0.85, vFin.x) * (1.0 - vFin.y));
         material.clearcoat = vFin.z * (1.0 - ink.r) * (1.0 - 0.55 * dust) * (1.0 - 0.4 * vCar.z);
+        // Seen along its side the M5 would mirror the bright horizon and look grey: only its varnish shines, and less so the flatter the look.
+        float along = vCar.z * vTint.a;
+        material.specularF90 *= 1.0 - along;
+        material.clearcoat *= 1.0 - 0.75 * along * smoothstep(0.55, 0.15, abs(dot(normalize(vNormal), normalize(vViewPosition))));
         material.clearcoatRoughness = min(1.0, material.clearcoatRoughness + dust * 0.16);`)
       .replace('#include <lights_fragment_maps>', leanMaps())
       .replace('#include <aomap_fragment>', /* glsl */ `
@@ -1499,14 +1503,14 @@ export interface CarsPart extends WorldPart {
   drive(cars: readonly Vehicle[], dt: number): void;
 }
 
-/** `moving`: how many cars may drive at the same time. `own`: the M5 is one of them now and then. */
-export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0, own = false): Promise<CarsPart> {
+/** `moving`: how many cars may drive at the same time. The M5 is one of them now and then. */
+export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0): Promise<CarsPart> {
   const group = new THREE.Group();
   group.name = 'cars';
   if (!spots.length && !moving) return { object: group, drive() {} };
   /** Lets the page breathe between models; unlike a timer this is not slowed down in a hidden tab. */
   const pause = () => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
-  const types = own ? [...SPECS, M5] : SPECS, cars = types.map((s) => { const surf = surface(s); return { s, surf, ch: chart(surf) }; });
+  const types = [...SPECS, M5], cars = types.map((s) => { const surf = surface(s); return { s, surf, ch: chart(surf) }; });
   /** On a phone even the nearest car has the second shape. `shape`: where the shapes of a level begin among all of them; the drivers come last. */
   const finest = onPhone() ? 1 : 0, shape = (level: number) => (level - finest) * types.length;
   const levels: THREE.BufferGeometry[][] = [[], [], [], []], panes: THREE.BufferGeometry[][] = [[], []], casts: THREE.BufferGeometry[] = [], stats: Record<string, number[]> = {};
@@ -1624,7 +1628,7 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0,
     f.kind = draw(SHARE, many);
     let paint = PAINTS[draw(PAINTS.map((p) => p[2]), total)]!;
     const shirt = srgb(SHIRTS[Math.floor(r() * SHIRTS.length)]!);
-    if (own && diesel) { f.kind = OWN.kind; paint = PAINTS[OWN.paint]!; }
+    if (diesel) { f.kind = OWN.kind; paint = PAINTS[OWN.paint]!; }
     const tone = srgb(paint[0]);
     const tint = new THREE.Vector4(...tone, paint[1]) as unknown as THREE.Color;
     for (const q of [body, glass, cast]) q.mesh.setColorAt(n + k, tint);
@@ -1634,8 +1638,8 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0,
   };
   /** A point on the road, `x` metres right of the centre line; the road falls away a little to both sides. */
   const road = (out: THREE.Vector3, s: number, x: number) => { const p = ctx.way.at(s); return out.set(p.x + p.dn * x, p.z - Math.abs(x) * 0.018, -(p.n - p.dx * x)); };
-  const F = new THREE.Vector3(), R = new THREE.Vector3(), S = new THREE.Vector3(), smoke = own ? new Smoke() : null, pipes = [-1, 1].map((k) => new THREE.Vector3(-2.46, 0.25, 0.52 * k)), ends = pipes.map((q) => q.clone());
-  if (smoke) group.add(smoke.object);
+  const F = new THREE.Vector3(), R = new THREE.Vector3(), S = new THREE.Vector3(), smoke = new Smoke(), pipes = [-1, 1].map((k) => new THREE.Vector3(-2.46, 0.25, 0.52 * k)), ends = pipes.map((q) => q.clone());
+  group.add(smoke.object);
   const drive = (list: readonly Vehicle[], dt: number) => {
     fleet.forEach((f, k) => {
       const c = list.find((o) => o.kind === 'car' && o.slot === k);
@@ -1660,7 +1664,7 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0,
       body.mesh.setMatrixAt(all + k, m);
       contact.setMatrixAt(n + k, flat.makeScale(2 * s.wall[3]![0] * 1.24, 1, 2 * s.wall[4]![2] * 1.5).setPosition(0, 0.014, 0).premultiply(m));
       contact.instanceMatrix.needsUpdate = true;
-      if (smoke && c.diesel && dt > 0) {
+      if (c.diesel && dt > 0) {
         // How hard it pulls, and that is how black the smoke is.
         f.pull += (clamp((c.v - f.v) / dt, -9, 9) - f.pull) * (1 - Math.exp(-dt * 9)); f.v = c.v;
         const load = clamp((f.pull - 1.3) / 2.2, 0, 1);
@@ -1673,7 +1677,7 @@ export async function buildCars(ctx: WorldContext, spots: CarSpot[], moving = 0,
       // Rolling any faster than this, the spokes would seem to jump about from picture to picture.
       u.set((u.x + Math.min(c.v / s.wheel, 15) * dt) % (Math.PI * 2), clamp(Math.asin(clamp(side, -1, 1)) * 1.4, -0.5, 0.5), f.brake, 1);
     });
-    smoke?.step(dt);
+    smoke.step(dt);
   };
   const show = (camera: THREE.Vector3) => {
     let close = near;

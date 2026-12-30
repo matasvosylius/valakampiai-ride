@@ -1,21 +1,21 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CARS, DIESEL, sizeOf, Traffic } from '../src/ride/traffic';
-import { mirroredFacts } from '../src/ride/turning';
+import { mirrored, mirroredFacts } from '../src/ride/turning';
 import { diesel, motor } from '../src/sound/levels';
 import { Smoke } from '../src/world/smoke';
-import { dice, facts, goTo, ride, route, safe } from './traffic-ride';
+import { bmw, dice, facts, goTo, ride, route, safe } from './traffic-ride';
 
-goTo('ruda/');
+bmw(true);
 
-describe('the black BMW on Kazlųrūdietiškas', () => {
+describe.each([['Valakampiai', ''], ['Kazlų Rūda', 'ruda/'], ['Bezdonys', 'bezdonys/']] as const)('the black BMW on the loop of %s', (_, folder) => {
   it('floors it past the rider and still leaves room', () => {
-    Object.assign(facts, { diesel: true });
+    goTo(folder);
     let met = 0, hardest = 0, others = 0;
-    for (const seed of [1, 2, 3, 5]) {
+    for (const seed of [2, 3, 5, 7]) {
       const was = new Map<object, number>();
       let near = Infinity;
-      safe(ride(seed, 25, () => 8.6, null, 2000 + seed * 5000, undefined, (what, _gap, _t, tr) => {
+      safe(ride(seed, 25, () => 8.6, null, (2000 + seed * 5000) % route.length, undefined, (what, _gap, _t, tr) => {
         if (what !== 'edge') return;
         for (const c of tr.cars) {
           const pull = (c.v - (was.get(c) ?? c.v)) * 30, off = c.s - tr.at;
@@ -27,17 +27,15 @@ describe('the black BMW on Kazlųrūdietiškas', () => {
     }
     expect(met).toBeGreaterThan(3);
     expect(hardest).toBeGreaterThan(others + 1);
-  }, 60_000);
-  it('is about one car in eight, and none at all in Valakampiai', () => {
-    const count = (on: boolean) => {
-      const t = new Traffic(route, { ...facts, diesel: on }, dice(8)), seen = new Set<object>(), black = new Set<object>();
-      for (let k = 0; k < 60_000; k++) { t.update(1 / 10, route.wrap(k * 0.9), 9, []); for (const c of t.cars) { seen.add(c); if (c.diesel) black.add(c); } expect(t.cars.length).toBeLessThanOrEqual(CARS + 1); }
-      return black.size / seen.size;
-    };
-    expect(count(true)).toBeGreaterThan(DIESEL.share * 0.5); expect(count(true)).toBeLessThan(DIESEL.share * 1.7);
-    expect(count(false)).toBe(0);
-  }, 60_000);
-  it('comes along for those who ride the other way round too', () => expect(mirroredFacts({ ...facts, diesel: true }, route.length).diesel).toBe(true));
+  }, 90_000);
+  it('is about one car in eight, whichever way round the rider goes', () => {
+    goTo(folder);
+    for (const [r, f] of [[route, facts], [mirrored(route), mirroredFacts(facts, route.length)]] as const) {
+      const t = new Traffic(r, f, dice(8)), seen = new Set<object>(), black = new Set<object>();
+      for (let k = 0; k < 60_000; k++) { t.update(1 / 10, r.wrap(k * 0.9), 9, []); for (const c of t.cars) { seen.add(c); if (c.diesel) black.add(c); } expect(t.cars.length).toBeLessThanOrEqual(CARS + 1); }
+      expect(black.size / seen.size).toBeGreaterThan(DIESEL.share * 0.5); expect(black.size / seen.size).toBeLessThan(DIESEL.share * 1.7);
+    }
+  }, 90_000);
 });
 
 describe('its engine', () => {
