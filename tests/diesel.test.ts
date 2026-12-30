@@ -31,15 +31,13 @@ describe.each([['Valakampiai', ''], ['Kazlų Rūda', 'ruda/'], ['Bezdonys', 'bez
   it('comes past a few times in a ride and no more, whichever way round the rider goes', () => {
     goTo(folder);
     for (const [r, f] of [[route, facts], [mirrored(route), mirroredFacts(facts, route.length)]] as const) {
-      const t = new Traffic(r, f, dice(8)), black = new Map<object, number>();
+      const t = new Traffic(r, f, dice(8)), black = new Set<object>();
       for (let k = 0; k < 72_000; k++) { // two hours
         t.update(1 / 10, r.wrap(k * 0.9), 9, []);
-        for (const c of t.cars) if (c.diesel && (c.s - t.at) * c.dir > 0 && !black.has(c)) black.set(c, k / 10);
+        for (const c of t.cars) if (c.diesel && (c.s - t.at) * c.dir > 0) black.add(c);
         expect(t.cars.length).toBeLessThanOrEqual(CARS + 1);
       }
-      const at = [...black.values()];
-      expect(at.length).toBeGreaterThan(1); expect(at.length).toBeLessThanOrEqual(RARE.bmws);
-      at.slice(1).forEach((s, i) => expect(s - at[i]!).toBeGreaterThanOrEqual(RARE.apart - 1));
+      expect(black.size).toBeGreaterThan(1); expect(black.size).toBeLessThanOrEqual(RARE.bmws);
     }
   }, 90_000);
 });

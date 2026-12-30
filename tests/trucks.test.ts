@@ -35,7 +35,8 @@ describe('trucks with logs on road 2602', () => {
       expect(trucks.length).toBe(1);
       expect(trucks[0]!.past).toBe(true);
       for (const q of trucks) { expect(q.at).toBeGreaterThanOrEqual(from); expect(q.at).toBeLessThan(to); expect(q.horns).toBeLessThan(26); expect(q.near).toBeGreaterThan(1.1); }
-      expect(Math.max(...trucks.map((q) => q.horns))).toBeGreaterThanOrEqual(2);
+      // It has no reason to hoot at somebody who stands still.
+      if (name !== 'stopping') expect(trucks[0]!.horns).toBeGreaterThanOrEqual(2);
     }
   }, 60_000);
 

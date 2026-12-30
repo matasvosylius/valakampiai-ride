@@ -70,8 +70,8 @@ export const CARS = 10, BUSES = 2, TRUCKS = 2;
 const ROOM_FOR = { car: CARS, bus: BUSES, truck: TRUCKS } as const;
 /** The black BMW: its share of the cars, how much faster than others it wants to go, how much harder it pulls away, m/s², by how much it comes past at first, m/s, and how many metres ahead of the rider its middle is when the driver floors it. */
 export const DIESEL = { share: 1 / 8, hurry: 0.16, kick: 2.3, creep: 5, floors: 1.5 };
-/** In one ride: how often a truck with logs comes past, how often the black BMW does, and at least how many seconds go by from one BMW to the next. */
-export const RARE = { trucks: 1, bmws: 3, apart: 300 };
+/** In one ride: how often a truck with logs comes past, and how often the black BMW does at most. */
+export const RARE = { trucks: 1, bmws: 3 };
 /** A bus at its stop lets everybody pass first who gets there within so many seconds. */
 const STAYS = 4.5;
 /** Seconds from the last bus that went the rider's way until another one sets out besides the timetable. */
@@ -133,8 +133,8 @@ export class Traffic {
   private nextAlong = 0;
   /** Seconds on that road until the next truck. */
   private nextTruck = 0;
-  /** Trucks and black BMWs that have come past in this ride, and seconds until another BMW may come. */
-  private came = { trucks: 0, bmws: 0, rest: 0 };
+  /** Trucks and black BMWs that have come past in this ride. */
+  private came = { trucks: 0, bmws: 0 };
   private counted = new WeakSet<Driven>();
   /** Fastest sensible speed at each route point, driving with and against the lap. */
   private readonly pace: [Float32Array, Float32Array];
@@ -241,7 +241,7 @@ export class Traffic {
   private lane(s: number) { const w = this.route.wrap(s), { left, right } = this.facts, half = Math.min(...[-50, -25, 0, 25, 50].map((d) => { const i = this.index(s + d); return Math.min(left?.[i] ?? 9, right?.[i] ?? 9); })); return Math.min(1.58, half - SIZE.car.wide / 2 - 0.15) + (this.bridge ? 0.3 * clamp(Math.min(w - this.bridge[0] - 40, this.bridge[1] - 15 - w) / 25, 0, 1) : 0); }
 
   /** Nobody at all; they come back by themselves. Used at every start, `clock` being the time of day. */
-  clear(clock = RIDE_FROM) { this.cars.length = 0; this.bunch.clear(); this.company.clear(); this.draft = 0; this.fresh = true; this.left = 0; this.came = { trucks: 0, bmws: 0, rest: 0 }; this.clock = clock; this.offRoad = this.tame = false; this.swing = null; this.rider.reset(); this.ghost.reset(); }
+  clear(clock = RIDE_FROM) { this.cars.length = 0; this.bunch.clear(); this.company.clear(); this.draft = 0; this.fresh = true; this.left = 0; this.came = { trucks: 0, bmws: 0 }; this.clock = clock; this.offRoad = this.tame = false; this.swing = null; this.rider.reset(); this.ghost.reset(); }
 
   // ---- stopping by the roadside
   /** The rider is off the road: nobody has to mind them. */
@@ -461,7 +461,6 @@ export class Traffic {
     }
     this.nextTowards -= (Math.max(speed, 4) + 11) * dt;
     this.nextAlong -= dt;
-    this.came.rest -= dt;
     if (this.quiet) return;
     if (this.nextTowards <= 0) this.nextTowards = this.count(-1) < TOWARDS && !this.cars.some((c) => c.passing) && this.join(-1, bikes) ? 1000 + this.random() * 1400 : 40;
     if (!alone && this.nextAlong <= 0) this.nextAlong = this.count(1) < ALONG && !this.cars.some((c) => c.passing && c.dir < 0) && this.join(1, bikes) ? 80 + this.random() * 130 : 6;
@@ -475,7 +474,7 @@ export class Traffic {
     if ((c.kind !== 'truck' && !c.diesel) || off < 0 || off > 60 || this.counted.has(c)) return;
     this.counted.add(c);
     if (c.kind === 'truck') this.came.trucks++;
-    else { this.came.bmws++; this.came.rest = RARE.apart; }
+    else this.came.bmws++;
   }
   private setsOut() { return SETS_OUT[0] + this.random() * (SETS_OUT[1] - SETS_OUT[0]); }
 
@@ -498,9 +497,8 @@ export class Traffic {
   private hoot(c: Driven, dt: number, nose: number) {
     const gap = this.me - nose, blow = () => { c.horns++; c.hush = 2.8 + Math.min(9, 1.3 * c.horns) * (0.7 + 0.6 * this.random()); };
     c.hush -= dt;
-    if (this.offRoad) return;
-    // Whoever stands still hears it once on the way up and once more beside them.
-    if (gap > 0) { c.beside = false; if (c.hush <= 0 && (this.speed >= 1 || !c.horns) && gap < Math.max(36, (c.v - this.speed) * 4.6)) blow(); }
+    if (this.offRoad || this.speed < 1) return;
+    if (gap > 0) { c.beside = false; if (c.hush <= 0 && gap < Math.max(36, (c.v - this.speed) * 4.6)) blow(); }
     else if (!c.beside) { c.beside = true; if (gap > -2) blow(); }
   }
 
@@ -513,7 +511,7 @@ export class Traffic {
       if (!this.unseen(s) || this.occupied(s, 70, 60, bikes)) continue;
       const c = this.vehicle('car', slot, dir, s, 1.12 + this.random() * 0.24);
       // Told by its looks, so that nobody else on the road drives any differently for it.
-      if (c.look < DIESEL.share && this.came.bmws < RARE.bmws && this.came.rest <= 0 && !this.cars.some((o) => o.diesel)) { c.diesel = true; c.mood += DIESEL.hurry; }
+      if (c.look < DIESEL.share && this.came.bmws < RARE.bmws && !this.cars.some((o) => o.diesel)) { c.diesel = true; c.mood += DIESEL.hurry; }
       this.cars.push(c);
       return true;
     }
