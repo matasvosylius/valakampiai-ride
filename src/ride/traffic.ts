@@ -755,12 +755,12 @@ export class Traffic {
         const first = group[0]!, last = group.at(-1)!, slow = Math.max(...group.map((b) => b.v));
         // Whoever is behind already needs no more room.
         const still = group.filter((b) => at(b) > nose - len - 1.5), side = Math.min(...(still.length ? still : group).map(right)) - ROOM - wide / 2;
-        const fits = side - wide / 2 > -3.05;
+        const left = this.reach(c, c.passing ? c.v * 1.2 : 120), fits = side - wide / 2 > -0.09 - left;
         if (!c.passing && fits && !this.swing && at(first) - nose < (truck ? 88 : 34) && !this.stopsSoon(c, 170) && this.clearAhead(c, first, last, slow, meeting)) { c.passing = true; c.past = last.id; }
         // They sped up and there is no longer time before the next car: drop back in behind.
         else if (c.passing && at(first) > nose + 3 && (!fits || shut || room < at(first) - nose || !this.roomFor(c, last, slow, 8, meeting))) c.passing = false;
         if (c.passing) {
-          want = Math.max(side, wide / 2 - 2.96);
+          want = Math.max(side, wide / 2 - left);
           v = Math.min(v < wish ? v : 22, Math.max(wish, slow + 3.6));
           // Not beside the bike before the car is over far enough.
           const near = right(c) > side + 0.42 ? group.find((b) => at(b) > nose) : undefined;
@@ -808,6 +808,13 @@ export class Traffic {
   private tooClose(c: Driven) {
     const { len, wide } = sizeOf(c), gap = c.s - len / 2 - this.me - 0.9, across = this.rider.x - (c.x - wide / 2 - 0.9) + (this.rider.held ? 2 : 0);
     return c.x < 3 && gap > -2 && gap < 30 && across > 0 && this.rider.row.some((q) => q.c === c) ? this.speed - Math.max(0, gap - 1) / (across + 0.5) : 0;
+  }
+  /** How far across the middle the side of a car may be while it passes somebody, on the road from here to some metres ahead: less where it is narrow. */
+  private reach(c: Driven, ahead: number) {
+    const edge = c.dir > 0 ? this.facts.left : this.facts.right, half = sizeOf(c).len / 2;
+    let room = 3.1;
+    if (edge) for (let k = -half; k < half + ahead; k += 2) room = Math.min(room, edge[this.index(c.s + c.dir * k)]!);
+    return room - 0.14;
   }
   /** As far over as a driver goes without leaving the asphalt. */
   private verge(c: Driven) {
