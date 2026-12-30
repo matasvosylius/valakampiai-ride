@@ -233,8 +233,8 @@ export class Traffic {
   private wish(c: Driven) { return Math.min(this.likes(c.s, c.mood), c.kind === 'truck' ? LADEN : Infinity, this.pace[c.dir > 0 ? 0 : 1][this.index(c.s)]! * (c.kind === 'car' ? 1 : 0.85), this.teases(c) ? this.speed + DIESEL.creep : Infinity); }
   /** The driver of the black BMW comes up beside the rider slowly and floors it only then. */
   private teases(c: Driven) { const gap = c.s - this.me; return !!c.diesel && c.dir > 0 && gap > -45 && gap < DIESEL.floors; }
-  /** Middle of the lane, wider on the bridge; closer to the middle of the road where it is so narrow that a wheel would leave the asphalt. */
-  private lane(s: number) { const w = this.route.wrap(s), { left, right } = this.facts, half = Math.min(...[-50, -25, 0, 25, 50].map((d) => { const i = this.index(s + d); return Math.min(left?.[i] ?? 9, right?.[i] ?? 9); })); return Math.min(1.58, half - SIZE.car.wide / 2 - 0.15) + (this.bridge ? 0.3 * clamp(Math.min(w - this.bridge[0] - 40, this.bridge[1] - 15 - w) / 25, 0, 1) : 0); }
+  /** Middle of the lane, wider on the bridge; closer to the middle of the road where it is so narrow that a wheel would leave the asphalt, but never so close that two cars could not get past each other: there the outer wheels run along the very edge. */
+  private lane(s: number) { const w = this.route.wrap(s), { left, right } = this.facts, half = Math.min(...[-50, -25, 0, 25, 50].map((d) => { const i = this.index(s + d); return Math.min(left?.[i] ?? 9, right?.[i] ?? 9); })); return Math.min(1.58, Math.max(SIZE.car.wide / 2 + 0.12, half - SIZE.car.wide / 2 - 0.15)) + (this.bridge ? 0.3 * clamp(Math.min(w - this.bridge[0] - 40, this.bridge[1] - 15 - w) / 25, 0, 1) : 0); }
 
   /** Nobody at all; they come back by themselves. Used at every start, `clock` being the time of day. */
   clear(clock = RIDE_FROM) { this.cars.length = 0; this.bunch.clear(); this.company.clear(); this.draft = 0; this.fresh = true; this.left = 0; this.clock = clock; this.offRoad = this.tame = false; this.swing = null; this.rider.reset(); this.ghost.reset(); }

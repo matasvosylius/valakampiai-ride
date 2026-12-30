@@ -185,7 +185,9 @@ export function layPlots(ctx: WorldContext): Plot[] {
 
 /** Tells whether a spot is mown garden, so that wild grass can stay out of it. */
 export function yardMask(ctx: WorldContext): (e: number, n: number) => boolean {
-  const boxes = layPlots(ctx).map(({ poly }) => ({ poly, x0: Math.min(...poly.map((q) => q[0])), x1: Math.max(...poly.map((q) => q[0])), y0: Math.min(...poly.map((q) => q[1])), y1: Math.max(...poly.map((q) => q[1])) }));
+  // Also the paved path and drive that lead from it to the road.
+  const paths = (q: Plot) => q.ways.map((w): P2[] => ([[w.from, -1], [w.len, -1], [w.len, 1], [w.from, 1]] as const).map(([t, s]) => [w.e + w.de * t - w.dn * s * (w.half + 0.15), w.n + w.dn * t + w.de * s * (w.half + 0.15)]));
+  const boxes = layPlots(ctx).flatMap((q) => [q.poly, ...paths(q)]).map((poly) => ({ poly, x0: Math.min(...poly.map((q) => q[0])), x1: Math.max(...poly.map((q) => q[0])), y0: Math.min(...poly.map((q) => q[1])), y1: Math.max(...poly.map((q) => q[1])) }));
   // Asked hundreds of thousands of times: only the plots of the same square come into question.
   const square = (e: number, n: number) => Math.floor(e / 64) * 4096 + Math.floor(n / 64), by = new Map<number, typeof boxes>();
   for (const b of boxes) for (let e = Math.floor(b.x0 / 64); e * 64 <= b.x1; e++) for (let n = Math.floor(b.y0 / 64); n * 64 <= b.y1; n++) { const k = e * 4096 + n, l = by.get(k); if (l) l.push(b); else by.set(k, [b]); }
