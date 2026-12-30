@@ -25,6 +25,25 @@ export function spans(on: ArrayLike<number>, sizes: ArrayLike<number>, most: num
   return out;
 }
 
+/** Numbers of a strip made of rows of points: `size` numbers to a point, of which none may be off by more than `most`. */
+export interface Strip { v: number[]; size: number; most: number }
+/**
+ * Which rows of a long strip are enough, so that nobody sees that the others are missing: between two that stay, every number of those left out is
+ * nearly what it would be on a straight line. The first and the last always stay, and never more than `longest` in a row are left out.
+ */
+export function enough(rows: number, points: number, strips: Strip[], longest = 6): number[] {
+  const out = [0];
+  const fits = (a: number, b: number) => strips.every(({ v, size, most }) => {
+    const n = points * size;
+    for (let r = a + 1; r < b; r++) for (let i = 0, f = (r - a) / (b - a); i < n; i++) if (Math.abs(v[a * n + i]! + (v[b * n + i]! - v[a * n + i]!) * f - v[r * n + i]!) > most) return false;
+    return true;
+  });
+  for (let a = 0; a < rows - 1;) { let b = a + 1; while (b < rows - 1 && b - a <= longest && fits(a, b + 1)) b++; out.push((a = b)); }
+  return out;
+}
+/** Only those rows of it. */
+export const only = ({ v, size }: Strip, points: number, rows: number[]): number[] => rows.flatMap((r) => v.slice(r * points * size, (r + 1) * points * size));
+
 /** Puts the triangles of a shape in the order of the squares they lie in, and the squares in the order that `along` gives. */
 export function sorted(geometry: THREE.BufferGeometry, size: number, along: (x: number, z: number) => number): number[] {
   const at = geometry.getAttribute('position').array, idx = geometry.index!.array, by = new Map<number, number>(), sizes: number[] = [], square = new Uint32Array(idx.length / 3);
