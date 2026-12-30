@@ -261,6 +261,9 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
     // ================================================================ fences
     const look: Look = { wire: h.look === 'modern' || rnd() < 0.4 ? GRAPHITE : GREEN, wood: h.look === 'modern' ? hex('#5a4a3e', 1.5) : pick(rnd(), [BROWN, hex('#7d5a3a', 1.6), hex('#8f897d', 1.5), hex('#4b3a2c', 1.6)]), stone: h.look === 'villa' ? mul(h.wallCol, 0.95) : hex('#b9b3a6'), high: 1.5 + rnd() * 0.3, board: BOARDS[h.index % BOARDS.length]! };
     const gates: { p: P2; inE: number; inN: number }[] = [];
+    const rows = ctx.paving.info.front, before = plot.noted && plot.fence !== 'none' && rows ? [...rows.fences.map((f) => f[4]), ...rows.hedges.map((f) => f[3]), ...rows.gates.map((g) => [g[3], g[4]])].filter((p) => p.some((q) => Math.hypot(q[0] - R.cx, q[1] - R.cy) < 90)) : [];
+    /** On the road's side of a fence, hedge or gate that was seen there: the fences between the neighbours end at it. */
+    const outside = (x: number, y: number) => before.some((p) => p.some((a, i) => { const b = p[i + 1]; return b && (a[0] - x) * (R.cy - y) - (a[1] - y) * (R.cx - x) > 0 !== (b[0] - x) * (R.cy - y) - (b[1] - y) * (R.cx - x) > 0 && (x - a[0]) * (b[1] - a[1]) - (y - a[1]) * (b[0] - a[0]) > 0 !== (R.cx - a[0]) * (b[1] - a[1]) - (R.cy - a[1]) * (b[0] - a[0]) > 0; }));
     if (plot.fence !== 'none') for (const e of edges) {
       yield;
       const L = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
@@ -275,7 +278,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
         if (site.paved(x, y) < 0.35) return 'street';
         const w = ways.findIndex((q) => { const a = x - q.e, b = y - q.n, t = a * q.de + b * q.dn; return t > 0 && t < q.len + 0.3 && Math.abs(b * q.de - a * q.dn) < q.half + 0.12; });
         if (w >= 0) return ways[w]!.kind;
-        if (site.wall(x, y) < 0.3 || site.trunk(x, y) < 0.35) return 'taken';
+        if (site.wall(x, y) < 0.3 || site.trunk(x, y) < 0.35 || outside(x, y)) return 'taken';
         return ctx.meta.fences.some((f) => f.p.some((a, i) => i + 1 < f.p.length && toSegment(x, y, a, f.p[i + 1]!) < 1.2)) ? 'taken' : 'free';
       });
       const runs: { s: string; u0: number; u1: number }[] = [];
