@@ -8,6 +8,8 @@ import type { Who } from '../ride/road-users';
 import type { FriendRow, VoiceNow } from '../ui/types';
 import { apart, Friend, worthTelling } from './friend';
 import { browser, Meeting, type World } from './link';
+import { writeRoad } from './road';
+import { Shared } from './shared';
 import { browserStudio, Voice, type Studio } from './voice';
 import type { News, Place } from './wire';
 
@@ -16,6 +18,8 @@ export { cleanName } from './wire';
 
 /** Milliseconds between two looks at whether there is something to tell. */
 const LOOK = 200;
+/** Up to so many metres a friend can see what the rider sees, or soon will. Then they hear of the cars and cyclists here at every look, the others only so many seconds after the last time. */
+const SEES = 1500, SELDOM = 1;
 /** Whoever starts from a standstill loses as much on somebody riding along as they ride in so many seconds, both at the same watts. */
 const LEAD = 8;
 
@@ -39,6 +43,9 @@ export class Friends {
   trouble: string | null = null;
   /** Talking to each other. */
   readonly voice: Voice;
+  /** The cars and cyclists, which are the same for everybody in the ride. */
+  private shared: Shared | null = null;
+  private told = -Infinity;
 
   /** `self`: where the rider here is just now. `length`: metres round the loop. */
   constructor(readonly ride: string, key: string, private readonly name: string, private readonly length: number, private readonly self: () => Place, private readonly world: World = browser, studio: Studio = browserStudio) {
@@ -51,17 +58,31 @@ export class Friends {
         if (!f) return;
         this.all.delete(id);
         this.slots[this.slots.indexOf(id)] = null;
+        this.shared?.gone(id);
         this.onNews('went', f.name);
         this.onChange();
       },
+      road: (id, road, age, every) => this.shared?.hear(id, road, age, every),
       trouble: (text) => { this.trouble = text; this.onChange(); },
       line: (id, line) => this.voice.line(id, line),
     }, world);
     this.timer = setInterval(() => this.tell(), LOOK);
   }
 
-  async join() { this.before = new Set(await this.meeting.join()); }
-  leave(now = false) { if (this.over) return; this.over = true; clearInterval(this.timer); this.voice.leave(); this.meeting.leave(now); this.all.clear(); }
+  async join() { this.before = new Set(await this.meeting.join()); if (this.shared) this.shared.me = this.meeting.me; }
+  /** From now on everybody in the ride has the same road. `paused`: whether the rider here has stopped the ride for a moment. `plays`: who in the picture is the cyclist with this place. */
+  share(road: ConstructorParameters<typeof Shared>[0], paused: () => boolean, plays: (slot: number) => number) {
+    if (this.shared || this.over) return;
+    const s = this.shared = new Shared(road, MAP.id, () => this.now);
+    s.me = this.meeting.me; s.plays = plays; s.rides = () => this.self().riding;
+    const said = () => writeRoad(s.tell(paused()));
+    this.meeting.road = () => (this.self().riding ? said() : null);
+    this.says = said;
+  }
+  private says: (() => string) | null = null;
+  /** What this browser is known as to the others. */
+  get me() { return this.meeting.me; }
+  leave(now = false) { if (this.over) return; this.over = true; this.shared?.close(); this.shared = null; clearInterval(this.timer); this.voice.leave(); this.meeting.leave(now); this.all.clear(); }
   wake() { this.meeting.wake(); }
 
   private get now() { return this.world.now() / 1000; }
@@ -84,9 +105,17 @@ export class Friends {
   private tell() {
     const news = this.news(), now = this.now;
     if (now - this.shown >= 1) { this.shown = now; this.onChange(); }
-    if (!worthTelling(this.last, news, now)) return;
-    this.last = { news, at: now };
-    this.meeting.tell(news);
+    if (worthTelling(this.last, news, now)) { this.last = { news, at: now }; this.meeting.tell(news); }
+    this.tellRoad(news, now);
+  }
+  /** Tells them what belongs to this computer. */
+  private tellRoad(news: News, now: number) {
+    const { shared, says } = this;
+    if (!shared || !says || !news.riding || !this.direct) return;
+    const near = [...this.all.values()].some((f) => f.rides(now) && Math.abs(apart(news.s, f.s, this.length)) < SEES);
+    if (!near && !shared.urgent && now - this.told < SELDOM) return;
+    this.told = now;
+    this.meeting.tellRoad(says());
   }
 
   /** Call it with every picture. */
@@ -104,7 +133,7 @@ export class Friends {
       if (!f.rides(now)) continue;
       const dir = (back ? -n.dir : n.dir) as 1 | -1;
       out.push({
-        slot: this.slots.indexOf(f.id), dir, s: back ? this.length - f.s : f.s, x: back ? -n.x : n.x, v: f.v, turn: n.turn, power: n.power, cadence: n.cadence,
+        id: f.id, slot: this.slots.indexOf(f.id), dir, s: back ? this.length - f.s : f.s, x: back ? -n.x : n.x, v: f.v, turn: n.turn, power: n.power, cadence: n.cadence,
         rests: n.rests, waves: n.waves, blows: n.blows, team: null, who, look: lookOf(f.id),
       });
     }

@@ -117,6 +117,7 @@ export class Ways {
     session.reverse(this.routes[this.back ? 0 : 1]);
     next.adopt(traffic, -turn.x);
     this.back = !this.back;
+    next.guests?.again();
     return true;
   }
 }

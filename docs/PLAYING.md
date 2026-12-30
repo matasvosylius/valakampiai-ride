@@ -41,7 +41,8 @@ You see each other where you really are, wherever on the loop that is and whiche
 
 - **The link stays yours.** It works for a week after anybody last used it, so the same friends can meet on the same road again. **Back to the same friends as last time** takes you there without it.
 - **Everybody rides on their own watts.** Nobody is pulled along. Whoever is stronger sits in the wind, or eases off, as on the road.
-- **Cars, buses and the other cyclists are your own.** A friend may steer round a bus that you don't have. Each of you gets room from the cars on your own screen.
+- **You all have the same road.** The same cars in the same colours, the same bus, the same cyclists in the same kit, the same dog and the same two guys by the flats, at the same places for each of you. If somebody pauses or leaves, whatever was around them simply goes on.
+- **A team at the bus stop rides with whoever picks it first.** The others see them ride together and can sit in, or pick another team. The plan of the training is on the screen of the one who picked them. There are no buses on a phone.
 - **You can talk to each other.** How is just below.
 - If you press **Pause**, your friends see you standing with a foot on the ground.
 - Your friends see your name, whom you ride as, where you are, your speed, watts and cadence, and nothing of your heart rate or weight. [What else happens to them](https://valakampiuziedas.lt/privacy.html#friends).
