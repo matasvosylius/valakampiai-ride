@@ -9,7 +9,8 @@ from common import *
 from PIL import Image
 from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
 
 world, streets = (json.load(open(OUT + p)) for p in ('world.json', 'streets.json')); NOTES = facts('seen.json', {})
 route = json.load(open(OUT + 'route.json')); R = np.c_[route['x'], route['n']]; L = route['length']; ds = L / len(R); rtree = cKDTree(R); line = whole(R); K = per_metre(R, L)
@@ -200,7 +201,7 @@ for s, side, off, what, *colour in MORE('things'):
     if what == 'parked car' and any(a.distance(Point(beside(s % L, side, off))) < 6.5 for a in mouths): continue
     if what == 'parked car': p = beside(s % L, side, off); d = D[at(s % L)] if int(s) % 2 else -LEFT[at(s % L)] * side; cars.append([*np.round(p, 2).tolist(), *np.round(d, 3).tolist(), 1]); continue
     spots.append([s % L, side, off, what, *colour])
-if odd: print('things nobody can draw yet', odd)
+if odd: sys.exit(f'things nobody can draw yet: {odd}')
 out = []
 for s, side, off, what, *colour in spots:
     p = beside(s, side, off); i = at(s); to = -LEFT[i] * side  # looks at the road
@@ -222,7 +223,8 @@ if LOOKED:  # trees that died standing: a grey trunk and what is left of its bou
         for k in range(int(8 + high)):
             t = own.uniform(.28, .97); a = own.uniform(0, 2 * math.pi); far = wide / 2 * own.uniform(.5, 1) * (1.15 - t); x, z = lean * t; parts_.append(['bar', 'wood', '#857d70', round(.012 + .012 * (1 - t), 3), round(x, 2), round(high * t, 2), round(z, 2), round(x + math.cos(a) * far, 2), round(high * t + own.uniform(-.12, .2) * far, 2), round(z + math.sin(a) * far, 2)])
         made.append([*np.round(beside(s % L, side, off), 2).tolist(), 0, parts_])
-rails = [np.round(np.array(t['g'].coords), 2).tolist() for t in things if t['class'] == 'guard_rail' and t['g'].distance(line) < 30]
+noted_ = unary_union([LineString([beside(s, side, off) for s in MORE.span(a, b, 4)]).buffer(4) for a, b, side, off in MORE('rails')] + [Polygon()])  # the same rail is not drawn twice, once from the open map and once as it was noted
+rails = [np.round(np.array(g.coords), 2).tolist() for t in things if t['class'] == 'guard_rail' and t['g'].distance(line) < 30 for g in crossroads.lines_in(t['g'].difference(noted_)) if g.length > 4 or g.equals(t['g'])]
 beside_path = lambda a, b, side: any(q[2] == side and q[0] - 60 < a and b < q[1] + 20 for q in NOTES['paths'])
 # Between the road and the path beside it runs a rail, open wherever somebody turns off.
 barriers = []
@@ -366,6 +368,8 @@ if ABOUT.get('signs') == 'seen':  # every fence near the road was noted by eye, 
         rest = LineString(f['p']).difference(near_road)
         parts_ += [{**f, 'p': [r2(q) for q in g.coords]} for g in (getattr(rest, 'geoms', None) or [rest]) if g.length > 3]
     world['fences'] = parts_
+water_ = unary_union([Polygon(q['ring']).buffer(.5) for q in world.get('ponds', [])]) if ABOUT.get('streams') else Polygon()  # no fence or lamp stands in a brook
+if not water_.is_empty: world['fences'] = [{**f, 'p': [r2(q) for q in g.coords]} for f in world['fences'] for g in crossroads.lines_in(LineString(f['p']).difference(water_)) if g.length > 2]
 for f in world['fences']:
     if f['k'] == 'wall' and seen_.intersection(LineString(f['p'])).length > 15: f['h'] = .45
 front['fences'] = [f for f in front['fences'] if LineString(f[4]).length > .05]
@@ -434,6 +438,11 @@ def step_aside(list_, get=lambda q: q, road=.45, walk=.1):
         to = under.aside(p, road, walk); moved += 1
         if to is None: list_.remove(q); print('LOST: no room for', q, 'at', round(along(p[:2]), 1)) if LOOKED else None
         else: p[:2] = to
+for q in list(lamps):
+    if not water_.contains(Point(q[:2])): continue
+    ahead_ = D[int(rtree.query(q[:2])[1])]; to = next((p for k in (5, -5, 9, -9, 14, -14) if not water_.contains(Point(p := np.asarray(q[:2]) + ahead_ * k))), None)
+    if to is None: lamps.remove(q)
+    else: q[:2] = np.round(to, 2).tolist()
 if LOOKED: step_aside(signs, road=.3, walk=-9); step_aside(corners, road=.3, walk=-9); step_aside(lamps, road=.3, walk=-9); step_aside(poles, lambda q: q['p'], road=.3, walk=-9); step_aside(out, road=.2, walk=-9)
 else: step_aside(signs, walk=-.45); step_aside(corners, walk=-.3); step_aside(lamps, road=.6); step_aside(poles, lambda q: q['p'], road=.6) if len(poles) else None; step_aside(out, walk=-.2)
 step_aside(front['plants'], road=.8, walk=.4)

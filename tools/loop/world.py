@@ -6,7 +6,7 @@ Outputs: public/data/<loop>/world.json, height.bin (of a large map also near.bin
 """
 import ctypes, json, math, os, subprocess, tempfile, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-import bridges, crossroads
+import bridges, crossroads, streams
 from common import *
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter1d, maximum_filter, uniform_filter, zoom
@@ -32,6 +32,7 @@ def edges(which):
     e = np.array(NOTES['half'], float); v = np.interp(np.arange(len(R)) * ds, e[:, 0], e[:, which])
     if ABOUT.get('unseen') == 'map':  # where nobody has looked yet the road is as wide as the map says, or as its kind of road mostly is
         by = [s for s in load('segment') if s['class'] in CLASSES and s['g'].distance(line) < 2]; k = shapely.STRtree([s['g'].intersection(line.buffer(3)) for s in by]).nearest(shapely.points(R)); w = np.array([(s['width_rules'] or [{'value': 2 * BY_CLASS[s['class']]}])[0]['value'] / 2 for s in by])[k]
+        for a, b, wide, *_ in MORE('road'): w[[int(s / ds) % len(R) for s in MORE.span(a, b, ds)]] = wide / 2  # or as somebody saw it
         for a, b, wide, _ in bridges.own(R, L): i_ = np.arange(len(R)) * ds; on = (i_ > a - 4) & (i_ < b + 4); w[on] = np.minimum(w[on], wide / 2 - .9)
         v = np.where([MORE.covers(i * ds) for i in range(len(R))], v, w)
     return gaussian_filter1d(v, 6, mode=ENDS)
@@ -57,7 +58,7 @@ surface = lambda s: ((s['road_surface'] or [{}])[0] or {}).get('value')
 WIDTH = {'motorway': 12, 'primary': 9, 'secondary': 7, 'tertiary': 6.5, 'unclassified': 5.5, 'residential': 5.2, 'service': 3.4, 'living_street': 5, 'cycleway': 2.4, 'footway': 1.7, 'unknown': 3}
 paved_ = [(s['g'].buffer(WIDTH[s['class']] / 2, cap_style='flat'), 255) for s in roads if s['class'] in WIDTH and surface(s) not in LOOSE and not (s['class'] in ('unclassified', 'service', 'unknown') and surface(s) is None and s['g'].length > 160)] + [(g, 255) for g in paths]
 dirt_ = [(s['g'].buffer(1.5 if s['class'] == 'track' else .8 if s['class'] == 'path' else 2.4, cap_style='flat'), 255) for s in roads if s['class'] in ('track', 'path') or surface(s) in LOOSE or (s['class'] in ('unclassified', 'service', 'unknown') and surface(s) is None and s['g'].length > 160)]
-lakes = [w for w in water if w['g'].geom_type in ('Polygon', 'MultiPolygon') and w['g'].area > 120]; lake = unary_union([w['g'].buffer(0) for w in lakes])
+lakes = [w for w in water if w['g'].geom_type in ('Polygon', 'MultiPolygon') and w['g'].area > 120]; brooks = streams.under(line, lakes, MORE.covers, lambda p: line.project(p) / per_metre(R, L)); lakes = streams.with_brooks(lakes, brooks, line); lake = unary_union([w['g'].buffer(0) for w in lakes])
 LOOKS = facts('notes.json', {}).get('bridges', {}); SPANS, DECKS = bridges.own(R, L), bridges.others(R, L, Z); under = [d['g'].buffer(.3) for d in DECKS]; paved_ = [(g.difference(unary_union(under)), v) for g, v in paved_] if under else paved_
 AIR = np.zeros(len(R), bool)  # where the road runs over a long bridge the land lies far below it
 for a, b, *_ in SPANS: AIR[int(math.ceil(a / ds)):int(b / ds) + 1] = True
@@ -100,6 +101,8 @@ def slopes(lays, banks):
             if len(across) == 1: across = [[across[0][0] - 1, across[0][1]], [across[0][0] + 1, across[0][1]]]
             if across: out.append([side, across])
     return out
+beds_, stands = streams.beds(brooks, H, Z, beside, HALF, STEP, ds)
+if brooks: MORE.all['lays'] = MORE('lays') + beds_; MORE.all['banks'] = streams.beside_beds(MORE('banks'), brooks); log('brooks', [(round(s), wide, round(float(Z[int(s / ds)] - stands[s]), 1)) for s, _, wide in brooks])
 if ABOUT.get('banks') == 'slopes': MORE.all['lays'] = MORE('lays') + slopes(MORE('lays'), MORE('banks')); MORE.all['banks'] = []
 own_ = np.random.default_rng(77); ROLL = gaussian_filter(own_.standard_normal(X.shape), 1.5); ROLL /= ROLL.std()  # lawns are never quite even: knolls and hollows some 20 m across
 for side, across in MORE('lays'):  # the lie of the land across a stretch: cross-sections, and between them what lies between them
@@ -139,7 +142,8 @@ for w in lakes:
     for q in parts(w['g'].buffer(0).simplify(.6).intersection(box(-HALF + 20, -HALF + 20, HALF - 20, HALF - 20))):
         for s0, s1, side, d in MORE('shores'): q = max(parts(q.difference(patch(s0, s1, side, -9, d))), key=lambda g: g.area)  # no nearer to the road than somebody saw it
         if q.area < 120 and 'small' not in w: continue
-        c = np.array(q.exterior.coords); lv = float(np.percentile(map_coordinates(H, [(HALF - c[:, 1]) / STEP, (c[:, 0] + HALF) / STEP], order=1), 20)) - .5
+        c = np.array(q.exterior.coords); lv = float(np.percentile(map_coordinates(H, [(HALF - c[:, 1]) / STEP, (c[:, 0] + HALF) / STEP], order=1), 20)) - .5 if 'at' not in w else stands[w['at']]
+        if brooks and q.distance(line) < 12: lv = min(lv, float(Z[rtree.query(c)[1]].min()) - .7)  # no lake stands higher than the road beside it
         wet = paint([(q, 255)], -HALF - STEP / 2, HALF + STEP / 2, STEP, n_, n_) > 0; H[wet] = np.minimum(H[wet], lv - .9); ponds.append({'level': round(lv, 2), 'ring': np.round(c[:-1], 1).tolist()})
 hmin = float(H.min()); heights_ = np.round((H - hmin) / .01).astype('<u2')
 if LARGE: fine = Fine.beside(dist, STEP); fine.write(heights_); H = hmin + fine.read() * .01; log('heights in full near the road', len(fine.at), 'blocks')  # from here on the land is as the game has it
@@ -182,6 +186,8 @@ for b in built:
         o['fact'] = fact_of(p, told[at_h])
         if told[at_h].get('storeys'): o['h'] = round(told[at_h]['storeys'] * told[at_h].get('storeyHeight', 2.9) + .4, 1)
     B.append(o); shapes.append(p)
+lost_ = [h['at'] for h in told if not h.get('gone') and (h['at'][0] < 1e8) and not any(math.dist(np.mean(o['p'], 0), h['at']) < 1.5 for o in B)]
+if lost_: log('noted, but no house of 9 m2 or more has the middle of its corners there', lost_)
 homes = unary_union([p.buffer(1.6) for p in shapes]); log('houses', len(B), 'within 60 m', sum(q['d'] < 60 for q in B))
 
 # ---------- what covers the land, coarsely and everywhere
@@ -242,7 +248,7 @@ grid_n = 2 * HALF // SIZE; at = [(r_, c_) for r_ in range(grid_n) for c_ in rang
 PX = SIZE // CELL; FULL = PX + 2 * RIM; ACROSS = max(2048 // FULL, math.ceil(len(at) / (4096 // FULL))); M = 32  # points around a square that are worked out too, for what reaches in from outside
 near_ = lambda items, b: [(g, v) for g, v in items if g.intersects(b)]
 UNSOWN = [(patch(s0, s1, side, 0, width), 255) for s0, s1, side, kind, width, _ in MORE('verge') if width > 5 and kind in ('lawn', 'meadow')] + [(j.zone, 255) for j in crossroads.load(R, D, ds)]  # grass, where the open map has a field
-OPEN_ = [(patch(s0, s1, side, d0, d1), 255) for s0, s1, side, d0, d1 in CLEARED] + [(patch(s0, s1, side, 0, d - .8), 255) for s0, s1, side, d, *_ in MORE('woods') if d > 2]
+OPEN_ = [(patch(s0, s1, side, d0, d1), 255) for s0, s1, side, d0, d1 in CLEARED] + [(patch(s0, s1, side, 0, d - .8), 255) for s0, s1, side, d, *_ in MORE('woods') if d > 2] + [(w['g'].buffer(.8), 255) for w in lakes if 'at' in w]
 MOSSY = [(patch(s0, s1, side, .5, width), 255) for s0, s1, side, kind, width, _ in MORE('verge') if kind == 'moss']  # moss and needles from the trunks to the edge of the road
 def square(rc):
     r_, c_ = rc; x0, n1 = c_ * SIZE - HALF, HALF - r_ * SIZE; w = PX + 2 * M; ex, en = x0 - M * CELL, n1 + M * CELL; around = box(ex, en - w * CELL, ex + w * CELL, en)
@@ -290,7 +296,7 @@ tiles = {'size': SIZE, 'px': PX, 'rim': RIM, 'across': ACROSS, 'down': rows_, 'c
 log('squares of ground', len(at), 'picture', ACROSS * FULL, rows_ * FULL)
 
 # ---------- trees: real tops of the tree map near the road, an even planting of the woods in sight farther off
-asphalt = unary_union([g for g, _ in paved_ if g.distance(line) < 260]); bare = unary_union([asphalt.buffer(.6), *[g.buffer(3) for g in under], *[LineString(R[int(a / ds):int(b / ds) + 1]).buffer(w_ / 2 + 3, cap_style='flat') for a, b, w_, _ in SPANS], unary_union([g for g, _ in dirt_ if g.distance(line) < 260]), homes, lake.buffer(1)] + [Polygon([beside(s, side, 0) for s in (a, b)] + [beside(s, side, deep) for s in (b, a)]) for a, b, side, deep in NOTES['clearings']] + [patch(s0, s1, side, d0, d1) for s0, s1, side, d0, d1 in CLEARED] + [patch(s0, s1, side, 0, d) for s0, s1, side, d, *_ in MORE('woods') if d > 1.5]); bare_ = unary_union([asphalt.buffer(.5), homes])
+asphalt = unary_union([g for g, _ in paved_ if g.distance(line) < 260]); bare = unary_union([asphalt.buffer(.6), *[g.buffer(3) for g in under], *[LineString(R[int(a / ds):int(b / ds) + 1]).buffer(w_ / 2 + 3, cap_style='flat') for a, b, w_, _ in SPANS], unary_union([g for g, _ in dirt_ if g.distance(line) < 260]), homes, lake.buffer(1)] + [Polygon([beside(s, side, 0) for s in (a, b)] + [beside(s, side, deep) for s in (b, a)]) for a, b, side, deep in NOTES['clearings']] + [patch(s0, s1, side, d0, d1) for s0, s1, side, d0, d1 in CLEARED] + [patch(s0, s1, side, 0, d) for s0, s1, side, d, *_ in MORE('woods') if d > 1.5]); bare_ = unary_union([asphalt.buffer(.5), homes, *[w['g'].buffer(.4) for w in lakes if 'at' in w]])
 taken, G_ = {}, 6.0
 def place(pts, gaps):
     ok = []

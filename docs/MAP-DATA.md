@@ -94,13 +94,22 @@ Signs that could not be read are left out. A few places were pictured long ago, 
 | Where the teams wait | The Staviškės stop on Ožkinių g., 3.2 km after the start line, and the one across the road for the way back |
 | Cars, cyclists, storks, crows, cows | Invented, as on the other loops |
 
-**The first 32 km were built without looking at them.** Houses, side roads, woods, fields, footpaths, power lines, guard rails, bus stops and speed limits stand where the open maps have them. All of this is a guess there until somebody has compared it with the real road:
+How well the rest is known differs from part to part. Metres count from the beginning of the way:
 
-- what the houses look like, also in the middle of Nemenčinė;
-- fences, hedges and gardens;
-- how wide and how worn the asphalt is where the map does not say so, and whether there is a line in the middle. Where nobody knows, narrow roads have none;
-- lamps, small signs and shelters at the stops;
-- the kinds of trees in each wood.
+| Metres | What was looked at |
+|---|---|
+| 0 to 5,860: Verkių g. to Ožkinių g. | Nothing yet. All is as the open maps have it |
+| 5,860 to 10,930: Ožkinių g. to Žaliųjų Ežerų g. | Every place in Street View, in detail: houses, fences, trees, pavements, junctions. 14 houses that were seen have no outline in the open map near enough and are missing |
+| 10,930 to 32,065: Skirgiškės, Nemenčinė, to Bezdonys | One look about every 250 m. The asphalt, its lines, pavements, guard rails, rows of trees, fields and lamps are as they were seen, but where exactly each begins and ends is a guess between two looks |
+| 32,065 to the end | Every place in Street View, for the Bezdonys loop |
+
+Where nobody has looked closely, this is a guess:
+
+- what most houses look like, also in the middle of Nemenčinė;
+- fences, hedges, gardens and the ways into them;
+- the kinds of trees in each wood, metre by metre;
+- islands and paint at the junctions, small signs;
+- how steep the steepest places are. The surveys there see the tops of trees too.
 
 ## Rebuilding the scenery
 
@@ -129,6 +138,8 @@ Two more help with a new loop. Both need its `route.json`:
 
 ```
 tools/loop/reuse.py treniruociu bezdonys 9355 925      takes over what was noted between those metres of another loop, where both run along the same road the same way round; past its start line if the second number is the smaller one
+tools/loop/reuse.py treniruociu looked 0 5000           takes over the detailed Street View notes of the folder `looked`, in metres of their own (0 is the corner of Ožkinių g. and Grūšiakalnio g.)
+tools/loop/reuse.py treniruociu rough 5000 25846        the same for the folder `rough`, where somebody looked once every 250 m
 tools/loop/tolook.py treniruociu 125                   the list of places to look at, every 125 m and at every side road, in checked.json; what has been looked at stays written there
 ```
 
@@ -158,6 +169,7 @@ A few words in `loop.json` change how the tools work, because the Bezdonys loop 
 | `later` | the part of a loop that is still to be built: route.py leaves it out |
 | `like` | another loop that runs along the same road: the road lies at the same height there, and changes over to its own within 200 m |
 | `bridges`, `rivers` | `"level"`: the road goes level over its long bridges and stays below those of other roads, whose decks stand in the picture (`tools/loop/bridges.py`). `rivers` names the wide rivers, whose water falls with the land |
+| `streams` | how many metres wide the small rivers and brooks are that run under the road, by name; `""` is for those without one. Their beds are cut into the land beside the road and water stands in them (`tools/loop/streams.py`). Where the lie of the land was noted, that wins |
 | `"unseen": "map"` | where nobody has looked yet the road is as wide as the open map says, or as roads of its class are |
 | `"places": "exact"` | things stand exactly at their metre, not at the nearest of the points 2 m apart |
 | `yards`, `town`, `halls` | stretches, in metres along the loop: where yards get no fence or hedge by rule, where streets have pavements, where large buildings are blocks of flats or halls |
@@ -194,6 +206,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `no fences` | from, to, side, from and to in metres off the asphalt: fences of the open map that nobody saw there |
 | `hills` | place, metres up (below 0 for down), how far it reaches: where the surveys miss a crest or a hollow that was seen. Only with `"hills": "sharp"` |
 | `loose roads` | the number in the open map of a side road or drive that is of gravel or sand there, though the map calls it paved |
+| `paved roads` | the number in the open map of a side road that is of asphalt after all, though the map calls it gravel |
 | `no roads` | the number in the open map of a road that is not there |
 | `no street signs` | place of a street sign that is not there |
 | `sculptures` | place, side, distance, a sentence that says what it is, height, colour, which way it looks. `src/world/sculptures.ts` picks the shape from the words and reads details from them (hat, sun, stones, plate, fence) |

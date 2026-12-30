@@ -4,6 +4,11 @@
 
 Everything between those metres of the older loop goes into the notes of the new one, moved to its own metres and its own frame; what the new
 one had there before is replaced, all else in its files stays. The stretch may go across the start of the older loop, as it does here. Needs the route.json of both. Run it again if the new loop begins elsewhere.
+
+    tools/.venv/bin/python tools/loop/reuse.py treniruociu looked 0 5000
+
+takes over what somebody saw along the new road itself and wrote down in metres of their own, see looked.py. With `rough` in place of `looked` it takes
+the notes of the folder `rough`, in the same metres: there somebody looked only once every 250 m, so that road does not count as `done`.
 """
 import json, math, os, sys
 import numpy as np
@@ -22,13 +27,22 @@ class Way:
         i = int(self.tree.query(p)[1]); n = len(self.r); best = (1e9, 0)
         for j in (i - 1, i) if not self.open else {min(max(j, 0), n - 2) for j in (i - 1, i)}: a, b = self.r[j % n], self.r[(j + 1) % n]; f = float(np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)); best = min(best, (math.dist(a + (b - a) * f, p), (j + f) * self.ds))
         return best[1] % self.L, best[0]
-old, new = Way(f'public/data/{OLD}'), Way(OUT); B = A + (B - A) % old.L; KXO = 111320 * math.cos(math.radians(old.origin[0]))
+new = Way(OUT); LOOKED = OLD in ('looked', 'rough')
+if LOOKED:  # the same road, only counted otherwise
+    import looked
+    old = Way(OUT); theirs_, mine_ = looked.metres(new); old.ds = .5; old.L = theirs_[-1]; old.r = np.array([new.at(float(np.interp(s, theirs_, mine_))) for s in np.arange(0, old.L, old.ds)]); old.tree = cKDTree(old.r)
+else: old = Way(f'public/data/{OLD}')
+THEIRS = FACTS + {'looked': 'looked/looked-', 'rough': 'rough/'}[OLD] if LOOKED else f'tools/{OLD}/'
+if LOOKED and not 0 <= A < B <= old.L: sys.exit(f'those metres end at {old.L:.0f}')
+B = A + (B - A) % old.L; KXO = 111320 * math.cos(math.radians(old.origin[0]))
 def moved(p): return np.array([(old.origin[1] + p[0] / KXO - LON0) * KX, (old.origin[0] + p[1] / KY - LAT0) * KY])
 def metres(s):
     """A place along the old loop, along the new one. The tools put things at the nearest point of the way, so it is that point which is moved."""
     q, off = new.near(moved(old.at(round(s / old.ds) * old.ds))); assert off < 1.5, f'the loops part at {s:.0f} m of {OLD}: {off:.1f} m from each other'; return round(q, 1)
 checks = [(s, metres(s)) for s in np.arange(A, B, 50)]; assert all(0 < (b[1] - a[1]) % new.L < 60 for a, b in zip(checks, checks[1:])), 'the two loops do not run the same way round there'
 FROM, TO = metres(A), metres(B); on = lambda s: A + (s - A) % old.L; inside = lambda s: on(s) <= B; ours = lambda s: (s - FROM) % new.L <= (TO - FROM) % new.L
+
+if OLD == 'rough' and (met := [q for q in facts('notes.json', {}).get('done', []) if q[0] < TO - 1 and q[1] > FROM + 1]): sys.exit(f'somebody has looked closely at {met[0][0]:.0f} to {met[0][1]:.0f} m already; that stays')
 
 def clip(a, b):
     """Where a stretch begins, and the part of it that lies on the shared road, all in metres that go on across the start of the old loop. Or nothing."""
@@ -56,7 +70,7 @@ def wires(rows):
         for s, side, off, *more in q['at']:  # a pole beyond the shared road, or away from it, keeps its place on the map
             if isinstance(off, list): p = moved(np.array(off)); at.append([round(new.near(p)[0], 1), side, np.round(p, 1).tolist(), *more])
             elif inside(s): at.append([metres(s), side, off, *more])
-            else: d = old.at(s + 1) - old.at(s - 1); d /= np.hypot(*d); i = int(round(s / old.ds)) % len(old.r); p = moved(old.at(s) + np.array([-d[1], d[0]]) * side * (WIDE[side][i] + off)); at.append([round(new.near(p)[0], 1), side, np.round(p, 1).tolist(), *more])
+            else: p = aside(s, side, off); at.append([round(new.near(p)[0], 1), side, np.round(p, 1).tolist(), *more])
         out.append({**q, 'at': at})
     return out
 def facing(fact):
@@ -72,13 +86,17 @@ def homes(rows):
         if 'parts' in q: q['parts'] = [[[there(p) for p in corners], facing(fact)] for corners, fact in q['parts']]
         out.append(q)
     return out
-known = json.load(open(f'public/data/{OLD}/world.json')); WIDE = {1: known['roadLeft'], -1: known['roadRight']}
+if LOOKED: h_ = np.array(json.load(open(FACTS + 'looked/looked-seen.json'))['half'], float); WIDE = {side: np.interp(np.arange(len(old.r)) * old.ds, h_[:, 0], h_[:, k]) for side, k in ((1, 1), (-1, 2))}
+else: known = json.load(open(f'public/data/{OLD}/world.json')); WIDE = {1: known['roadLeft'], -1: known['roadRight']}
+def aside(s, side, off): d = old.at(s + 1) - old.at(s - 1); d /= np.hypot(*d); return moved(old.at(s) + np.array([-d[1], d[0]]) * side * (WIDE[side][int(round(s / old.ds)) % len(old.r)] + off))
 SPANS = {'done', 'rows', 'woods', 'open', 'parks', 'fields', 'verge', 'walks', 'road', 'lines', 'posts', 'rails', 'banks', 'reeds', 'no fences', 'lamp rows', 'shores', 'pavements', 'paths', 'edges', 'centre', 'solid', 'mown', 'lit', 'chevrons'}
-AWAY, IDS = {'fences', 'hedges', 'stacks'}, {'loose roads', 'no roads'}
+AWAY, IDS = {'fences', 'hedges', 'stacks'}, {'loose roads', 'paved roads', 'no roads'}
 POINTS = {'drives', 'trees', 'humps', 'lamps', 'signs', 'shelters', 'things', 'names', 'sculptures', 'mounds', 'made', 'ponds', 'hills', 'homes', 'bays', 'towns'}
 PLACES = {'turns', 'crossings', 'no stops', 'no street signs'}
 
 def take(key, rows, seen):
+    off = {'fences': 3, 'hedges': 3, 'things': 2}.get(key)
+    if LOOKED and off: rows = [[*q[:off], max(q[off], .45), *q[off + 1:]] if isinstance(q[off], (int, float)) else q for q in rows]  # what was noted right at the asphalt keeps a hand's breadth from it
     if key == 'houses': return homes(rows)
     if key == 'poles' and not seen: return wires(rows)
     if key in ('lays', 'beaches'): return across(rows)
@@ -91,7 +109,7 @@ def take(key, rows, seen):
     sys.exit(f'nobody has said how to move {key}')
 def keep(key, rows, seen):
     """What the new loop has of its own, away from the shared road."""
-    if key in IDS: return rows
+    if key in IDS or OLD == 'rough' and key in ('houses', 'poles'): return rows  # seen closely from the other road too
     if key == 'houses': return [q for q in rows if not ours(new.near(np.array(q['at']))[0])]
     if key == 'poles' and not seen: return [q for q in rows if not any(ours(p[0]) for p in q['at'])]
     if key in ('lays', 'beaches'): return [q for q in rows if not any(ours(p[0]) for p in q[1])]
@@ -105,12 +123,14 @@ def write(name, data, deep=1):
     open(FACTS + name, 'w').write(text(data, 1) + '\n')
 
 order = lambda q: q if not isinstance(q, (list, dict)) else q[0] if isinstance(q, list) and isinstance(q[0], (int, float)) else 0
+matched = looked.houses([q for q in json.load(open(THEIRS + 'seen.json'))['homes'] if inside(q[0])], old, WIDE, aside) if OLD == 'looked' else None
 for name in ('seen.json', 'notes.json'):
-    theirs = json.load(open(f'tools/{OLD}/{name}')); mine = facts(name, {}); seen = name == 'seen.json'; out = {}
+    theirs = json.load(open(THEIRS + name)); mine = facts(name, {}); seen = name == 'seen.json'; out = {}
+    if matched: theirs['homes' if seen else 'houses'] = matched[1 if seen else 0]
     for key in dict.fromkeys([*theirs, *mine]):
         got = take(key, theirs.get(key, []), seen) if theirs.get(key) else []; own = [q for q in keep(key, mine.get(key, []), seen) if q not in got]; rows = own + got
         out[key] = sorted(rows, key=order) if all(isinstance(q, (int, float)) or isinstance(q, list) and isinstance(q[0], (int, float)) for q in rows) and key not in ('lays', 'beaches') else rows
         if got: print(f'{name[:-5]:6}{key:14}{len(got):5} taken over, {len(own)} of its own')
     write(name, out, 2)
-plans = [{**q, 's': metres(q['s'])} for q in json.load(open(f'tools/{OLD}/junctions.json')) if inside(q['s'])]; own = [q for q in facts('junctions.json', []) if not ours(q['s'])]
+plans = [{**q, 's': metres(q['s'])} for q in json.load(open(THEIRS + 'junctions.json')) if inside(q['s'])]; own = [q for q in facts('junctions.json', []) if not ours(q['s'])]
 write('junctions.json', sorted(own + plans, key=lambda q: q['s']), 1); print(f'{len(plans)} junctions taken over, {len(own)} of its own; the shared road is now {FROM:.0f} to {TO:.0f} m')

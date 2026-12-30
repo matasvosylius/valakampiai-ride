@@ -60,10 +60,10 @@ def load(kind):
     if kind == 'segment' and 'paved' in ABOUT:  # the map says nothing of most side streets there: those are of sand, but for the ones named here
         for o in out:
             if o['subtype'] == 'road' and o['class'] in ('residential', 'unclassified') and not ((o['road_surface'] or [{}])[0] or {}).get('value') and (o.get('names') or {}).get('primary') not in ABOUT['paved']: o['road_surface'] = [{'value': 'gravel'}]
-    if kind == 'segment':  # seen to be of sand or gravel, whatever the map says
-        loose = set(facts('notes.json', {}).get('loose roads', []))
+    if kind == 'segment':  # seen to be of sand or gravel, or of asphalt, whatever the map says
+        told = {id_: kind for key, kind in (('loose roads', 'gravel'), ('paved roads', 'paved')) for id_ in facts('notes.json', {}).get(key, [])}
         for o in out:
-            if o['id'] in loose: o['road_surface'] = [{'value': 'gravel'}]
+            if o['id'] in told: o['road_surface'] = [{'value': told[o['id']]}]
     for o in out:
         o['g'] = transform(lambda lon, lat, *_: ((np.asarray(lon) - LON0) * KX, (np.asarray(lat) - LAT0) * KY), wkb.loads(o['geometry']))
         o['name'] = (o.get('names') or {}).get('primary')
@@ -138,10 +138,14 @@ class Away(float):
     def there(self, s): a = self.points[0][0]; return float(np.interp((s - a + self.L / 2) % self.L - self.L / 2, [p[0] - a for p in self.points], [p[1] for p in self.points]))
 def off_at(off, s): return off.there(s) if isinstance(off, Away) else off
 
+# The words of some lists: with one that is not here, nothing or the wrong thing would be drawn, and nobody would notice. The other lists are checked where they are drawn.
+WORDS = {'verge': (3, 'lawn meadow weeds sand gravel paved chips moss'), 'walks': (5, 'pavers slabs tar setts yellow red rubber turf chips gravel red_tar pale_setts new_tar white_stone'), 'humps': (1, 'tar blocks dark_strip'),
+         'drives': (3, 'tar gravel sand grass pavers slabs setts'), 'lines': (2, 'none short long solid'), 'lamps': (3, 'steel black concrete wood twin'), 'lamp rows': (5, 'steel black concrete wood twin')}
 class Noted:
     """notes.json: what somebody saw along the road, metre by metre, in the words of docs/MAP-DATA.md. Where it says nothing (outside `done`), seen.json and the usual rules hold."""
     def __init__(self, length):
         self.L = length; self.all = facts('notes.json', {}); self.done = self.all.get('done', [])
+        if odd := {f'{key}: {q[i]}' for key, (i, words) in WORDS.items() for q in self.all.get(key, []) if str(q[i]).replace(' ', '_') not in words.split()}: sys.exit(f'nobody can draw this yet, in notes.json: {sorted(odd)}')
         for key in ('fences', 'hedges', 'stacks'):
             for e in self.all.get(key, []):
                 if isinstance(e[3], list): e[3] = Away(e[3], length)

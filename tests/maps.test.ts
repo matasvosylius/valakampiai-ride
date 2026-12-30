@@ -15,11 +15,11 @@ import { coarser, places, type Tiles } from '../src/world/tiles';
 import type { WorldMeta } from '../src/world/types';
 import { byUse } from '../src/world/house-facts';
 
-/** What the long loops have, at least: a table that is empty by mistake would pass most tests. `steep` is the most a road there climbs, `seen` the metre from which on somebody has looked at every place: what lies before it is as the open map has it. */
+/** What the long loops have, at least: a table that is empty by mistake would pass most tests. `steep` is the most a road there climbs, `rough` the stretches that nobody has looked at metre by metre: much there is as the open map has it. */
 const LOOPS = {
-  ruda: { limits: [30, 40, 50, 70, 90], fences: 200, plans: 15, paving: 5000, faces: 8, thickets: 12, lone: 50, deep: 5, steep: 0.07, seen: 0 },
-  bezdonys: { limits: [30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 20, deep: 1, steep: 0.11, seen: 0 },
-  treniruociu: { limits: [20, 30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 15, deep: 1, steep: 0.14, seen: 32_067 },
+  ruda: { limits: [30, 40, 50, 70, 90], fences: 200, plans: 15, paving: 5000, faces: 8, thickets: 12, lone: 50, deep: 5, steep: 0.07, rough: [] },
+  bezdonys: { limits: [30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 20, deep: 1, steep: 0.11, rough: [] },
+  treniruociu: { limits: [20, 30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 15, deep: 1, steep: 0.14, rough: [[0, 5861], [10_929, 32_067]] },
 } as const;
 
 describe('which map a page shows', () => {
@@ -100,6 +100,14 @@ describe.each(['ruda', 'bezdonys', 'treniruociu'] as const)('the long loop: %s',
     for (const [what, list] of [['sign', streets.signs], ['lamp', streets.lamps ?? []], ['thing', streets.things], ['pole', streets.poles.map((q) => q.p)], ['rail', (streets.barriers ?? []).flat()]] as const) for (const q of list as [number, number, ...unknown[]][]) if (off(q[0], q[1]) < (what === 'rail' ? 0.25 : 0.35)) bad.push(`${what} ${q.join(' ')}`);
     expect(bad).toEqual([]);
   });
+  // Beside Nemenčinės pl. two really run along each other, one for each side: the road along the Bezdonys loop has that place in two pieces.
+  it('has no guard rail twice, once from the open map and once as somebody noted it', () => {
+    const rails = (streets.rails ?? []).filter((q) => q.length > 1), bad: string[] = [];
+    const gap = (p: [number, number], line: [number, number][]) => Math.min(...line.slice(1).map((b, i) => { const a = line[i]!, u = [b[0] - a[0], b[1] - a[1]] as const, t = Math.min(1, Math.max(0, ((p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]) / (u[0] ** 2 + u[1] ** 2 || 1))); return Math.hypot(a[0] + u[0] * t - p[0], a[1] + u[1] * t - p[1]); }));
+    const steps = (line: [number, number][]) => line.slice(1).flatMap((b, i) => { const a = line[i]!, n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)); return Array.from({ length: n }, (_, k): [number, number] => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
+    rails.forEach((a, i) => { for (const b of rails.slice(i + 1)) { const side = steps(a).filter((p) => gap(p, b) < 2.5).length; if (side > 5) bad.push(`${side * 2} m at ${a[0]},${a[1]}`); } });
+    expect(bad.length, bad.join('; ')).toBe(loop === 'ruda' ? 0 : 2);
+  });
   it('leaves the road clear of the fences, hedges and gardens noted beside it', () => {
     const near = (e: number, n: number) => { let best = Infinity, at = 0; for (let i = 0; i < route.count; i++) { const d = (data.x[i]! - e) ** 2 + (data.n[i]! - n) ** 2; if (d < best) { best = d; at = i; } } return Math.sqrt(best) - Math.min(world.roadLeft[at]!, world.roadRight[at]!); };
     const { fences, gates, hedges, plants } = streets.front!, bad: string[] = [];
@@ -155,8 +163,8 @@ describe.each(['ruda', 'bezdonys', 'treniruociu'] as const)('the long loop: %s',
   });
   it('has notes for all of it, at places that exist', () => {
     const notes = facts<Record<string, unknown[][]> & { houses: { at: [number, number]; gone?: boolean; parts?: [number[][], unknown][] }[] }>('notes.json');
-    let end: number = LEAST.seen; // every stretch begins where the one before it ends
-    for (const [from, to] of (notes.done as [number, number][]).sort((a, b) => a[0] - b[0])) { expect(from).toBeLessThanOrEqual(end + 1); end = to; }
+    let end = 0; // every stretch begins where the one before it ends
+    for (const [from, to] of [...(notes.done as [number, number][]), ...LEAST.rough].sort((a, b) => a[0] - b[0])) { expect(from).toBeLessThanOrEqual(end + 1); end = to; }
     expect(end).toBeGreaterThan(route.open?.[1] ?? route.length - 2);
     for (const key of ['fences', 'hedges', 'drives', 'trees', 'rows', 'woods', 'fields', 'verge', 'walks', 'road', 'signs', 'things']) for (const [s] of notes[key] ?? []) if (!((s as number) >= 0 && (s as number) <= route.length)) throw new Error(`${key} at ${s} m`);
     for (const h of notes.houses.filter((q) => !q.gone).flatMap((q): { at: [number, number] }[] => (q.parts ? q.parts.map(([p]) => ({ at: [p.reduce((v, c) => v + c[0]!, 0) / p.length, p.reduce((v, c) => v + c[1]!, 0) / p.length] })) : [q]))) expect(world.buildings.some((b) => Math.hypot(b.p.reduce((v, q) => v + q[0], 0) / b.p.length - h.at[0], b.p.reduce((v, q) => v + q[1], 0) / b.p.length - h.at[1]) < 2), `house at ${h.at}`).toBe(true);
