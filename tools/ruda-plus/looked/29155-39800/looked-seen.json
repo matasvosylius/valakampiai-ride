@@ -1,6 +1,11 @@
 {
  "half": [
   [
+   28800,
+   3.1,
+   3.1
+  ],
+  [
    29105,
    3.2,
    3.2
@@ -84,6 +89,23 @@
  "mown": [],
  "homes": [
   [
+   31561,
+   -1,
+   38.0,
+   48,
+   11,
+   {
+    "seen": "clear",
+    "look": "shed",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#5d6061",
+    "wall": "brick",
+    "colour": "#b5653f",
+    "cover": "slate"
+   }
+  ],
+  [
    32760,
    -1,
    44.1,
@@ -134,9 +156,56 @@
    }
   ],
   [
-   32879,
+   32878.5,
    -1,
-   23.2,
+   25.2,
+   9,
+   8,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#6b5d52",
+    "wall": "plaster",
+    "colour": "#e8e6e0"
+   }
+  ],
+  [
+   32936.5,
+   -1,
+   19.4,
+   19,
+   9,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#a3a7a8",
+    "wall": "plaster",
+    "colour": "#eceae4",
+    "cover": "sheet"
+   }
+  ],
+  [
+   32981,
+   -1,
+   32.4,
+   8,
+   6,
+   {
+    "seen": "partly",
+    "look": "shed",
+    "storeys": 1,
+    "wall": "timber",
+    "colour": "#6b4a35"
+   }
+  ],
+  [
+   33016,
+   -1,
+   24.4,
    10,
    8,
    {
@@ -144,8 +213,89 @@
     "look": "house",
     "storeys": 1,
     "roof": "gable",
-    "roofColour": "#c4c8c8",
+    "roofColour": "#8f9290",
+    "wall": "brick",
+    "colour": "#9a5a48"
+   }
+  ],
+  [
+   33042,
+   -1,
+   14.9,
+   8,
+   11,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1.5,
+    "roof": "gable",
+    "ridge": "across",
+    "roofColour": "#7a332b",
+    "wall": "timber",
+    "colour": "#7a5a40"
+   }
+  ],
+  [
+   33066,
+   -1,
+   21.9,
+   6,
+   5,
+   {
+    "seen": "partly",
+    "look": "shed",
+    "storeys": 1,
+    "wall": "timber",
+    "colour": "#7d4637"
+   }
+  ],
+  [
+   33074,
+   -1,
+   16.4,
+   14,
+   8,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#4f7a55",
+    "wall": "plaster",
+    "colour": "#e8dfae",
     "cover": "sheet"
+   }
+  ],
+  [
+   33432,
+   -1,
+   28.9,
+   8,
+   19,
+   {
+    "seen": "clear",
+    "look": "hall",
+    "storeys": 1,
+    "roof": "arch",
+    "roofColour": "#a5a9aa",
+    "wall": "sheet",
+    "colour": "#a5a9aa"
+   }
+  ],
+  [
+   33446,
+   -1,
+   14.9,
+   12,
+   12,
+   {
+    "seen": "partly",
+    "look": "hall",
+    "storeys": 1,
+    "roof": "slab",
+    "roofColour": "#9ca0a0",
+    "wall": "brick",
+    "colour": "#dcd9d0"
    }
   ],
   [
@@ -194,9 +344,9 @@
    }
   ],
   [
-   33559,
+   33560,
    -1,
-   44.2,
+   37.5,
    12,
    8,
    {
@@ -207,6 +357,38 @@
     "roofColour": "#4a4340",
     "wall": "timber",
     "colour": "#a88a55"
+   }
+  ],
+  [
+   33570,
+   -1,
+   38.1,
+   10,
+   8,
+   {
+    "seen": "partly",
+    "look": "house",
+    "storeys": 1,
+    "roof": "none",
+    "wall": "concrete",
+    "colour": "#d8d6d0"
+   }
+  ],
+  [
+   34745.5,
+   -1,
+   27.2,
+   9,
+   13,
+   {
+    "seen": "clear",
+    "look": "shed",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#8f9290",
+    "wall": "timber",
+    "colour": "#8c8a84",
+    "cover": "slate"
    }
   ],
   [
@@ -227,9 +409,9 @@
    }
   ],
   [
-   35110,
+   35086,
    1,
-   17,
+   18,
    12,
    9,
    {
@@ -238,25 +420,57 @@
     "storeys": 1.5,
     "roof": "gable",
     "roofColour": "#a5382e",
-    "wall": "brick",
-    "colour": "#e2d9b4",
-    "cover": "sheet"
+    "wall": "plaster",
+    "colour": "#eeece6"
    }
   ],
   [
-   35112,
+   35109,
    -1,
-   17,
-   14,
+   21,
+   12,
    9,
    {
     "seen": "clear",
     "look": "house",
     "storeys": 1.5,
     "roof": "gable",
-    "roofColour": "#75655a",
+    "roofColour": "#7a4336",
     "wall": "timber",
     "colour": "#eeece4"
+   }
+  ],
+  [
+   35113.5,
+   1,
+   18,
+   15,
+   8,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1,
+    "roof": "hip",
+    "roofColour": "#a5382e",
+    "wall": "timber",
+    "colour": "#d5cfc2",
+    "cover": "sheet"
+   }
+  ],
+  [
+   35172,
+   1,
+   40.8,
+   15,
+   8,
+   {
+    "seen": "partly",
+    "look": "shed",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#4b4a48",
+    "wall": "timber",
+    "colour": "#8c8a84"
    }
   ],
   [
@@ -292,19 +506,69 @@
    }
   ],
   [
-   35620,
+   35550,
    1,
-   20,
-   12,
-   9,
+   20.2,
+   10,
+   8,
    {
     "seen": "partly",
     "look": "house",
     "storeys": 1,
     "roof": "gable",
-    "roofColour": "#7a2f28",
-    "wall": "plaster",
-    "colour": "#ddd8cb"
+    "roofColour": "#8f9290",
+    "wall": "timber",
+    "colour": "#7d7b76",
+    "cover": "slate"
+   }
+  ],
+  [
+   35636.5,
+   1,
+   30,
+   17,
+   9,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1.5,
+    "roof": "gable",
+    "roofColour": "#6a342b",
+    "wall": "timber",
+    "colour": "#e0d3ad"
+   }
+  ],
+  [
+   36011,
+   1,
+   43.5,
+   6,
+   18,
+   {
+    "seen": "partly",
+    "look": "shed",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#5d6061",
+    "wall": "timber",
+    "colour": "#b39a74"
+   }
+  ],
+  [
+   36378,
+   1,
+   34.0,
+   9,
+   9,
+   {
+    "seen": "partly",
+    "look": "house",
+    "storeys": 1.5,
+    "roof": "gable",
+    "roofColour": "#8f9290",
+    "wall": "brick",
+    "colour": "#d2c09a",
+    "cover": "slate"
    }
   ],
   [
@@ -357,18 +621,20 @@
    }
   ],
   [
-   36750,
-   1,
-   22,
-   10,
-   8,
+   36663,
+   -1,
+   24,
+   17,
+   9,
    {
     "seen": "clear",
-    "look": "house",
+    "look": "shed",
     "storeys": 1,
     "roof": "gable",
+    "roofColour": "#6f6a64",
     "wall": "timber",
-    "colour": "#b06a3a"
+    "colour": "#8f8a80",
+    "cover": "slate"
    }
   ],
   [
@@ -389,20 +655,18 @@
    }
   ],
   [
-   36663,
-   -1,
-   24,
-   17,
-   9,
+   36750,
+   1,
+   22,
+   10,
+   8,
    {
     "seen": "clear",
-    "look": "shed",
+    "look": "house",
     "storeys": 1,
     "roof": "gable",
-    "roofColour": "#6f6a64",
     "wall": "timber",
-    "colour": "#8f8a80",
-    "cover": "slate"
+    "colour": "#b06a3a"
    }
   ],
   [

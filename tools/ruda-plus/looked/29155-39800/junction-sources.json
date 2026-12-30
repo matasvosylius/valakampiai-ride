@@ -5,6 +5,11 @@
   "30775 ahead + zoom, 30796 left + zoom, 30856 back zoom [2026-07]"
  ],
  [
+  31493,
+  "Side road at the W end of Gavaltuva (right)",
+  "31501 (ahead, back + zoom, right), 31407 ahead zoom [all 2026-07]; not entered"
+ ],
+ [
   32738,
   "Šešupės g.",
   "32721 ahead, 32752 right [2026-07]; the arm itself was not entered, its middle is right to 3 m"
@@ -13,6 +18,16 @@
   34908,
   "Level crossing by Vinčai station, three tracks",
   "34840, 34881, 34912 (ahead, left, right), 34942 back, 34972 back, 34881 left [all 2026-07]"
+ ],
+ [
+  35549,
+  "Gravel road at Vinčai (right)",
+  "35541 ahead, 35542 right [2026-07]; not entered"
+ ],
+ [
+  36230,
+  "Žilvičių g. (left)",
+  "36222 (ahead, left), 36300 back [2026-07]; not entered"
  ],
  [
   36613,
@@ -25,13 +40,13 @@
   "37240 ahead, 37274 zoom, 37296 (left, right, ahead), on 2643 37 m away looking back (54.67286,23.47496), on the right arm 24 m away looking back (54.67251,23.47575), 37332 back [all 2024-05]"
  ],
  [
-  38801,
-  "Road 2617 (Kazio Griniaus g.)",
-  "38793 ahead, 38798 right, on 2617 37 m away looking back, 38832 back + zoom [all 2024-05]"
- ],
- [
   38747,
   "Lay-by and stop Seliama",
   "38685 ahead + zoom, 38746 (left, back), 38793 ahead, 38832 back + zoom [all 2024-05]"
+ ],
+ [
+  38801,
+  "Road 2617 (Kazio Griniaus g.)",
+  "38793 ahead, 38798 right, on 2617 37 m away looking back, 38832 back + zoom [all 2024-05]"
  ]
 ]
