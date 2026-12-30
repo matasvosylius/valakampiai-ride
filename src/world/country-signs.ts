@@ -23,6 +23,7 @@ export function sizeOfPlate(key: string): PlateSize {
   if (key === 'zone parking' || key === 'end zone parking') return ['plate', 0.6, 0.8];
   if (key === 'one way') return ['plate', 1, 0.33];
   if (key === 'one way ahead' || key.startsWith('main road turns ')) return ['square', 0.6, 0.6];
+  if (key === 'plan plate') return ['plate', 0.6, 0.6];
   if (key === 'lanes merge') return ['plate', 0.62, 0.95];
   if (key === 'stripes up' || key === 'stripes left' || key === 'stripes right') return ['plate', 0.24, 0.62];
   if (key.startsWith('long chevron')) return ['plate', 1.9, 0.5];
@@ -44,8 +45,9 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
   /** Rows of faces, each as high as the first in it; a new face goes where it leaves the least room above it. */
   const shelves: { x: number; y: number; high: number }[] = [];
   const all = [...new Set(keys)], used = new Set(keys);
-  const put = (key: string, w: number, h: number, draw: () => void) => {
-    if (!used.has(key)) return; // the picture has room only for what stands beside this road
+  const faces: [key: string, w: number, h: number, draw: () => void][] = [];
+  const put = (...face: (typeof faces)[number]) => { if (used.has(face[0])) faces.push(face); }; // the picture has room only for what stands beside this road
+  const place = ([key, w, h, draw]: (typeof faces)[number]) => {
     const wide = Math.ceil(w * k), high = Math.ceil(h * k);
     let to = shelves.filter((q) => q.x + wide <= 2048 && q.high >= high).sort((a, b) => a.high - b.high)[0];
     if (!to) { shelves.push(to = { x: 0, y: end, high }); end += high; }
@@ -197,6 +199,11 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     g.fillStyle = PALE; g.fillRect(0, 0, 512, 135); if (way === 'left') { g.translate(512, 0); g.scale(-1, 1); }
     g.strokeStyle = RED; g.lineJoin = 'miter'; for (let k = 0; k < 4; k++) stroke(44, 14 + k * 128, -12, 78 + k * 128, 67, 14 + k * 128, 147);
   });
+  // The plan of a crossing under its triangle: the main road straight on, one small road to each side of it.
+  put('plan plate', 256, 256, () => {
+    g.fillStyle = INK; g.fillRect(0, 0, 256, 256); g.fillStyle = PALE; g.fillRect(8, 8, 240, 240); g.strokeStyle = INK; g.lineCap = 'butt';
+    stroke(40, 128, 226, 128, 30); stroke(16, 128, 160, 40, 160); stroke(16, 128, 100, 216, 100);
+  });
   // A lane that ends beside one that goes on.
   put('lanes merge', 168, 256, () => {
     g.fillStyle = PALE; g.fillRect(0, 0, 168, 256); g.fillStyle = BLUE; g.fillRect(5, 5, 158, 246); g.strokeStyle = g.fillStyle = PALE; g.lineCap = 'butt';
@@ -234,5 +241,6 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
   });
   for (const [key, back, ink] of [['white plate', PALE, '#3a3c3e'], ['blue plate', BLUE, PALE]] as const) if (all.includes(key)) put(key, 192, 64, () => { g.fillStyle = back; g.fillRect(0, 0, 192, 64); g.fillStyle = ink; g.fillRect(22, 26, 148, 13); });
   for (const key of all.filter((k) => k.startsWith('km:'))) put(key, 128, 92, () => { g.fillStyle = PALE; g.fillRect(0, 0, 128, 92); g.fillStyle = BLUE; g.fillRect(4, 4, 120, 84); g.fillStyle = PALE; fitted(key.slice(3), 64, 49, 108, 62); });
+  faces.sort((a, b) => b[2] - a[2]).forEach(place); // the highest first, which leaves the least room between the rows
   return end;
 }
