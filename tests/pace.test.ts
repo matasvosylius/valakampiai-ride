@@ -15,7 +15,7 @@ function ride(pace: Pace, sec: number, ms: (step: number) => number, step = 0, f
 describe('drawing more coarsely on slow computers', () => {
   it('stays as chosen on a fast one', () => expect(ride(new Pace(), 600, () => 11)).toEqual([0]));
   it('gets from the finest to a smooth step within seconds, even at two pictures a second', () => {
-    const cost = [500, 420, 320, 260, 90, 60, 36, 22], seen = ride(new Pace(), 12, (s) => cost[s]!);
+    const cost = [520, 500, 420, 320, 260, 90, 60, 36, 22], seen = ride(new Pace(), 12, (s) => cost[s]!);
     expect(cost[seen.at(-1)!]!).toBeLessThan(late(7));
     expect(seen.length).toBeLessThan(6);
   });
@@ -68,5 +68,9 @@ describe('drawing more coarsely on slow computers', () => {
   it('goes farther down the slower it is', () => {
     expect([10, 17, 30, 80].map((ms) => down(ms, budget(0)))).toEqual([0, 1, 2, 4]);
     expect(STEPS[firstStep('medium')]).toEqual({ level: 'medium', scale: 1 });
+  });
+  it('gives up the light in the air before it draws anything more coarsely', () => {
+    expect(STEPS.map((s) => !!s.fine)).toEqual(STEPS.map((_, i) => i === 0));
+    expect(STEPS[1]).toEqual({ level: 'high', scale: 1 });
   });
 });

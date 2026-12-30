@@ -263,7 +263,7 @@ export class Rider {
     this.mesh(m.parts.chain, lit(new THREE.MeshStandardMaterial({ map: this.chainTex, roughness: 0.4, metalness: 0.85 })));
     this.spokeMat = lit(new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.45, metalness: 0.3, transparent: true }));
     this.spokes = this.mesh(m.parts.spokes, this.spokeMat);
-    this.blurMat = lit(new THREE.MeshStandardMaterial({ map: m.blur, roughness: 0.55, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0 }));
+    this.blurMat = lit(new THREE.MeshStandardMaterial({ map: m.blur, roughness: 0.55, transparent: true, forceSinglePass: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0 }));
     this.blur = this.mesh(m.parts.blur, this.blurMat, false);
     this.blur.receiveShadow = true;
     const c = document.createElement('canvas');

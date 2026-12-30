@@ -272,7 +272,7 @@ export async function buildCyclists(ctx: WorldContext, count: number): Promise<C
     const rider = new Rider(ctx, { other: { build: lookOf(person).build, figure, tt: person.bike === 'tt', dress(mesh, own) {
       const mat = dress(ctx, person, kits.get(person.kit)!, person.finish ? shine(person.finish) : orm, own, dials);
       for (const g of levels) meshes.push(mesh(g, mat));
-      blurMat ??= ctx.patch(new THREE.MeshStandardMaterial({ map: own.blur, roughness: 0.55, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+      blurMat ??= ctx.patch(new THREE.MeshStandardMaterial({ map: own.blur, roughness: 0.55, transparent: true, forceSinglePass: true, depthWrite: false, side: THREE.DoubleSide }));
       blur = mesh(figure.blur, blurMat, false);
     } } });
     rider.object.scale.setScalar(person.size);

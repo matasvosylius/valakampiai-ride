@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { inValakampiai, mapFile } from '../maps';
 import { loadSky, skyDome, skyReflection, type Sky } from './sky';
+import { onPhone } from './device';
+import { softSun } from './sunlight';
 import { share } from './textures';
 import { placeGlsl, placesTexture } from './tiles';
 import { fit } from './thrift';
@@ -11,6 +13,9 @@ import type { WorldData } from './data';
 export const SHADOW_RADIUS = 50;
 /** The shadow window in the sun's own up direction, metres above and below the point it follows. */
 export const SHADOW_TOP = 23, SHADOW_BOTTOM = -17;
+/** And along its rays. */
+export const SHADOW_NEAR = 1, SHADOW_FAR = 330;
+if (!onPhone()) softSun({ x: 2 * SHADOW_RADIUS, y: SHADOW_TOP - SHADOW_BOTTOM, z: SHADOW_FAR - SHADOW_NEAR });
 
 // The film-like tone curve keeps highlights soft but comes out flat, so add back contrast and colour, as a camera does.
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('// Apply AgX look', /* glsl */ `
@@ -87,6 +92,7 @@ export class Environment {
       uFocus: { value: new THREE.Vector3() },
       uInner: { value: data.meta.inner },
       uDensity: { value: 0.00030 },
+      uSunDisc: { value: 0 },
       uBaseY: { value: data.meta.river.level + 6 },
       ...(wide && { uSquares: { value: placesTexture(data.meta.tiles!) }, uWide: { value: wide } }),
     };
@@ -97,7 +103,7 @@ export class Environment {
     this.sun = new THREE.DirectionalLight(air.sun, 7.4);
     this.sun.castShadow = true;
     this.setShadowSize(shadowSize);
-    Object.assign(this.sun.shadow.camera, { left: -SHADOW_RADIUS, right: SHADOW_RADIUS, top: SHADOW_TOP, bottom: SHADOW_BOTTOM, near: 1, far: 330 });
+    Object.assign(this.sun.shadow.camera, { left: -SHADOW_RADIUS, right: SHADOW_RADIUS, top: SHADOW_TOP, bottom: SHADOW_BOTTOM, near: SHADOW_NEAR, far: SHADOW_FAR });
     this.sun.shadow.normalBias = 0.05;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.radius = 2.2;

@@ -905,7 +905,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   add(tall, std({ roughness: 0.6, metalness: 0.2 }, 'tall'), true, 2600);
   for (const [b, m, name, cast, reach] of made?.skins() ?? []) add(b, std(m, name), cast, reach);
   add(glass, std({ color: 0x9fb0ac, transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }, 'glass'), false, 400);
-  add(mesh, std({ map: wireTexture(), transparent: true, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false }, 'wire'), false, 400);
+  add(mesh, std({ map: wireTexture(), transparent: true, forceSinglePass: true, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false }, 'wire'), false, 400);
   // A long row of lamps goes in lengths of its own, so that those far away cost nothing.
   const each = info.lamps ? 24 : lampAt.length, column = lamp.geometry();
   for (let k = 0; k < lampAt.length; k += each) {

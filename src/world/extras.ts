@@ -33,7 +33,7 @@ export function extras(ctx: WorldContext) {
       if (logs.idx.length) out.push([logs, { ...cutEnds(half), roughness: 0.9 }, 'logs', true, 900]);
       if (bricks.idx.length) out.push([bricks, { ...procedural('brick'), roughness: 0.88 }, 'bricks', true, 700]);
       if (art && boards.idx.length) out.push([boards, { map: art.map, roughness: 0.5 }, 'names', false, 900]);
-      if (art && letters.idx.length) out.push([letters, { map: art.map, roughness: 0.5, transparent: true, alphaTest: 0.08, side: 2, depthWrite: false }, 'letters', false, 900]);
+      if (art && letters.idx.length) out.push([letters, { map: art.map, roughness: 0.5, transparent: true, forceSinglePass: true, alphaTest: 0.08, side: 2, depthWrite: false }, 'letters', false, 900]);
       return out;
     },
   };

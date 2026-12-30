@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { forgetTrees, loadWorldData, type WorldData } from './data';
 import { NoPicture, onPhone } from './device';
+import { Lens } from './lens';
 import { Environment } from './environment';
 import { Forest } from './forest';
 import { RoadIndex, Surface, buildGround } from './ground';
@@ -22,7 +23,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 
 /** `ratio`: most drawn pixels per window pixel each way; `pixels`: most of them in all. `near` and `mid`: metres to which trees are drawn in full and roughly. `riders`: see WorldContext.detail. */
 const LEVELS: Record<Level, { ratio: number; pixels: number; shadow: number; near: number; mid: number; grass: number; riders: number }> = {
-  high: { ratio: 1.5, pixels: Infinity, shadow: 3072, near: 42, mid: 128, grass: 1, riders: 1 },
+  high: { ratio: 1.5, pixels: Infinity, shadow: 3072, near: 42, mid: 128, grass: 1.6, riders: 1 },
   medium: { ratio: 1.15, pixels: 2.6e6, shadow: 2048, near: 34, mid: 105, grass: 0.65, riders: 0.8 },
   low: { ratio: 0.85, pixels: 1.1e6, shadow: 1024, near: 16, mid: 56, grass: 0.22, riders: 0.45 },
   least: { ratio: 0.85, pixels: 1.1e6, shadow: 1024, near: 8, mid: 34, grass: 0.08, riders: 0.25 },
@@ -41,9 +42,11 @@ export class World {
   gone = false;
   /** How finely everything is drawn just now, see STEPS. */
   step: number;
+  /** Not on phones, nor where somebody has chosen low quality: there the world is drawn straight onto the screen. */
+  private lens: Lens | null = null;
 
   private constructor(readonly renderer: THREE.WebGLRenderer, readonly scene: THREE.Scene, readonly data: WorldData, readonly env: Environment,
-    readonly ctx: WorldContext, readonly forest: Forest, private setGrass: (d: number) => void, private bright: Float32Array, private quality: Quality) { this.step = firstStep(quality); }
+    readonly ctx: WorldContext, readonly forest: Forest, private setGrass: (d: number) => void, private bright: Float32Array, private quality: Quality) { this.step = firstStep(quality); this.fit(); }
 
   static async create(parent: HTMLElement, quality: Quality, progress: (f: number) => void): Promise<World> {
     const q = LEVELS[quality];
@@ -121,7 +124,14 @@ export class World {
   }
 
   /** Gets everything ready that is out of view just now, so that nothing has to be prepared while riding. */
-  warm() { this.renderer.compile(this.scene, this.camera); }
+  warm() { if (this.lens) this.lens.ready(this.scene, this.camera); else this.renderer.compile(this.scene, this.camera); }
+  /** Takes the lens that goes with the quality and the step. Once there it stays, as every material would have to be made anew without it. */
+  private fit() {
+    if (!this.lens && !onPhone() && this.quality !== 'low') this.lens = new Lens(this.renderer, this.env);
+    const fine = !!this.lens && !!STEPS[this.step]!.fine;
+    if (this.lens) this.lens.fine = fine;
+    this.env.uniforms.uSunDisc!.value = fine ? 1 : 0;
+  }
 
   /** On a phone, once everything stands and has been drawn: lets go of what was only needed to make it. */
   tidy() {
@@ -152,6 +162,7 @@ export class World {
   go(step: number) {
     const to = THREE.MathUtils.clamp(step, this.finest, STEPS.length - 1), was = STEPS[this.step]!.level, { level } = STEPS[to]!, q = LEVELS[level];
     this.step = to;
+    this.fit();
     if (level !== was) {
       this.forest.setRange(q.near, q.mid);
       this.setGrass(q.grass);
@@ -205,7 +216,7 @@ export class World {
     this.camera.updateMatrixWorld();
     this.env.update(focus);
     for (const p of this.parts) p.update?.(this.camera, dt, this.elapsed);
-    this.renderer.render(this.scene, this.camera);
+    if (this.lens) this.lens.render(this.scene, this.camera, this.elapsed, dt); else this.renderer.render(this.scene, this.camera);
   }
 }
 

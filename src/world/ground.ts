@@ -170,12 +170,17 @@ export function groundMaterial(env: Environment, data: WorldData, verge: boolean
           float beside = max(sd.r, sd.g) + (n3 - 0.5) * 0.25 + (n1 - 0.5) * 0.35;
           vec3 gritty = mix(fl * vec3(0.66, 0.56, 0.42), vec3(0.32, 0.30, 0.25) * (0.6 + 0.8 * texture2D(tRoad, p / 1.3).r * 3.0), 0.55);
           vec3 verge_ = mix(0.222, gl, 0.6) * mix(vec3(0.70, 1.20, 0.32), vec3(0.88, 1.24, 0.42), n1);
-${data.long ? /* glsl */ `
           // Short grass is never of one colour: clover in darker cushions, blades lit and unlit, dry cuttings on top.
           float cushion = smoothstep(0.54, 0.62, vnoise(p * 0.9 + 33.0) * 0.65 + vnoise(p * 4.3) * 0.35), blades = 1.0 - smoothstep(0.03, 0.12, aa);
           verge_ *= 0.86 + 0.28 * vnoise(p * 3.1) + (vnoise(p * 17.0) - 0.5) * 0.5 * blades;
-          verge_ = mix(verge_, verge_ * vec3(0.66, 0.86, 0.84), 0.75 * cushion);
-          verge_ = mix(verge_, vec3(0.36, 0.31, 0.17), 0.42 * smoothstep(0.70, 0.86, vnoise(mat2(0.8, 0.6, -0.6, 0.8) * p * vec2(46.0, 13.0))) * blades * (1.0 - cushion) * smoothstep(0.35, 0.65, vnoise(p * 0.6 + 71.0)));` : ''}
+          verge_ = mix(verge_, verge_ * vec3(${data.long ? '0.66, 0.86, 0.84' : '0.74, 0.84, 0.62'}), 0.75 * cushion);${data.long ? '' : ' verge_ *= 0.80;'}
+          verge_ = mix(verge_, vec3(0.36, 0.31, 0.17), 0.42 * smoothstep(0.70, 0.86, vnoise(mat2(0.8, 0.6, -0.6, 0.8) * p * vec2(46.0, 13.0))) * blades * (1.0 - cushion) * smoothstep(0.35, 0.65, vnoise(p * 0.6 + 71.0)));
+          // Close by one sees down between the blades, where it is dark.
+          float close_ = 1.0 - smoothstep(0.010, 0.045, aa);
+          if (close_ > 0.0) {
+            float tuft_ = dot(mix(texture2D(tGrass, p * 1.27).rgb, texture2D(tGrass, turn * p * 0.93 + 0.61).rgb, n3), vec3(0.33));
+            float deep_ = mix(1.0, clamp(0.92 + 3.4 * (tuft_ / 0.212 - 1.0), 0.32, 1.6), close_ * 0.85); verge_ *= deep_; c *= mix(deep_, 1.0, wood);
+          }
           float kept = smoothstep(-4.2, -1.6, beside + (n1 - 0.5) * 1.6);
           c = mix(c, mix(verge_, c, 0.12 * wood), kept);
           ${verge ? /* glsl */ `
