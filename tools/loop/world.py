@@ -55,7 +55,7 @@ lakes = [w for w in water if w['g'].geom_type in ('Polygon', 'MultiPolygon') and
 
 # ---------- height: bare land, evened out, pulled onto the road
 n_ = 2 * HALF // STEP + 1; ax = np.arange(n_) * STEP - HALF; X, N = np.meshgrid(ax, -ax); land_at = Land() if SHARP else Ground()
-H = land_at(X, N) + seen_hills(X, N, R, ds) if SHARP else gaussian_filter(land_at(X, N), 55 / STEP); k = np.arange(0, len(R), 10); away = Z[k] - map_coordinates(H, [(HALF - R[k, 1]) / STEP, (R[k, 0] + HALF) / STEP], order=1)
+H = land_at(X, N) + seen_hills(X, N, R, ds) if SHARP else gaussian_filter(land_at(X, N), 55 / STEP) + seen_hills(X, N, R, ds); k = np.arange(0, len(R), 10); away = Z[k] - map_coordinates(H, [(HALF - R[k, 1]) / STEP, (R[k, 0] + HALF) / STEP], order=1)
 dist, idx = rtree.query(np.c_[X.ravel(), N.ravel()], workers=4); dist, idx = dist.reshape(X.shape).astype('f4'), idx.reshape(X.shape)
 fix = np.zeros(X.shape); wt = np.full(X.shape, 1e-3)
 i, j = np.round((HALF - R[k, 1]) / STEP).astype(int), np.round((R[k, 0] + HALF) / STEP).astype(int); np.add.at(fix, (i, j), away); np.add.at(wt, (i, j), 1.)

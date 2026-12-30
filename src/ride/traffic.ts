@@ -717,8 +717,8 @@ export class Traffic {
       c.creeps = !c.passing && bikes.some((b) => { const gap = at(b) - nose; return gap < 3 && gap > -len - 2 && stands(b); });
       if (!c.passing) for (const b of bikes) {
         const gap = at(b) - nose;
-        // Never closer to somebody who is beside the car.
-        if (gap < 2 && gap > -len - 2 && right(b) > right(c) && right(c) < beside(b) + 0.35) want = Math.min(want, Math.max(right(c), beside(b)));
+        // Never closer to somebody who is beside the car, or will be before it has slowed down behind them.
+        if (gap < Math.max(2, (c.v - b.v) * 0.9) && gap > -len - 2 && right(b) > right(c) && right(c) < beside(b) + 0.35) want = Math.min(want, Math.max(right(c), beside(b)));
         if (gap > 30 || gap < -len - 1 || !stands(b)) continue;
         want = Math.min(want, beside(b));
         v = Math.min(v, Math.max(3.5, gap * 0.4, b.v + 2.5));

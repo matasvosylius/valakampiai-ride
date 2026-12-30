@@ -152,7 +152,7 @@
   "low": "/assets/low/data/sun.webp"
  },
  "/data/ruda/streets.png": {
-  "of": "e5e876af68",
+  "of": "955d861452",
   "high": "/assets/high/data/ruda/streets.webp",
   "medium": "/assets/medium/data/ruda/streets.webp",
   "low": "/assets/low/data/ruda/streets.webp"
@@ -172,14 +172,14 @@
   "phone": "/assets/phone/data/ruda/land.webp"
  },
  "/data/ruda/sun.png": {
-  "of": "d1ae57ff01",
+  "of": "94a67f2c42",
   "high": "/assets/high/data/ruda/sun.webp",
   "medium": "/assets/medium/data/ruda/sun.webp",
   "low": "/assets/low/data/ruda/sun.webp",
   "phone": "/assets/phone/data/ruda/sun.webp"
  },
  "/data/ruda/wood.png": {
-  "of": "663ba4e7aa",
+  "of": "b9773e1618",
   "high": "/assets/high/data/ruda/wood.webp",
   "medium": "/assets/medium/data/ruda/wood.webp",
   "low": "/assets/low/data/ruda/wood.webp"
@@ -245,11 +245,11 @@
   "low": "/assets/low/overview/far.webp"
  },
  "/assets/overview/ruda/ground.webp": {
-  "of": "2f06594e8f",
+  "of": "6297dc0966",
   "low": "/assets/low/overview/ruda/ground.webp"
  },
  "/assets/overview/ruda/far.webp": {
-  "of": "635fec27f0",
+  "of": "617d5c88e7",
   "low": "/assets/low/overview/ruda/far.webp"
  },
  "/assets/overview/bezdonys/ground.webp": {
