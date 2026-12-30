@@ -27,7 +27,7 @@ const HOUSE = {
   look: { villa: 1, eighties: 1, modern: 1, cottage: 1, shed: 1, institution: 1, block: 1 } satisfies Record<Look, 1>,
   roof: { gable: 1, halfhip: 1, hip: 1, mansard: 1, flat: 1, slab: 1, arch: 1 } satisfies Record<RoofKind, 1>,
   wall: { plaster: 1, brick: 1, timber: 1 } satisfies Record<NonNullable<HouseFact['wall']>, 1>,
-  windows: { tall: 1, ribbon: 1, wide: 1, small: 1 } satisfies Record<NonNullable<HouseFact['windows']>, 1>,
+  windows: { tall: 1, ribbon: 1, wide: 1, small: 1, church: 1 } satisfies Record<NonNullable<HouseFact['windows']>, 1>,
 };
 
 describe('which map a page shows', () => {
@@ -189,7 +189,7 @@ describe.each(['ruda', 'bezdonys', 'treniruociu'] as const)('the long loop: %s',
   it('has no path in the water, and no tree', () => {
     const trees = new DataView(new Uint8Array(readFileSync(file('trees.bin'))).buffer), per = world.per ?? 5, at = new Map<string, [number, number, number][]>(), key = (e: number, n: number) => `${Math.floor(e / 50)} ${Math.floor(n / 50)}`;
     const put = (e: number, n: number, kind: number) => { const k = key(e, n), all = at.get(k); if (all) all.push([e, n, kind]); else at.set(k, [[e, n, kind]]); };
-    for (let k = 0; k < trees.byteLength; k += 10) if (loop === 'treniruociu' && trees.getUint8(k + 8)) put(trees.getInt16(k, true) / per, trees.getInt16(k + 2, true) / per, 0); // those that somebody saw; the other two loops were made before the tools knew this rule
+    for (let k = 0; k < trees.byteLength; k += 10) if (loop === 'treniruociu') put(trees.getInt16(k, true) / per, trees.getInt16(k + 2, true) / per, 0); // the other two loops were made before the tools knew this rule
     for (const { o, p } of streets.paved ?? []) for (const ring of p) for (let i = 0; i < ring.length; i += 2) put(o[0] + ring[i]! / 100, o[1] + ring[i + 1]! / 100, 1);
     const wet: string[] = [];
     for (const { ring } of world.ponds ?? []) {
@@ -205,6 +205,14 @@ describe.each(['ruda', 'bezdonys', 'treniruociu'] as const)('the long loop: %s',
       }
     }
     expect(wet).toEqual([]);
+  });
+  if (loop === 'treniruociu') it('has no lamp, pole or tree in the middle of a paved drive', () => { // but where the Bezdonys loop begins, which was looked at before
+    const trees = new DataView(new Uint8Array(readFileSync(file('trees.bin'))).buffer), per = world.per ?? 5, on: string[] = [];
+    const put = (what: string, e: number, n: number) => { for (const [half, a, b] of streets.front!.drives) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), de = (b[0] - a[0]) / l, dn = (b[1] - a[1]) / l, x = e - a[0], y = n - a[1], t = x * de + y * dn; if (t > 0.2 && t < l - 0.2 && Math.abs(y * de - x * dn) < half - 0.2 && !(e > 4000 && n < 730)) on.push(`${what} at ${e.toFixed(0)}, ${n.toFixed(0)}`); } };
+    for (let k = 0; k < trees.byteLength; k += 10) if (trees.getUint8(k + 9)) put('tree', trees.getInt16(k, true) / per, trees.getInt16(k + 2, true) / per);
+    for (const [e, n] of streets.lamps ?? []) put('lamp', e, n);
+    for (const { p } of streets.poles ?? []) put('pole', p[0], p[1]);
+    expect(on).toEqual([]);
   });
   it('has notes for all of it, at places that exist', () => {
     const notes = facts<Record<string, unknown[][]> & { houses: { at: [number, number]; gone?: boolean; parts?: [number[][], unknown][] }[] }>('notes.json');

@@ -189,8 +189,12 @@ def pieces(shape, kind, heading):
 
 class Underfoot:
     """What the picture of the streets says about a place: metres inside the asphalt and inside a pavement, negative outside."""
+    drives = ()  # the paved drives to the houses, [half width, from, to]: they are not in the picture, and count as asphalt
     def __init__(self, info, image): self.i, self.im = info, image; self.t = t = info['tiles']; self.at = {k: i for i, k in enumerate(t['at'])}; self.full = t['px'] + 2 * t['rim']
     def __call__(self, p):
+        a, w = self.picture(p); return max([a] + [min(h, (h - abs((p[1] - y) * de - (p[0] - x) * dn)), (t := (p[0] - x) * de + (p[1] - y) * dn), l - t) for h, x, y, de, dn, l in self.drives if abs(p[0] - x) < l + 9 and abs(p[1] - y) < l + 9]), w
+    def pave(self, drives): self.drives = [(h, *a, (b[0] - a[0]) / l, (b[1] - a[1]) / l, l) for h, a, b in drives if (l := math.dist(a, b)) > 0]
+    def picture(self, p):
         t = self.t; c, r = int((p[0] - t['x0']) // t['size']), int((t['n1'] - p[1]) // t['size']); i = self.at.get(r * t['cols'] + c)
         if i is None: return -4., -4.
         x, y = (p[0] - t['x0'] - c * t['size']) / self.i['step'] + t['rim'], (t['n1'] - p[1] - r * t['size']) / self.i['step'] + t['rim']; a, b = divmod(i, t['across']); v = (self.im[a * self.full + int(y), b * self.full + int(x), :2] / 255. - .5) * 2 * self.i['range']

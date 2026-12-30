@@ -668,7 +668,7 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
       else if (look === 'institution' && a0 < 0.4) accent = { on: a1 < 0.5 ? 'bands' : 'piers', wall: a1 < 0.5 ? 'plaster' : 'brick', colour: a1 < 0.5 ? hex('#8a857c') : pick(a2, BRICK.slice(0, 5)) };
     }
     const frame = fact?.frames ? hex(fact.frames) : look === 'modern' ? GRAPHITE : grand(look) || look === 'cottage' ? PALE : pick(rnd(), FRAMES);
-    const trim = look === 'modern' ? hex('#35373a') : cover === 'slate' && look === 'villa' ? pick(rnd(), [hex('#3b3430'), hex('#e0ddd4'), hex('#3d3f42')]) : pick(rnd(), [hex('#e6e4de'), hex('#4b3021'), hex('#6a4227')]);
+    const trim = look === 'modern' || fact?.windows === 'church' ? hex('#35373a') : cover === 'slate' && look === 'villa' ? pick(rnd(), [hex('#3b3430'), hex('#e0ddd4'), hex('#3d3f42')]) : pick(rnd(), [hex('#e6e4de'), hex('#4b3021'), hex('#6a4227')]);
     const w0 = rnd(), tall = fact?.windows === 'tall';
     const winW = tall ? 1.5 : { villa: 1.35, eighties: 1.45, modern: 1.6, cottage: 1, shed: 0.8, institution: 1.75, block: 1.5 }[look] + w0 * (look === 'shed' || look === 'cottage' ? 0.2 : 0.4);
     const winH = tall ? 1.95 : { villa: 1.5, eighties: 1.4, modern: 1.55, cottage: 1.25, shed: 0.6, institution: 1.65, block: 1.4 }[look], sill = tall ? 0.55 : { villa: 0.85, eighties: 0.85, modern: 0.75, cottage: 0.75, shed: 1.15, institution: 0.85, block: 0.85 }[look];
@@ -689,7 +689,7 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
     };
 
     // ---- the front door faces the road; the garage faces whatever paving comes closest
-    if (near) {
+    if (near && !(fact?.windows === 'church' && !fact.extras?.includes('porch'))) {
       let to: P2 = road[0]!, best = Infinity;
       for (const q of road) { const d = (q[0] - R.cx) ** 2 + (q[1] - R.cy) ** 2; if (d < best) { best = d; to = q; } }
       const l = Math.hypot(to[0] - R.cx, to[1] - R.cy), tx = (to[0] - R.cx) / l, ty = (to[1] - R.cy) / l;
@@ -892,6 +892,11 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         const y = floor + Math.max(2.6, (top - floor) * 0.6), n = Math.max(1, Math.round(L / 11.5)), w = (L - 1.2) / n;
         if (y + 1.5 < top - 0.6) for (let k = 0; k < n; k++) open.push({ u0: 0.6 + k * w + 0.35, u1: 0.6 + (k + 1) * w - 0.35, y0: y, y1: y + 1.35, kind: 'window', cell: cell(), level: 0 });
       }
+      const holy = fact?.windows === 'church', high = top - floor;
+      if (holy && L > 2.4) for (let k = 0, tower = high > L * 1.7, n = tower ? 1 : Math.max(1, Math.round(L / 5)), hh = tower ? 2.4 : Math.min(4.4, high * 0.5); k < n; k++) {
+        const u = ((k + 0.5) / n) * L, w = tower ? 1.2 : 1.35, y1 = tower ? top - 1.1 : floor + high * 0.5 + hh / 2 + 0.3;
+        if (tower || clear(u)) open.push({ u0: u - w / 2, u1: u + w / 2, y0: y1 - hh, y1, kind: 'window', cell: 0, level: 0 });
+      }
       for (let s = cellar ? -1 : 0; s < storeys; s++) {
         const y = floor + s * sh;
         if (fact?.windows === 'ribbon' && L > 7 && !(blind && faces.length)) {
@@ -905,7 +910,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
             if (ground(uc) < floor + 0.05) open.push({ u0: uc - door.w / 2, u1: uc + door.w / 2, y0: floor, y1: Math.min(floor + 2.12, top - 0.2), kind: 'door', cell: 0, level: 0 });
             continue;
           }
-          if ((fact?.windows === 'ribbon' || fact?.windows === 'small') && L > 7) continue;
+          if (holy || (fact?.windows === 'ribbon' || fact?.windows === 'small') && L > 7) continue;
           if (blind && (arch || faces.length || !(s > 0 && k === 0 && L < 13))) continue;
           if (near && boxed(k, s) && clear(uc)) continue;
           if (garage && s <= 0 && Math.abs(uc - garage.u) < garage.w / 2 + 0.3 + w / 2) continue;
@@ -1209,9 +1214,9 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         const u = um + s * (half - 0.05), end = land + (n - 1) * 0.29 - 0.05, low = y0 - drop + drop / n;
         tube(plain, [f.p(u, y0 - 0.02, 0.12), f.p(u, y0 + 0.92, 0.12), f.p(u, y0 + 0.92, land - 0.05), f.p(u, low + 0.92, end), f.p(u, low, end)], 0.02, 6, modern ? STEEL : DARK);
       }
-      if (glassed) return;
+      if (glassed || h.fact?.windows === 'church') return;
       const porch = extra('porch') && !big, cy = y1 + 0.28, dp = big ? 2.1 : porch ? 1.75 : 1.15, foot = f.p(um, 0, dp);
-      const posts = (big || look === 'villa') && ctx.paving.gap(foot[0], -foot[2]) > 0.3;
+      const posts = (big || look === 'villa') && ctx.paving.street(foot[0], -foot[2]) > 0.3;
       if (look === 'eighties' || look === 'cottage' || porch) { // little pitched hood on brackets, or on posts of its own
         const hw = half + 0.2, hb = buf(roofing(h.cover)), rs = 0.42;
         facet(hb, [f.p(um - hw, cy, dp), f.p(um + hw, cy, dp), f.p(um + hw, cy + rs, 0), f.p(um - hw, cy + rs, 0)], [0, 1, 0], [[0, 0], [2 * hw, 0], [2 * hw, 1.2], [0, 1.2]], h.roofCol);

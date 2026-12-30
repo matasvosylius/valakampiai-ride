@@ -97,7 +97,13 @@ export interface StreetData {
 export class Paving {
   private sheet: Sheet | null = null;
   private px: Uint8ClampedArray = new Uint8ClampedArray(0);
-  private constructor(readonly info: StreetData, readonly image: HTMLImageElement) { if (info.tiles) this.sheet = new Sheet(info.tiles, image, [0, 1, 2]); else this.px = pixels(image); }
+  private constructor(readonly info: StreetData, readonly image: HTMLImageElement) {
+    for (const way of info.front?.drives ?? []) {
+      const [half, a, b] = way, near = half + 4, cell = (v: number) => Math.floor(v / 16);
+      for (let i = cell(Math.min(a[0], b[0]) - near); i <= cell(Math.max(a[0], b[0]) + near); i++) for (let j = cell(Math.min(a[1], b[1]) - near); j <= cell(Math.max(a[1], b[1]) + near); j++) { const key = i * 65536 + j, all = this.drives.get(key); if (all) all.push(way); else this.drives.set(key, [way]); }
+    }
+    if (info.tiles) this.sheet = new Sheet(info.tiles, image, [0, 1, 2]); else this.px = pixels(image);
+  }
 
   static async load(): Promise<Paving> {
     const [info, image] = await Promise.all([
@@ -120,7 +126,19 @@ export class Paving {
   }
 
   /** Metres to the nearest edge of asphalt or paved footway (the loop included): negative on it, at most 4. */
-  gap(e: number, n: number): number { return -Math.max(this.read(e, n, 0), this.read(e, n, 1)); }
+  gap(e: number, n: number): number { return Math.min(this.street(e, n), this.drive(e, n)); }
+  /** Same, without the paved drives to the houses: those are not in the picture. */
+  street(e: number, n: number): number { return -Math.max(this.read(e, n, 0), this.read(e, n, 1)); }
+  private drive(e: number, n: number): number {
+    let gap = 4;
+    for (const [half, a, b] of this.drives.get(Math.floor(e / 16) * 65536 + Math.floor(n / 16)) ?? []) {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, de = (b[0] - a[0]) / len, dn = (b[1] - a[1]) / len, x = e - a[0], y = n - a[1], t = x * de + y * dn, ends = Math.max(-t, t - len), sides = Math.abs(y * de - x * dn) - half;
+      gap = Math.min(gap, ends > 0 && sides > 0 ? Math.hypot(ends, sides) : Math.max(ends, sides));
+    }
+    return gap;
+  }
+  /** The paved drives by squares of 16 m, each also in those it is near to. */
+  private drives = new Map<number, Front['drives']>();
   /** Same, asphalt only. */
   asphaltGap(e: number, n: number): number { return -this.read(e, n, 0); }
   /** Does a kerb stand between this place, `off` metres from the asphalt, and the road? */

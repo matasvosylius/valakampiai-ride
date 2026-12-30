@@ -451,10 +451,11 @@ for q in list(lamps):
     else: q[:2] = np.round(to, 2).tolist()
 islands_ = unary_union([j.poly(p) for j in JUNCTIONS for kind, p in j.q.get('paved', []) if kind == 'setts'] + [Polygon()])  # of stone, in the middle of a road
 ON_ISLAND = lambda q: bool({'keep right', 'pass both'} & set(q[4])) or islands_.contains(Point(q[:2]))
-if LOOKED: step_aside(signs, road=.4, walk=-9, but=ON_ISLAND); step_aside(corners, road=.4, walk=-9); step_aside(lamps, road=.4, walk=-9); step_aside(poles, lambda q: q['p'], road=.4, walk=-9); step_aside(out, road=.5, walk=-9, but=lambda q: ANYWHERE and 'barrier' in q[3])
+DRIVES = [q for q in front['drives'] if along(q[1]) < ABOUT.get('shared', L)] if LOOKED else []; under.pave(DRIVES)
+if LOOKED: step_aside(signs, road=.4, walk=-9, but=ON_ISLAND); step_aside(corners, road=.4, walk=-9); step_aside(lamps, road=.4, walk=-9); step_aside(poles, lambda q: q['p'], road=.4, walk=-9); under.pave([]); step_aside(out, road=.5, walk=-9, but=lambda q: ANYWHERE and 'barrier' in q[3])
 else: step_aside(signs, walk=-.45); step_aside(corners, walk=-.3); step_aside(lamps, road=.6); step_aside(poles, lambda q: q['p'], road=.6) if len(poles) else None; step_aside(out, walk=-.2)
 if ANYWHERE: step_aside(names_, road=.3, walk=-9, but=lambda q: 'wall' in q[7] or q[7]['kind'] == 'letters')
-step_aside(front['plants'], road=.8, walk=.4)
+under.pave(DRIVES); step_aside(front['plants'], road=.8, walk=.4); under.pave([])
 FRESH = ABOUT.get('shared', L)  # from there on everything was taken over from another loop, and looked at there
 def cleared(list_, points, wide):
     """A fence or a hedge in the way moves back from the road by as much as it takes, or has a gap there."""
@@ -478,7 +479,8 @@ if ANYWHERE:  # and no guard rail runs on across a street that joins
         rails.remove(q); print('guard rail opened at', round(along(p[int(np.argmax(on))]), 1), 'by', int(on.sum()), 'm')
         for run in np.split(np.arange(len(p)), np.flatnonzero(np.diff(on.astype(int))) + 1):
             if not on[run[0]] and len(run) > 3: rails.append(np.round(p[run], 2).tolist())
-# Trees too: a planted one moves a little, and none grows through a car park.
+# Trees too: a planted one moves a little, and none grows through a car park or a drive.
+under.pave(front['drives'] if LOOKED else [])
 on_sand = shapely.union_all([j.poly(p).buffer(1.4) for j in JUNCTIONS for p in j.q.get('soil', [])]) if ABOUT.get('signs') == 'seen' else Point(1e9, 1e9)  # nor on the bare sand of a side road
 trees = np.fromfile(OUT + 'trees.bin', TREE); at_ = np.c_[trees['e'], trees['n']] / PER; keep = np.ones(len(trees), bool); felled = [(j.xy(q[:2]), q[2]) for j in JUNCTIONS for q in j.q.get('felled', [])]; own = cKDTree([j.xy(q[:2]) for j in JUNCTIONS for q in j.q.get('trees', [])] or [[1e9, 1e9]])
 for i in sorted({int(i) for j in JUNCTIONS for i in np.flatnonzero(np.hypot(*(at_ - j.o).T) < 60)}):

@@ -108,7 +108,8 @@ How well the rest is known differs from part to part. Metres count from the begi
 
 What is still a guess:
 
-- how high the churches in Nemenčinė and Bezdonys are, the backs of the houses, how long and deep many of them are where the map has no outline, and how high trees, hedges and banks are: by eye;
+- how high the churches in Nemenčinė and Bezdonys are, and the windows and the door of the one in Nemenčinė;
+- the backs of the houses, how long and deep many of them are where the map has no outline, and how high trees, hedges and banks are: by eye;
 - the kinds of the trees that had no leaves in the pictures;
 - the piers of the bridge over the Neris, and how far the three round towers of the culture centre in Nemenčinė stand apart;
 - the pumps and boxes of the filling station in Nemenčinė, and its name, which was not read;
@@ -190,7 +191,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 
 | List | One entry |
 |---|---|
-| `houses` | by its middle: walls, roof, colours, storeys, windows and extras, in the words of `src/world/house-facts.ts`. `faces` are single walls that differ from the rest, also with `loggias`. `parts` splits a house that the map draws as one into its wings, each with its corners and what differs there; `gone` takes a house away. The extra `cross` puts a cross on the ridge, `end` names the end with the tower. The tools stop at a word that the game cannot draw. |
+| `houses` | by its middle: walls, roof, colours, storeys, windows and extras, in the words of `src/world/house-facts.ts`. `faces` are single walls that differ from the rest, also with `loggias`. `parts` splits a house that the map draws as one into its wings, each with its corners and what differs there; `gone` takes a house away. Windows called `church` stand in one high row, those of a tower at its top, and only the part with a `porch` has a door. The extra `cross` puts a cross on the ridge, `end` names the end with the tower. The tools stop at a word that the game cannot draw. |
 | `fences`, `hedges` | from, to, side, distance, kind, height, colour or width. Where the distance changes: `[[place, distance], …]` |
 | kinds of `hedges` | `green wall` is clipped and closed, `thuja` is cones side by side; `bushes`, `lilac` and `thicket` (willow, hazel and young birches along ditches, 3 to 6 m high) grow as they like |
 | `drives` | place, side, width, surface, length, gate |
