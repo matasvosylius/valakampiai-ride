@@ -98,7 +98,8 @@ How well the rest is known differs from part to part. Metres count from the begi
 
 | Metres | What was looked at |
 |---|---|
-| 0 to 5,860: Verkių g. to Ožkinių g. | The start and both Staviškės stops, in Street View. The rest is as the open maps have it |
+| 0 to 260: before the start | As the open maps have it. Nobody has looked there |
+| 260 to 5,860: Verkių g. and Ožkinių g. | Every place in Street View, in detail: houses, fences, trees, speed humps, guard rails, stops, junctions. Four houses that were seen have no outline in the open map near enough and are missing |
 | 5,860 to 10,930: Ožkinių g. to Žaliųjų Ežerų g. | Every place in Street View, in detail: houses, fences, trees, pavements, junctions. 14 houses that were seen have no outline in the open map near enough and are missing |
 | 10,930 to 32,065: Skirgiškės, Nemenčinė, to Bezdonys | One look about every 250 m. The asphalt, its lines, pavements, guard rails, rows of trees, fields and lamps are as they were seen, but where exactly each begins and ends is a guess between two looks. In detail only: the bridges over the Žalesa, Nemenčia, Neris and Bezdonė, the roundabout, the bridge of the bypass, the corner in Bezdonys, and the two bends after 12.7 and 16.4 km |
 | 32,065 to the end | Every place in Street View, for the Bezdonys loop |
@@ -139,6 +140,7 @@ Two more help with a new loop. Both need its `route.json`:
 ```
 tools/loop/reuse.py treniruociu bezdonys 9355 925      takes over what was noted between those metres of another loop, where both run along the same road the same way round; past its start line if the second number is the smaller one
 tools/loop/reuse.py treniruociu looked 0 5000           takes over the detailed Street View notes of the folder `looked`, in metres of their own (0 is the corner of Ožkinių g. and Grūšiakalnio g.)
+tools/loop/reuse.py treniruociu looked/verkiai 0 5025   the same for the first 5 km; 0 is the start of the ride there
 tools/loop/reuse.py treniruociu rough 5000 25846        the same for the folder `rough`, where somebody looked once every 250 m
 tools/loop/tolook.py treniruociu 125                   the list of places to look at, every 125 m and at every side road, in checked.json; what has been looked at stays written there
 ```
@@ -195,7 +197,8 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `verge` | from, to, side, what it is (`lawn`, `meadow`, `weeds`, `sand`, `gravel`, `paved`, `chips` for crushed stone, or `moss` for the floor of a wood that reaches the road), width, how deep the ditch at its far edge is |
 | `banks` | from, to, side, from and to in metres off the asphalt, height above the road's edge (below 0 for a hollow) |
 | `lays` | the lie of the land where it is not flat: side, then cross-sections `[place, [[metres off the asphalt, height above the road's edge], …]]`. Paths, trees and all else there go up and down with it |
-| `ponds` | place, side, distance of its middle, length, width |
+| `ponds` | place, side, distance of its middle, length, width. One where a brook of `streams` passes the road is a wider part of that brook, and its water stands as high |
+| `shores` | from, to, side, distance: no lake of the map comes nearer to the road there |
 | `beaches` | side, and the outline of the sand as [metres along the loop, metres off the asphalt]. Only with `"pines": "field"` |
 | `reeds` | from, to, side, from and to in metres off the asphalt. Only with `"pines": "field"` |
 | `no stops` | places of bus stops in the open map that are not there |
@@ -203,7 +206,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `road` | from, to, width, how light, how worn, width of the bare shoulder |
 | `walks` | from, to, side, distance, width, surface, whether there is a kerb (`far`: stones along the far edge only, and grass over the near one; `bay`: the distance counts from the kerb of a bus bay) |
 | `signs`, `things`, `posts`, `rails`, `poles`, `lamps`, `shelters` | place, side, distance, kind, colour. A pole away from the road can have `[east, north]` for its distance |
-| `names` | writing on shops and boards: place, side, distance, lower edge above the ground, width, height, which way it looks (180 towards the rider coming, 90 right, 270 left), and `{kind, lines: [[text, colour, size]], bg, logo, font, stripe}`. `kind` is `letters`, `board`, `totem`, `post` or `banner`. What hangs higher than 0.4 m is moved onto the nearest wall that looks the same way |
+| `names` | writing on shops and boards: place, side, distance, lower edge above the ground, width, height, which way it looks (180 towards the rider coming, 90 right, 270 left), and `{kind, lines: [[text, colour, size]], bg, logo, font, stripe}`. `kind` is `letters`, `board`, `totem`, `post` or `banner`. What hangs higher than 0.4 m is moved onto the nearest wall that looks the same way; with `"hangs": true` it stays where it is, without posts of its own |
 | `fields` | from, to, side, what grows there. Where two reach the same land, the nearer one wins |
 | `no fences` | from, to, side, from and to in metres off the asphalt: fences of the open map that nobody saw there |
 | `hills` | place, metres up (below 0 for down), how far it reaches: where the surveys miss a crest or a hollow that was seen. Only with `"hills": "sharp"` |

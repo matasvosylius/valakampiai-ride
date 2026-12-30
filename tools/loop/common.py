@@ -141,11 +141,12 @@ def off_at(off, s): return off.there(s) if isinstance(off, Away) else off
 # The words of some lists: with one that is not here, nothing or the wrong thing would be drawn, and nobody would notice. The other lists are checked where they are drawn.
 WORDS = {'verge': (3, 'lawn meadow weeds sand gravel paved chips moss'), 'walks': (5, 'pavers slabs tar setts yellow red rubber turf chips gravel red_tar pale_setts new_tar white_stone'), 'humps': (1, 'tar blocks dark_strip'),
          'drives': (3, 'tar gravel sand grass pavers slabs setts'), 'lines': (2, 'none short long solid'), 'lamps': (3, 'steel black concrete wood twin'), 'lamp rows': (5, 'steel black concrete wood twin')}
+CODE = {'pine': 0, 'spruce': 3, 'larch': 14, 'birch': 4, 'oak': 6, 'linden': 1, 'maple': 8, 'ash': 1, 'chestnut': 8, 'willow': 5, 'poplar': 11, 'aspen': 11, 'alder': 10, 'young': 5, 'apple': 5, 'dead': 0, 'thuja': 3, 'dense pine': 0, 'dense spruce': 3}  # the trees that a wood can be made of
 class Noted:
     """notes.json: what somebody saw along the road, metre by metre, in the words of docs/MAP-DATA.md. Where it says nothing (outside `done`), seen.json and the usual rules hold."""
     def __init__(self, length):
         self.L = length; self.all = facts('notes.json', {}); self.done = self.all.get('done', [])
-        if odd := {f'{key}: {q[i]}' for key, (i, words) in WORDS.items() for q in self.all.get(key, []) if str(q[i]).replace(' ', '_') not in words.split()}: sys.exit(f'nobody can draw this yet, in notes.json: {sorted(odd)}')
+        if odd := {f'{key}: {q[i]}' for key, (i, words) in WORDS.items() for q in self.all.get(key, []) if str(q[i]).replace(' ', '_') not in words.split()} | {f'woods: {k}' for q in self.all.get('woods', []) for k in q[4] if k not in CODE}: sys.exit(f'nobody can draw this yet, in notes.json: {sorted(odd)}')
         for key in ('fences', 'hedges', 'stacks'):
             for e in self.all.get(key, []):
                 if isinstance(e[3], list): e[3] = Away(e[3], length)

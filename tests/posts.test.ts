@@ -7,7 +7,7 @@ import type { StreetData } from '../src/world/paving';
 
 const file = (f: string) => readFileSync(new URL(`../public/data/treniruociu/${f}`, import.meta.url)), read = <T>(f: string) => JSON.parse(file(f).toString('utf8')) as T;
 type At = [number, number, ...unknown[]];
-const streets = read<StreetData>('streets.json') as unknown as { step: number; range: number; signs: At[]; corners: At[]; lamps: At[]; rails: number[][][]; front: { fences: [string, number, string, number, number[][]][]; hedges: [string, number, number, number[][]][] }; tiles: { x0: number; n1: number; size: number; cols: number; px: number; rim: number; across: number; at: number[] } };
+const streets = read<StreetData>('streets.json') as unknown as { step: number; range: number; signs: At[]; corners: At[]; lamps: At[]; rails: number[][][]; kerbs: [number, number][][]; front: { fences: [string, number, string, number, number[][]][]; hedges: [string, number, number, number[][]][] }; tiles: { x0: number; n1: number; size: number; cols: number; px: number; rim: number; across: number; at: number[] } };
 const route = new Route(read<RouteData>('route.json'));
 /** Where the road of the Bezdonys loop begins. What stands there was looked at one by one. */
 const SHARED = 32_065;
@@ -66,6 +66,18 @@ describe('beside the way from Verkiai', () => {
     for (const f of streets.front.fences) look(f[0], f[4], 0.5);
     for (const f of streets.front.hedges) look(f[0], f[3], 0.5);
     expect(bad).toEqual([]);
+  });
+  it('no kerb lies on the asphalt, across the mouth of a street', () => {
+    const bad = new Map<string, number>();
+    for (const line of streets.kerbs) for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1]!, line[i]!], long = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / long, y = (b[1] - a[1]) / long;
+      for (let k = 0.2; k < long; k += 0.8) {
+        const e = a[0] + x * k, n = a[1] + y * k;
+        if (inside(e - y * 0.7, n + x * 0.7) > 0.12 && inside(e + y * 0.7, n - x * 0.7) > 0.12) { const { s, off } = along(e, n), at = `kerb at ${(Math.round(s / 10) * 10).toFixed(0)}`; if (off < 15) bad.set(at, (bad.get(at) ?? 0) + 1); }
+      }
+    }
+    // The very tip of an island or of a sharp corner may be as thin as that.
+    expect([...bad].filter(([, points]) => points > 3)).toEqual([]);
   });
   it('no street runs through a house', () => {
     const { buildings } = read<{ buildings: { p: [number, number][] }[] }>('world.json'), bad: string[] = [];

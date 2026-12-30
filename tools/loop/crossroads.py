@@ -108,7 +108,7 @@ def build(js, asphalt, noted, other, wide_open, side_of):
         hand = [(k, beside(a, side, gap, w, t0, t1)) for a in j.arms for side, gap, w, k, t0, t1 in a.get('walks', [])] + [edge(k, w, gap, clip) for k, w, gap, clip in q.get('hug', [])] + [('setts', g) for g in j.setts] + [(k, LineString([j.xy(p) for p in run_on(pts, q.get('r', 20) * .72)]).buffer(w / 2, cap_style='flat', join_style='round')) for k, w, pts in q.get('walks', [])] + [(k, j.poly(p)) for k, p in q.get('paved', [])]
         for k, g in hand: by[k].append(g if k == 'setts' else g.difference(asphalt))
         for a in j.arms:  # a street or a way in that is paved with stones itself
-            if 'surface' in a: by[a['surface']].append(a['short'].buffer(a['width'] / 2 + 3, cap_style='flat').intersection(asphalt).difference(shapely.ops.substring(a['g'], 0, a.get('from', 6)).buffer(9, cap_style='flat')).difference(side_strip(j)))
+            if 'surface' in a: by[a['surface']].append(a['short'].buffer(a['width'] / 2 + 3, cap_style='flat').intersection(asphalt).difference(shapely.ops.substring(a['g'], 0, a.get('from', 6)).buffer(9, cap_style='flat')).difference(side_strip(q['s'], side_of)))
         around = unary_union([g for k, g in hand if k != 'setts'] + [g for _, g in noted if g.intersects(j.zone)]).difference(asphalt)
         by['pavers'].append(beside_noted(other.intersection(j.zone), around, asphalt))
         zebras = [crossing(j, a, z) + (a,) for a in j.arms for z in a.get('zebra', [])] + [(j.o + j.h * 0, None, z[1] if len(z) > 1 else None, 4, z[0]) for z in q.get('across', [])]
@@ -151,7 +151,7 @@ def ragged(shape):
     rng = np.random.default_rng(5); rough = lambda ring: (lambda p: np.vstack([p, p[:1]]))(np.array(ring.segmentize(.22).coords)[:-1] + rng.normal(0, .05, (len(ring.segmentize(.22).coords) - 1, 2)))
     return unary_union([Polygon(rough(p.exterior), [rough(q) for q in p.interiors]).buffer(0) for p in parts(shape)])
 
-def side_strip(j): return LineString([j.xy((0, -40)), j.xy((0, 40))]).buffer(3.6)  # the loop itself stays asphalt
+def side_strip(s, side_of): return LineString([side_of(s + d)[0] for d in range(-40, 41, 2)]).buffer(3.6)  # the loop itself stays asphalt, round a bend too
 
 def noted_sides(j):
     """On which sides of the loop the plan replaces the pavements noted along it: wherever a street leaves, if it does not say so itself."""
@@ -206,7 +206,7 @@ def beside_the_road(js):
     for j in js:
         q = j.q; signs += [[*r2(j, (x, y)), j.compass(deg), high, keys] for x, y, deg, high, keys in q.get('signs', [])]
         names += [[*r2(j, (x, y)), [[*np.round(j.r * a + j.h * b, 3).tolist(), name] for a, b, name in blades]] for x, y, blades in q.get('names', [])]
-        rails += [[r2(j, p) for p in line] for line in q.get('rails', [])]; things += [[*r2(j, (x, y)), j.compass(180), what] for x, y, what in q.get('posts', [])]; cars += [[*r2(j, (x, y)), *np.round(j.way(deg), 3).tolist(), 1] for x, y, deg in q.get('cars', [])]
+        rails += [[r2(j, p) for p in line] for line in q.get('rails', [])]; things += [[*r2(j, (x, y)), j.compass(180), what, *([1, *colour] if colour else [])] for x, y, what, *colour in q.get('posts', [])]; cars += [[*r2(j, (x, y)), *np.round(j.way(deg), 3).tolist(), 1] for x, y, deg in q.get('cars', [])]
         if 'graves' in q:
             yard = j.poly(q['graves']); x0, y0, x1, y1 = Polygon(q['graves']).bounds; own = np.random.default_rng(5)
             for x in np.arange(x0, x1, 3.3):

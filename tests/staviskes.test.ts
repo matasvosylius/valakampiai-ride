@@ -15,7 +15,7 @@ describe('the stops where the teams wait', () => {
     for (const [way, own] of [[there, new Traffic(route, facts)], [back, new Traffic(mirrored(route), mirroredFacts(facts, L))]] as const) {
       const { packs } = (own as unknown as { bunch: { packs: { edge: (s: number) => number; yard: unknown } } }).bunch;
       expect(packs.yard).toEqual(way);
-      expect(packs.edge(way.bay![0]![0] - 10)).toBeLessThan(3.8); expect(packs.edge(way.end + 30)).toBeLessThan(3.8);
+      expect(packs.edge(way.bay![0]![0] - 10)).toBeLessThan(4.6); expect(packs.edge(way.end + 30)).toBeLessThan(4.6); // the road's own width again
       for (const [s, x] of [way.stand, ...way.teams.flat()]) { const out = x - packs.edge(s); expect(out).toBeGreaterThan(0.25); expect(out).toBeLessThan(2.45); }
       const places = way.teams.flat().map(([s]) => s);
       expect(Math.min(...places) - way.stand[0]).toBeGreaterThan(3.5); expect(Math.max(...places)).toBeLessThan(way.narrows);

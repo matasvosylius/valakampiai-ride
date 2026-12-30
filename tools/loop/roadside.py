@@ -402,7 +402,8 @@ for row in MORE('names'):
         i = at(s % L); p = beside(s % L, side, off); face = (math.degrees(math.atan2(*D[i])) + look) % 360; o = {'kind': kind, 'lines': [[str(q[0]), *q[1:3]] for q in what.get('lines', [])]}
         for key in ('bg', 'logo', 'font', 'stripe'):
             if what.get(key): o[key] = what[key]
-        if kind in ('letters', 'board', 'banner') and up > .4:
+        if what.get('hangs'): o['wall'] = 1  # something else holds it
+        elif kind in ('letters', 'board', 'banner') and up > .4:
             hit = on_wall(p, face, wide, up)
             if hit: p, face = hit; o['wall'] = 1
         if kind == 'totem':  # noted from both sides: each entry is one face
@@ -500,17 +501,21 @@ if LOOKED:  # a tree that was seen moves out of a wall, a pavement or the road; 
     round_ = [np.array([math.cos(a), math.sin(a)]) for a in np.arange(0, 6.28, .5)]
     def roomy(p, r): return under.clear(p, min(r, 3.5), max(.3, min(r, 3.5) - .1)) and all(under.clear(np.asarray(p) + (r - 2) * q, 2, 2) if r > 3.5 else under.clear(np.asarray(p) + r * q, .02, .02) for q in round_)  # the picture of the streets knows distances up to 4 m, and none in a square without paving
     def fits(p, r=.5): i = int(rtree.query(p)[1]); g = Point(p); return roomy(p, r) and abs((np.asarray(p) - R[i]) @ LEFT[i]) > max(HALF[1][i], HALF[-1][i]) + .7 and not len(walls.query(g, 'dwithin', 1.25)) and not on_sand.contains(g)
-    LOW = {0: .4, 3: 1.35, 4: 1, 5: 1.4, 9: 1.2, 10: 1.2, 12: 1, 13: 1.2, 15: 1.2, 16: 1.65}  # by kind of tree: how much of the half width of the crown there is down there
+    LOW = {0: .4, 3: 1.6, 4: 1, 5: 1.4, 9: 1.2, 10: 1.2, 11: 1, 12: 1, 13: 1.25, 15: 1.2, 16: 1.8}  # by kind of tree: how much of the half width of the crown there is down there
     for i in np.flatnonzero(keep & (trees['w'] == 0) & (trees['k'] == 0) & (trees['h'] < 50)):  # a young pine from the map of tree heights
         p = np.array([trees['e'][i], trees['n'][i]]) / PER
         if rtree.query(p)[0] < 75 and not roomy(p, 3.2): keep[i] = False
+    for i in np.flatnonzero(keep & (trees['w'] == 0) & ((trees['k'] != 0) & (trees['h'] < 45) | (trees['k'] == 8) & (trees['h'] < 130))):  # and a young one with leaves, and a maple, whose boughs hang low
+        p = np.array([trees['e'][i], trees['n'][i]]) / PER; r = 2.6 if trees['h'][i] >= 45 else 1.7
+        if rtree.query(p)[0] < 90 and not under.clear(p, r, r): keep[i] = False
     for i in np.flatnonzero(keep & (trees['w'] > 0)):
         p = np.array([trees['e'][i], trees['n'][i]]) / PER; k_ = int(trees['k'][i]); r = min(6, max(.5, trees['w'][i] / 20 * LOW.get(k_, 0)))  # one with boughs lower than somebody on a bicycle keeps them off the paving
         if rtree.query(p)[0] > 60 or fits(p, r): continue
         seen_ = np.flatnonzero(keep & (trees['w'] > 0)); near = np.c_[trees['e'], trees['n']][seen_[seen_ != i]] / PER; near = near[np.hypot(*(near - p).T) < 9]; apart_ = lambda q: not len(near) or np.hypot(*(near - q).T).min() > 1.6
         spots = [p + d * np.array([math.cos(a), math.sin(a)]) for d in np.arange(0, 9 if r > 2.5 else 6, .4) for a in (np.arange(0, 6.28, .35) if d else (0,))]
         to, r_ = next(((q, r_) for r_ in (r, r * .8, r * .6, .5) for q in spots if fits(q, r_) and apart_(q)), (None, .5))
-        if r_ < r and k_ == 13: trees['k'][i] = 7; to = next((q for r_ in (2, 1.3, .5) for q in spots if fits(q, r_) and apart_(q)), to)  # no room for low boughs: the street tree, whose crown begins above people's heads
+        if r_ < r and k_ == 13: trees['k'][i] = 7; to = next((q for r_ in (2, 1.3, .5) for q in spots if fits(q, r_) and apart_(q)), to); trees['w'][i] = min(int(trees['w'][i]), max(int(trees['h'][i] * .55), 45) if trees['h'][i] < 95 else 255)  # no room for low boughs: the street tree, whose crown begins above people's heads, and a small one is slim
+        elif r_ <= r * .6 and k_ in (3, 16) and trees['h'][i] >= 60: trees['k'][i] = 14  # nor for those of a spruce: one with a bare stem
         elif r_ < r: trees['w'][i] = max(round(trees['w'][i] * r_ / r), min(int(trees['w'][i]), int(trees['h'][i]) // 2))  # or they are cut back, to no less than three tenths of its height
         if to is None: print('LOST: no room for a tree at', round(along(p), 1)); continue
         trees['y'][i] = np.clip(round(trees['y'][i] + high(to) - high(p)), 0, 65535); trees['e'][i], trees['n'][i] = np.round(np.array(to) * PER); put += 1

@@ -170,8 +170,8 @@ export const girinaiciai = (L: number): [Yard, Yard] => [{
 export const staviskes = (L: number): [Yard, Yard] => {
   const teams = (at: number, off: number): Yard['teams'] => [[[at, off + 0.2, 0.3, 2], [at - 2.2, off, -0.22, 0]], [[at + 6, off + 0.03, -0.3, 0], [at + 3.8, off + 0.24, 0.34, 1]], [[at + 11.8, off + 0.2, 0.28, 1], [at + 9.6, off, -0.26, 2]]];
   return [
-    { stand: [4092, 6.65], along: 7.05, narrows: 4120, end: 4132, bay: [[4068, 2.6], [4083, 6.35], [4123, 6.35], [4136, 2.6]], teams: teams(4098, 7.85) },
-    { stand: [L - 4040, 5.9], along: 6.25, narrows: L - 4021, end: L - 4008, bay: [[L - 4056, 2.6], [L - 4043, 5.6], [L - 4019, 5.6], [L - 4004, 2.6]], teams: teams(L - 4034, 7.02) },
+    { stand: [4097, 7.9], along: 8.3, narrows: 4123, end: 4134, bay: [[4085.8, 3.8], [4093.8, 7.57], [4123.8, 7.82], [4133.8, 4.17]], teams: teams(4103, 9.1) },
+    { stand: [L - 4040, 6.83], along: 7.25, narrows: L - 4021, end: L - 3998, bay: [[L - 4045.7, 3.57], [L - 4041.7, 6.52], [L - 4017.7, 6.68], [L - 3997.7, 4.18]], teams: teams(L - 4034, 8) },
   ];
 };
 /** Where the teams wait on each map, the usual way round and the other; the first map has them at `YARD`. */

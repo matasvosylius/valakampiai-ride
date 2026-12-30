@@ -7,7 +7,8 @@ one had there before is replaced, all else in its files stays. The stretch may g
 
     tools/.venv/bin/python tools/loop/reuse.py treniruociu looked 0 5000
 
-takes over what somebody saw along the new road itself and wrote down in metres of their own, see looked.py. With `rough` in place of `looked` it takes
+takes over what somebody saw along the new road itself and wrote down in metres of their own, see looked.py. `looked/verkiai` is a folder of the
+same kind in that one: a list for each part of the road. With `rough` in place of `looked` it takes
 the notes of the folder `rough`, in the same metres: there somebody looked only once every 250 m, so that road does not count as `done`.
 """
 import json, math, os, sys
@@ -27,12 +28,12 @@ class Way:
         i = int(self.tree.query(p)[1]); n = len(self.r); best = (1e9, 0)
         for j in (i - 1, i) if not self.open else {min(max(j, 0), n - 2) for j in (i - 1, i)}: a, b = self.r[j % n], self.r[(j + 1) % n]; f = float(np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)); best = min(best, (math.dist(a + (b - a) * f, p), (j + f) * self.ds))
         return best[1] % self.L, best[0]
-new = Way(OUT); LOOKED = OLD in ('looked', 'rough')
+new = Way(OUT); CLOSE = OLD.split('/')[0] == 'looked'; LOOKED = CLOSE or OLD == 'rough'
 if LOOKED:  # the same road, only counted otherwise
     import looked
-    old = Way(OUT); theirs_, mine_ = looked.metres(new); old.ds = .5; old.L = theirs_[-1]; old.r = np.array([new.at(float(np.interp(s, theirs_, mine_))) for s in np.arange(0, old.L, old.ds)]); old.tree = cKDTree(old.r)
+    old = Way(OUT); list_ = looked.List(OLD if CLOSE else 'looked', new); old.ds = .5; old.L = list_.L; old.r = list_.line(new, old.ds); old.tree = cKDTree(old.r)
 else: old = Way(f'public/data/{OLD}')
-THEIRS = FACTS + {'looked': 'looked/looked-', 'rough': 'rough/'}[OLD] if LOOKED else f'tools/{OLD}/'
+THEIRS = FACTS + OLD + ('/looked-' if CLOSE else '/') if LOOKED else f'tools/{OLD}/'
 if LOOKED and not 0 <= A < B <= old.L: sys.exit(f'those metres end at {old.L:.0f}')
 B = A + (B - A) % old.L; KXO = 111320 * math.cos(math.radians(old.origin[0]))
 def moved(p): return np.array([(old.origin[1] + p[0] / KXO - LON0) * KX, (old.origin[0] + p[1] / KY - LAT0) * KY])
@@ -86,7 +87,7 @@ def homes(rows):
         if 'parts' in q: q['parts'] = [[[there(p) for p in corners], facing(fact)] for corners, fact in q['parts']]
         out.append(q)
     return out
-if LOOKED: h_ = np.array(json.load(open(FACTS + 'looked/looked-seen.json'))['half'], float); WIDE = {side: np.interp(np.arange(len(old.r)) * old.ds, h_[:, 0], h_[:, k]) for side, k in ((1, 1), (-1, 2))}
+if LOOKED: h_ = np.array(list_.half(json.load(open(FACTS + (OLD if CLOSE else 'looked') + '/looked-seen.json'))['half']), float); WIDE = {side: np.interp(np.arange(len(old.r)) * old.ds, h_[:, 0], h_[:, k]) for side, k in ((1, 1), (-1, 2))}
 else: known = json.load(open(f'public/data/{OLD}/world.json')); WIDE = {1: known['roadLeft'], -1: known['roadRight']}
 def aside(s, side, off): d = old.at(s + 1) - old.at(s - 1); d /= np.hypot(*d); return moved(old.at(s) + np.array([-d[1], d[0]]) * side * (WIDE[side][int(round(s / old.ds)) % len(old.r)] + off))
 SPANS = {'done', 'rows', 'woods', 'open', 'parks', 'fields', 'verge', 'walks', 'road', 'lines', 'posts', 'rails', 'banks', 'reeds', 'no fences', 'lamp rows', 'shores', 'pavements', 'paths', 'edges', 'centre', 'solid', 'mown', 'lit', 'chevrons'}
@@ -123,14 +124,29 @@ def write(name, data, deep=1):
     open(FACTS + name, 'w').write(text(data, 1) + '\n')
 
 order = lambda q: q if not isinstance(q, (list, dict)) else q[0] if isinstance(q, list) and isinstance(q[0], (int, float)) else 0
-matched = looked.houses([q for q in json.load(open(THEIRS + 'seen.json'))['homes'] if inside(q[0])], old, WIDE, aside) if OLD == 'looked' else None
+matched = looked.houses([q for q in json.load(open(THEIRS + 'seen.json'))['homes'] if inside(q[0])], old, WIDE, aside) if CLOSE else None
 for name in ('seen.json', 'notes.json'):
     theirs = json.load(open(THEIRS + name)); mine = facts(name, {}); seen = name == 'seen.json'; out = {}
     if matched: theirs['homes' if seen else 'houses'] = matched[1 if seen else 0]
+    if LOOKED and theirs.get('half'): theirs['half'] = list_.half(theirs['half'])
     for key in dict.fromkeys([*theirs, *mine]):
+        if isinstance(mine.get(key), dict): out[key] = mine[key]; continue  # the bridges, by their place
         got = take(key, theirs.get(key, []), seen) if theirs.get(key) else []; own = [q for q in keep(key, mine.get(key, []), seen) if q not in got]; rows = own + got
         out[key] = sorted(rows, key=order) if all(isinstance(q, (int, float)) or isinstance(q, list) and isinstance(q[0], (int, float)) for q in rows) and key not in ('lays', 'beaches') else rows
         if got: print(f'{name[:-5]:6}{key:14}{len(got):5} taken over, {len(own)} of its own')
     write(name, out, 2)
-plans = [{**q, 's': metres(q['s'])} for q in json.load(open(THEIRS + 'junctions.json')) if inside(q['s'])]; own = [q for q in facts('junctions.json', []) if not ours(q['s'])]
+def turned(q):
+    """In a bend the line of a list may point elsewhere than the way does: its plans turn along."""
+    if not LOOKED or q['s'] not in list_.ahead: return q
+    a = spot(new, metres(q['s'])); by = (list_.ahead[q['s']] - a + 180) % 360 - 180
+    if abs(by) < 3: return q
+    print(f"the plan at {q['s']} turns by {by:.0f} degrees"); c, s = math.cos(math.radians(by)), math.sin(math.radians(by)); go = lambda p: [round(p[0] * c + p[1] * s, 1), round(p[1] * c - p[0] * s, 1)]
+    pair = lambda v: isinstance(v, list) and len(v) == 2 and all(isinstance(k, (int, float)) for k in v)
+    def deep(v): return go(v) if pair(v) else [deep(k) for k in v] if isinstance(v, list) else v
+    out = {k: deep(v) if k in ('soil', 'tar', 'bare', 'lawn', 'walks', 'paved', 'fences', 'hedges', 'zone') else v for k, v in q.items()}
+    for k in ('signs', 'posts', 'trees', 'names', 'things'): out.update({k: [[*go(v[:2]), *([round(v[2] + by, 1)] if k in ('signs', 'names') else v[2:3]), *v[3:]] for v in q[k]]} if k in q else {})
+    if 'arms' in q: out['arms'] = [{**v, 'line': deep(v['line'])} if 'line' in v else v for v in q['arms']]
+    return out
+def spot(way, s): a, b = way.at(s - way.ds), way.at(s + way.ds); return math.degrees(math.atan2(*(b - a)))
+plans = [{**turned(q), 's': metres(q['s'])} for q in json.load(open(THEIRS + 'junctions.json')) if inside(q['s'])]; own = [q for q in facts('junctions.json', []) if not ours(q['s'])]
 write('junctions.json', sorted(own + plans, key=lambda q: q['s']), 1); print(f'{len(plans)} junctions taken over, {len(own)} of its own; the shared road is now {FROM:.0f} to {TO:.0f} m')

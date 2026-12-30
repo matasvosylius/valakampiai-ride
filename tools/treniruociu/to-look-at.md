@@ -4,8 +4,6 @@ Questions that came up while building the first part, from Verkiai to Bezdonys. 
 
 | Metres | Place | What it is | What to look for |
 |---|---|---|---|
-| 382 | 54.74822, 25.30451 | water of the Turniškė on both sides | The game has it 1.6 m wide, by guess. How wide is it, how far below the road, what grows on its banks? |
-| 3934 | 54.76302, 25.35057 | water of the Riešė on both sides | The game has it 2.4 m wide, by guess. How wide is it, how far below the road, what grows on its banks? |
 | 17933 | 54.85914, 25.38823 | water of the Kuna on both sides | The game has it 1.6 m wide, by guess. How wide is it, how far below the road, what grows on its banks? |
 | 20859 | 54.86257, 25.43089 | water of the Radziulė on both sides | The game has it 1.6 m wide, by guess. How wide is it, how far below the road, what grows on its banks? |
 | 28044 | 54.83257, 25.51595 | water of the Bezdonė on both sides | The game has it 4 m wide, by guess. How wide is it, how far below the road, what grows on its banks? |

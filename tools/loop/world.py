@@ -58,7 +58,12 @@ surface = lambda s: ((s['road_surface'] or [{}])[0] or {}).get('value')
 WIDTH = {'motorway': 12, 'primary': 9, 'secondary': 7, 'tertiary': 6.5, 'unclassified': 5.5, 'residential': 5.2, 'service': 3.4, 'living_street': 5, 'cycleway': 2.4, 'footway': 1.7, 'unknown': 3}
 paved_ = [(s['g'].buffer(WIDTH[s['class']] / 2, cap_style='flat'), 255) for s in roads if s['class'] in WIDTH and surface(s) not in LOOSE and not (s['class'] in ('unclassified', 'service', 'unknown') and surface(s) is None and s['g'].length > 160)] + [(g, 255) for g in paths]
 dirt_ = [(s['g'].buffer(1.5 if s['class'] == 'track' else .8 if s['class'] == 'path' else 2.4, cap_style='flat'), 255) for s in roads if s['class'] in ('track', 'path') or surface(s) in LOOSE or (s['class'] in ('unclassified', 'service', 'unknown') and surface(s) is None and s['g'].length > 160)]
-lakes = [w for w in water if w['g'].geom_type in ('Polygon', 'MultiPolygon') and w['g'].area > 120]; brooks = streams.under(line, lakes, MORE.covers, lambda p: line.project(p) / per_metre(R, L)); lakes = streams.with_brooks(lakes, brooks, line); lake = unary_union([w['g'].buffer(0) for w in lakes])
+lakes = [w for w in water if w['g'].geom_type in ('Polygon', 'MultiPolygon') and w['g'].area > 120]
+def pond(s, side, d, long_, wide_):
+    q = beside(s, side, d); i_ = int(round(s / ds)) % len(R); a_ = np.arange(0, 2 * np.pi, .25); k_ = 1 + .12 * np.sin(3 * a_ + s) + .07 * np.sin(5 * a_)
+    return shapely.Polygon(q + D[i_] * (np.cos(a_) * k_ * long_ / 2)[:, None] + LEFT[i_] * (np.sin(a_) * k_ * wide_ / 2)[:, None])
+if ABOUT.get('streams'): lakes = [{**w, 'g': w['g'].buffer(0).difference(unary_union(near_))} if (near_ := [g for g in (patch(s0, s1, side, -9, d) for s0, s1, side, d in MORE('shores')) if g.intersects(w['g'])]) else w for w in lakes]  # a brook goes on to where the lake begins
+brooks = streams.under(line, lakes, MORE.covers, lambda p: line.project(p) / per_metre(R, L), [(q[0], pond(*q)) for q in MORE('ponds')]); lakes = streams.with_brooks(lakes, brooks, line); lake = unary_union([w['g'].buffer(0) for w in lakes])
 LOOKS = bridges.LOOKS; SPANS, DECKS = bridges.own(R, L), bridges.others(R, L, Z); under = [d['g'].buffer(.3) for d in DECKS]; paved_ = [(g.difference(unary_union(under)), v) for g, v in paved_] if under else paved_
 AIR = np.zeros(len(R), bool)  # where the road runs over a long bridge the land lies far below it
 for a, b, *_ in SPANS: AIR[int(math.ceil(a / ds)):int(b / ds) + 1] = True
@@ -126,9 +131,8 @@ log('slopes', {k_: len(v) for k_, v in relief.items()})
 if DECKS: H = bridges.banks(H, X, N, DECKS, (dist < 7) | AIR[idx])
 rivers = [bridges.River(q, Ground()) for q in ([w['g'] for w in water if w['class'] == 'river' and w['name'] == name and w['g'].geom_type.endswith('LineString')] for name in ABOUT.get('rivers', []))]
 ponds = []
-for s, side, d, long_, wide_ in MORE('ponds'):  # small ones that the map leaves out
-    q = beside(s, side, d); i_ = int(round(s / ds)) % len(R); a_ = np.arange(0, 2 * np.pi, .25); k_ = 1 + .12 * np.sin(3 * a_ + s) + .07 * np.sin(5 * a_)
-    lakes.append({'g': shapely.Polygon(q + D[i_] * (np.cos(a_) * k_ * long_ / 2)[:, None] + LEFT[i_] * (np.sin(a_) * k_ * wide_ / 2)[:, None]), 'small': True})
+for q in MORE('ponds'):  # small ones that the map leaves out
+    if not any(abs(q[0] - s) < 12 and pond(*q).within(g.buffer(.1)) for s, g in streams.POOLS.items()): lakes.append({'g': pond(*q), 'small': True})
 for w in lakes:
     if w['g'].distance(line) > 420: continue
     if rivers and w.get('class') == 'river':  # a wide river: its water falls with the land, and from a bridge one sees far along it
@@ -140,7 +144,7 @@ for w in lakes:
                     c = np.array(shapely.segmentize(q, 60).exterior.coords)[:-1]; h_ = fall(*c.T); ponds.append({'level': round(float(h_.mean()), 2), 'ring': np.round(c, 1).tolist(), 'falls': np.round(h_ - round(float(h_.mean()), 2), 2).tolist()})
         continue
     for q in parts(w['g'].buffer(0).simplify(.6).intersection(box(-HALF + 20, -HALF + 20, HALF - 20, HALF - 20))):
-        for s0, s1, side, d in MORE('shores'): q = max(parts(q.difference(patch(s0, s1, side, -9, d))), key=lambda g: g.area)  # no nearer to the road than somebody saw it
+        for s0, s1, side, d in MORE('shores') if 'at' not in w else (): q = max(parts(q.difference(patch(s0, s1, side, -9, d))), key=lambda g: g.area)  # no nearer to the road than somebody saw it
         if q.area < 120 and 'small' not in w: continue
         c = np.array(q.exterior.coords); lv = float(np.percentile(map_coordinates(H, [(HALF - c[:, 1]) / STEP, (c[:, 0] + HALF) / STEP], order=1), 20)) - .5 if 'at' not in w else stands[w['at']]
         if brooks and q.distance(line) < 12: lv = min(lv, float(Z[rtree.query(c)[1]].min()) - .7)  # no lake stands higher than the road beside it
@@ -174,13 +178,13 @@ for h in [h for h in told if 'parts' in h]:  # a house of several wings that the
 toldtree = cKDTree([h['at'] for h in told] or [[1e9, 1e9]])
 for b in built:
     g = b['g'].buffer(0); q = max(parts(g), key=lambda p: p.area) if parts(g) else None; d = b['g'].distance(line)
-    if q is None or q.area < 9 or d > 450 or (d > 210 and q.area < 220) or b['class'] in ('roof', 'storage_tank') or d < 3.6: continue
-    p = q.simplify(.3); c = list(p.exterior.coords)[:-1]; a = p.area; kind = b['class'] or ''
+    if q is None or q.area < 9 or d > 450 or (d > 210 and q.area < 220) or b['class'] in ('roof', 'storage_tank'): continue
+    p = q.simplify(.3); c = list(p.exterior.coords)[:-1]; a = p.area; kind = b['class'] or ''; mean = np.mean(c, 0); far_, at_h = toldtree.query(mean)
+    if d < 3.6 and not far_ < 1.5: continue  # it would stand on the road; one that was seen there does stand so close
     lv = b['num_floors'] or (5 if kind == 'apartments' and a > 380 else 3 if kind == 'apartments' else 3 if kind == 'school' else 2 if a > 900 else 1 if a < 75 else 1.4 if a < 320 else 1)
     boxy = a / max(1, p.minimum_rotated_rectangle.area); z = height_at([v[0] for v in c], [v[1] for v in c]).min()
     o = {'p': np.round(c, 2).tolist(), 'h': round(lv * 2.9 + .4, 1), 'z': round(float(z), 2), 'roof': 'gable' if boxy > .8 and a < 420 and lv <= 3 else 'flat', 'd': round(d)}
     if kind in ('church', 'greenhouse', 'industrial', 'school', 'apartments', 'commercial', 'agricultural'): o['use'] = kind
-    mean = np.mean(c, 0); far_, at_h = toldtree.query(mean)
     if far_ < 1.5:
         if told[at_h].get('gone'): continue
         o['fact'] = fact_of(p, told[at_h])
@@ -326,7 +330,6 @@ hb = cKDTree([q['p'][0] for q in B]).query(A[:, :2])[0]; near_i = rtree.query(A[
 leafy = (rng.random(len(A)) < np.clip(share + .22 * nz + .4 * np.exp(-wet / 30) + .25 * (hb < 28) + .1 * (A[:, 3] < 12), .02, .95)).astype('u1')  # 0 pine, 1 broad leaves, then as in forest.ts: 3 spruce
 nz2 = map_coordinates(NOISE, [(HALF - A[:, 1]) / 42 + 90, (A[:, 0] + HALF) / 42 + 40], order=1, mode='wrap'); leafy[(leafy == 0) & (rng.random(len(A)) < np.clip(WOODS[1][near_i] / np.clip(1 - share, .15, 1) + .3 * nz2, .02, .97))] = 3
 # Where the kinds of tree were noted, by side of the road, that is what grows there, up to 110 m from it.
-CODE = {'pine': 0, 'spruce': 3, 'larch': 14, 'birch': 4, 'oak': 6, 'linden': 1, 'maple': 8, 'ash': 1, 'chestnut': 8, 'willow': 5, 'poplar': 11, 'aspen': 11, 'alder': 10, 'young': 5, 'apple': 5, 'dead': 0, 'thuja': 3}
 ALONE = {**CODE, 'linden': 7, 'ash': 7, 'maple': 13, 'chestnut': 13, 'willow': 12}  # those that stand in the open grow broad and round
 if FIELD_PINES: ALONE.update(linden=13, ash=13)
 mine = np.where((A[:, 0] - R[near_i, 0]) * LEFT[near_i, 0] + (A[:, 1] - R[near_i, 1]) * LEFT[near_i, 1] > 0, 1, -1); luck = np.clip(rng.random(len(A)) + .16 * nz, 0, .9999)

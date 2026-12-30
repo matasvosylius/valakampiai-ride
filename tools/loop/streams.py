@@ -1,6 +1,6 @@
 """The small rivers and brooks that run under the road. The open map has them as a line only, so how wide they are is said by "streams" in loop.json:
 metres by name, and under "" for those without one. A river with a bridge that was looked at has [metres, from, to, left, right]: where the bridge begins and ends and how far
-it reaches beyond the asphalt; the land falls away from there. Only beside the road, where a rider sees them, not under the long bridges (see bridges.py for the wide rivers), and only where nobody has noted the lie of the land."""
+it reaches beyond the asphalt; the land falls away from there. Only beside the road, where a rider sees them, not under the long bridges (see bridges.py for the wide rivers), and only where nobody has noted the lie of the land, or with a bridge of their own."""
 from common import *
 from scipy.ndimage import map_coordinates
 from shapely.geometry import Point
@@ -8,8 +8,10 @@ from shapely.ops import unary_union
 
 WIDE, REACH, OFFS = ABOUT.get('streams', {}), 60, (1.6, 3, 4.5, 6, 8, 11, 15, 20, 26, 33, 41, 50)
 
-def under(line, lakes, noted, metres):
-    """Where they pass the road: [metres along it, middle line on both sides as far as no lake is there, width]."""
+POOLS = {}  # by the place of a brook: the small ponds that were seen where it passes the road, which are a wider part of it
+
+def under(line, lakes, noted, metres, pools=()):
+    """Where they pass the road: [metres along it, middle line on both sides as far as no lake is there, width]. `pools`: small ponds, as [metres, outline]."""
     out = []
     if not WIDE: return out
     near = line.buffer(REACH); shapely.prepare(near); named = {}; still = unary_union([w['g'].buffer(0) for w in lakes if w['g'].distance(line) < REACH])
@@ -19,15 +21,18 @@ def under(line, lakes, noted, metres):
         g = shapely.line_merge(shapely.union_all([w['g'] for w in ways])); wide = WIDE.get(ways[0]['name'] or '', WIDE.get('', 0)); wide, *deck = wide if isinstance(wide, list) else [wide]
         for p in shapely.get_parts(shapely.intersection(g, line)):
             s = metres(p)
-            if not wide or p.geom_type != 'Point' or noted(s) or any(abs(s - q[0]) < 25 for q in out): continue
+            if not wide or p.geom_type != 'Point' or noted(s) and not deck or any(abs(s - q[0]) < 25 for q in out): continue
             way = min(shapely.get_parts(g.intersection(p.buffer(REACH))), key=lambda q: q.distance(p)).difference(still)
-            if way.length > 8: out.append((s, way, wide, deck))
+            if way.length <= 8: continue
+            own = [g for at, g in pools if abs(at - s) < 12 and g.distance(way) < 6]
+            if own: POOLS[s] = unary_union(own); way = unary_union([way] + [q for g in own for q in (g.buffer(-wide / 2), shapely.shortest_line(g.centroid, way)) if not q.is_empty])
+            out.append((s, way, wide, deck))
     return out
 
 def with_brooks(lakes, streams, line, half=5.7):
     """The lakes and what of the streams is water: not under the road, which lies on its bank or its bridge."""
     if not streams: return lakes
-    return [{**w, 'g': w['g'].buffer(0).difference(line.buffer(half + 1))} if w['g'].distance(line) < half + 1 and w['class'] != 'river' else w for w in lakes] + [{'g': g.buffer(wide / 2, cap_style='flat').difference(line.buffer(half)), 'small': True, 'at': s} for s, g, wide, _ in streams]
+    return [{**w, 'g': w['g'].buffer(0).difference(line.buffer(half + 1))} if w['g'].distance(line) < half + 1 and w['class'] != 'river' else w for w in lakes] + [{'g': g.buffer(wide / 2, cap_style='flat').difference(line.buffer(half)).union(POOLS.get(s, Point())), 'small': True, 'at': s} for s, g, wide, _ in streams]
 
 def beds(streams, H, Z, beside, HALF, STEP, ds):
     """Their beds as cross-sections of the land beside the road, for "lays", and how high the water stands: well below the road, and no higher than the land around."""

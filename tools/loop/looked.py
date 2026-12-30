@@ -1,10 +1,10 @@
 """What somebody saw along a road that is being built, still in the metres of their list of places: for reuse.py, which takes it over.
 
-tools/<loop>/looked/ holds looked-notes.json, looked-seen.json and looked-junctions.json, in the words of the files they go into, and
-looked-checked.json with the place on the map ("at") of many of their metres. The houses come without their outlines: here each one gets the
-outline of the open map that fits best, by its side, its metres, how far off it stands and how big it is.
+tools/<loop>/looked/ and the folders in it hold looked-notes.json, looked-seen.json and looked-junctions.json, in the words of the files they go
+into, and looked-checked.json with the place on the map ("at") of many of their metres. The houses come without their outlines: here each one gets
+the outline of the open map that fits best, by its side, its metres, how far off it stands and how big it is.
 """
-import json, math
+import json, math, re
 import numpy as np
 import shapely
 from common import *
@@ -12,15 +12,22 @@ from scipy.optimize import linear_sum_assignment
 
 WORST = 2.3  # how badly an outline may fit
 
-def metres(way):
-    """From metres of the list to metres of the way."""
-    p = json.load(open(FACTS + 'looked/looked-checked.json'))['places']; at = [way.near(np.array(to_xy(*q['at']))) for q in p]
-    assert max(d for _, d in at) < 4, 'the list belongs to another road'
-    return np.array([q['s'] for q in p], float), np.array([s for s, _ in at])
+class List:
+    """The metres of a list, and where they are on the way. Those of a whole lap may go on across its start."""
+    def __init__(self, folder, way):
+        q = json.load(open(FACTS + folder + '/looked-checked.json')); p = q['places']; rows = [(v['s'], *v['at']) for v in p] + [tuple(v[:3]) for v in q.get('ruler', {}).get('rows', [])]; rows = sorted({v[0]: v for v in rows}.values()); at = [way.near(np.array(to_xy(*v[1:]))) for v in rows]; assert max(d for _, d in at) < 6, 'the list belongs to another road'
+        s = np.array([v[0] for v in rows], float); lap = re.search(r'loop ([\d.]+) m', str(q.get('metres'))); self.L = float(lap[1]) if lap else s.max()
+        self.s = np.where(s > self.L / 2, s - self.L, s) if lap else s; k = np.argsort(self.s, kind='stable'); self.s, self.mine = self.s[k], np.array([m for m, _ in at])[k]
+        self.pieces = 'ruler' in q  # its line goes straight from place to place: right for metres along the road, not for what lies to the left and right of it
+        self.ahead = {v['s']: v['way'] for v in p}
+    def line(self, way, ds):
+        """The same road every so many of its metres. What the list says nothing about lies far away."""
+        s = np.arange(0, self.L, ds); s = np.where(s > self.s[-1] + ds, s - self.L, s); return np.array([way.at(float(np.interp(v, self.s, self.mine))) if self.s[0] - 1 <= v else (1e6, 1e6) for v in s])
+    def half(self, rows): return [[s, (a + b) / 2, (a + b) / 2] for s, a, b in rows] if self.pieces else rows
 
 def outlines(way, wide, box_):
     """The houses of the open map near a stretch: middle of their corners, from where to where they stand, side, metres off the asphalt, size."""
-    out = []; near = shapely.LineString(way.r[max(0, int(box_[0] / way.ds)):int(box_[1] / way.ds)]).buffer(110)
+    out = []; near = shapely.LineString([p for p in way.r[max(0, int(box_[0] / way.ds)):int(box_[1] / way.ds)] if p[0] < 9e5]).buffer(110)
     for o in load('building'):
         if not o['g'].intersects(near) or o['class'] in ('roof', 'storage_tank'): continue
         g = o['g'].buffer(0); g = max(getattr(g, 'geoms', [g]), key=lambda q: q.area); c = np.array(g.simplify(.3).exterior.coords)[:-1]
