@@ -162,8 +162,9 @@ describe.each(['ruda', 'bezdonys', 'ruda-plus'] as const)('the long loop: %s', (
   });
   it('has notes for all of it, at places that exist', () => {
     const notes = facts<Record<string, unknown[][]> & { houses: { at: [number, number]; gone?: boolean; parts?: [number[][], unknown][] }[] }>('notes.json');
-    let end = 0; // every stretch begins where the one before it ends
-    for (const [from, to] of (notes.done as [number, number][]).sort((a, b) => a[0] - b[0])) { expect(from).toBeLessThanOrEqual(end + 1); end = to; }
+    let end = 0; // every stretch begins where the one before it ends; between two that were looked at a short one may be listed as `unseen`
+    for (const [from, to] of [...(notes.done as [number, number][]), ...((notes.unseen ?? []) as [number, number][])].sort((a, b) => a[0] - b[0])) { expect(from).toBeLessThanOrEqual(end + 1); end = Math.max(end, to); }
+    for (const [from, to] of (notes.unseen ?? []) as [number, number][]) expect(to - from, `nobody looked from ${from} to ${to}`).toBeLessThan(600);
     expect(end).toBeGreaterThan(route.length - 2);
     for (const key of ['fences', 'hedges', 'drives', 'trees', 'rows', 'woods', 'fields', 'verge', 'walks', 'road', 'signs', 'things']) for (const [s] of notes[key] ?? []) if (!((s as number) >= 0 && (s as number) <= route.length)) throw new Error(`${key} at ${s} m`);
     for (const h of notes.houses.filter((q) => !q.gone).flatMap((q): { at: [number, number] }[] => (q.parts ? q.parts.map(([p]) => ({ at: [p.reduce((v, c) => v + c[0]!, 0) / p.length, p.reduce((v, c) => v + c[1]!, 0) / p.length] })) : [q]))) expect(world.buildings.some((b) => Math.hypot(b.p.reduce((v, q) => v + q[0], 0) / b.p.length - h.at[0], b.p.reduce((v, q) => v + q[1], 0) / b.p.length - h.at[1]) < 2), `house at ${h.at}`).toBe(true);

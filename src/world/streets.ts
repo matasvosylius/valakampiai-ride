@@ -154,7 +154,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
   }
 
   // ---------------------------------------------------------------- paint
-  const paint = new Buf(), white: RGB = [1, 1, 1], yellow: RGB = [0.62, 0.45, 0.1], bright: RGB = [0.98, 0.76, 0.2], tyre: RGB = [0.1, 0.1, 0.2];
+  const paint = new Buf(), white: RGB = [1, 1, 1], yellow: RGB = [0.62, 0.45, 0.1], bright: RGB = [0.98, 0.76, 0.2], tyre: RGB = [0.1, 0.1, 0.2], worn: RGB = [0.42, 0.13, 0.09]; // old red paint of a cycle crossing
   /** A strip of paint from a to b, cut into short lengths so it follows the ground. */
   const strip = (a: P2, b: P2, w: number, height: (e: number, n: number) => number, tint = white) => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -167,7 +167,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     }
   };
   const lay = (e: number, n: number) => surface.at(e, n) + 0.012;
-  for (const [e0, n0, e1, n1, w, tone] of info.lines) strip([e0, n0], [e1, n1], w, lay, tone === 2 ? tyre : tone === 3 ? bright : tone ? yellow : white);
+  for (const [e0, n0, e1, n1, w, tone] of info.lines) strip([e0, n0], [e1, n1], w, lay, tone === 2 ? tyre : tone === 3 ? bright : tone === 4 ? worn : tone ? yellow : white);
   for (const [e, n, x, y] of info.teeth) {
     const at = (t: number, o: number): V3 => { const a = e + x * t - y * o, b = n + y * t + x * o; return [a, lay(a, b), -b]; };
     paint.poly([at(0, -0.25), at(0.65, 0), at(0, 0.25)], [0, 1, 0], [[0, 0], [1, 0], [0, 1]], white);

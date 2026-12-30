@@ -67,8 +67,11 @@ def road_beside(a, b):
     k = np.arange(i0, i1 + 1); m = shapely.line_locate_point(road, shapely.points(R[k % len(R)])); m[0], m[-1] = 0, road.length; m = gaussian_filter1d(np.maximum.accumulate(m), 12, mode='nearest')
     ends = np.minimum(np.arange(len(k)), np.arange(len(k))[::-1]); f = np.clip(ends / 40, 0, 1); m = m * f + np.linspace(0, road.length, len(k)) * (1 - f); m[0], m[-1] = 0, road.length; m = np.maximum.accumulate(m)
     p = shapely.get_coordinates(shapely.line_interpolate_point(road, m)); p = gaussian_filter1d(p, 2, axis=0, mode='nearest'); p[0], p[-1] = R[i0 % len(R)], R[i1 % len(R)]
+    noted = [(int(round(s / DS)) - i0, far) for s, far in facts('seen.json', {}).get('beside off', []) if i0 < s / DS < i1]; nearer = []
+    if noted:  # seen to run closer to the path than the open map has it, or farther off
+        gap = np.hypot(*(p - R[k % len(R)]).T); nearer = [[int(q), 0 if far is None else round(float(gap[q] - far), 2)] for q, far in noted]; p = p - (p - R[k % len(R)]) / np.maximum(gap, .1)[:, None] * np.interp(np.arange(len(k)), *zip([0, 0], *nearer, [len(k) - 1, 0]))[:, None]
     print(f'path from {i0 * DS:.0f} to {i1 * DS:.0f}: the road beside it is {road.length:.0f} m long, {np.median(np.hypot(*(p - R[k % len(R)]).T)):.1f} m away, at most {np.hypot(*(p - R[k % len(R)]).T).max():.1f}')
-    return {'from': int(i0), 'half': facts('seen.json', {}).get('beside', [3.5])[0], 'x': np.round(p[:, 0], 2).tolist(), 'n': np.round(p[:, 1], 2).tolist()}
+    return {'from': int(i0), 'half': facts('seen.json', {}).get('beside', [3.5])[0], 'x': np.round(p[:, 0], 2).tolist(), 'n': np.round(p[:, 1], 2).tolist(), **({'nearer': nearer} if nearer else {})}
 on = [ways[u, v] in ALSO for u, v in zip(line, line[1:] + line[:1])]; beside, k = [], 0
 while k < len(on):
     e = k

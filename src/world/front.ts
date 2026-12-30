@@ -8,7 +8,7 @@ import { CONC, GRAPHITE, broadThuja, card, clipped, cone, fruitTree, lath, mul, 
 import { isWild, runs } from './hedges';
 
 /** chain: soft netting on posts. mesh: stiff panels on a low base. sheet: ribbed steel. concrete: cast slabs between posts. rail: a pole or two. churchyard: pickets between white pillars. pillar boards: upright boards between masonry pillars. gabion: stones in cages of wire. noise wall: ribbed panels in bands of green and white on a concrete foot. blinds: upright slats against the glare of headlights, on the rail between two carriageways. */
-export const KINDS = ['mesh', 'chain', 'pickets', 'boards', 'slats', 'pillars', 'iron', 'sheet', 'concrete', 'wall', 'rail', 'churchyard', 'pillar boards', 'gabion', 'noise wall', 'blinds'] as const;
+export const KINDS = ['mesh', 'chain', 'pickets', 'boards', 'slats', 'pillars', 'iron', 'sheet', 'concrete', 'wall', 'rail', 'churchyard', 'pillar boards', 'gabion', 'noise wall', 'blinds', 'bridge'] as const;
 export type Kind = (typeof KINDS)[number];
 /** Trees too small for the wood, planted one by one in understorey.ts. */
 export type Seedling = 'pine' | 'spruce' | 'young';
@@ -126,6 +126,13 @@ function length(buf: Bufs, f: Frame, len: number, kind: Kind, high: number, colo
     for (const v of [0.18, high - 0.14]) box(plain, f, 0, len, v, v + 0.035, -0.02, 0.02, c, 'lr');
     const n = Math.round(len / 0.125);
     for (let k = 0; k < n; k++) { const u = ((k + 0.5) / n) * len; both(plain, f, u - 0.009, u + 0.009, 0.08, high, 0, 0.018, c); }
+  } else if (kind === 'bridge') {
+    // The edge of a small bridge: a band of concrete, grey posts with two thin bars, and a round rail on top in the noted colour.
+    const grey = hex('#8f9496'), pale = hex(noted ?? '#b9b6ac');
+    box(buf('stone'), f, 0, len, -0.6, 0.4, -0.28, 0.28, pale, `d${first ? '' : 'l'}${last ? '' : 'r'}`);
+    for (const u of ends) box(plain, f, u - 0.035, u + 0.035, 0.4, high - 0.03, -0.035, 0.035, grey, 'd');
+    for (const v of [0.4 + (high - 0.4) * 0.34, 0.4 + (high - 0.4) * 0.67]) box(plain, f, 0, len, v, v + 0.03, -0.015, 0.015, grey, 'lr');
+    tube(plain, [f.p(0, high, 0), f.p(len, high, 0)], 0.045, 8, c, first || last);
   } else if (kind === 'sheet') {
     const n = Math.round(len / 0.1);
     for (let k = 0; k < n; k++) both(plain, f, (k / n) * len, ((k + 1) / n) * len, 0.04, high, k % 2 ? 0.016 : 0, 0.01, mul(c, k % 2 ? 1.06 : 0.88));

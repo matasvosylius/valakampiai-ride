@@ -23,13 +23,16 @@ def facts(name, otherwise):
     own = json.load(open(FACTS + name)) if os.path.exists(FACTS + name) else otherwise
     if 'shared' not in ABOUT or not os.path.exists(FACTS + 'shared.json'): return own
     more = json.load(open(FACTS + 'shared.json')).get(name.split('.')[0], [])
-    if isinstance(more, list): return more + own
+    if isinstance(more, list): gone = {q['instead'] for q in own if 'instead' in q}; return [q for q in more if q['s'] not in gone] + own  # a plan made anew for a place both pass
     out = {k: more.get(k, []) + own.get(k, []) for k in {**more, **own}}
     if name == 'seen.json': out.update({k: sorted(out[k]) for k in ('half', 'woods')})  # these hold from one place to the next
     return out
 def within_spans(key, s):
     """Whether a place along the loop lies in one of the stretches loop.json lists; one without an end goes on to the end of the lap."""
     return any(a <= s and (b is None or s < b) for a, b in ABOUT.get(key, []))
+def holds(key, word):
+    """A word of loop.json that changes how the tools work, as a question to ask of a place: `"key": "word"` holds for the whole loop, `"key": [[from, to], …]` only there."""
+    v = ABOUT.get(key); return (lambda s: within_spans(key, s)) if isinstance(v, list) else lambda s: v == word
 HELPERS = {'max_workers': 4, 'mp_context': multiprocessing.get_context('fork')}  # they share what is loaded already; a Mac would otherwise load it all again for each
 LAT0, LON0 = ABOUT['middle']  # the middle of the loop
 KX, KY = 111320 * math.cos(math.radians(LAT0)), 111132.0
@@ -137,9 +140,14 @@ class Noted:
         long = (b - a) % self.L; n = max(1, round(long / step)); return [(a + long * k / n) % self.L for k in range(n + 1)]
 
 def roads_beside(route):
-    """Where the loop follows a path for bikes: the road beside it, as route.py found it. Its middle point by point, half of its width, how its centre and its edges are painted."""
-    half, centre, sides = facts('seen.json', {}).get('beside', [3.5, 'long', 'none'])
-    return [{'from': q['from'], 'way': np.c_[q['x'], q['n']], 'half': half, 'centre': centre, 'edges': sides} for q in route.get('beside', [])]
+    """Where the loop follows a path for bikes: the road beside it, as route.py found it. Its middle point by point, half of its width, how its centre and its edges are painted, all along or from place to place, and where the open map has it."""
+    half, centre, sides, *parts = facts('seen.json', {}).get('beside', [3.5, 'long', 'none']); out = []; ds = route['length'] / len(route['x'])
+    for q in route.get('beside', []):
+        way = np.c_[q['x'], q['n']]; i = np.arange(len(way)); on = np.c_[route['x'], route['n']][(q['from'] + i) % len(route['x'])]; far = np.r_[0, np.cumsum(np.hypot(*np.diff(way, axis=0).T))]; to = lambda s: float(np.interp(s / ds - q['from'], i, far))
+        back = np.interp(i, *zip([0, 0], *q['nearer'], [len(i) - 1, 0])) if 'nearer' in q else np.zeros(len(i)); off = way - on
+        painted = [(to(a), to(b), c, e) for a, b, c, e in parts[0]] if parts else [(0, far[-1], centre, sides)]
+        out.append({'from': q['from'], 'way': way, 'half': half, 'painted': painted, 'map': way + off / np.maximum(np.hypot(*off.T), .1)[:, None] * back[:, None]})
+    return out
 
 def tracks_across(route):
     """The railway where the loop crosses it, as the open map has it: the middle of every track, a point every few metres, as far as it can be seen from the road. notes.json says where ("tracks")."""

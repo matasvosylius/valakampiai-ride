@@ -14,7 +14,7 @@ import { Sheet, coarser, pixels, type Tiles } from './tiles';
 
 /** Red-and-white posts, power poles, bays and so on: see tools/streets.py. Positions are [east, north]. */
 export interface StreetData {
-  x0: number; n1: number; step: number; w: number; h: number; range: number; /** Wide bare sand and gravel stays bare, but for its edges. */ trodden?: boolean;
+  x0: number; n1: number; step: number; w: number; h: number; range: number; /** Wide bare sand and gravel stays bare, but for its edges: everywhere, or in these squares of the file only. */ trodden?: boolean | number[];
   kerbs: [number, number][][];
   /** Raised pavements beside the loop: [from, to, side (+1 left), width, width at the far end, 1 if it is asphalt, 2 if crossroads.ts lays it]. */
   pavements: [number, number, number, number, number?, number?][];

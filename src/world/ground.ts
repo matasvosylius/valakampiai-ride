@@ -44,8 +44,8 @@ export function streetMap(data: WorldData): { glsl: string; uniforms: Record<str
   t.generateMipmaps = false;
   t.minFilter = THREE.LinearFilter;
   return {
-    uniforms: { uStreets: { value: t }, uStreetPlaces: { value: (streetPlaces ??= placesTexture(info.tiles)) } },
-    glsl: /* glsl */ `uniform sampler2D uStreets, uStreetPlaces; ${placeGlsl('inStreets', info.tiles)}
+    uniforms: { uStreets: { value: t }, uStreetPlaces: { value: (streetPlaces ??= placesTexture(info.tiles, Array.isArray(info.trodden) ? info.trodden : undefined)) } },
+    glsl: /* glsl */ `uniform sampler2D uStreets, uStreetPlaces; ${placeGlsl('inStreets', info.tiles, Array.isArray(info.trodden))}
       vec4 street(vec2 p) { vec2 at = inStreets(uStreetPlaces, p); return at.x < 0.0 ? vec4(0.0) : vec4(texture2D(uStreets, at).rgb, 1.0); }`,
   };
 }
@@ -163,7 +163,7 @@ export function groundMaterial(env: Environment, data: WorldData, verge: boolean
           vec3 gravel = stones(trodden, p, aa);
           ${verge ? 'float roll_ = min(abs(vEdge - 1.15 + 0.5 * (n1 - 0.5)), abs(vEdge - 2.75 + 0.5 * (n1 - 0.5))); trodden = mix(gravel, trodden * 0.80, 0.8 * smoothstep(0.24, 0.10, roll_) * smoothstep(0.25, 0.55, n2));' : 'trodden = gravel;'}
           float tufted = smoothstep(0.500, 0.575, n2 * 0.50 + n1 * 0.32 + n3 * 0.09 + vnoise(p * 6.5) * 0.09);
-          ${info.trodden ? 'float worn_ = smoothstep(0.35, 1.3, sd.b + (n1 - 0.5) * 0.8); tufted *= 1.0 - 0.94 * worn_; trodden *= mix(vec3(1.0), vec3(1.26, 1.28, 1.30), worn_); // cars turn there all day: nothing grows' : ''}
+          ${info.trodden ? `float worn_ = ${Array.isArray(info.trodden) ? '!inStreetsMarked(uStreetPlaces, p) ? 0.0 : ' : ''}smoothstep(0.35, 1.3, sd.b + (n1 - 0.5) * 0.8); tufted *= 1.0 - 0.94 * worn_; trodden *= mix(vec3(1.0), vec3(1.26, 1.28, 1.30), worn_); // cars turn there all day: nothing grows` : ''}
           trodden = mix(trodden, c * 0.95, 0.88 * tufted);
           }` : ''}
           // Beside any paving: a strip of dust and grit, then short worn grass.

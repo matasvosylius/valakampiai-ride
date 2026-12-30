@@ -221,7 +221,7 @@ log('forest', (g8 > .5).mean().round(2), 'fields', [(field == i_).mean().round(3
 
 # ---------- what can be seen from the road
 n4 = 2 * HALF // 4 + 1; a4 = np.arange(n4) * 4 - HALF; X4, N4 = np.meshgrid(a4, -a4); top4 = np.stack(list(ThreadPoolExecutor(4).map(lambda i_: C(X4[i_], N4[i_]), range(n4)))).astype('f4'); top4 = np.where(top4 > 2, gaussian_filter(top4, .5), top4 * 0).astype('f4')
-ON_BEHIND = ABOUT.get('woods') == 'full'  # every noted wood goes on behind its first two rows, where the map of heights is too coarse to know
+ON_BEHIND = holds('woods', 'full')  # every noted wood goes on behind its first two rows, where the map of heights is too coarse to know
 DEEP = lambda d, tall, shares: d >= 20 and tall >= 17 and shares.get('pine', 0) + shares.get('spruce', 0) >= .5  # a wood seen behind a clearing goes on behind its first trees, also where the map took all of it for felled
 on4 = lambda items: paint(items, -HALF - 2, HALF + 2, 4, n4, n4)
 top4[on4([(patch(s0, s1, side, d0, d1), 1) for s0, s1, side, d0, d1 in CLEARED]) > 0] = 0; top4 = np.maximum(top4, on4([(patch(s0, s1, side, max(d, 1.2), d + (42 if DEEP(d, tall, shares) else 8)), int(tall * .85)) for s0, s1, side, d, shares, tall, _ in MORE('woods')])).astype('f4')  # so that these hide and show what they do in truth
@@ -365,7 +365,7 @@ wide = np.r_[np.zeros(len(A)), T_[:, 4]]; A = np.vstack([A, np.c_[T_[:, :3], rtr
 stand = cKDTree(A[:, :2]); E_ = []; own = np.random.default_rng(31)
 for s0, s1, side, d, shares, tall, thick in MORE('woods'):
     kinds, w = zip(*sorted(shares.items())); w = np.array(w) / sum(w); long = (s1 - s0) % L
-    deep = DEEP(d, tall, shares); behind = tuple((back, 4.6, 0) for back in (9.4, 14.4, 19.6, 25, 30.6, 36.4)) if deep else ((9.4, 4.8, 0), (14.4, 5, 0), (19.6, 5.2, 0)) if ON_BEHIND else ()
+    deep = DEEP(d, tall, shares); behind = tuple((back, 4.6, 0) for back in (9.4, 14.4, 19.6, 25, 30.6, 36.4)) if deep else ((9.4, 4.8, 0), (14.4, 5, 0), (19.6, 5.2, 0)) if ON_BEHIND(s0 % L) else ()
     ends = [q for q in MORE('open') if q[2] == side and q[3] > d + 3]; farther = [q for q in MORE('woods') if q[2] == side and q[3] > d + 3]; within = lambda s, q: (s - q[0]) % L <= (q[1] - q[0]) % L
     for back, step, small in ((0, 4.4, 0), (4.6, 5.2, 0)) + (((.2, 3.4, 1),) if thick >= .45 else ()) + behind:
         for k in np.arange(own.uniform(0, step), long, step):
@@ -377,7 +377,7 @@ for s0, s1, side, d, shares, tall, thick in MORE('woods'):
             if small and own.random() > thick or (bare if back > 5 else bare_).contains(Point(p)) or stand.query(p)[0] < gap or any((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 < gap * gap for q in E_[-90:]): continue
             kind = CODE[own.choice(kinds, p=w)]
             if FIELD_PINES and kind in (0, 3): kind = (3 if own.random() < .65 else 15) if small else 14 if kind == 3 and tall >= 14 else kind  # under conifers grow young conifers, and the tall spruces of a wood are bare below
-            E_.append([*p, own.uniform(2.4, 5.5) if small else tall * own.uniform(.78, 1.06), kind if not small or kind in (3, 4) or FIELD_PINES and kind == 15 else 3 if ON_BEHIND and kind == 0 and own.random() < .6 else 1])
+            E_.append([*p, own.uniform(2.4, 5.5) if small else tall * own.uniform(.78, 1.06), kind if not small or kind in (3, 4) or FIELD_PINES and kind == 15 else 3 if ON_BEHIND(s0 % L) and kind == 0 and own.random() < .6 else 1])
 E_ = np.array(E_, float).reshape(-1, 4); log('edge of the woods', len(E_)); wide = np.r_[wide, np.zeros(len(E_))]; A = np.vstack([A, np.c_[E_[:, :3], rtree.query(E_[:, :2])[0]]]); hgt = np.r_[hgt, E_[:, 2]]; leafy = np.r_[leafy, E_[:, 3].astype('u1')]
 far = np.ceil(map_coordinates(far4, [(HALF - A[:, 1]) / 4, (A[:, 0] + HALF) / 4], order=0) / 16).clip(0, 255); far[A[:, 3] < 45] = far[A[:, 3] < 45].clip(8)
 row = np.zeros(len(A), TREE)

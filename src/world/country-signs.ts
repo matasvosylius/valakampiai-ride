@@ -5,7 +5,7 @@ type Slot = (key: string, x: number, y: number, w: number, h: number, draw: () =
 /** Size of a plate in metres, see `sizeOfPlate`. */
 export type PlateSize = [shape: 'square' | 'plate' | 'disc' | 'warning' | 'left' | 'right', w: number, h: number];
 
-const WARNINGS = ['side left', 'side right', 'side both', 'crossroads', 'bend left', 'bend right', 'bends', 'deer', 'narrow', 'bumpy', 'danger'] as const;
+const WARNINGS = ['side left', 'side right', 'side both', 'crossroads', 'bend left', 'bend right', 'bends', 'deer', 'narrow', 'bumpy', 'danger', 'rail crossing with barrier', 'rail crossing without barrier'] as const;
 
 export function sizeOfPlate(key: string): PlateSize {
   if (key.startsWith('town:') || key.startsWith('end:')) return ['plate', 1.4, 0.7];
@@ -26,6 +26,7 @@ export function sizeOfPlate(key: string): PlateSize {
   if (key === 'lanes merge') return ['plate', 0.62, 0.95];
   if (key === 'stripes up' || key === 'stripes left' || key === 'stripes right') return ['plate', 0.24, 0.62];
   if (key.startsWith('long chevron')) return ['plate', 1.9, 0.5];
+  if (key.startsWith('rail stripes')) return ['plate', 0.35, 1.05];
   return (WARNINGS as readonly string[]).includes(key) ? ['warning', 0.9, 0.9] : ['disc', 0.7, 0.7];
 }
 
@@ -81,6 +82,13 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     },
     narrow: () => { stroke(11, 102, 212, 102, 178, 116, 158, 116, 122); stroke(11, 154, 212, 154, 178, 140, 158, 140, 122); },
     danger: () => { g.beginPath(); g.moveTo(116, 108); g.lineTo(140, 108); g.lineTo(134, 176); g.lineTo(122, 176); g.closePath(); g.fill(); g.beginPath(); g.arc(128, 194, 11, 0, 7); g.fill(); },
+    'rail crossing with barrier': () => { g.fillRect(70, 142, 116, 9); g.fillRect(70, 184, 116, 9); for (let k = 0; k < 5; k++) { const x = 76 + k * 23; g.beginPath(); g.moveTo(x, 206); g.lineTo(x, 140); g.lineTo(x + 6, 128); g.lineTo(x + 12, 140); g.lineTo(x + 12, 206); g.closePath(); g.fill(); } },
+    // An old steam engine, seen from its left.
+    'rail crossing without barrier': () => {
+      g.fillRect(92, 158, 62, 24); g.fillRect(150, 132, 30, 50); g.fillRect(144, 126, 42, 8); g.fillRect(100, 138, 10, 22); g.fillRect(96, 134, 18, 7); g.beginPath(); g.arc(130, 158, 8, Math.PI, 0); g.fill();
+      for (const [cx, r] of [[100, 9], [122, 9], [144, 9], [168, 13]] as const) { g.beginPath(); g.arc(cx, 194 - r + 9, r, 0, 7); g.fill(); }
+      g.beginPath(); g.moveTo(92, 182); g.lineTo(76, 200); g.lineTo(92, 200); g.closePath(); g.fill(); g.beginPath(); g.ellipse(124, 122, 17, 7, -0.25, 0, 7); g.fill();
+    },
     bumpy: () => { g.beginPath(); g.ellipse(104, 194, 24, 20, 0, Math.PI, 0); g.fill(); g.beginPath(); g.ellipse(152, 194, 24, 20, 0, Math.PI, 0); g.fill(); g.fillRect(74, 192, 108, 7); },
   };
   for (const w of WARNINGS) put(w, 256, 256, () => warning(pictures[w]));
@@ -157,6 +165,11 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     'no overtaking': ring(() => { for (const [cx, col] of [[98, RED], [158, INK]] as const) { g.fillStyle = col; g.fillRect(cx - 25, 116, 50, 34); g.fillRect(cx - 18, 96, 36, 22); g.fillRect(cx - 24, 148, 12, 14); g.fillRect(cx + 12, 148, 12, 14); } }),
     30: ring(() => fitted('30', 128, 134, 170, 124)),
     'no cars': ring(() => { g.beginPath(); g.moveTo(70, 158); g.lineTo(70, 128); g.lineTo(90, 122); g.lineTo(104, 98); g.lineTo(152, 98); g.lineTo(168, 122); g.lineTo(186, 128); g.lineTo(186, 158); g.closePath(); g.fill(); for (const cx of [96, 160]) { g.beginPath(); g.arc(cx, 160, 15, 0, 7); g.fill(); } g.fillStyle = '#f0f0ee'; g.fillRect(106, 105, 19, 17); g.fillRect(131, 105, 18, 17); }),
+    // A way for people on foot: two of them, a grown-up and a child.
+    walkers: () => {
+      g.fillStyle = PALE; g.fillRect(0, 0, 256, 256); g.fillStyle = BLUE; g.beginPath(); g.arc(128, 128, 122, 0, 7); g.fill(); g.fillStyle = g.strokeStyle = PALE; g.lineCap = 'round';
+      for (const [cx, k] of [[104, 1], [168, 0.68]] as const) { g.beginPath(); g.arc(cx, 200 - 138 * k, 15 * k, 0, 7); g.fill(); stroke(26 * k, cx, 200 - 106 * k, cx, 200 - 66 * k); stroke(11 * k, cx, 200 - 64 * k, cx - 15 * k, 200); stroke(11 * k, cx, 200 - 64 * k, cx + 15 * k, 200); stroke(9 * k, cx, 200 - 108 * k, cx - 24 * k, 200 - 74 * k); stroke(9 * k, cx, 200 - 108 * k, cx + 24 * k, 200 - 74 * k); }
+    },
     parking: () => { g.fillStyle = BLUE; g.fillRect(0, 0, 256, 256); g.strokeStyle = PALE; g.lineWidth = 6; g.strokeRect(9, 9, 238, 238); g.fillStyle = PALE; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 196px Arial, Helvetica, sans-serif'; g.fillText('P', 132, 140); },
     'cycle path': () => {
       g.fillStyle = PALE; g.fillRect(0, 0, 256, 256); g.fillStyle = BLUE; g.beginPath(); g.arc(128, 128, 122, 0, 7); g.fill(); g.strokeStyle = PALE; g.lineWidth = 8;
@@ -170,6 +183,11 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
   };
   for (const key of all.filter((k) => k in orders)) put(key, 256, 256, () => { g.fillStyle = PALE; g.fillRect(0, 0, 256, 256); g.fillStyle = BLUE; g.beginPath(); g.arc(128, 128, 122, 0, 7); g.fill(); g.fillStyle = g.strokeStyle = PALE; g.lineCap = 'butt'; orders[key]!(); });
   for (const key of all.filter((k) => k in discs)) put(key, 256, 256, discs[key]!);
+  // On the way to a level crossing: three red stripes, then two, then one.
+  for (const n of [1, 2, 3]) put(`rail stripes ${n}`, 96, 288, () => {
+    g.fillStyle = PALE; g.fillRect(0, 0, 96, 288); g.strokeStyle = RED;
+    for (let k = 0; k < n; k++) { const y = 144 + (k - (n - 1) / 2) * 84; stroke(34, -12, y + 34, 108, y - 34); }
+  });
   // Black and white stripes at the nose of an island or on a post close to the road, and the long arrows of a sharp bend.
   for (const way of ['up', 'left', 'right'] as const) put(`stripes ${way}`, 96, 248, () => {
     g.fillStyle = PALE; g.fillRect(0, 0, 96, 248); g.strokeStyle = INK;

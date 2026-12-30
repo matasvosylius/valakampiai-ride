@@ -1,4 +1,4 @@
-/** The railway where the loop crosses it: rails on their sleepers in a bed of stones, sunk into the asphalt where the road goes over them. */
+/** The railway where the loop crosses it: rails on their sleepers in a bed of stones, and where the road goes over them, sunk between plates of black rubber. */
 import * as THREE from 'three';
 import { Buf, hex, type RGB } from './buildings';
 import { chips } from './crossroads';
@@ -18,7 +18,7 @@ const BED = 0.24, HEAD = 0.42, HALF_HEAD = 0.036, SLEEPER = 0.545;
 /** Closer to the road than this a sleeper has sides. */
 const NEAR = 60;
 
-const STEEL = hex('#b9bbbd'), RUST = hex('#5d4636'), CONCRETE = hex('#a39e94'), GROOVE = hex('#1b1a19'), PLAIN: RGB = [1, 1, 1];
+const STEEL = hex('#b9bbbd'), RUST = hex('#5d4636'), CONCRETE = hex('#a39e94'), GROOVE = hex('#1b1a19'), RUBBER = hex('#2f2f30'), PLAIN: RGB = [1, 1, 1];
 
 /** One point of a track: where, which way to its left, how high the ground is, and how much of the bed is left there (0 on the road). */
 interface Point { e: number; n: number; x: number; y: number; ground: number; free: number }
@@ -33,6 +33,24 @@ export function pointsOf(line: P2[], step: number, height: (e: number, n: number
     return { e, n, x: -(b[1] - a[1]) / l, y: (b[0] - a[0]) / l, ground: raw[i]! + (sum / many - raw[i]!) * free, free };
   });
 }
+
+/** Ribbed plates of rubber between the rails and beside them, 0.9 m long, with dark joints. */
+function plates(flat: Buf, line: P2[], surface: Surface, gap: (e: number, n: number) => number): void {
+  const LONG = 0.9, RIB = 0.075, UP = 0.006, uv: P2[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  for (const q of pointsOf(line, LONG, (e, n) => surface.at(e, n), gap)) {
+    if (q.free > 0) continue;
+    const t: P2 = [q.y, -q.x], c = (o: number, d: number, h: number): V3 => [q.e + q.x * o + t[0] * d, surface.at(q.e + q.x * o + t[0] * d, q.n + q.y * o + t[1] * d) + h, -(q.n + q.y * o + t[1] * d)];
+    for (const [a, b] of [[-RAIL - 0.62, -RAIL - HALF_HEAD], [-RAIL + HALF_HEAD + 0.07, RAIL - HALF_HEAD - 0.07], [RAIL + HALF_HEAD, RAIL + 0.62]] as const) {
+      const tone = 0.86 + (((q.e * 5.1 + q.n * 2.7 + a) % 1) + 1) % 1 * 0.26, dark = mix3(RUBBER, tone), ribs = Math.round((b - a) / RIB), half = LONG / 2;
+      flat.poly([c(b, -half, UP - 0.002), c(b, half, UP - 0.002), c(a, half, UP - 0.002), c(a, -half, UP - 0.002)], [0, 1, 0], uv, GROOVE);
+      for (let k = 0; k < ribs; k++) {
+        const o0 = a + (k + 0.14) * ((b - a) / ribs), o1 = a + (k + 0.86) * ((b - a) / ribs);
+        flat.poly([c(o1, -half + 0.015, UP), c(o1, half - 0.015, UP), c(o0, half - 0.015, UP), c(o0, -half + 0.015, UP)], [0, 1, 0], uv, dark);
+      }
+    }
+  }
+}
+const mix3 = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
 export function railway(env: Environment, data: WorldData, surface: Surface): Layer[] {
   const { info } = data.paving, gap = (e: number, n: number) => data.paving.asphaltGap(e, n), bed = new Buf(), wood = new Buf(), steel = new Buf(), flat = new Buf();
@@ -61,6 +79,7 @@ export function railway(env: Environment, data: WorldData, surface: Surface): La
       }
       far += l;
     }
+    plates(flat, line, surface, gap);
     // Sleepers of concrete, their tops just above the stones.
     for (const q of pointsOf(line, SLEEPER, (e, n) => surface.at(e, n), gap)) {
       if (q.free < 0.55) continue;

@@ -63,6 +63,7 @@ class Paint:
         if not turn: self.line(p(0, -2.5), p(0, .8), .15); [self.line(p(-w, .8 + k * .12), p(w, .8 + k * .12), .13) for k in range(9) for w in [.42 * (1 - k / 9)]]; return
         self.line(p(0, -2.5), p(0, .5), .15); self.line(p(0, .5), p(.35 * turn, 1.1), .24); [self.line(p(.35 * turn + d * turn, 1.1 - w), p(.35 * turn + d * turn, 1.1 + w), .12) for d, w in ((.06, .75), (.17, .6), (.28, .42), (.39, .26), (.5, .1))]
     def right(self, c, f): self.big(c, f, 1)
+    def left(self, c, f): self.big(c, f, -1)
     def stripes(self, c, f, long, inset, half):
         q = np.array([-f[1], f[0]])
         for o in np.arange(-14.5, 15, 1.0):
