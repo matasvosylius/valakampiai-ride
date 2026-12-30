@@ -1,6 +1,8 @@
 /**
  * Shadows as the sun makes them. It is a disc, not a point: what is close to the ground has a sharp shadow, and a crown twenty metres up only a soft
  * one, in which every small gap between the leaves throws a round picture of the sun onto the road. three.js makes every edge equally soft.
+ *
+ * It takes few looks at the shadow picture, in other places for every pixel and every picture. The lens lays the pictures over each other (see lens.ts).
  */
 import * as THREE from 'three';
 
@@ -8,20 +10,34 @@ import * as THREE from 'three';
 const SPREAD = 0.0047;
 /** Metres: the softest edge, and the sharpest one that the points of the shadow picture allow. */
 const SOFTEST = 0.14, SHARPEST = 0.02;
-const SEEKS = 12, TAPS = 40;
+const SEEKS = 6, TAPS = 10;
+/** For leaves and grass, of which many lie behind each other: an even edge of so many metres, with so many looks. three.js takes 16. */
+const EVEN = 0.06, FEW = 4;
 
-/** `span`: metres that the shadow picture covers, across and along the sun's rays. Materials that don't know `uSunDisc` have it at 0 and keep their even shadows. */
+/** Another number between 0 and 1 for every pixel and every picture. Evenly spread among neighbours, and over time. */
+export const CHANCE = /* glsl */ `
+#ifndef CHANCE
+#define CHANCE
+uniform float uTurn;
+float chance() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTurn); }
+#endif`;
+
+/** `span`: metres that the shadow picture covers, across and along the sun's rays. `uSunDisc`: 1 for the sun as a disc, 2 for few looks. Materials that don't know it have it at 0 and keep the shadows of three.js. */
 export function softSun(span: { x: number; y: number; z: number }) {
   const f = (v: number) => v.toFixed(5), start = '#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', end = '#elif defined( SHADOWMAP_TYPE_VSM )', chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
   if (chunk.includes('uSunDisc')) return;
   THREE.ShaderChunk.shadowmap_pars_fragment = chunk
     .replace('float getShadow(', /* glsl */ `
-  uniform float uSunDisc;
+  uniform float uSunDisc;${CHANCE}
   // Points spread evenly over a disc, turned another way for every pixel. In metres.
   vec2 onDisc(float i, float n, float turn) { float r = sqrt((i + 0.5) / n), a = i * 2.39996323 + turn; return vec2(cos(a), sin(a)) * r; }
   float sunDisc(sampler2D map, vec3 at, vec2 slope) {
     const vec2 METRE = vec2(${f(1 / span.x)}, ${f(1 / span.y)});
-    float turn = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0, n = 0.0;
+    float turn = 6.2831853 * chance(), sum = 0.0, n = 0.0;
+    if (uSunDisc > 1.5) {
+      for (int i = 0; i < ${FEW}; i++) { vec2 o = onDisc(float(i), ${FEW}.0, turn) * ${f(EVEN)} * METRE; sum += step(at.z + dot(slope, o), unpackRGBAToDepth(texture2D(map, at.xy + o))); }
+      return sum / ${FEW}.0;
+    }
     // What is in the way, and how far from here?
     for (int i = 0; i < ${SEEKS}; i++) {
       vec2 o = onDisc(float(i), ${SEEKS}.0, turn) * ${f(SOFTEST * 0.8)} * METRE;

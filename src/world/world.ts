@@ -52,7 +52,7 @@ export class World {
     const q = LEVELS[quality];
     usePictures(quality);
     let renderer: THREE.WebGLRenderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: !onPhone(), powerPreference: 'high-performance' }); } catch (e) {
+    try { renderer = new THREE.WebGLRenderer({ antialias: !onPhone() && quality === 'low', powerPreference: 'high-performance' }); } catch (e) {
       console.error(e);
       throw new NoPicture('This browser can’t show 3D pictures (WebGL 2). Update it, or turn on hardware acceleration in its settings, then reload the page.');
     }
@@ -74,7 +74,7 @@ export class World {
     data.heightAt = (e, n) => surface.at(e, n); // from here on, everything stands on the ground as it is drawn
     const ctx: WorldContext = {
       scene, renderer, route: data.route, way: data.route, meta: data.meta, heightAt: data.heightAt, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky: env.air, paving: data.paving,
-      patch: (m, o) => env.patch(m, o), texture, detail: { value: q.riders },
+      patch: (m, o) => env.patch(m, o), texture, detail: { value: q.riders }, goers: new Set(),
     };
     const garden = yardMask(ctx), seen = await data.seen; // nothing wild grows in a garden
     const forest = new Forest(env, data, roads, renderer, { near: q.near, mid: q.mid, garden, seen });
@@ -127,10 +127,11 @@ export class World {
   warm() { if (this.lens) this.lens.ready(this.scene, this.camera); else this.renderer.compile(this.scene, this.camera); }
   /** Takes the lens that goes with the quality and the step. Once there it stays, as every material would have to be made anew without it. */
   private fit() {
-    if (!this.lens && !onPhone() && this.quality !== 'low') this.lens = new Lens(this.renderer, this.env);
+    if (!this.lens && !onPhone() && this.quality !== 'low') this.lens = new Lens(this.renderer, this.env, this.ctx.goers!);
     const fine = !!this.lens && !!STEPS[this.step]!.fine;
     if (this.lens) this.lens.fine = fine;
-    this.env.uniforms.uSunDisc!.value = fine ? 1 : 0;
+    const { uSunDisc, uSunLeaf, uParts } = this.env.uniforms;
+    uSunDisc!.value = fine ? 1 : this.lens ? 2 : 0; uSunLeaf!.value = this.lens ? 2 : 0; uParts!.value = this.lens ? 1 : 0;
   }
 
   /** On a phone, once everything stands and has been drawn: lets go of what was only needed to make it. */
@@ -211,12 +212,13 @@ export class World {
     this.camera.updateProjectionMatrix();
   }
 
-  render(focus: THREE.Vector3, dt: number) {
+  /** `alone`: not the next picture of the ride but a single one from somewhere else. */
+  render(focus: THREE.Vector3, dt: number, alone = false) {
     this.elapsed += dt;
     this.camera.updateMatrixWorld();
     this.env.update(focus);
     for (const p of this.parts) p.update?.(this.camera, dt, this.elapsed);
-    if (this.lens) this.lens.render(this.scene, this.camera, this.elapsed, dt); else this.renderer.render(this.scene, this.camera);
+    if (this.lens) { if (alone) this.lens.alone(this.scene, this.camera, this.elapsed); else this.lens.render(this.scene, this.camera, this.elapsed, dt); } else this.renderer.render(this.scene, this.camera);
   }
 }
 

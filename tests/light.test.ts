@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import '../src/world/lens';
 import { softSun } from '../src/world/sunlight';
 import { fewer, shares } from '../src/world/thrift';
 
@@ -8,10 +9,20 @@ describe('soft shadows', () => {
   const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
   it('find every place in the shader of three.js that they need', () => {
     // A new version of three.js may word these differently, and then nothing would be replaced, without a word.
-    for (const part of ['uniform float uSunDisc;', 'vec2 slope =', 'if (uSunDisc > 0.5) shadow = sunDisc(']) expect(chunk.split(part).length, part).toBe(2);
+    for (const part of ['uniform float uSunDisc;', 'vec2 slope =', 'if (uSunDisc > 0.5) shadow = sunDisc(', 'if (uSunDisc > 1.5) {', 'float chance() {']) expect(chunk.split(part).length, part).toBe(2);
     expect(chunk.match(/\{/g)!.length).toBe(chunk.match(/\}/g)!.length);
   });
   it('are put in only once', () => { softSun({ x: 1, y: 1, z: 1 }); expect(THREE.ShaderChunk.shadowmap_pars_fragment).toBe(chunk); });
+});
+
+describe('leaves that cover a part of a pixel', () => {
+  it('find their places in the shader of three.js', () => {
+    const { alphatest_fragment: test, alphatest_pars_fragment: pars } = THREE.ShaderChunk;
+    expect(test).toContain('if (diffuseColor.a <= chance() * uParts) discard;');
+    expect(pars).toContain('uniform float uParts;');
+    // Both this and the shadows bring the same helper along, so it has to stand aside for itself.
+    for (const c of [pars, THREE.ShaderChunk.shadowmap_pars_fragment]) expect(c).toMatch(/#ifndef CHANCE\s+#define CHANCE\s[\s\S]*?#endif/);
+  });
 });
 
 describe('smaller shapes', () => {

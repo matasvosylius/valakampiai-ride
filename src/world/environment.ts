@@ -65,7 +65,7 @@ vec3 airLight(vec3 color, vec3 world) {
 `;
 
 export interface PatchOptions {
-  /** Foliage lets the sun shine through from behind. */
+  /** Foliage lets the sun shine through from behind, and has simpler shadows. */
   translucent?: number;
   /** GLSL giving 0 at the forest floor and 1 in full sun above the canopy. Runs in the vertex shader. */
   lift?: string;
@@ -92,7 +92,7 @@ export class Environment {
       uFocus: { value: new THREE.Vector3() },
       uInner: { value: data.meta.inner },
       uDensity: { value: 0.00030 },
-      uSunDisc: { value: 0 },
+      uSunDisc: { value: 0 }, uSunLeaf: { value: 0 }, uTurn: { value: 0 }, uParts: { value: 0 }, // see lens.ts and sunlight.ts
       uBaseY: { value: data.meta.river.level + 6 },
       ...(wide && { uSquares: { value: placesTexture(data.meta.tiles!) }, uWide: { value: wide } }),
     };
@@ -156,7 +156,7 @@ export class Environment {
 
   readonly patch = <M extends THREE.Material>(material: M, o: PatchOptions = {}): M => {
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms);
+      Object.assign(shader.uniforms, this.uniforms, o.translucent && { uSunDisc: this.uniforms.uSunLeaf });
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;\nvarying float vLift;')
         .replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>

@@ -93,7 +93,9 @@ export class Relief {
     const make = (color: number, order: number, opacity: number) => {
       const geo = new LineGeometry();
       geo.setPositions(pts);
-      const l = new Line2(geo, new LineMaterial({ color, linewidth: 1, depthTest: false, depthWrite: false, toneMapped: false, transparent: opacity < 1, opacity }));
+      const mat = new LineMaterial({ color, linewidth: 1, depthTest: false, depthWrite: false, toneMapped: false, transparent: opacity < 1, opacity }), l = new Line2(geo, mat);
+      // The map's other colours are those of the screen already. three.js turns these into such only when it draws straight onto it.
+      mat.fragmentShader = mat.fragmentShader.replace('#include <colorspace_fragment>', 'gl_FragColor = sRGBTransferOETF(gl_FragColor);');
       l.renderOrder = order; l.frustumCulled = false; l.userData.y = pts.slice();
       this.scene.add(l);
       return l;

@@ -1,5 +1,6 @@
 /** The camera above the loop: turning, zooming and picking a place, and the flight down to the road and back. */
 import * as THREE from 'three';
+import { onPhone } from '../world/device';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Route } from '../ride/route';
 import type { Relief } from './relief';
@@ -219,6 +220,7 @@ export class Overview {
       if ([...Object.values(m.geometry.attributes), m.geometry.index].every((a) => !a || a.array)) m.geometry.dispose();
       if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).dispose();
     });
+    this.film?.target.dispose();
     this.away = true;
   }
   private away = false;
@@ -244,8 +246,13 @@ export class Overview {
     const near = clamp((2400 * this.relief.meta.reach) / this.controls.getDistance(), 0.75, 1.5);
     this.relief.setRoute(this.routeWidth * near);
     this.camera.updateMatrixWorld();
+    this.show(this.camera);
+  }
+  /** The map alone. Where the screen itself doesn't smooth edges, as the ride has a cheaper way (see lens.ts), it takes the way over a picture that does. */
+  private show(cam: THREE.PerspectiveCamera) {
+    if (!onPhone() && !this.renderer.getContext().getContextAttributes()?.antialias) return this.overlay(1);
     this.renderer.setRenderTarget(null);
-    this.renderer.render(this.relief.scene, this.camera);
+    this.renderer.render(this.relief.scene, cam);
   }
   private routeWidth = 5.4;
 
@@ -314,7 +321,7 @@ export class Overview {
       // Between these heights the painted land melts into the real one.
       const share = smoothstep(distance, 95, 230);
       if (share < 1) { pose.position.copy(cam.position); pose.quaternion.copy(cam.quaternion); pose.fov = cam.fov; ground(pose); }
-      if (share >= 1) { this.renderer.setRenderTarget(null); this.renderer.render(this.relief.scene, cam); } else if (share > 0) this.overlay(share);
+      if (share >= 1) this.show(cam); else if (share > 0) this.overlay(share);
       if (t < 1) return false;
       this.set(sky);
       this.camera.fov = this.lens;

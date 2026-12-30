@@ -185,6 +185,7 @@ export class Rider {
   crank = PI / 2;
 
   private tilt = new THREE.Group();
+  private goers?: Set<THREE.Object3D>;
   private rig: Rig;
   private drive: Drive = { ...REST };
   private model: Model;
@@ -225,6 +226,7 @@ export class Rider {
     if (this.worn) this.object.scale.setScalar(this.worn.person.size);
     this.object.name = options.ghost ? 'ghost-rider' : other ? 'cyclist' : 'rider';
     this.object.add(this.tilt);
+    (this.goers = ctx.goers)?.add(this.tilt);
     for (const b of this.rig.bones) this.tilt.add(b);
     this.skeleton = new THREE.Skeleton(this.rig.bones, (other?.figure ?? this.worn ?? m).inverses);
     // Set back from the face, so the bars and hands stay in view at the bottom of a normal lens.
@@ -475,6 +477,7 @@ export class Rider {
 
   dispose() {
     this.object.removeFromParent();
+    this.goers?.delete(this.tilt);
     this.skeleton.dispose();
     for (const m of this.materials) m.dispose();
     this.hidden.dispose();
