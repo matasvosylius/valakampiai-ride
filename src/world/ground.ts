@@ -6,9 +6,9 @@ import type { WorldData } from './data';
 import { onPhone } from './device';
 import type { Environment } from './environment';
 import { NOISE } from './noise.glsl';
-import { Pieces } from './pieces';
+import { Pieces, enough, only } from './pieces';
 import { Relief } from './relief';
-import { texture } from './textures';
+import { small, texture } from './textures';
 import { placeGlsl, placesTexture } from './tiles';
 import type { WorldPart } from './types';
 
@@ -505,7 +505,8 @@ function buildVerge(env: Environment, data: WorldData, surface: Surface): Pieces
     const rows = Math.min(SEG, route.count - start) + 1;
     for (const side of [1, -1]) {
       const fine = surface.fine(start, side), cols = (fine ? FINE.length + BEYOND : OFFS.length + 1) + 1; // the last one is a skirt that closes the gap to the terrain
-      const pos: number[] = [], nor: number[] = [], edge: number[] = [], idx: number[] = [];
+      let pos: number[] = [], nor: number[] = [], edge: number[] = [];
+      const idx: number[] = [];
       for (let r = 0; r < rows; r++) {
         const s = (start + r) * route.ds;
         const p = route.at(s), hw = data.roadHalfAt(s, side);
@@ -519,11 +520,16 @@ function buildVerge(env: Environment, data: WorldData, surface: Surface): Pieces
             nor.push((-out * lx - on * p.dx) / l, 1 / l, (out * ln + on * p.dn) / l);
           } else nor.push(0, 1, 0);
           edge.push(Math.max(0, d - hw));
-          if (r < rows - 1 && c < cols - 1) {
-            const a = r * cols + c, b = a + cols;
-            if (side < 0) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1);
-          }
         }
+      }
+      let left = rows;
+      if (small()) {
+        const strips = [{ v: pos, size: 3, most: 0.03 }, { v: nor, size: 3, most: 0.1 }, { v: edge, size: 1, most: 0.03 }], stay = enough(rows, cols, strips);
+        [pos, nor, edge] = strips.map((q) => only(q, cols, stay)) as [number[], number[], number[]]; left = stay.length;
+      }
+      for (let r = 0; r < left - 1; r++) for (let c = 0; c < cols - 1; c++) {
+        const a = r * cols + c, b = a + cols;
+        if (side < 0) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1);
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

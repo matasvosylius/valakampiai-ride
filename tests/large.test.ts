@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Route } from '../src/ride/route';
 import { Heights } from '../src/world/heights';
 import { pack, unpack } from '../src/world/pack';
+import { enough, only } from '../src/world/pieces';
 import { LEG, PLOT, Stock } from '../src/world/stock';
 
 /** The land of a large map: hills some hundred metres long. */
@@ -58,5 +59,24 @@ describe('the trees of a large map', () => {
   it('are found again in squares with high numbers', () => {
     expect(square(0, n0)).toBeGreaterThan(65536);
     for (const s of [300, 9000, 17500]) { const p = route.at(s), { ready, keep } = stock.wanted(p.x, -p.n, s), here = Math.floor(s / LEG); for (let k = here - 3; k <= here + 3; k++) for (const q of seen(k)) { expect(ready).toContain(q); expect(keep.has(q)).toBe(true); } }
+  });
+});
+
+describe('a strip beside the road where memory is short', () => {
+  // Straight and even for 60 rows, then a bend that rises.
+  const rows = 101, points = 2, v = Array.from({ length: rows }, (_, r) => [0, 1].flatMap((c) => { const t = Math.max(0, r - 60) / 10; return [r * 2, t * t + c, 50 + t * 0.5]; })).flat();
+  const stay = enough(rows, points, [{ v, size: 3, most: 0.03 }]);
+  it('keeps both ends, few rows where it is straight and more in the bend', () => {
+    expect([stay[0], stay.at(-1)]).toEqual([0, rows - 1]);
+    const straight = stay.filter((r) => r < 60).length, bend = stay.filter((r) => r >= 60).length;
+    expect(straight).toBeLessThan(12); expect(bend).toBeGreaterThan(straight);
+    for (let i = 1; i < stay.length; i++) expect(stay[i]! - stay[i - 1]!).toBeLessThanOrEqual(7);
+  });
+  it('is nowhere off by more than was allowed', () => {
+    const left = only({ v, size: 3, most: 0 }, points, stay), n = points * 3;
+    for (let k = 1; k < stay.length; k++) for (let r = stay[k - 1]!; r <= stay[k]!; r++) for (let i = 0; i < n; i++) {
+      const f = (r - stay[k - 1]!) / (stay[k]! - stay[k - 1]!), at = left[(k - 1) * n + i]! * (1 - f) + left[k * n + i]! * f;
+      expect(Math.abs(at - v[r * n + i]!)).toBeLessThanOrEqual(0.0301);
+    }
   });
 });
