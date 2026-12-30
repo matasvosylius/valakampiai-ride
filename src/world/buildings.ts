@@ -1031,6 +1031,8 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         for (let k = 0; k <= n; k++) { const u = Math.min(L - 0.08, Math.max(0.08, (k / n) * L)); box(buf('plain'), f, u - 0.07, u + 0.07, floor + 0.3, top - 0.1, 0.02, 0.17, hex('#b9bdc0'), 'bd'); }
       }
       if (bays) {
+        // Nearly all of it is window, and glass casts no shadow: a wall inside, which nobody sees, keeps the sun from shining through the house.
+        rect(buf('plain'), f, 0.25, L - 0.25, base, top - 0.05, -0.25, DARK);
         const at_ = (k: number) => k === 0 ? 0.17 : k === g.n ? L - 0.17 : (g.at(k - 1) + g.at(k)) / 2;
         for (let k = 0; k <= g.n; k++) {
           const u = at_(k); if (!door || Math.abs(u - door.u) > door.w / 2 + 0.5) box(buf('plaster'), f, u - 0.17, u + 0.17, base, wallTop + 0.05, 0, 0.32, mul(wallCol, 1.06), 'bd');
