@@ -432,7 +432,9 @@ export class Packs {
   private club(me: number, speed: number, vehicles: readonly Vehicle[]): boolean {
     const n = this.random() < 0.3 ? 1 : 2 + Math.floor(this.random() * 2), s = this.place(me, false, vehicles), slots = this.slots(n), team = n === 1 && this.random() < 0.4 ? null : this.team(), v = clamp(speed - 1.3 - this.random() * 0.8, 4.5, 9.6);
     if (s === null || slots.length < n) return false;
-    return this.pack('club', 'cruise', 0, v, this.pick(PLANS.zone2, PLANS.zone2, PLANS.recovery, PLANS.tempo, PLANS.sprints), slots.map((slot, i) => { const back = Math.floor(i / 2) * 2.75, lane = i === 1 ? RIGHT : LEFT; return Object.assign(this.mate(slot, s - back, n === 1 ? 1.7 : lane, v, team, (i + this.random()) / n), { back, lane: n === 1 ? 1.7 : lane }); }));
+    // On a path for bikes there is no room for two abreast: they come along one behind the other.
+    const abreast = Math.min(RIGHT, this.keep(s, 1)) - LEFT > 0.75;
+    return this.pack('club', 'cruise', 0, v, this.pick(PLANS.zone2, PLANS.zone2, PLANS.recovery, PLANS.tempo, PLANS.sprints), slots.map((slot, i) => { const back = Math.floor(i / 2) * 2.75, lane = i === 1 ? RIGHT : LEFT; return Object.assign(this.mate(slot, s - (abreast ? back : i * 2.75), n === 1 ? 1.7 : lane, v, team, (i + this.random()) / n), { back, lane: n === 1 ? 1.7 : lane }); }));
   }
 
   // ---- how they ride
