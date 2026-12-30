@@ -16,9 +16,9 @@ T0 = time.time()
 def log(*a): print(f'[{time.time() - T0:5.1f}s]', *a, flush=True)
 STEP, RANGE, SIZE, RIM = .5, 4.0, 32, 2; PX = int(SIZE / STEP); FULL = PX + 2 * RIM; ACROSS = 4096 // FULL
 route = json.load(open(OUT + 'route.json')); world = json.load(open(OUT + 'world.json')); NOTES = facts('seen.json', {}); HALF = world['half']
-R = np.c_[route['x'], route['n']]; L = route['length']; ds = L / len(R); rtree = cKDTree(R); line = LineString(np.vstack([R, R[:1]]))
-D = np.roll(R, -1, 0) - np.roll(R, 1, 0); D /= np.hypot(*D.T)[:, None]; LEFT = np.c_[-D[:, 1], D[:, 0]]; SIDES = {1: np.array(world['roadLeft']), -1: np.array(world['roadRight'])}; MORE = Noted(L)
-at = lambda s: int(round(s / ds)) % len(R); beside = lambda s, off: R[at(s)] + LEFT[at(s)] * off; edge_ = lambda s, side: SIDES[1 if side > 0 else -1][at(s)]
+R = np.c_[route['x'], route['n']]; L = route['length']; ds = L / len(R); rtree = cKDTree(R); line = whole(R)
+D = ahead(R); LEFT = np.c_[-D[:, 1], D[:, 0]]; SIDES = {1: np.array(world['roadLeft']), -1: np.array(world['roadRight'])}; MORE = Noted(L)
+at = lambda s: int(round(s / ds)) % len(R); beside = lambda s, off: spot(R, s, ds) + spot(LEFT, s, ds) * off; edge_ = lambda s, side: SIDES[1 if side > 0 else -1][at(s)]
 parts = lambda g: [q for q in getattr(g, 'geoms', [g]) if not q.is_empty and q.geom_type == 'Polygon']
 LOOSE = ('unpaved', 'gravel', 'dirt', 'ground', 'sand', 'grass', 'compacted')
 WIDTH = {'primary': 9, 'secondary': 7, 'tertiary': 6.5, 'unclassified': 5.5, 'residential': 5.2, 'service': 3.6, 'living_street': 5, 'unknown': 3}
@@ -68,7 +68,7 @@ def band(s0, s1, side, inner, outer, rough=0, along='road'):
     return unary_union([shapely.convex_hull(shapely.multipoints([a[k], a[k + 1], b[k], b[k + 1]])) for k in range(len(ss) - 1)]).buffer(.01)
 # What was noted by eye: ways into the yards, footpaths behind the grass, and the bare earth beside the asphalt.
 lanes_, soil, noted, ways, over, low = [], [], [], [], [], []
-JUNCTIONS = crossroads.load(R, D, at); plans = unary_union([j.zone for j in JUNCTIONS]); streetwise = [unary_union([a['short'] for a in j.arms] + [Polygon()]) for j in JUNCTIONS]
+JUNCTIONS = crossroads.load(R, D, ds); plans = unary_union([j.zone for j in JUNCTIONS]); streetwise = [unary_union([a['short'] for a in j.arms] + [Polygon()]) for j in JUNCTIONS]
 for s, side, width, kind, long, _ in MORE('drives'):
     a, b = beside(s % L, side * (edge_(s % L, side) - .3)), beside(s % L, side * (edge_(s % L, side) + max(1.5, long))); way = LineString([a, b])
     flare = lambda w: unary_union([way.buffer(w / 2, cap_style='flat'), LineString([a, a + (b - a) * min(1, 1.6 / max(.1, way.length))]).buffer(w / 2 + .5, cap_style='flat')])
@@ -157,6 +157,7 @@ rim = unary_union([g for k, g in made['by'].items() if k not in ('setts', 'chips
 log('kerb stones', round(sum(LineString(k).length for k in kerbs)), 'm, paving', {k: round(g.area) for k, g in made['by'].items()}, 'in', sum(len(q['p']) for q in paved), 'pieces, edging', round(sum(LineString(k).length for k in edging)), 'm, lines', len(made['paint'].lines))
 # ---------- the centre line: long gaps where one sees far, a solid line in bends and at crossings with short gaps ahead of it, and what was noted
 n_ = len(R); turn = np.unwrap(np.arctan2(D[:, 1], D[:, 0])); swing = np.abs((np.roll(turn, -20) - np.roll(turn, 20) + math.pi) % (2 * math.pi) - math.pi); closed = np.zeros(n_, bool)
+if OPEN: swing[:20] = swing[-20:] = 0
 closed[swing > 80 / 420] = True
 for a, b in [(s - 12, s + 12) for s in crossroads.loop_crossings(JUNCTIONS, L)] + NOTES['solid']: closed[np.arange(at(a), at(a) + int((b - a) / ds)) % n_] = True
 def widen(m, by): k = int(by / ds); c = np.cumsum(np.r_[0, np.tile(m, 3).astype(int)]); i = np.arange(n_, 2 * n_); return c[i + k + 1] - c[i - k] > 0

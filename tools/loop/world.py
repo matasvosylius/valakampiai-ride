@@ -20,17 +20,17 @@ HALF, STEP = ABOUT['half'], 6              # the whole map, metres, and its heig
 SIZE, CELL, RIM, NEAR = 256, 2, 1, 190     # squares of ground: metres along a side, metres a point, points repeated from the neighbours, kept within so many metres of the road
 STRETCH, SQUARE = 64, 64                   # views.bin: metres of road, metres of a square
 route = json.load(open(OUT + 'route.json')); R = np.c_[route['x'], route['n']]; Z = np.array(route['z']); L = route['length']; ds = L / len(R); rtree = cKDTree(R)
-line = LineString(np.vstack([R, R[:1]])); NOTES = facts('seen.json', {}); MORE = Noted(L)
+line = whole(R); NOTES = facts('seen.json', {}); MORE = Noted(L)
 CLEARED = MORE('open') + [q[:5] for q in MORE('parks')]  # a park is a lawn with single trees, so its ground is as open as a clearing's
-D = np.roll(R, -1, 0) - np.roll(R, 1, 0); D /= np.hypot(*D.T)[:, None]; LEFT = np.c_[-D[:, 1], D[:, 0]]
+D = ahead(R); LEFT = np.c_[-D[:, 1], D[:, 0]]
 ELEVATION = 19.072265625  # as on the other loop, so both share one sky
 el, lat, dec = math.radians(ELEVATION), math.radians(LAT0), math.radians(23.3)  # end of June
 az = 2 * math.pi - math.acos((math.sin(dec) - math.sin(lat) * math.sin(el)) / (math.cos(lat) * math.cos(el))); sdir = np.array([math.sin(az), math.cos(az)])
 parts = lambda g: [q for q in getattr(g, 'geoms', [g]) if not q.is_empty and q.geom_type == 'Polygon']
 def edges(which):
-    e = np.array(NOTES['half'], float); v = np.interp(np.arange(len(R)) * ds, e[:, 0], e[:, which]); return gaussian_filter1d(v, 6, mode='wrap')
+    e = np.array(NOTES['half'], float); v = np.interp(np.arange(len(R)) * ds, e[:, 0], e[:, which]); return gaussian_filter1d(v, 6, mode=ENDS)
 left, right = edges(1), edges(2)
-def beside(s, side, off): i = int(round(s / ds)) % len(R); return R[i] + LEFT[i] * side * ((left if side > 0 else right)[i] + off)
+def beside(s, side, off): return spot(R, s, ds) + spot(LEFT, s, ds) * side * ((left if side > 0 else right)[int(round(s / ds)) % len(R)] + off)
 def patch(s0, s1, side, o0, o1):
     """The land beside the road from s0 to s1, between two distances from the asphalt."""
     ss = MORE.span(s0, s1, 16); a, b = [beside(s, side, o0) for s in ss], [beside(s, side, o1) for s in ss]; return unary_union([shapely.convex_hull(shapely.multipoints([a[k], a[k + 1], b[k], b[k + 1]])) for k in range(len(ss) - 1)])
@@ -222,7 +222,7 @@ for s in squares: w = np.flatnonzero(s); out += [len(w), *w]
 grid_n = 2 * HALF // SIZE; at = [(r_, c_) for r_ in range(grid_n) for c_ in range(grid_n) if box(c_ * SIZE - HALF, HALF - (r_ + 1) * SIZE, (c_ + 1) * SIZE - HALF, HALF - r_ * SIZE).distance(line) < NEAR]
 PX = SIZE // CELL; FULL = PX + 2 * RIM; ACROSS = max(2048 // FULL, math.ceil(len(at) / (4096 // FULL))); M = 32  # points around a square that are worked out too, for what reaches in from outside
 near_ = lambda items, b: [(g, v) for g, v in items if g.intersects(b)]
-UNSOWN = [(patch(s0, s1, side, 0, width), 255) for s0, s1, side, kind, width, _ in MORE('verge') if width > 5 and kind in ('lawn', 'meadow')] + [(j.zone, 255) for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R))]  # grass, where the open map has a field
+UNSOWN = [(patch(s0, s1, side, 0, width), 255) for s0, s1, side, kind, width, _ in MORE('verge') if width > 5 and kind in ('lawn', 'meadow')] + [(j.zone, 255) for j in crossroads.load(R, D, ds)]  # grass, where the open map has a field
 OPEN_ = [(patch(s0, s1, side, d0, d1), 255) for s0, s1, side, d0, d1 in CLEARED] + [(patch(s0, s1, side, 0, d - .8), 255) for s0, s1, side, d, *_ in MORE('woods') if d > 2]
 MOSSY = [(patch(s0, s1, side, .5, width), 255) for s0, s1, side, kind, width, _ in MORE('verge') if kind == 'moss']  # moss and needles from the trunks to the edge of the road
 def square(rc):
@@ -259,7 +259,7 @@ for s0, s1, side, _, _ in MORE('parks'): FLOOR[side][[int(round(s / ds)) % len(R
 for s0, s1, side, _, _, _, thick in MORE('woods'): FLOOR[side][[int(round(s / ds)) % len(R) for s in MORE.span(s0, s1, ds)]] = thick
 LEAVES = {1: np.full(len(R), np.nan), -1: np.full(len(R), np.nan)}
 for s0, s1, side, _, shares, _, _ in MORE('woods'): LEAVES[side][[int(round(s / ds)) % len(R) for s in MORE.span(s0, s1, ds)]] = sum(v for k, v in shares.items() if k not in ('pine', 'spruce', 'larch', 'dense pine', 'dense spruce', 'dead')) / sum(shares.values())
-at_ = np.arange(len(R)) * ds; WOODS = [None] + [gaussian_filter1d(np.interp(at_, W_[:, 0], W_[:, k]), 60, mode='wrap') for k in (1, 2)]  # shares of spruce and of broad leaves along the road
+at_ = np.arange(len(R)) * ds; WOODS = [None] + [gaussian_filter1d(np.interp(at_, W_[:, 0], W_[:, k]), 60, mode=ENDS) for k in (1, 2)]  # shares of spruce and of broad leaves along the road
 NOISE = gaussian_filter(rng.standard_normal((256, 256)), 1.6, mode='wrap'); NOISE /= NOISE.std()
 with ProcessPoolExecutor(**HELPERS) as ex: done = list(ex.map(square, at, chunksize=4))
 rows_ = math.ceil(len(at) / ACROSS)
@@ -333,7 +333,7 @@ for s, side, off, kind, tall, wide in MORE('trees'):
     if FIELD_PINES and (kind == 'dense pine' or kind == 'pine' and tall <= 9): T_.append([*beside(s % L, side, off), max(tall, 1.5), 9 if kind == 'pine' and tall >= 5.5 else 15, wide]); continue  # a bare foot from 5.5 m on, unless it was seen dense
     if FIELD_PINES and kind.endswith('spruce') and tall >= 3.5: T_.append([*beside(s % L, side, off), tall, 16 if kind == 'dense spruce' or tall < 14 else 14, wide]); continue  # green down to the grass
     if kind not in ('thuja', 'apple', 'dead', 'ball') and not bushy(kind, tall) and tall >= (4.5 if kind in ('pine', 'spruce') else 2.5): T_.append([*beside(s % L, side, off), tall, ALONE[kind], wide])
-for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R)): T_ += [[*j.xy((x, y)), tall, ALONE[kind], wide] for x, y, kind, tall, wide in j.q.get('trees', [])]
+for j in crossroads.load(R, D, ds): T_ += [[*j.xy((x, y)), tall, ALONE[kind], wide] for x, y, kind, tall, wide in j.q.get('trees', [])]
 if FIELD_PINES:  # a low wood of them is no row of thin trees: they stand so close that one sees nothing between them
     ALONE['pine'] = CODE['pine']
     for s0, s1, side, off, kinds, tall, thick in MORE('woods'):
@@ -366,7 +366,7 @@ row['e'], row['n'], row['y'], row['h'], row['k'], row['f'] = np.round(A[:, 0] * 
 log('trees', len(A), 'tops', npk, 'near', nn, 'within 60 m', int((A[:, 3] < 60).sum()), 'kinds', dict(zip(*(q.tolist() for q in np.unique(leafy, return_counts=True)))), 'height near the road', np.percentile(hgt[A[:, 3] < 40], [10, 50, 90]).round(1))
 
 # ---------- things along the road
-by = [s for s in roads if s['class'] in CLASSES and s['g'].distance(line) < 2]; tree = shapely.STRtree([s['g'] for s in by]); mids = shapely.points((R + np.roll(R, -1, 0)) / 2); name = []
+by = [s for s in roads if s['class'] in CLASSES and s['g'].distance(line) < 2]; tree = shapely.STRtree([s['g'] for s in by]); mids = shapely.points(R + ahead(R) * ds / 2 if OPEN else (R + np.roll(R, -1, 0)) / 2); name = []
 for i_, p in enumerate(mids):
     c = tree.query(p.buffer(6)); heads = []
     for q in c:

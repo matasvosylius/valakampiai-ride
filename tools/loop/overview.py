@@ -28,14 +28,14 @@ WOODS = HALF                           # trees.bin counts from here
 NEAR = 170                             # nearer to the road than this stand the trees of the ride, farther out those of the tree map
 OUTER = 420
 SUN_EL = math.radians(31); TAN = math.tan(SUN_EL); AZ = math.radians(world['sun']['azimuth']); SUN = np.array([math.sin(AZ), math.cos(AZ)])  # as over Valakampiai
-R = np.c_[route['x'], route['n']]; rtree = cKDTree(R); ds = L / len(R); D = np.roll(R, -1, 0) - np.roll(R, 1, 0); D /= np.hypot(*D.T)[:, None]; LEFT = np.c_[-D[:, 1], D[:, 0]]
+R = np.c_[route['x'], route['n']]; rtree = cKDTree(R); ds = L / len(R); D = ahead(R); LEFT = np.c_[-D[:, 1], D[:, 0]]
 HL, HR = np.array(world['roadLeft']), np.array(world['roadRight']); MORE = Noted(L); C = Canopy()
 lin = lambda *c: (np.array(c, 'f4') / 255) ** 2.2
 smooth = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
 mix = lambda A, B, k: A + (B - A) * np.clip(k, 0, 1)[..., None]
 
 # ---------- what lies where, as shapes
-def beside(s, side, off): i = int(round(s / ds)) % len(R); return R[i] + LEFT[i] * side * ((HL if side > 0 else HR)[i] + off)
+def beside(s, side, off): return spot(R, s, ds) + spot(LEFT, s, ds) * side * ((HL if side > 0 else HR)[int(round(s / ds)) % len(R)] + off)
 def patch(s0, s1, side, o0, o1):
     ss = MORE.span(s0, s1, 16); a, b = [beside(s, side, o0) for s in ss], [beside(s, side, o1) for s in ss]; return shapely.unary_union([shapely.convex_hull(shapely.multipoints([a[k], a[k + 1], b[k], b[k + 1]])) for k in range(len(ss) - 1)])
 class Layer:
@@ -51,7 +51,7 @@ land, use, water, segments = load('land'), load('land_use'), load('water'), load
 LOOSE = ('unpaved', 'gravel', 'dirt', 'ground', 'sand', 'grass', 'compacted'); surface = lambda s: ((s['road_surface'] or [{}])[0] or {}).get('value')
 WIDTH = {'motorway': 12, 'primary': 9, 'secondary': 7.5, 'tertiary': 7, 'unclassified': 5.5, 'residential': 5.2, 'service': 3.6, 'living_street': 5}
 loose = lambda s: s['class'] in ('track', 'path') or surface(s) in LOOSE or (s['class'] in ('unclassified', 'service', 'unknown') and surface(s) is None and s['g'].length > 160)
-paved = Layer([(s['g'].buffer(WIDTH[s['class']] / 2), 255) for s in roads if s['class'] in WIDTH and not loose(s)] + [(LineString(np.vstack([R, R[:1]])).buffer(3.8), 255)])
+paved = Layer([(s['g'].buffer(WIDTH[s['class']] / 2), 255) for s in roads if s['class'] in WIDTH and not loose(s)] + [(whole(R).buffer(3.8), 255)])
 dirt = Layer([(s['g'].buffer(1.2 if s['class'] == 'path' else 1.9), 255) for s in roads if loose(s)]); rails = Layer([(s['g'].buffer(3.2), 255) for s in segments if s['subtype'] == 'rail'])
 lakes = Layer([(w['g'], 255) for w in water if w['g'].geom_type.endswith('Polygon')] + [(shapely.Polygon(p['ring']), 255) for p in world['ponds']])
 brooks = Layer([(w['g'].buffer({'river': 3.4, 'stream': 1.7}.get(w['class'], 1.1)), 255) for w in water if w['g'].geom_type.endswith('LineString')])

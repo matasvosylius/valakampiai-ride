@@ -24,6 +24,27 @@ def facts(name, otherwise):
 def within_spans(key, s):
     """Whether a place along the loop lies in one of the stretches loop.json lists; one without an end goes on to the end of the lap."""
     return any(a <= s and (b is None or s < b) for a, b in ABOUT.get(key, []))
+# "open" in loop.json: the road leads from one place to another and is no loop. It has the places of its start line and of its finish line. The road goes on for some hundred metres beyond both.
+OPEN = 'open' in ABOUT
+ENDS = 'nearest' if OPEN else 'wrap'  # what is evened out along the road has this beyond its first and its last point
+def whole(R):
+    """The road as one line, back to its first point if it is a loop."""
+    return shapely.LineString(R if OPEN else np.vstack([R, R[:1]]))
+def per_metre(R, L):
+    """So much of that line belongs to one metre of the road."""
+    return whole(R).length / (L * (1 - 1 / len(R)) if OPEN else L)
+def ahead(R):
+    """The direction of the ride at every point, 1 m long."""
+    D = np.roll(R, -1, 0) - np.roll(R, 1, 0)
+    if OPEN: D[0], D[-1] = R[1] - R[0], R[-1] - R[-2]
+    return D / np.hypot(*D.T)[:, None]
+def spot(A, s, ds):
+    """The row of `A` for a place `s` metres along the road, where every point of the road has a row. It is that of the nearest point, or with "places": "exact" what lies between the two."""
+    if ABOUT.get('places') != 'exact': return A[int(round(s / ds)) % len(A)]
+    i = int(s // ds); f = s / ds - i; return A[i % len(A)] * (1 - f) + A[min(i + 1, len(A) - 1) if OPEN else (i + 1) % len(A)] * f
+def apart(d, L):
+    """A difference between two places along the road: of a loop the shorter way round."""
+    return d if OPEN else (d + L / 2) % L - L / 2
 HELPERS = {'max_workers': 4, 'mp_context': multiprocessing.get_context('fork')}  # they share what is loaded already; a Mac would otherwise load it all again for each
 LAT0, LON0 = ABOUT['middle']  # the middle of the loop
 KX, KY = 111320 * math.cos(math.radians(LAT0)), 111132.0
@@ -60,7 +81,7 @@ class Canopy:
         self.px = (self.r - self.l) / self.h.shape[1]
     def __call__(self, x, n, order=1):
         mx, my = merc(x, n); v, u = (self.t - my) / self.px - .5, (mx - self.l) / self.px - .5
-        a, c = max(0, int(v.min()) - 2), max(0, int(u.min()) - 2); part = np.asarray(self.h[a:int(v.max()) + 3, c:int(u.max()) + 3], 'f4') / 4
+        a, c = (min(max(0, int(q.min()) - 2), n_ - 1) for q, n_ in ((v, self.h.shape[0]), (u, self.h.shape[1]))); part = np.asarray(self.h[a:max(a + 1, int(v.max()) + 3), c:max(c + 1, int(u.max()) + 3)], 'f4') / 4  # beyond its edge the map goes on as it is there
         return map_coordinates(part, [v - a, u - c], order=order, mode='nearest')
 
 class Ground:

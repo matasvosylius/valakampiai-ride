@@ -12,11 +12,11 @@ from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point
 
 world, streets = (json.load(open(OUT + p)) for p in ('world.json', 'streets.json')); NOTES = facts('seen.json', {})
-route = json.load(open(OUT + 'route.json')); R = np.c_[route['x'], route['n']]; L = route['length']; ds = L / len(R); rtree = cKDTree(R); line = LineString(np.vstack([R, R[:1]])); K = line.length / L
-D = np.roll(R, -1, 0) - np.roll(R, 1, 0); D /= np.hypot(*D.T)[:, None]; LEFT = np.c_[-D[:, 1], D[:, 0]]
+route = json.load(open(OUT + 'route.json')); R = np.c_[route['x'], route['n']]; L = route['length']; ds = L / len(R); rtree = cKDTree(R); line = whole(R); K = per_metre(R, L)
+D = ahead(R); LEFT = np.c_[-D[:, 1], D[:, 0]]
 HALF = {1: world['roadLeft'], -1: world['roadRight']}; MORE = Noted(L)
-at = lambda s: int(round(s / ds)) % len(R); wrap = lambda d: (d + L / 2) % L - L / 2
-def beside(s, side, off): i = at(s); return R[i] + LEFT[i] * side * (HALF[side][i] + off_at(off, s))
+at = lambda s: int(round(s / ds)) % len(R); wrap = lambda d: apart(d, L)
+def beside(s, side, off): return spot(R, s, ds) + spot(LEFT, s, ds) * side * (HALF[side][at(s)] + off_at(off, s))
 def along(p): return line.project(Point(p)) / K
 def clear_of_road(p, least):
     """The same place, or as much farther from the loop as it takes to stand `least` metres off its asphalt."""
@@ -60,7 +60,7 @@ names[0][0] = 0
 
 corners, posts, taken, backs = [], [], [], {}
 # Where a crossroads was drawn corner by corner, its own signs stand there and no others.
-JUNCTIONS = crossroads.load(R, D, at); signs, corners, own_rails, own_things, own_cars = crossroads.beside_the_road(JUNCTIONS); taken += [np.array(q[:2]) for q in signs + corners + own_things]; own_signs = len(signs)
+JUNCTIONS = crossroads.load(R, D, ds); signs, corners, own_rails, own_things, own_cars = crossroads.beside_the_road(JUNCTIONS); taken += [np.array(q[:2]) for q in signs + corners + own_things]; own_signs = len(signs)
 PLANS = [(j.disc, j.q.get('kept', False), bool(j.q.get('signs'))) for j in JUNCTIONS]
 planned_crossings = crossroads.loop_crossings(JUNCTIONS, L)
 LOOKED = ABOUT.get('signs') == 'seen'  # every sign of this loop was noted where it stands, also those on an island or in a pavement
@@ -130,7 +130,9 @@ for s in turns:
     for d in (1, -1):
         if speed(s - d * 230) >= 70: sign(s - d * 230, -d, ['crossroads'])
 # Bends that need slowing down for.
-A, B = np.roll(D, 10, 0), np.roll(D, -10, 0); turn = np.arcsin(np.clip(A[:, 0] * B[:, 1] - A[:, 1] * B[:, 0], -1, 1)); sharp = np.abs(turn) > 40 / 130; run, bends = None, []
+A, B = np.roll(D, 10, 0), np.roll(D, -10, 0)
+if OPEN: A[:10], B[-10:] = D[0], D[-1]
+turn = np.arcsin(np.clip(A[:, 0] * B[:, 1] - A[:, 1] * B[:, 0], -1, 1)); sharp = np.abs(turn) > 40 / 130; run, bends = None, []
 for i in range(len(R)):
     if sharp[i] and run is None: run = i
     if not sharp[i] and run is not None:
@@ -359,7 +361,7 @@ seen_ = shapely.union_all([LineString(f[4]).buffer(6) for f in front['fences'] i
 gone_ = shapely.union_all([shapely.convex_hull(shapely.MultiPoint([beside(s % L, side, d) for s in np.arange(s0, s1 + 1, 10) for d in (d0, d1)])) for s0, s1, side, d0, d1 in MORE('no fences')])  # the open map has one there, but nobody saw it
 world['fences'] = [f for f in world['fences'] if gone_.intersection(LineString(f['p'])).length < 5]
 if ABOUT.get('signs') == 'seen':  # every fence near the road was noted by eye, so the map only tells of those behind the houses
-    near_road = shapely.LineString(np.r_[R, R[:1]]).buffer(20); parts_ = []
+    near_road = line.buffer(20); parts_ = []
     for f in world['fences']:
         rest = LineString(f['p']).difference(near_road)
         parts_ += [{**f, 'p': [r2(q) for q in g.coords]} for g in (getattr(rest, 'geoms', None) or [rest]) if g.length > 3]

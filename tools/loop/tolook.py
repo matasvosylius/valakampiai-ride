@@ -13,7 +13,7 @@ from common import *
 from shapely.geometry import LineString, Point
 
 step = float(sys.argv[1]) if len(sys.argv) > 1 else 125; FROM, TO, FILE = (float(sys.argv[2]), float(sys.argv[3]), sys.argv[4]) if len(sys.argv) > 4 else (0, 0, 'checked.json')
-q = json.load(open(OUT + 'route.json')); R, L = np.c_[q['x'], q['n']], q['length']; line = LineString(np.vstack([R, R[:1]])); K = line.length / L
+q = json.load(open(OUT + 'route.json')); R, L = np.c_[q['x'], q['n']], q['length']; line = whole(R); K = per_metre(R, L)
 def place(s):
     a, b = (np.array(line.interpolate(((s + d) % L) * K).coords[0]) for d in (-3, 3)); m = line.interpolate((s % L) * K); la, lo = to_ll(m.x, m.y)
     return [round(float(la), 5), round(float(lo), 5)], round(math.degrees(math.atan2(*(b - a))) % 360)

@@ -1,9 +1,9 @@
 """Take over what was noted along one loop for another one that runs along the same road, in the same direction.
 
-    tools/.venv/bin/python tools/loop/reuse.py treniruociu bezdonys 9355 20022
+    tools/.venv/bin/python tools/loop/reuse.py treniruociu bezdonys 9355 925
 
 Everything between those metres of the older loop goes into the notes of the new one, moved to its own metres and its own frame; what the new
-one had there before is replaced, all else in its files stays. Needs the route.json of both. Run it again if the new loop begins elsewhere.
+one had there before is replaced, all else in its files stays. The stretch may go across the start of the older loop, as it does here. Needs the route.json of both. Run it again if the new loop begins elsewhere.
 """
 import json, math, os, sys
 import numpy as np
@@ -15,40 +15,38 @@ OLD, A, B = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
 
 class Way:
     def __init__(self, folder):
-        q = json.load(open(f'{folder}/route.json')); self.r = np.c_[q['x'], q['n']]; self.L = q['length']; self.ds = q['ds']; self.origin = q['origin']; self.tree = cKDTree(self.r)
+        q = json.load(open(f'{folder}/route.json')); self.r = np.c_[q['x'], q['n']]; self.L = q['length']; self.ds = q['ds']; self.origin = q['origin']; self.tree = cKDTree(self.r); self.open = 'open' in q
     def at(self, s): k = s / self.ds; i = int(math.floor(k)); f = k - i; n = len(self.r); return self.r[i % n] * (1 - f) + self.r[(i + 1) % n] * f
     def near(self, p):
         """Metres along the way of the place nearest to p."""
         i = int(self.tree.query(p)[1]); n = len(self.r); best = (1e9, 0)
-        for j in (i - 1, i): a, b = self.r[j % n], self.r[(j + 1) % n]; f = float(np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)); best = min(best, (math.dist(a + (b - a) * f, p), (j + f) * self.ds))
+        for j in (i - 1, i) if not self.open else {min(max(j, 0), n - 2) for j in (i - 1, i)}: a, b = self.r[j % n], self.r[(j + 1) % n]; f = float(np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)); best = min(best, (math.dist(a + (b - a) * f, p), (j + f) * self.ds))
         return best[1] % self.L, best[0]
-old, new = Way(f'public/data/{OLD}'), Way(OUT); KXO = 111320 * math.cos(math.radians(old.origin[0]))
+old, new = Way(f'public/data/{OLD}'), Way(OUT); B = A + (B - A) % old.L; KXO = 111320 * math.cos(math.radians(old.origin[0]))
 def moved(p): return np.array([(old.origin[1] + p[0] / KXO - LON0) * KX, (old.origin[0] + p[1] / KY - LAT0) * KY])
 def metres(s):
     """A place along the old loop, along the new one. The tools put things at the nearest point of the way, so it is that point which is moved."""
     q, off = new.near(moved(old.at(round(s / old.ds) * old.ds))); assert off < 1.5, f'the loops part at {s:.0f} m of {OLD}: {off:.1f} m from each other'; return round(q, 1)
 checks = [(s, metres(s)) for s in np.arange(A, B, 50)]; assert all(0 < (b[1] - a[1]) % new.L < 60 for a, b in zip(checks, checks[1:])), 'the two loops do not run the same way round there'
-FROM, TO = metres(A), metres(B); inside = lambda s: A <= s % old.L <= B; ours = lambda s: (s - FROM) % new.L <= (TO - FROM) % new.L
+FROM, TO = metres(A), metres(B); on = lambda s: A + (s - A) % old.L; inside = lambda s: on(s) <= B; ours = lambda s: (s - FROM) % new.L <= (TO - FROM) % new.L
 
 def clip(a, b):
-    """The part of a stretch that lies on the shared road, or nothing."""
-    a, b = a % old.L, b % old.L
-    if b < a: b = old.L if a <= B else b; a = a if a <= B else 0
-    a, b = max(a, A), min(b, B); return (metres(a), metres(b)) if b > a else None
+    """Where a stretch begins, and the part of it that lies on the shared road, all in metres that go on across the start of the old loop. Or nothing."""
+    u = on(a); u -= old.L * (u > B); lo, hi = max(u, A), min(u + (b - a if b > a else (b - a) % old.L), B); return (u, lo, hi) if hi > lo else None
 def spans(rows, off=None):
     out = []
     for q in rows:
         if c := clip(q[0], q[1]):
-            q = [*c, *q[2:]]
-            if off is not None and isinstance(q[off], list): d = q[off]; lo, hi = (float(np.interp(v, [p[0] for p in d], [p[1] for p in d])) for v in (A, B)); q[off] = [[metres(min(max(s, A), B)), lo if s < A else hi if s > B else m] for s, m in d]
+            u, lo, hi = c; a = q[0]; q = [metres(lo), metres(hi), *q[2:]]
+            if off is not None and isinstance(q[off], list): d = [(u + (s - a) % old.L, m) for s, m in q[off]]; there = [(float(np.interp(v, *zip(*d)))) for v in (lo, hi)]; q[off] = [[metres(min(max(s, lo), hi)), there[0] if s < lo else there[1] if s > hi else m] for s, m in d]
             out.append(q)
     return out
 points = lambda rows: [[metres(q[0]), *q[1:]] for q in rows if inside(q[0])]
 places = lambda rows: [metres(s) for s in rows if inside(s)]
 def steps(rows):
     """Values that hold from place to place, with those at both ends of the shared road."""
-    s = [q[0] for q in rows]; end = lambda v: [metres(v), *(round(float(np.interp(v, s, [q[k] for q in rows])), 2) for k in range(1, len(rows[0])))]
-    return [end(A)] + [[metres(q[0]), *q[1:]] for q in rows if A < q[0] < B] + [end(B)]
+    s = [q[0] for q in rows]; end = lambda v: [metres(v), *(round(float(np.interp(v % old.L, s, [q[k] for q in rows])), 2) for k in range(1, len(rows[0])))]
+    return [end(A)] + [[metres(q[0]), *q[1:]] for q in sorted(rows, key=lambda q: on(q[0])) if A < on(q[0]) < B] + [end(B)]
 def across(rows): return [[side, [[metres(s), *more] for s, *more in cut if inside(s)]] for side, cut in rows if sum(inside(q[0]) for q in cut) > 1]
 def wires(rows):
     out = []

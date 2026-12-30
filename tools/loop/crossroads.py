@@ -6,7 +6,7 @@ footpaths lie comes from the open map; widths, corner radii, paint, tactile pavi
 import math
 import numpy as np
 import shapely
-from common import facts
+from common import facts, spot
 from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -17,8 +17,8 @@ parts = lambda g: [q for q in flat(g) if q.geom_type == 'Polygon']
 lines_in = lambda g: [q for q in flat(shapely.line_merge(g) if g.geom_type == 'MultiLineString' else g) if q.geom_type == 'LineString']
 
 class Junction:
-    def __init__(self, q, R, D, at):
-        self.q = q; self.o = R[at(q['s'])]; self.h = D[at(q['s'])]; self.r = np.array([self.h[1], -self.h[0]]); self.deg = math.degrees(math.atan2(self.h[0], self.h[1]))
+    def __init__(self, q, R, D, ds):
+        self.q = q; self.o = spot(R, q['s'], ds); self.h = spot(D, q['s'], ds); self.h = self.h / np.hypot(*self.h); self.r = np.array([self.h[1], -self.h[0]]); self.deg = math.degrees(math.atan2(self.h[0], self.h[1]))
         self.arms = [dict(a, g=LineString([self.xy(p) for p in a['line']])) for a in q.get('arms', [])]
         for a in self.arms: a['short'] = shapely.ops.substring(a['g'], 0, a.get('until', 45))
         self.disc = unary_union([Point(self.o).buffer(q.get('r', 20))] + [Polygon([self.xy(p) for p in g]) for g in q.get('zone', [])])
@@ -28,7 +28,7 @@ class Junction:
     def poly(self, p): return Polygon([self.xy(v) for v in p]).buffer(0)
     def compass(self, deg): return round((self.deg + deg) % 360, 1)
 
-def load(R, D, at): return [Junction(q, R, D, at) for q in facts('junctions.json', [])]
+def load(R, D, ds): return [Junction(q, R, D, ds) for q in facts('junctions.json', [])]
 def loop_crossings(js, length): return sorted((j.q['s'] + z[0]) % length for j in js for z in j.q.get('across', []))
 
 def asphalt_of(j, loop, others):
