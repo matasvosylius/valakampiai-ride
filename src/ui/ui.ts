@@ -1244,7 +1244,7 @@ export class Ui implements UiApi {
 
     return {
       el: h('main', { className: 'sheet done day', hidden: true },
-        h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), h('p', {}, this.route.data.name)), totals, sum, again),
+        h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), h('p', {}, this.route.data.name)), this.fastest.asks.el, totals, sum, again),
         h('section', { className: 'options' },
           h('div', { className: 'group' }, h('h2', {}, this.route.open ? 'From line to line' : 'Laps'), laps, noLaps),
           this.fastest.after,
@@ -1394,7 +1394,7 @@ export class Ui implements UiApi {
 
   showSummary(s: Summary) {
     const { totals, laps, noLaps, name, problem } = this.summary;
-    const row = (value: string, label: string) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
+    const row = (value: string, label: string) => h('div', {}, h('dt', {}, label), h('dd', { className: value.length > 5 ? 'long' : '' }, value));
     totals.replaceChildren(
       row((s.metres / 1000).toFixed(2), 'km'),
       row(clock(s.seconds), 'riding time'),

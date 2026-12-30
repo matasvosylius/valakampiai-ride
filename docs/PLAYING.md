@@ -97,7 +97,7 @@ What you ride on a trainer also counts for the leaderboard by itself. A ride wit
 - **Fastest laps:** your fastest full lap on this loop, whichever way round. A pause is fine: the clock stands still meanwhile. If you turn round, your lap and its clock go on: turn back again and finish it, with the detour in its time. If you ride all the way back to the orange line instead, a new lap starts there, the other way round.
 - **Most km:** everything you have ridden, parts of laps too.
 
-You need not type anything. The list calls you "Rider" and a number until you give a name, after a ride or under **Leaderboard**. To stay off it, press **Keep me off the list** or, once you are on it, **Remove me**.
+The list calls you "Rider" and a number until you give a name. The page after a ride asks for one first, and **Skip** leaves it for the next time. Under **Leaderboard** you can give or change your name whenever you like. To stay off it, press **Keep me off the list** or, once you are on it, **Remove me**.
 
 ## If the page closes in the middle of a ride
 

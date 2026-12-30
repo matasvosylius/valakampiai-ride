@@ -1,5 +1,5 @@
 /** The leaderboard, with the fastest laps and the most kilometres: a card on the start page, and a few lines on the screen after a ride. */
-import { addLap, board, comeBack, isOff, me, nameMe, rideDone, settle, takeOff, waiting, type Board, type Far, type Place, type Row } from '../board/client';
+import { addLap, board, comeBack, isOff, me, rideDone, settle, takeOff, waiting, type Board, type Far, type Place, type Row } from '../board/client';
 import { PARTS, SHOWN, near, standing, timeOver, turned, type Near } from '../board/compare';
 import { against, keepBest, ownBest, type Done } from '../board/own-best';
 import { ridden, SHORTEST, type Ridden } from '../board/ridden';
@@ -7,6 +7,7 @@ import { counts, rides, type Ride } from '../board/rides';
 import { keptName } from '../friends/invite';
 import { MAP, MAPS, isMap } from '../maps';
 import { dayTime, h, message, minutes, nth, tenths } from './dom';
+import { NameCard } from './name';
 import type { Lap, RideState } from './types';
 
 type Timed = 'week' | 'all';
@@ -60,6 +61,10 @@ export class FastestLaps {
   private on = false;
   private asked = 0;
 
+  /** The first thing after a ride for somebody without a name, and the place under Leaderboard to change it. */
+  readonly asks = new NameCard(true, (name) => this.named(name));
+  private readonly called = new NameCard(false, (name) => this.named(name));
+
   // ---- the card
   private readonly table = h('ol', { className: 'fastest' });
   private readonly say = h('p', { className: 'note', attrs: { role: 'status' } });
@@ -68,7 +73,7 @@ export class FastestLaps {
   /** What this rider has ridden in this browser: all together, and ride by ride. */
   private readonly own = h('div', { className: 'group own', hidden: true });
   private every = false;
-  /** On the start page: a lap from before that is not on the list yet, or an entry without a name. */
+  /** On the start page: a lap from before that is not on the list yet. */
   private readonly before = h('div');
   /** The lists of everybody. Not there without a site that keeps them. */
   private readonly lists = h('div', { className: 'group', hidden: true }, h('div', { className: 'radios', attrs: { role: 'group', 'aria-label': 'Which list' } }, ...([['week', 'This week'], ['all', 'All time'], ['most', 'Most km']] as const).map(([list, text]) =>
@@ -76,6 +81,7 @@ export class FastestLaps {
   readonly body: HTMLElement[] = [
     this.own,
     this.before,
+    this.called.el,
     this.lists,
     this.rules,
   ];
@@ -105,7 +111,7 @@ export class FastestLaps {
       this.shown(b !== null, b?.riders ?? 0, b?.laps ?? 0);
     } catch (e) { if (this.on) this.say.textContent = message(e, ''); else this.shown(false, 0, 0); return; }
     this.draw();
-    if (this.atHome) this.home(); else this.offer(this.lap, this.short);
+    if (this.atHome) this.home(); else this.put(this.lap, this.short);
   }
 
   /** The lap before this one, the best one before it, and the riders around it. */
@@ -171,6 +177,7 @@ export class FastestLaps {
     this.off.textContent = isOff() ? 'Put me on the list again' : mine ? 'Remove me' : 'Keep me off the list';
     this.lists.hidden = this.rules.hidden = !this.on;
     this.drawOwn();
+    this.names();
   }
 
   /** Whether the rider has a ride of their own here. */
@@ -186,10 +193,24 @@ export class FastestLaps {
       h('p', { className: 'note' }, `Every ride is saved here by itself, finished or not.${before > 0 ? ` ${before === 1 ? 'One earlier ride is' : `${before} earlier rides are`} only in the total.` : ''}`));
   }
 
+  private names() {
+    const on = this.on && !isOff();
+    this.called.show(on);
+    this.asks.show(on && !this.atHome && (this.lap !== null || this.short));
+  }
+  /** They have a new name, and the list everybody shares may take a moment longer to show it. */
+  private named(name: string) {
+    const mine = me()?.who;
+    if (this.rows) for (const r of [...this.rows.week, ...this.rows.all, ...this.rows.most]) if (r.who === mine) r.name = name;
+    this.draw();
+  }
+
   /** The start page. */
   home() {
+    if (!this.atHome) this.called.begin();
     this.atHome = true;
     this.drawOwn();
+    this.names();
     if (!this.on) this.shown(false, 0, 0);
     this.before.append(this.mine);
     this.put(waiting(), false);
@@ -199,12 +220,13 @@ export class FastestLaps {
   offer(lap: Lap | null, short: boolean) {
     this.atHome = false;
     this.after.append(this.mine);
+    this.asks.begin();
     this.put(lap, short);
+    this.names();
   }
 
   private put(lap: Lap | null, short: boolean) {
-    const m = me(), nameless = this.atHome && !lap && !!m?.who && !m.name;
-    const now = this.on && !isOff() && (lap || short || nameless) ? `${lap?.seconds} ${short} ${this.atHome} ${nameless}` : '';
+    const now = this.on && !isOff() && (lap || short) ? `${lap?.seconds} ${short} ${this.atHome}` : '';
     this.mine.hidden = !now;
     if (now && now === this.told) return;
     this.told = now;
@@ -213,39 +235,36 @@ export class FastestLaps {
     this.head.hidden = this.atHome;
     if (!now) return;
     this.problem.textContent = this.why.textContent = '';
-    this.name.value = m?.name || keptName();
-    this.form(null);
-    this.time.hidden = !lap && !short;
+    this.name.value = keptName();
+    this.form(false);
     if (!lap) {
-      this.time.textContent = short ? SHORT : '';
+      this.time.textContent = SHORT;
       // Kilometres count without a full lap, too.
       void rideDone().then((sum) => {
         if (this.told !== now) return;
-        const who = me();
-        if (sum) this.why.textContent = `You have ridden ${km(sum.km)} so far, as ${sum.name} on the list.`; else if (who?.called && !who.name) this.why.textContent = `You are on the list as ${who.called}.`;
-        if (who?.who && !who.name) this.form('name');
+        if (sum) this.why.textContent = `You have ridden ${km(sum.km)} so far.`;
+        this.names();
       });
       return;
     }
     this.time.replaceChildren(h('b', {}, tenths(lap.seconds)), ` at ${Math.round(lap.watts)} W`);
-    const ask = () => { if (this.lap !== lap) return; this.form('add'); this.why.textContent = SEEN; };
+    const ask = () => { if (this.lap !== lap) return; this.form(true); this.why.textContent = SEEN; };
     this.why.textContent = 'Adding your time…';
     settle().then((p) => { if (this.lap !== lap) return; if (p) this.done(p, lap); else ask(); }, (e: unknown) => { ask(); if (this.lap === lap) this.problem.textContent = message(e, 'Your time could not be added. Try again.'); });
   }
 
-  /** What the button is for: a lap that is not on the list yet, or a name for somebody who has none there. */
-  private wants: 'add' | 'name' | null = null;
-  private form(wants: 'add' | 'name' | null) {
-    this.wants = wants;
-    this.field.hidden = this.add.hidden = !wants;
-    this.add.textContent = wants === 'name' ? 'Show my name' : 'Add my time';
+  /** Whether the lap is to be added by hand. The name goes with it only for somebody who isn't on the list yet: the others have a card for it. */
+  private form(add: boolean) {
+    this.add.hidden = !add;
+    this.field.hidden = !add || !!me()?.who;
+    this.add.textContent = 'Add my time';
     this.ready();
   }
 
   /** It is on the list. */
   private done(p: Place, lap: Lap) {
-    this.why.textContent = `${p.best < lap.seconds - 0.05 ? `Your ${tenths(p.best)} from before is faster, so it stays. ` : ''}You are ${nth(p.week)} this week and ${nth(p.all)} of all time, with ${km(p.km)} ridden so far.${me()?.name ? '' : ` The list calls you ${p.name}.`}`;
-    this.form(me()?.name ? null : 'name');
+    this.why.textContent = `${p.best < lap.seconds - 0.05 ? `Your ${tenths(p.best)} from before is faster, so it stays. ` : ''}You are ${nth(p.week)} this week and ${nth(p.all)} of all time, with ${km(p.km)} ridden so far.`;
+    this.form(false);
     // The list everybody shares may take a moment longer to show it.
     const row: Row = { who: p.who, name: p.name, seconds: lap.seconds, watts: Math.round(lap.watts), day: null, parts: lap.parts };
     if (this.rows) {
@@ -255,24 +274,17 @@ export class FastestLaps {
     this.draw();
   }
 
-  private ready() { const n = this.name.value.trim().length; this.add.disabled = n < 2 && !(n === 0 && this.wants === 'add'); }
+  private ready() { this.add.disabled = !this.field.hidden && this.name.value.trim().length === 1; }
 
   private async send() {
-    const { lap, wants } = this, name = this.name.value.trim();
-    if (!wants || (wants === 'add' && !lap)) return;
+    const { lap } = this, name = this.field.hidden ? '' : this.name.value.trim();
+    if (!lap) return;
     this.problem.textContent = '';
     this.add.disabled = true;
-    this.add.textContent = wants === 'name' ? 'Sending…' : 'Adding…';
-    try {
-      if (wants === 'add') { this.done(await addLap(lap!, name), lap!); return; }
-      const called = await nameMe(name), mine = me()?.who;
-      this.form(null);
-      this.why.textContent = `The list calls you ${called} now.`;
-      if (this.rows) for (const r of [...this.rows.week, ...this.rows.all, ...this.rows.most]) if (r.who === mine) r.name = called;
-      this.draw();
-    } catch (e) {
-      this.form(wants);
-      this.problem.textContent = message(e, wants === 'name' ? 'Your name could not be sent. Try again.' : 'Your time could not be added. Try again.');
+    this.add.textContent = 'Adding…';
+    try { this.done(await addLap(lap, name), lap); } catch (e) {
+      this.form(true);
+      this.problem.textContent = message(e, 'Your time could not be added. Try again.');
     }
   }
 
