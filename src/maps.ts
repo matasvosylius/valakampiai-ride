@@ -22,6 +22,8 @@ export interface RideMap {
   home: number;
   line: number;
   glide: number;
+  /** Only where the road is no loop but leads from one place to another: its finish line, metres along it like `line`, which is the start line then. route.json has the same two (`open`). */
+  finish?: number;
   /** Where the pictures of the view from above are. */
   overview: string;
   /** The bus stop where the teams wait, as the game speaks of it. */

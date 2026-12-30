@@ -63,8 +63,11 @@ export class Laying {
 export class Picture {
   private readonly line: ReturnType<typeof trace>;
   private readonly length: number;
+  /** A loop ends where it begins, and its drawing says so. The way from one place to another stays open. */
+  private readonly loop: boolean;
   constructor(path: string, private km: number, private spot: Spot = SPOT) {
     this.line = trace(path);
+    this.loop = /z\s*$/i.test(path);
     const { x, y } = this.line;
     this.length = x.reduce((sum, px, i) => (i ? sum + Math.hypot(px - x[i - 1]!, y[i]! - y[i - 1]!) : 0), 0);
   }
@@ -83,7 +86,7 @@ export class Picture {
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#f3efe4'; g.fillRect(0, 0, w, h);
     g.setTransform(k, 0, 0, k, -VIEW.x * k, -VIEW.y * k);
     g.lineJoin = 'round'; g.lineCap = 'butt';
-    this.run(g, 1); g.closePath(); stroke('#ddd6c4', 17);
+    this.run(g, 1); if (this.loop) g.closePath(); stroke('#ddd6c4', 17);
     const [x, y] = this.run(g, at);
     if (at > 0) { stroke('#101312', 17); g.setLineDash([this.length * 0.0075, this.length * 0.0125]); stroke('#f3efe4', 1.8); g.setLineDash([]); }
     for (const [r, ink] of [[17, '#f3efe4'], [11.5, '#ff6a1f']] as const) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = ink; g.fill(); }

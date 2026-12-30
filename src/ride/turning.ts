@@ -10,10 +10,12 @@ import { Traffic, type RoadFacts } from './traffic';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
-/** The same loop with its distances counted the other way from the same start line. No ghost has ever ridden it. */
+/** The same way with its distances counted from its other end, which on a loop is the same start line. No ghost has ever ridden it. */
 export function mirrored(route: Route): Route {
-  const { data, count } = route, back = (a: readonly number[]) => Array.from({ length: count }, (_, i) => a[(count - i) % count]!);
-  return new Route({ ...data, x: back(data.x), n: back(data.n), z: back(data.z), ghost: [] });
+  const { data, count, length: L } = route, { open } = data;
+  /** An open way ends one step after its last point. */
+  const end = (a: readonly number[]) => (open ? 2 * a[count - 1]! - a[count - 2]! : a[0]!), back = (a: readonly number[]) => Array.from({ length: count }, (_, i) => (i ? a[count - i]! : end(a)));
+  return new Route({ ...data, x: back(data.x), n: back(data.n), z: back(data.z), ghost: [], ...(open && { open: [L - open[1], L - open[0]] as const }) });
 }
 export function mirroredFacts(f: RoadFacts, L: number): RoadFacts {
   const flip = (list: readonly number[]) => list.map((s) => L - s).sort((a, b) => a - b), side = (a?: number[]) => a && a.map((_, i) => a[(a.length - i) % a.length]!);

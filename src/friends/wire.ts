@@ -59,7 +59,7 @@ export function cleanName(given: unknown): string | null {
 }
 
 /** Least and most of each number, in the order in which they are written. */
-const SPAN: [number, number][] = [[0, 1e13], [0, 1e13], [0, 1e9], [0, 2 ** BITS.length - 1], [0, 40_000], [-6, 6], [-6, 34], [-0.1, 3.3], [0, 2500], [0, 250], [0, WHO.length - 1]];
+const SPAN: [number, number][] = [[0, 1e13], [0, 1e13], [0, 1e9], [0, 2 ** BITS.length - 1], [0, 100_000], [-6, 6], [-6, 34], [-0.1, 3.3], [0, 2500], [0, 250], [0, WHO.length - 1]];
 
 /** Null for anything that isn't such a message, or says something nobody on a bike can do. */
 export function read(raw: unknown): { news: News; stamp: Stamp } | null {

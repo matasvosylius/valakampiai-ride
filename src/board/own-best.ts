@@ -15,7 +15,7 @@ export function keepBest(lap: Done) {
 
 /** How a lap did against the best one before it. */
 export function against(seconds: number, before: number | null): { text: string; better: boolean } {
-  if (before === null) return { text: 'Your first full lap here', better: true };
+  if (before === null) return { text: MAP.finish === undefined ? 'Your first full lap here' : 'Your first time here', better: true };
   const by = Math.round(Math.abs(seconds - before) * 10) / 10, much = by < 60 ? `${by.toFixed(1)} s` : `${Math.floor(by / 60)}:${String(Math.floor(by % 60)).padStart(2, '0')}`;
   return !by ? { text: 'Level with your best', better: false } : { text: `${much} ${seconds < before ? 'faster' : 'slower'} than your best`, better: seconds < before };
 }

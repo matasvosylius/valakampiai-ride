@@ -263,6 +263,9 @@ describe('the line where a lap begins', () => {
       expect(a.dx * b.dx + a.dn * b.dn, id).toBeGreaterThan(0.98); expect(Math.abs(r.grade(line)), id).toBeLessThan(0.03);
     }
   });
+  it('has two ends exactly where its road does, and none on a loop', () => {
+    for (const { id, folder, line, finish } of Object.values(MAPS)) expect((JSON.parse(readFileSync(`public${folder}route.json`, 'utf8')) as RouteData).open ?? null, id).toEqual(finish === undefined ? null : [line, finish]);
+  });
   it('says where a new lap begins to somebody who has turned round', () => {
     const back = (metres: number) => lapNews(1, 300, metres, 5268, true);
     expect([back(3000), back(4900), back(420), back(3)]).toEqual(['', '', 'New lap in 420 m', 'New lap in 10 m']);
