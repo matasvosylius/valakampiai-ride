@@ -87,8 +87,8 @@ export class Relief {
 
   private drawRoute(ctx: WorldContext): Line2[] {
     const { route } = ctx, pts: number[] = [];
-    for (let s = 0; s <= route.length; s += 6) { const p = route.at(Math.min(s, route.length)); pts.push(p.x, p.z + 1, -p.n); }
-    pts.push(pts[0]!, pts[1]!, pts[2]!);
+    for (let s = route.from; s <= route.to; s += 6) { const p = route.at(s); pts.push(p.x, p.z + 1, -p.n); }
+    if (!route.open) pts.push(pts[0]!, pts[1]!, pts[2]!);
     // The line lies over the trees, or a road through a forest could not be followed from above.
     const make = (color: number, order: number, opacity: number) => {
       const geo = new LineGeometry();

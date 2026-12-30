@@ -14,7 +14,7 @@ import { Aim, Bunched, PlanBar, RecentWatts, ZoneBar, type Way } from './gauge';
 import { LAP } from '../board/ridden';
 import { FastestLaps, totals as ridesSoFar } from './board';
 import { FriendsCard } from './friends';
-import { LoopDrawing, Marker, lapNews, workoutChart } from './loop';
+import { LoopDrawing, Marker, lapNews, wayNews, workoutChart } from './loop';
 import { Panels, type Tool } from './panels';
 import { Pins, type Place } from './pins';
 import type { MapPlace, MapView, RideState, Settings, Sign, StravaStatus, Summary, Talk, Together, UiActions, UiApi, Unfinished } from './types';
@@ -187,7 +187,7 @@ export class Ui implements UiApi {
   private streetPlaces(): Place[] {
     const L = this.route.length, runs = this.loop.sections.map((s) => ({ ...s }));
     const last = runs.at(-1);
-    if (runs.length > 1 && last && last.name === runs[0]!.name) { runs[0]!.from = last.from - L; runs.pop(); }
+    if (!this.route.open && runs.length > 1 && last && last.name === runs[0]!.name) { runs[0]!.from = last.from - L; runs.pop(); }
     const best = new Map<string, (typeof runs)[number]>();
     for (const r of runs) { const b = best.get(r.name); if (!b || r.to - r.from > b.to - b.from) best.set(r.name, r); }
     return [...best.values()].map((r) => {
@@ -206,7 +206,7 @@ export class Ui implements UiApi {
   }
 
   private buildStart() {
-    const { data, length } = this.route, [low, high] = this.loop.range, where = h('p', {}, MAP.where);
+    const { data, open } = this.route, [low, high] = this.loop.range, where = h('p', {}, MAP.where);
 
     // ---- the trainer: the one thing a rider has to do before riding
     const connect = h('button', { className: 'dark', type: 'button', onclick: () => void this.connectTrainer() }, 'Connect trainer');
@@ -223,12 +223,12 @@ export class Ui implements UiApi {
     // ---- the loop, and where to begin
     const profile = this.loop.profile(), flag = new Marker('line'), flagDot = new Marker('rider');
     profile.box.append(flag.el, flagDot.el);
-    this.scrub(profile.box, 'Starting point', (u) => this.setStart(u * length), () => this.startAt);
+    this.scrub(profile.box, 'Starting point', (u) => this.setStart(this.loop.placeAt(u)), () => this.startAt);
     const place = h('b'), street = h('span'), height = h('dd');
     const figure = (label: string, value: HTMLElement) => h('div', {}, h('dt', {}, label), value);
     const goText = h('span', {}, 'Start ride'), go = h('button', { className: 'primary go', type: 'button', onclick: () => this.begin(!!this.besideWhom) }, goText, icon('go'));
     const alone = h('button', { className: 'quiet', type: 'button', hidden: true, onclick: () => this.begin(false) }, 'Start from the place on the map instead');
-    const tour = h('button', { className: 'secondary', type: 'button', title: 'Look around the loop from the road before you ride', onclick: () => void this.showExplore() }, icon('preview'), h('span', {}, 'Preview'));
+    const tour = h('button', { className: 'secondary', type: 'button', title: `Look around the ${open ? 'way' : 'loop'} from the road before you ride`, onclick: () => void this.showExplore() }, icon('preview'), h('span', {}, 'Preview'));
     const goNote = h('p', { className: 'note', id: 'go-note' });
     // ---- a ride that was cut off comes first, and the usual card only if they want a new one
     const began = h('dd'), far = h('dd'), long = h('dd');
@@ -240,7 +240,7 @@ export class Ui implements UiApi {
     const card = h('section', { className: 'card trip', attrs: { 'aria-label': 'Your ride' } },
       h('header', {}, h('i', { className: 'badge big' }, mark()), h('div', {}, h('h1', {}, data.name), where)), left,
       h('p', { className: 'from' }, h('i'), street, place),
-      h('dl', { className: 'figures' }, figure('One lap', h('dd', {}, `${this.km(length)} km`)), figure('Climbing', h('dd', {}, `${Math.round(this.loop.climb())} m`)), figure('Start height', height)),
+      h('dl', { className: 'figures' }, figure(open ? 'One way' : 'One lap', h('dd', {}, `${(this.route.lap / 1000).toFixed(2)} km`)), figure('Climbing', h('dd', {}, `${Math.round(this.loop.climb())} m`)), figure('Start height', height)),
       profile.box, h('p', { className: 'axis' }, h('span', {}, 'Drag to choose the start'), h('span', {}, `${Math.round(low)} to ${Math.round(high)} m`)),
       gear,
       h('div', { className: 'launch' }, go, tour), alone, goNote, swap);
@@ -298,7 +298,7 @@ export class Ui implements UiApi {
     const tools = h('nav', { className: 'tools', attrs: { 'aria-label': 'Map' } },
       h('div', { className: 'card' }, north),
       h('div', { className: 'card' }, tool('plus', 'Zoom in', (m) => m.zoom(0.7)), tool('minus', 'Zoom out', (m) => m.zoom(1.4))),
-      h('div', { className: 'card' }, tool('tilt', 'Change the angle', (m) => m.tilt()), tool('centre', 'Show the whole loop', (m) => m.recentre())));
+      h('div', { className: 'card' }, tool('tilt', 'Change the angle', (m) => m.tilt()), tool('centre', `Show the whole ${this.route.open ? 'way' : 'loop'}`, (m) => m.recentre())));
     const foot = h('footer', { className: 'foot' }, h('p', { className: 'hint' }, 'Click the line to move the start'));
 
     return {
@@ -435,19 +435,20 @@ export class Ui implements UiApi {
     return h('div', { className: 'group slider' }, h('label', { htmlFor: key }, label, value), input, h('small', {}, hint));
   }
 
-  private km(s: number) { return (s / 1000).toFixed(2); }
+  private km(s: number) { return ((s - this.route.from) / 1000).toFixed(2); }
 
   private setStart(s: number) {
-    // Close to the line means the line itself.
-    this.startAt = s < 15 || s > this.route.length - 15 ? 0 : Math.round(s);
+    // Close to the line means the line itself. Nobody sets off right at the end of a way that is no loop.
+    this.startAt = this.route.open ? Math.round(clamp(s, this.route.from, this.route.to - 50)) : s < 15 || s > this.route.length - 15 ? 0 : Math.round(s);
     const { place, street, height, flag, flagDot, profile } = this.start, name = this.loop.streetAt(this.startAt), p = this.route.at(this.startAt);
     // The place itself is on the flag. Here it says how far it is to the line where every lap begins.
-    const ahead = this.route.wrap(MAP.line - this.startAt);
-    place.textContent = ahead < 5 ? 'at the line' : `${ahead > 990 ? `${(ahead / 1000).toFixed(1)} km` : `${Math.round(ahead / 10) * 10} m`} to the line`;
+    // Past the start line of a way with two ends there is only the finish line to come.
+    const { open } = this.route, line = open && this.startAt > MAP.line + 5 ? open[1] : MAP.line, ahead = this.route.ahead(this.startAt, line), what = line === MAP.line ? 'line' : 'finish';
+    place.textContent = ahead < 0 ? 'past the finish' : ahead < 5 ? `at the ${what}` : `${ahead > 990 ? `${(ahead / 1000).toFixed(1)} km` : `${Math.round(ahead / 10) * 10} m`} to the ${what}`;
     street.textContent = `Start on ${name}`;
     height.textContent = `${Math.round(p.z)} m`;
-    flag.move(this.startAt / this.route.length, 0);
-    flagDot.move(this.startAt / this.route.length, this.loop.profileY(p.z));
+    flag.move(this.loop.share(this.startAt), 0);
+    flagDot.move(this.loop.share(this.startAt), this.loop.profileY(p.z));
     profile.box.setAttribute('aria-valuenow', String(this.startAt));
     profile.box.setAttribute('aria-valuetext', `${this.km(this.startAt)} km, ${name}`);
     this.pins.setStart(this.startAt, `Start · ${this.km(this.startAt)} km`);
@@ -456,9 +457,9 @@ export class Ui implements UiApi {
 
   /** Let a drawing be clicked, dragged and moved with the arrow keys. `go` gets a share of the lap, 0..1. */
   private scrub(box: HTMLElement, label: string, go: (u: number) => void, now: () => number, share?: (e: PointerEvent, r: DOMRect) => number) {
-    const L = this.route.length;
+    const { from, to, open } = this.route, L = to - from;
     box.classList.add('scrub');
-    if (!share) for (const [k, v] of Object.entries({ role: 'slider', tabindex: '0', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': String(Math.round(L)) })) box.setAttribute(k, v);
+    if (!share) for (const [k, v] of Object.entries({ role: 'slider', tabindex: '0', 'aria-label': label, 'aria-valuemin': String(Math.round(from)), 'aria-valuemax': String(Math.round(to)) })) box.setAttribute(k, v);
     const move = (e: PointerEvent) => {
       const r = box.getBoundingClientRect();
       go(share ? share(e, r) : clamp((e.clientX - r.left) / r.width, 0, 0.99999));
@@ -470,7 +471,8 @@ export class Ui implements UiApi {
       if (step === undefined && e.key !== 'Home' && e.key !== 'End') return;
       e.preventDefault();
       e.stopPropagation();
-      go(e.key === 'Home' ? 0 : e.key === 'End' ? 0.99999 : (((now() + step! * (e.shiftKey ? 10 : 1)) % L) + L) % L / L);
+      const next = now() + step! * (e.shiftKey ? 10 : 1) - from;
+      go(e.key === 'Home' ? 0 : e.key === 'End' ? 0.99999 : open ? clamp(next / L, 0, 0.99999) : ((next % L) + L) % L / L);
     });
   }
 
@@ -482,8 +484,8 @@ export class Ui implements UiApi {
     map.box.append(dots.map.el);
     profile.box.append(dots.line.el, dots.profile.el);
     const go = (s: number) => this.jumpTo(s);
-    this.scrub(map.box, 'Map', (u) => go(u * this.route.length), () => this.at, (e, r) => this.loop.nearest((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height) / this.route.length);
-    this.scrub(profile.box, 'Place on the loop', (u) => go(u * this.route.length), () => this.at);
+    this.scrub(map.box, 'Map', (u) => go(this.loop.placeAt(u)), () => this.at, (e, r) => this.loop.share(this.loop.nearest((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)));
+    this.scrub(profile.box, `Place on the ${this.route.open ? 'way' : 'loop'}`, (u) => go(this.loop.placeAt(u)), () => this.at);
 
     const km = h('b', { className: 'v-big' }), street = h('strong'), slope = h('span');
     const play = h('button', { type: 'button', className: 'secondary play', onclick: (e) => { if (e.detail) play.blur(); this.setPace(this.pace ? 0 : PACES[this.pick]!.v); } }, 'Play');
@@ -527,7 +529,7 @@ export class Ui implements UiApi {
   }
 
   private jumpTo(s: number) {
-    this.at = this.route.wrap(s);
+    this.at = this.route.within(s);
     this.actions.exploreTo(this.at);
     this.updateExplore(this.at);
   }
@@ -740,7 +742,7 @@ export class Ui implements UiApi {
       gap: new Readout('v-small', (k) => (Math.abs(k) < 60 ? `${Math.abs(k)} s` : clock(Math.abs(k)))),
       riding: new Readout('', clock),
       distance: new Readout('', (k) => (k / 100).toFixed(2)),
-      lap: new Readout('', (k) => `lap ${k}`),
+      lap: new Readout('', (k) => (this.route.open ? 'this way' : `lap ${k}`)),
       target: new Readout('v-mid', whole),
       left: new Readout('v-mid', clock),
       rep: new Readout('', whole),
@@ -796,7 +798,7 @@ export class Ui implements UiApi {
     const gapLabel = document.createTextNode('');
     const gapCell = h('div', { className: 'cell gap', title: 'The ghost' }, h('i', { className: 'ring' }), r.gap.el, h('span', {}, gapLabel));
     const repCell = cell('rep', r.rep, 'rep');
-    const rivalPlace = h('b'), rivalText = document.createTextNode(''), rival = h('p', { className: 'rival', hidden: true, title: 'This lap against the fastest laps' }, rivalPlace, h('span', {}, rivalText));
+    const rivalPlace = h('b'), rivalText = document.createTextNode(''), rival = h('p', { className: 'rival', hidden: true, title: this.route.open ? 'This time against the fastest ones' : 'This lap against the fastest laps' }, rivalPlace, h('span', {}, rivalText));
     const doneLap = h('span'), doneTime = h('b', { className: 'v-mid' }), doneWatts = h('span'), note = h('p', { className: 'note-of' }), done = h('div', { className: 'lap-done', hidden: true, attrs: { role: 'status' } }, h('p', {}, doneLap, doneTime, doneWatts), note);
     const caption = h('p', { className: 'near-what' }), near = h('ol', { className: 'near' }), around = h('div', { className: 'around', hidden: true }, caption, near);
     const lapLine = h('p', { className: 'lap-line', hidden: true, attrs: { role: 'status' } });
@@ -834,7 +836,7 @@ export class Ui implements UiApi {
     const keys: HTMLElement = h('nav', { className: 'keys', attrs: { 'aria-label': 'Keys' } }, power, ergKey,
       key('→', 'Bus stop', 'Pull in at the bus stop, where the teams wait', () => this.actions.pullIn()),
       key('W', 'Wave', 'Wave to the cyclists nearby. A click on one of them does it too.', () => this.actions.greet()),
-      key('T', 'Turn round', 'Turn round and ride the loop the other way', () => this.actions.turnRound()),
+      key('T', 'Turn round', this.route.open ? 'Turn round and ride back' : 'Turn round and ride the loop the other way', () => this.actions.turnRound()),
       key('F', 'Farmer’s Blow', 'Clear the nose towards the verge', () => this.actions.blow()),
       key('B', 'Pee break', 'A pee break by the trees', () => this.actions.takeBreak()),
       key('C', 'View', 'Change the view', () => this.actions.nextCamera()),
@@ -891,7 +893,7 @@ export class Ui implements UiApi {
     }
 
     r.lapTime.set(Math.floor(state.lapTime));
-    const news = lapNews(state.lap, state.lapTime, state.race.metres, this.route.length, state.race.returns, state.race.ahead);
+    const { race } = state, { lap: length } = this.route, news = race.left == null ? lapNews(state.lap, state.lapTime, race.metres, length, race.returns, race.ahead) : wayNews(state.lapTime, race.metres, length, race.left, race, !TOUCH);
     if (this.hud.lapLine.textContent !== news) { this.hud.lapLine.textContent = news; this.hud.lapLine.hidden = !news; }
     r.lap.set(state.lap);
     r.riding.set(Math.floor(state.riding));
@@ -949,7 +951,7 @@ export class Ui implements UiApi {
 
   /** How the last lap did, or this one so far, against the riders around it and their own best. */
   private updateRival(state: RideState) {
-    const { hud } = this, t = this.fastest.tell(state, this.route.length, this.onKeyboard), put = (el: HTMLElement | Text, text: string) => { if (el.textContent !== text) el.textContent = text; };
+    const { hud } = this, t = this.fastest.tell(state, this.route.lap, this.onKeyboard), put = (el: HTMLElement | Text, text: string) => { if (el.textContent !== text) el.textContent = text; };
     hud.done.hidden = !t?.done;
     // A phone has room for one line, and nobody needs a list of themselves.
     hud.around.hidden = TOUCH || !t?.lines.length;
@@ -1064,7 +1066,7 @@ export class Ui implements UiApi {
 
   private place(s: number, onMap: Marker, onProfile: Marker): number {
     const p = this.route.at(s);
-    const along = clamp(this.route.wrap(s) / this.route.length, 0, 1);
+    const along = clamp(this.loop.share(this.route.wrap(s)), 0, 1);
     onMap.move(this.loop.mapX(p.x), this.loop.mapY(p.n));
     onProfile.move(along, this.loop.profileY(p.z));
     return along;
@@ -1218,7 +1220,7 @@ export class Ui implements UiApi {
   private buildSummary() {
     const totals = h('dl', { className: 'totals' }), sum = h('p', { className: 'note', hidden: true });
     const laps = h('ol', { className: 'laps' });
-    const noLaps = h('p', { className: 'note' }, `No full laps this time. One lap is ${(this.route.length / 1000).toFixed(2)} km.`);
+    const noLaps = h('p', { className: 'note' }, this.route.open ? `Not the whole way this time. From line to line it is ${(this.route.lap / 1000).toFixed(2)} km.` : `No full laps this time. One lap is ${(this.route.lap / 1000).toFixed(2)} km.`);
     const save = h('button', { type: 'button', className: 'primary wide', onclick: () => { this.actions.saveFit(); this.kept = true; } }, 'Save FIT file');
 
     const name = h('input', { type: 'text', maxLength: 120, autocomplete: 'off', oninput: () => this.renderStrava() });
@@ -1244,7 +1246,7 @@ export class Ui implements UiApi {
       el: h('main', { className: 'sheet done day', hidden: true },
         h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), h('p', {}, this.route.data.name)), totals, sum, again),
         h('section', { className: 'options' },
-          h('div', { className: 'group' }, h('h2', {}, 'Laps'), laps, noLaps),
+          h('div', { className: 'group' }, h('h2', {}, this.route.open ? 'From line to line' : 'Laps'), laps, noLaps),
           this.fastest.after,
           h('div', { className: 'group' }, h('h2', {}, 'Ride file'), save,
             h('p', { className: 'note' }, 'Then add the file at ', out('https://www.strava.com/upload/select', 'Strava'), ', ', out('https://connect.garmin.com/app/import-data', 'Garmin Connect'),
@@ -1412,7 +1414,7 @@ export class Ui implements UiApi {
       h('li', {}, h('b', {}, clock(Math.round(t))), t === best && s.laps.length > 1 ? h('small', {}, 'fastest') : null)));
     laps.hidden = !s.laps.length;
     noLaps.hidden = !!s.laps.length;
-    name.value = s.laps.length > 1 ? `${this.route.data.name}, ${s.laps.length} laps` : this.route.data.name;
+    name.value = s.laps.length > 1 ? `${this.route.data.name}, ${this.route.open ? s.laps.length === 2 ? 'there and back' : `${s.laps.length} times` : `${s.laps.length} laps`}` : this.route.data.name;
     this.showPictures(s.pictures ?? []);
     problem.textContent = '';
     this.kept = false;

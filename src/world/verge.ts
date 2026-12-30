@@ -21,8 +21,8 @@ export class Verges {
 
   /** The best place near `s` metres along the way the rider goes just now, for a bike that stands `x` metres right of the centre line. Null if there is none. */
   find(s: number, x: number): Verge | null {
-    const { ctx } = this, { way, route, meta, paving } = ctx, back = way !== route, on = route.wrap(back ? -s : s), side = back ? 1 : -1, L = route.length;
-    const off = (a: number) => { const d = Math.abs(on - a) % L; return Math.min(d, L - d); };
+    const { ctx } = this, { way, route, meta, paving } = ctx, back = way !== route, L = route.length, on = route.wrap(back ? L - s : s), side = back ? 1 : -1;
+    const off = (a: number) => Math.abs(route.close(a, on) - on);
     if (on > BRIDGE[0] && on < BRIDGE[1]) return null;
     if (meta.stops.some(([a, where]) => where === side && off(a) < STOP) || meta.crossings.some((a) => off(a) < CROSSING)) return null;
     if (paving.info.pavements.some(([a, b, where]) => where === side && on > a - 10 && on < b + 10)) return null;

@@ -325,7 +325,7 @@ export class Packs {
   /** Somebody of them was greeted: the others at the stop take it for a sign too. */
   greeted(r: Other) { if (this.waiting.some((p) => p.mates.includes(r as Mate))) r.greeted = true; }
 
-  private close(v: number, to: number) { const L = this.route.length; return to + ((((v - to) % L) + L * 1.5) % L) - L / 2; }
+  private close(v: number, to: number) { return this.route.close(v, to); }
 
   /** Where the first and the last of the rider's own group are. */
   together(me: number): [number, number] {
@@ -358,7 +358,7 @@ export class Packs {
       if (lead.solo === 'rival' && (lead.age > 240 || speed < 2 || nearStop)) p.mode = 'leave';
       // Done with: those who said goodbye, those the rider has left behind, those who are long past, and whoever is far off or would be flown past.
       const off = lead.s - me, done = p.mode === 'leave' || Math.abs(off) > (p.over ? 260 : 750) || (p.mode === 'cruise' && speed > 12.5) || (off < 0 ? p.mode === 'cruise' : p.kind === 'train' && p.mode !== 'ease');
-      if (done && p.mates.every((m) => Math.abs(m.s - me) > 90 && this.unseen(m.s))) { this.packs.splice(i, 1); this.next = Math.max(this.next, 60 + this.random() * 90); }
+      if (p.mates.every((m) => !this.route.has(m.s) || (done && Math.abs(m.s - me) > 90 && this.unseen(m.s)))) { this.packs.splice(i, 1); this.next = Math.max(this.next, 60 + this.random() * 90); }
     }
     const waits = this.waiting.length > 0;
     if (this.edge && !quiet && ((this.crewDue && !waits) || (!waits && ahead > 150 && ahead < 720 && (viewers.every((at) => Math.abs(stop - at) > FAR) || [0, 12, 24].every((d) => this.unseen(stop + d)))))) this.meet(me);
@@ -417,7 +417,7 @@ export class Packs {
   private place(me: number, behind: boolean, vehicles: readonly Vehicle[]): number | null {
     for (let k = 0; k < 10; k++) {
       const s = me + (behind ? -1 : 1) * (110 + this.random() * 380);
-      if ([0, -12].every((d) => this.unseen(s + d)) && !vehicles.some((c) => Math.abs(c.s - s) < 70 || (c.dir > 0 && (behind ? c.s > s && c.s < me : c.kind === 'bus' && c.s > me && c.s < s + 200)))) return s;
+      if ([0, -12].every((d) => this.route.has(s + d) && this.unseen(s + d)) && !vehicles.some((c) => Math.abs(c.s - s) < 70 || (c.dir > 0 && (behind ? c.s > s && c.s < me : c.kind === 'bus' && c.s > me && c.s < s + 200)))) return s;
     }
     return null;
   }

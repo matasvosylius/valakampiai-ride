@@ -63,8 +63,6 @@ export interface RoadFacts {
   trucks?: readonly [number, number];
   /** From where to where cars go the usual way round only: one carriageway of a wide road, a slip road, a roundabout. It may lead across the start. */
   oneWay?: readonly [number, number];
-  /** Whether one car in eight is a certain black BMW. */
-  diesel?: boolean;
 }
 
 /** Most there can be at once, those included that belong to friends. Of its own a computer has five cars at most, one bus and one truck: with more of them, groups and buses only get in each other's way. */
@@ -167,7 +165,8 @@ export class Traffic {
     // Braking starts in time for whatever comes next.
     const brakingFor = (sign: 1 | -1) => {
       const v = free.slice();
-      for (let k = 2 * n; k > 0; k--) { const i = route.wrapIndex(sign * k), j = route.wrapIndex(sign * (k + 1)); v[i] = Math.min(v[i]!, Math.sqrt(v[j]! ** 2 + 2 * EASE * ds)); }
+      const point = (k: number) => (((sign * k) % n) + n) % n;
+      for (let k = 2 * n; k > 0; k--) { const i = point(k), j = point(k + 1); v[i] = Math.min(v[i]!, Math.sqrt(v[j]! ** 2 + 2 * EASE * ds)); }
       return v;
     };
     this.pace = [brakingFor(1), brakingFor(-1)];
@@ -412,7 +411,7 @@ export class Traffic {
   }
 
   /** The same place on the loop as `v`, but counted so that it lies closest to `to`. */
-  private close(v: number, to: number) { const L = this.route.length; return to + ((((v - to) % L) + L * 1.5) % L) - L / 2; }
+  private close(v: number, to: number) { return this.route.close(v, to); }
   private count(dir: number) { return this.cars.reduce((a, c) => a + (c.kind === 'car' && c.dir === dir && (!c.from || Math.abs(c.s - this.me) < AROUND) ? 1 : 0), 0); }
   private quiet = false;
   /** Is there a place among the drawn ones? */
@@ -452,7 +451,7 @@ export class Traffic {
         // A bus runs its whole line, seen or not, and turns off the loop at the end of it.
         c.s = this.close(c.s, this.me);
         if (this.over(c) && Math.abs(off) > 40 && this.unseen(c.s)) this.cars.splice(i, 1);
-      } else if (seers.every((me) => { const by = (c.s - me) * c.dir; return Math.abs(by) > 1500 || (by > 100 && (by > 800 || this.hidden(me, c.s))); }) || (c.dir === this.against && (off > 40 ? this.oneWay(c.s, 0) : c.dir > 0 && off < -15 && this.oneWay(c.s, 60)))) this.cars.splice(i, 1); // past the rider, or hopelessly far away, or turned off where the road goes the other way only
+      } else if (!this.route.has(c.s) || seers.every((me) => { const by = (c.s - me) * c.dir; return Math.abs(by) > 1500 || (by > 100 && (by > 800 || this.hidden(me, c.s))); }) || (c.dir === this.against && (off > 40 ? this.oneWay(c.s, 0) : c.dir > 0 && off < -15 && this.oneWay(c.s, 60)))) this.cars.splice(i, 1); // past the rider, or hopelessly far away, or turned off where the road goes the other way only
     }
     this.nextTowards -= (Math.max(speed, 4) + 11) * dt;
     this.nextAlong -= dt;
@@ -473,7 +472,7 @@ export class Traffic {
     this.nextTruck = 3;
     for (let back = 130; back < 1000; back += 30) {
       const at = this.me - back;
-      if (!this.unseen(at) || this.occupied(at, 60, 60, bikes)) continue;
+      if (!this.route.has(at) || !this.unseen(at) || this.occupied(at, 60, 60, bikes)) continue;
       this.cars.push(this.vehicle('truck', 0, 1, at, 1));
       this.nextTruck = NEXT_TRUCK[0] + this.random() * (NEXT_TRUCK[1] - NEXT_TRUCK[0]);
       return;
@@ -494,10 +493,10 @@ export class Traffic {
     for (let k = 0; k < 8; k++) {
       const s = this.me - dir * (150 + this.random() * 700);
       if (dir === this.against && this.oneWay(s, dir * (Math.abs(this.me - s) + (dir > 0 ? FOLLOW : AFTER)))) continue;
-      if (!this.unseen(s) || this.occupied(s, 70, 60, bikes)) continue;
+      if (!this.route.has(s) || !this.unseen(s) || this.occupied(s, 70, 60, bikes)) continue;
       const c = this.vehicle('car', slot, dir, s, 1.12 + this.random() * 0.24);
       // Told by its looks, so that nobody else on the road drives any differently for it.
-      if (this.facts.diesel && c.look < DIESEL.share) { c.diesel = true; c.mood += DIESEL.hurry; }
+      if (c.look < DIESEL.share) { c.diesel = true; c.mood += DIESEL.hurry; }
       this.cars.push(c);
       return true;
     }
@@ -505,8 +504,9 @@ export class Traffic {
   }
   /** Does the traffic go one way somewhere between here and so many metres on? */
   private oneWay(s: number, on: number) {
-    const { facts: { oneWay }, route: { length: L } } = this;
+    const { facts: { oneWay }, route: { length: L, open } } = this;
     if (!oneWay) return false;
+    if (open) return Math.min(s, s + on) < oneWay[1] && Math.max(s, s + on) >= oneWay[0];
     const [from, to] = oneWay, start = this.route.wrap(Math.min(s, s + on) - from), long = (to - from + L) % L;
     return start < long || start + Math.abs(on) > L;
   }

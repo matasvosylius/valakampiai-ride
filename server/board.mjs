@@ -33,7 +33,7 @@ const FLYING = 12_000;
 export const PARTS = 20;
 /**
  * The loops with a list. `seconds`: the least and the most one lap can take, and one part of it: nobody rides a whole part at 118 km/h.
- * `legs`: watts per kilogram the best in the world hold for as long as a lap takes. `lists`: what the names of its lists begin with.
+ * `legs`: watts per kilogram the best in the world hold for as long as a lap takes. `drop`: only for a way that is no loop, how many metres one of its lines lies above the other. `lists`: what the names of its lists begin with.
  */
 export const LOOPS = {
   valakampiai: { length: ROAD.length, seconds: [300, 3600], part: [8, 1800], legs: 7, lists: 'board' },
@@ -49,17 +49,17 @@ const AT_ONCE = 35_000;
 const between = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
 
 /**
- * What is wrong with a lap, or null. The loop ends as high as it begins, so its hills cancel out, and for a given time no way of riding meets less
- * air than an even pace. Whoever says they were quicker than that on their watts was not.
+ * What is wrong with a lap, or null. A loop ends as high as it begins, so its hills cancel out. A way with two ends may be ridden either way, so whoever
+ * rides it is taken to have ridden down. For a given time no way of riding meets less air than an even pace. Whoever says they were quicker than that on their watts was not.
  */
 export function wrongWith({ map, seconds, watts, riderKg, bikeKg, parts }) {
   const loop = loopOf(map);
   if (!loop || !between(seconds, ...loop.seconds) || !between(watts, 20, 700) || !between(riderKg, 30, 200) || !between(bikeKg, 3, 40)) return 'numbers';
   if (!Array.isArray(parts) || parts.length !== PARTS || !parts.every((p) => between(p, ...loop.part)) || Math.abs(parts.reduce((a, p) => a + p, 0) - seconds) > 1) return 'numbers';
   if (watts / riderKg > loop.legs) return 'legs';
-  const { crr, rho, efficiency, cda, cdaAt, cdaPower, g } = ROAD, { length } = loop, v = length / seconds;
+  const { crr, rho, efficiency, cda, cdaAt, cdaPower, g } = ROAD, { length, drop = 0 } = loop, v = length / seconds;
   const rolling = crr * (riderKg + bikeKg) * g * length, air = 0.5 * rho * cda * (riderKg / cdaAt) ** cdaPower * (1 - DRAFT) * v * v * length;
-  return watts * efficiency * seconds + FLYING < rolling + air ? 'time' : null;
+  return watts * efficiency * seconds + FLYING + (riderKg + bikeKg) * g * drop < rolling + air ? 'time' : null;
 }
 
 /** Letters, digits and a few marks, 2 to 20 of them, or null. */

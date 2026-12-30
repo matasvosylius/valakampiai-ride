@@ -31,6 +31,8 @@ export interface Written {
   keys?: boolean;
   /** They had turned round and were on the way back to where this lap began. Older rides don't say. */
   returns?: boolean;
+  /** On an open way: they were not on the way from line to line. */
+  untimed?: boolean;
   /** They were still on the way to the first lap. Rides from before 0.9.0 had their first lap begin where they set off, and keep that line. */
   leads?: boolean;
   best: { seconds: number; watts: number; parts: number[] } | null;
@@ -84,6 +86,10 @@ export class Session {
   leads: boolean;
   /** They have turned round and ride back towards it. The lap goes on all the same, until they are back there. */
   returns = false;
+  /** On an open way: they are past the finish line, or have set off somewhere between the two lines. No clock runs until they come to a line from outside. */
+  untimed = false;
+  /** They have come to an end of the open way. The ride is over. */
+  over = false;
   private lapStart = 0;
   private marks: LapMark[] = [];
   private age = Infinity;
@@ -119,16 +125,17 @@ export class Session {
   constructor(private route: Route, readonly rider: RiderParams, readonly ghost: GhostLap | null, readonly workout: Workout | null, private startedAt: number, readonly from = 0, line = from) {
     this.top = route.elevation(from);
     this.base = from;
-    this.line = from + route.wrap(line - from);
-    this.leads = this.line > from;
+    this.line = from;
+    this.leads = false;
+    if (route.open) this.aim(); else { this.line = from + route.wrap(line - from); this.leads = this.line > from; }
     this.ghostLead = ghost ? ghostTime(ghost, route.wrap(from)) : 0;
   }
 
   /** To write the ride down. The samples are apart, because they only ever get more. */
   written(): Written {
-    const { distance, elapsed, riding, ascent, top, base, back, returns, leads, lapStart, lapCounted, keys, best, pedals, counted, ghostLead, workout, rider: { riderKg, bikeKg } } = this;
+    const { distance, elapsed, riding, ascent, top, base, back, returns, untimed, leads, lapStart, lapCounted, keys, best, pedals, counted, ghostLead, workout, rider: { riderKg, bikeKg } } = this;
     return {
-      distance, elapsed, riding, ascent, top, base, back, returns, leads, lapFrom: this.line - base, lapStart, lapCounted, keys, best, pedals, counted, ghostLead, workout, riderKg, bikeKg,
+      distance, elapsed, riding, ascent, top, base, back, returns, ...(untimed && { untimed }), leads, lapFrom: this.line - base, lapStart, lapCounted, keys, best, pedals, counted, ghostLead, workout, riderKg, bikeKg,
       work: this.work - this.workFrom, laps: [...this.laps], parts: this.lapParts(), marks: [...this.marks], ghost: this.ghost?.time ?? null, erg: this.erg.own,
     };
   }
@@ -140,7 +147,7 @@ export class Session {
   static again(ways: readonly [Route, Route], { riderKg, bikeKg, ghost, workout, erg, lapFrom, ...was }: Written, samples: readonly Sample[], startedAt: number): Session {
     const s = new Session(ways[was.back ? 1 : 0], riderOf(riderKg, bikeKg), ways[0].data.ghost.find((g) => g.time === ghost) ?? null, workout, startedAt);
     // Rides from before this was written down with every lap count all of them from the first one.
-    const { length } = s.route, whole = was.returns ? 0 : Math.max(0, Math.floor((was.distance - lapFrom) / length)) * length;
+    const { length, open } = s.route, whole = was.returns || open ? 0 : Math.max(0, Math.floor((was.distance - lapFrom) / length)) * length;
     Object.assign(s, was, { line: was.base + lapFrom + whole });
     for (const q of samples) { s.samples.push(q); s.pushed += q.power; }
     if (erg !== null) s.erg.hold(erg, 0);
@@ -176,12 +183,14 @@ export class Session {
   /** Where on the loop this lap began, and how far into it they are. On the way back it gets less. */
   get lapBegan() { return this.route.wrap(this.line); }
   get lapMetres() { return Math.max(0, this.gone); }
+  /** Metres to where an open way ends, or null on a loop. */
+  get left() { return this.route.open ? this.route.to - this.at : null; }
   /** Which part of the loop they are on. */
-  private get partNow() { const on = partAt(this.lapS, this.route.length); return this.back ? PARTS - 1 - on : on; }
+  private get partNow() { const { zero, lap } = this.route, on = partAt(this.lapS - zero, lap); return this.back ? PARTS - 1 - on : on; }
   private get gone() { return this.returns ? this.line - this.at : this.at - this.line; }
   /** Metres to the line where the first lap begins, or 0 after that. */
   get ahead() { return this.leads ? this.line - this.at : 0; }
-  get lapTime() { return this.leads ? 0 : this.elapsed - this.lapStart; }
+  get lapTime() { return this.leads || this.untimed ? 0 : this.elapsed - this.lapStart; }
   get point() { return this.workout ? workoutAt(this.workout, this.elapsed) : null; }
   /** What the workout asks for now. Its free parts and the time after it have no number, and there the rider decides. */
   get workoutWatts() { return this.point?.target ?? null; }
@@ -197,7 +206,7 @@ export class Session {
   /** Move time forward, however long the gap was since the last call. */
   advance(dt: number, now: number) {
     if (this.paused) { this.weight = 0; this.erg.letGo(); this.sprint.end(); return; }
-    for (let left = dt; left > 1e-6;) {
+    for (let left = dt; left > 1e-6 && !this.over;) {
       const h = Math.min(STEP, left);
       left -= h;
       this.age += h;
@@ -221,9 +230,28 @@ export class Session {
       const part = this.partNow;
       this.parts[part]! += h;
       this.climb();
-      if (this.gone >= this.route.length) { this.line += this.route.length; this.begin(part, true); } else if (this.leads ? this.gone >= 0 : this.returns && this.gone <= 0) this.begin(part, false);
+      if (this.route.open) this.along(part);
+      else if (this.gone >= this.route.length) { this.line += this.route.length; this.begin(part, true); } else if (this.leads ? this.gone >= 0 : this.returns && this.gone <= 0) this.begin(part, false);
       if (this.elapsed + 1e-6 >= this.samples.length) this.record(now - left);
     }
+  }
+
+  /** On an open way one rides from the first line to the second. After that, or back at the first one, no clock runs until they have turned round and come to a line again. */
+  private along(part: number) {
+    if (this.leads) { if (this.gone >= 0) this.begin(part, false); } else if (!this.untimed && (this.returns ? this.gone <= 0 : this.gone >= this.route.lap)) {
+      const whole = !this.returns;
+      if (whole) this.line += this.route.lap;
+      this.begin(part, whole);
+      this.aim();
+    }
+    // Whoever is just turning round there may do so.
+    if (this.at >= this.route.to && this.cap === null) this.over = true;
+  }
+  /** With no clock running on an open way: which line comes next? Before the first one they ride towards it. */
+  private aim() {
+    this.line = this.route.open![0];
+    this.leads = this.at < this.line;
+    this.untimed = !this.leads;
   }
 
   /** A new lap: they have just crossed its line. `whole`: all the way round the loop, or else back to it, or there for the first time. */
@@ -256,10 +284,11 @@ export class Session {
    * simply come to the line from the other side.
    */
   reverse(route: Route) {
-    const { gone } = this, line = route.length - this.route.wrap(this.line);
+    const { gone } = this, line = route.length - this.route.wrap(this.line), rides = !this.leads && !this.untimed;
     this.base = route.length - this.route.wrap(this.at) - this.distance;
     this.route = route;
-    if (this.leads) this.line = this.at + route.wrap(line - this.at);
+    if (route.open && !rides) this.aim();
+    else if (this.leads) this.line = this.at + route.wrap(line - this.at);
     else {
       this.returns = !this.returns;
       this.line = this.returns ? this.at + gone : this.at - gone;
@@ -267,7 +296,7 @@ export class Session {
     this.back = !this.back;
     this.heading = 0;
     // The turn itself has taken them back over the line.
-    if (this.returns && gone <= 0) this.begin(this.partNow, false);
+    if (this.returns && gone <= 0) { this.begin(this.partNow, false); if (route.open) this.aim(); }
     // Back on the usual way, the ghost sets off again side by side.
     if (!this.back && this.ghost) this.ghostLead = ghostTime(this.ghost, route.wrap(this.at)) - this.elapsed;
   }
@@ -294,12 +323,12 @@ export class Session {
     return start < this.samples.length ? [...this.marks, { start, end: this.samples.length }] : this.marks;
   }
 
-  ghostAt(): number | null { return this.ghost && !this.back ? ghostDistance(this.ghost, this.route.length, this.elapsed + this.ghostLead) : null; }
+  ghostAt(): number | null { return this.ghost && !this.back && !this.route.open ? ghostDistance(this.ghost, this.route.length, this.elapsed + this.ghostLead) : null; }
 
   /** Seconds ahead (+) of or behind (-) the ghost at this spot on the road. */
   ghostGap(): number | null {
     const g = this.ghost;
-    if (!g || this.back) return null;
+    if (!g || this.back || this.route.open) return null;
     const laps = Math.floor(this.at / this.route.length);
     return laps * g.time + ghostTime(g, this.at - laps * this.route.length) - this.ghostLead - this.elapsed;
   }
