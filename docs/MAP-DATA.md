@@ -90,7 +90,7 @@ Signs that could not be read are left out. A few places were pictured long ago, 
 | The rest of the way, 28 km | The roads in the open map: 2612 to Antanavas, 136 to the southernmost corner, 230 and 183 through Ąžuolų Būda, and the bike path beside road 183 to Kazlų Rūda. There the loop goes over the level crossing on Žemaitės g., because the straight way leads over a bridge with stairs |
 | The bike path | The rider rides on it, and cars drive on the road beside it |
 | The railways, with their tracks and level crossings | Where the open map has them, laid with rails, sleepers and stones |
-| Hills | The two open surveys, with the trees taken off, as on the loop round Bezdonys |
+| Hills | The two open surveys, with the trees taken off, as on the loop round Bezdonys. Then compared with heights measured on the road itself and put right in 14 places (`tools/ruda-plus/looked/hills.json`). They now differ by half a metre on the usual, by 2 m at the most |
 | The river Šešupė, below the road between Antanavas and Gavaltuva | Its banks are from the open map. It is cut into pieces of 150 m, each as high as the land beside it, so that it falls on its way |
 | What stands along the new road, how wide and worn it is, its paint, which trees grow there | Noted by eye along all 28 km in Street View, in both directions and to both sides, in `tools/ruda-plus/looked/`. Places are good to a few metres, heights and widths are estimates. `tools/ruda-plus/checked.json` says for every place whether somebody looked there, and in which direction |
 | The junctions from Bartininkai on, the zebras, level crossings and both ends of the bike path | Noted one by one from each of their arms, in `tools/ruda-plus/junctions.json`, good to a metre or two |

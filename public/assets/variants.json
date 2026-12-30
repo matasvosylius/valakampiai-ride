@@ -252,14 +252,14 @@
   "phone": "/assets/phone/data/ruda-plus/land.webp"
  },
  "/data/ruda-plus/sun.png": {
-  "of": "d35ccdd723",
+  "of": "f68ada63f8",
   "high": "/assets/high/data/ruda-plus/sun.webp",
   "medium": "/assets/medium/data/ruda-plus/sun.webp",
   "low": "/assets/low/data/ruda-plus/sun.webp",
   "phone": "/assets/phone/data/ruda-plus/sun.webp"
  },
  "/data/ruda-plus/wood.png": {
-  "of": "8aab43e130",
+  "of": "283b30e952",
   "high": "/assets/high/data/ruda-plus/wood.webp",
   "medium": "/assets/medium/data/ruda-plus/wood.webp",
   "low": "/assets/low/data/ruda-plus/wood.webp"
