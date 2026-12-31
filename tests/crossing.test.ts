@@ -112,7 +112,34 @@ describe('choosing', () => {
     expect(x.now(0)).toMatchObject({ left: { name: 'Kazlųrūdietiškas', way: 'Turn left, 31.8 km', picked: true }, right: { name: 'Kazlųrūdietiškas+', way: `Straight on, ${MAPS['ruda-plus'].km} km`, picked: false }, part: null });
     for (let m = 900; m > -5; m -= 10) expect(x.step(at(Math.max(0, m)), true)).toBe(false);
   });
-  it('goes over just before the fork, once the other map is there, and waits for it otherwise', () => {
+  it('goes over long before the fork, once the other page is ready for that place and nobody can see it', () => {
+    const x = new Crossing(), here = (at: number, time: number, clear = true) => ({ at, time, clear: () => clear });
+    x.step(at(1500), true, here(0, 10));
+    expect(x.prepare(here(0, 10), 10)).toBeNull(); // nobody wants it
+    x.take('right', 10);
+    expect(x.prepare(here(0, 10), 10)).toBe(15);
+    expect(x.prepare(here(5, 10.5), 10)).toBeNull(); // it has been asked already
+    expect(x.step(at(1490), true, here(10, 11))).toBe(false); // the other page is still at it
+    x.ready();
+    expect(x.step(at(1489), true, here(11, 11.1))).toBe(false); // they may think again
+    expect(x.step(at(1485), true, here(15, 11.5, false))).toBe(false); // somebody would see it
+    expect(x.step(at(1485), false, here(15, 11.5))).toBe(false);
+    expect(x.step(at(1484), true, here(16, 11.6))).toBe(true);
+    // Too far on by now: the place is made ready anew.
+    expect(x.step(at(1300), true, here(200, 30))).toBe(false);
+    expect(x.prepare(here(200, 30), 10)).toBe(15);
+  });
+  it('asks for a place again if the other page doesn’t answer, and never for one behind the last metres', () => {
+    const x = new Crossing(), here = (at: number, time: number) => ({ at, time, clear: () => true });
+    x.step(at(BEFORE + 6), true, here(0, 10));
+    x.take('right', 10);
+    expect(x.prepare(here(0, 10), 12)).toBeCloseTo(6);
+    expect(x.prepare(here(1, 12), 12)).toBeNull();
+    expect(x.prepare(here(2, 14.5), 12)).not.toBeNull();
+    x.take('left', 15);
+    expect(x.prepare(here(3, 20), 12)).toBeNull();
+  });
+  it('goes over just before the fork at the latest, and waits there for the other map if it isn’t there yet', () => {
     const x = new Crossing();
     x.step(at(500), false);
     x.take('right');
@@ -129,7 +156,13 @@ describe('choosing', () => {
     x.take('right'); x.take('left');
     expect(x.step(at(10), true)).toBe(false);
   });
-  it('doesn’t ask again at the fork they have just come over', () => {
+  it('goes on asking behind an early crossing, with the road they have chosen', () => {
+    const x = new Crossing();
+    x.reset();
+    x.step(nextFork('ruda-plus', FORKS[0]!.roads['ruda-plus']!.at - 1000, false, ways('ruda-plus')[0].length), true);
+    expect(x.now(0)).toMatchObject({ metres: 1000, left: { name: 'Kazlųrūdietiškas', picked: false }, right: { name: 'Kazlųrūdietiškas+', picked: true }, part: null });
+  });
+  it('doesn’t ask again at the fork they have just come straight over', () => {
     const x = new Crossing();
     x.reset(true);
     x.step(at(20), true);

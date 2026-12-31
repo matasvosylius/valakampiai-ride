@@ -238,6 +238,10 @@ export class World {
     this.env.sky.material.uniforms.uGain!.value = Math.pow(1 / this.renderer.toneMappingExposure, 0.7);
   }
 
+  /** The wind and the light just now, for a page that goes on with this very moment. */
+  get air(): [wind: number, light: number] { return [this.elapsed, this.renderer.toneMappingExposure]; }
+  set air([wind, light]) { this.elapsed = wind; this.renderer.toneMappingExposure = light; }
+
   resize() {
     const el = this.renderer.domElement.parentElement!;
     const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight);

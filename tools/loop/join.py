@@ -9,10 +9,11 @@ Both have the same "middle" and "half", so every place has the same numbers in b
 What lies nearer to the shared road, or within 190 m of it, is the other loop's. Only what is painted on the ground where the two part is this loop's own, as there each has
 another road for its main one. Outputs: all files of public/data/<into>.
 """
-import json, math, shutil
+import functools, json, math
 from common import *
 from PIL import Image
 from scipy.spatial import cKDTree
+print = functools.partial(print, flush=True)
 
 INTO, WITH = ABOUT['join']['into'], ABOUT['join']['with']; OLD, NEW = f'public/data/{WITH}/', f'public/data/{INTO}/'; os.makedirs(NEW, exist_ok=True)
 read = lambda folder, name: json.load(open(folder + name))
@@ -96,9 +97,14 @@ def sheets(name, ta, tb, tn, scale=1):
         r, c = divmod(k, tn['across']); x0, n1 = corner(tn, k); there = q in pa, q in pb
         if not all(there): best = inside(a, ta, pa[q]) if there[0] else inside(b, tb, pb[q])
         else:
-            u, v = np.meshgrid(x0 + off, n1 - off); p_ = np.c_[u.ravel(), v.ravel()]; m = mine(p_) > .5
-            if painted(name): m |= np.min([np.hypot(*(p_ - e).T) for e in ends], 0) < CORE
-            best = np.where(m.reshape(full, full)[..., None], inside(a, ta, pa[q]), inside(b, tb, pb[q]))
+            # Only a square that both have a part in is looked at point by point.
+            some = off[np.linspace(0, full - 1, 9).astype(int)]; u, v = np.meshgrid(x0 + some, n1 - some); m = mine(np.c_[u.ravel(), v.ravel()]) > .5; h_ = tn['size'] / 2
+            cut = painted(name) and min(math.dist((x0 + h_, n1 - h_), e) for e in ends) < CORE + 2 * h_
+            if cut or m.any() and not m.all():
+                u, v = np.meshgrid(x0 + off, n1 - off); p_ = np.c_[u.ravel(), v.ravel()]; m = mine(p_) > .5
+                if cut: m |= np.min([np.hypot(*(p_ - e).T) for e in ends], 0) < CORE
+                best = np.where(m.reshape(full, full)[..., None], inside(a, ta, pa[q]), inside(b, tb, pb[q]))
+            else: best = inside(a, ta, pa[q]) if m.all() else inside(b, tb, pb[q])
         out[r * full:(r + 1) * full, c * full:(c + 1) * full] = best
     Image.fromarray(out).save(NEW + name, optimize=True)
 painted = lambda name: name == 'streets.png'

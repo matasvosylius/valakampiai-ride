@@ -1,14 +1,21 @@
-/** Which of two roads the rider takes at the next fork, and when it is time to go over to the other map. No drawing here. */
+/**
+ * Which of two roads the rider takes at the next fork, and when it is time to go over to the other map. No drawing here.
+ * On the road that both have, the two maps are the same to the last tree (tools/loop/join.py). So the ride goes over long before the fork, wherever nobody can see it.
+ */
 import { MAPS } from '../maps';
 import type { Choice, Road } from '../ride/forks';
 import { roadOn, wayOf } from '../ride/forks';
 import type { Route, RoutePoint } from '../ride/route';
 import type { Place } from './link';
 
-/** Metres ahead from which a fork can be chosen: long enough for the other map to load, also downhill. */
+/** Metres ahead from which a fork can be chosen. */
 export const SIGHT = 2000;
-/** Metres before the fork where the ride goes over. Both maps still look the same there. */
-export const BEFORE = 30;
+/** Metres before the fork where the ride goes over at the latest. */
+export const BEFORE = 60;
+/** Seconds that a choice has to stand before the ride goes over for it. */
+export const STANDS = 1.2;
+/** The other page gets a place ready so many seconds ahead of the rider, it is good for so many metres around it, and it is asked again after so many seconds. */
+const LEAD = 1.5, GOOD = 80, AGAIN = 4;
 /** Whoever comes over a road that only one of the two has goes over where it begins to bend, see Arm. From so many metres before the fork the road runs straight on for them. */
 export const STRAIGHTENS = 70;
 
@@ -19,6 +26,9 @@ export interface RoadNow { name: string; way: string; picked: boolean; other: bo
 /** The fork as the display shows it. `part`: how much of the other map is loaded, null as long as nobody wants it. `waits`: they stand at the fork because of it. */
 export interface ForkNow { metres: number; left: RoadNow; right: RoadNow; part: number | null; waits: boolean }
 
+/** Where they are, metres ridden, when that is, seconds, and whether everything around them can go along or is out of sight. */
+export interface Here { at: number; time: number; clear: () => boolean }
+
 export class Crossing {
   /** The fork ahead, once it is in sight. */
   choice: Choice | null = null;
@@ -26,11 +36,15 @@ export class Crossing {
   wants = false;
   /** They are at the fork, and the other map isn't there yet. */
   waits = false;
-  /** They have just come over this fork from the other map. */
+  /** They have just come straight over this fork from the other map. */
   private done = false;
+  /** Since when they want it, seconds. */
+  private since = 0;
+  /** What the other page gets ready: where that is, metres ridden, when it was asked to, and whether it has. */
+  private place: { at: number; asked: number; set: boolean } | null = null;
 
   /** `c`: the next fork, or null where there is nothing to choose. Returns true when it is time to go over. `there`: the other map is ready. */
-  step(c: Choice | null, there: boolean): boolean {
+  step(c: Choice | null, there: boolean, here?: Here): boolean {
     const was = this.choice;
     if (was && this.wants && was.metres < PAST && (!c || c.other.at !== was.other.at || c.metres > was.metres + 200)) c = { ...was, metres: 0 };
     const near = c && c.metres < SIGHT;
@@ -38,14 +52,36 @@ export class Crossing {
     const choice = near && !this.done ? c : null;
     if (!choice || (this.choice && (choice.other.at !== this.choice.other.at || choice.metres > this.choice.metres + 200))) this.wants = false;
     this.choice = choice;
-    const now = this.wants && choice!.metres <= (choice!.shared ? BEFORE : choice!.stay.bends);
+    if (!this.wants) this.place = null;
+    const now = this.wants && (choice!.metres <= (choice!.shared ? BEFORE : choice!.stay.bends) || (there && !!here && this.early(choice!, here)));
     this.waits = now && !there;
     return now && there;
   }
+  /** On the road that both maps have, with everything ready on the other page. */
+  private early({ metres, shared }: Choice, { at, time, clear }: Here): boolean {
+    return metres < shared && !!this.place?.set && Math.abs(at - this.place.at) < GOOD && time - this.since >= STANDS && clear();
+  }
+  /** What the other page has to get ready now: a place so many metres ahead of the rider, or null as long as the last one is good. `speed`: m/s. */
+  prepare({ at, time }: Here, speed: number): number | null {
+    const { choice: c, place: p } = this;
+    if (!c || !this.wants) return null;
+    const last = c.metres - (c.shared ? BEFORE : c.stay.bends);
+    if (p && (time - p.asked < AGAIN || (p.set && (!c.shared || at < p.at + GOOD)))) return null;
+    const ahead = Math.max(0, c.shared ? Math.min(last, speed * LEAD) : last);
+    this.place = { at: at + ahead, asked: time, set: false };
+    return ahead;
+  }
+  /** It is ready there. */
+  ready() { if (this.place) this.place.set = true; }
   /** The road on that hand, please. */
-  take(side: 'left' | 'right') { if (this.choice) this.wants = roadOn(side, this.choice) === this.choice.other; }
-  /** They have come over from the other map, or start anew. */
-  reset(over = false) { this.choice = null; this.wants = this.waits = false; this.done = over; }
+  take(side: 'left' | 'right', time = 0) {
+    if (!this.choice) return;
+    const was = this.wants;
+    this.wants = roadOn(side, this.choice) === this.choice.other;
+    if (this.wants !== was) { this.since = time; this.place = null; }
+  }
+  /** They have come over from the other map, or start anew. `done`: straight over the junction, so there is nothing to choose any more. */
+  reset(done = false) { this.choice = this.place = null; this.wants = this.waits = false; this.done = done; }
 
   now(part: number): ForkNow | null {
     const c = this.choice;

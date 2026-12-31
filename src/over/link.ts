@@ -1,7 +1,8 @@
 /**
  * Another map while somebody rides: a second page of the game, inside this one and out of sight. The browser gives it a process of its own (Document-Isolation-Policy,
- * see vercel.json), so it can take half a minute to grow its forest while the ride here goes on without a hitch. Where the roads of the two maps part, the whole ride
- * goes over to it, and the page it came from waits underneath in case the rider comes back. The two only ever send each other words.
+ * see vercel.json), so it can take half a minute to grow its forest without a hitch here. That begins on the start page already, so that nobody ever waits for it. Once
+ * the rider chooses the road of the other map the whole ride goes over to it, and the page it came from waits underneath in case they come back. The two only ever send
+ * each other words.
  */
 import { MAP, type MapId } from '../maps';
 import { INSIDE, SIDE } from './inside';
@@ -9,7 +10,9 @@ import type { Handed as Pictures } from '../record/picture';
 import type { Given } from '../record/keeper';
 import type { Handed, Lapping, Session } from '../ride/session';
 import type { Passed } from '../ride/traffic';
-import type { View } from '../cameras';
+import type { Nose } from '../ride/nose';
+import type { Saddle } from '../ride/saddle';
+import type { Settled } from '../cameras';
 import type { Reading, SimSettings } from '../trainer/codec';
 import type { TrainerState } from '../trainer/types';
 import type { Shown } from '../ui/types';
@@ -21,6 +24,20 @@ export interface Place {
   back: boolean;
   /** They come over a road that the other map doesn't have, in this direction, east and north. From `at` a line leads straight over the junction to `about`. */
   from?: [dx: number, dn: number];
+}
+/** What moves in the picture just now. While the one page fades into the other both have to show the same, down to the pedals. */
+export interface Moment {
+  /** When that was: milliseconds, as every page counts them. */
+  sent: number;
+  /** Wind and light, see World.air. The rider's legs and wheels, see Rider.moves. */
+  air: [number, number];
+  legs: number[] | null;
+  lean: number;
+  drift: number;
+  palm: { left: number; up: number; to: number | null; gaze: number };
+  saddle: Partial<Saddle>;
+  nose: Partial<Nose>;
+  camera: Settled;
 }
 /** A ride on its way to the other map, with everything that belongs to it. */
 export interface Handover extends Place {
@@ -36,7 +53,7 @@ export interface Handover extends Place {
   bests: Partial<Record<MapId, Session['best']>>;
   /** The trainer, or the watts of a rider on the keyboard. */
   trainer: { name: string; protocol: string; state: TrainerState } | number;
-  view: View;
+  moment: Moment;
   muted: boolean;
   pictures: Pictures;
   shown: Shown;
@@ -47,8 +64,8 @@ export interface Handover extends Place {
 export type Word =
   /** The page inside has begun, `apart` if it has a process of its own. How much of it is loaded. It is there. */
   | { is: 'here'; apart: boolean } | { is: 'loads'; part: number } | { is: 'ready' } | { is: 'failed' }
-  /** Get everything ready that can be seen from there. Take the ride. It can be seen by now. */
-  | { is: 'near'; place: Place; step: number } | { is: 'ride'; over: Handover } | { is: 'drawn' }
+  /** Get everything ready that can be seen from there. That is done. Take the ride. It can be seen by now. */
+  | { is: 'near'; place: Place; step: number } | { is: 'set' } | { is: 'ride'; over: Handover } | { is: 'drawn' }
   /** The page inside was loaded anew after a ride: nobody comes, so it shows its start page. */
   | { is: 'alone' }
   /** What the trainer and the heart rate strap say, which only the outer page can hear, and what the trainer shall do. */

@@ -57,6 +57,12 @@ export function nextFork(map: MapId, s: number, back: boolean, length: number): 
   return next;
 }
 
+/** The map whose road parts from this one's somewhere on the lap. */
+export function neighbour(map: MapId): MapId | null {
+  for (const { roads, ends } of FORKS) if (roads[map] && (!ends || ends === map)) return (Object.keys(roads) as MapId[]).find((id) => id !== map) ?? null;
+  return null;
+}
+
 /** The one of the two that lies on this hand of the other. */
 export const roadOn = (side: 'left' | 'right', { stay, other }: Choice): Road => ((!!stay.ends || stay.turn < other.turn) === (side === 'left') ? stay : other);
 export const wayOf = ({ turn, ends }: Road) => (ends ? 'Finish here' : Math.abs(turn) < STRAIGHT ? 'Straight on' : turn < 0 ? 'Turn left' : 'Turn right');
