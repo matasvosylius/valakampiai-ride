@@ -76,6 +76,8 @@ export interface Summary {
   avgCadence: number;
   ascent: number;
   laps: number[]; // seconds each
+  /** The loops they have come over from on this ride, in turn, and how many of the laps were ridden on each. The rest are of this one. */
+  came: readonly { loop: string; laps: number }[];
   /** The fastest lap that may go on the list of all riders. */
   best: Lap | null;
   /** A trainer was there, but it was not a full lap. */

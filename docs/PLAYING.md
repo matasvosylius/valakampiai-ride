@@ -35,7 +35,7 @@ Where the roads of two loops part, you can go over to the other one without stop
 
 The other map loads while you ride on, in about half a minute. Choose too late and you wait at the junction until it is there. Your ride goes on as one: distance, time, watts, workout, heart rate and the trainer. A lap goes on too if you began it on the road that both loops share, and then ends after the length of the new loop. Otherwise your first lap there begins at its start line.
 
-This works in Chrome and Edge on a computer with at least 8 GB of memory, and not while you ride with friends. A team you ride with stays on its own loop.
+This works in Chrome and Edge on a computer with at least 16 GB of memory, and not while you ride with friends. A team you ride with stays on its own loop.
 
 ## Riding with friends
 

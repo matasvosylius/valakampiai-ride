@@ -41,14 +41,25 @@ export interface Written {
   workout: Workout | null;
   /** The rider's own watts for the trainer to hold. */
   erg: number | null;
+  /** The loops of other maps they have come over from on this ride. */
+  came?: readonly Came[];
 }
+/** A loop they have ridden on before they went over to this one, and how many full laps they did there. */
+export interface Came { loop: string; laps: number }
 
 /** A ride as another map takes it over while they ride: all of it, and how they roll at that moment. */
 export interface Handed {
+  /** The name of the loop they come from. */
+  loop: string;
   ride: Written;
   samples: Sample[];
   now: { speed: number; rolls: number; power: number; cadence: number; heartRate: number | null; weight: number };
 }
+
+/** What becomes of the lap when the ride goes over to another map, see Session.over. */
+export type Lapping = 'on' | 'line' | 'new';
+
+const lapsOf = (came: readonly Came[]) => came.reduce((sum, c) => sum + c.laps, 0);
 
 /** Any slower and they stand. m/s */
 const STILL = 0.5;
@@ -70,6 +81,8 @@ export class Session {
   grouped = false;
   readonly samples: Sample[] = [];
   readonly laps: number[] = [];
+  /** Where they have been on this ride before they came over to this loop. */
+  readonly came: readonly Came[] = [];
   /** The fastest lap for the list: a full one on a real trainer, whichever way round, whether they paused or turned back on the way or not. */
   best: { seconds: number; watts: number; parts: number[] } | null = null;
   /** The lap before this one, and whether it was ridden on a trainer from line to line. */
@@ -133,9 +146,9 @@ export class Session {
 
   /** To write the ride down. The samples are apart, because they only ever get more. */
   written(): Written {
-    const { distance, elapsed, riding, ascent, top, base, back, returns, leads, lapStart, lapCounted, keys, best, pedals, counted, ghostLead, workout, rider: { riderKg, bikeKg } } = this;
+    const { distance, elapsed, riding, ascent, top, base, back, returns, leads, lapStart, lapCounted, keys, best, pedals, counted, ghostLead, workout, came, rider: { riderKg, bikeKg } } = this;
     return {
-      distance, elapsed, riding, ascent, top, base, back, returns, leads, lapFrom: this.line - base, lapStart, lapCounted, keys, best, pedals, counted, ghostLead, workout, riderKg, bikeKg,
+      distance, elapsed, riding, ascent, top, base, back, returns, ...(came.length && { came }), leads, lapFrom: this.line - base, lapStart, lapCounted, keys, best, pedals, counted, ghostLead, workout, riderKg, bikeKg,
       work: this.work - this.workFrom, laps: [...this.laps], parts: this.lapParts(), marks: [...this.marks], ghost: this.ghost?.time ?? null, erg: this.erg.own,
     };
   }
@@ -157,22 +170,33 @@ export class Session {
   /** To go on over the road of another map. */
   handed(): Handed {
     const { speed, rolls, power, cadence, heartRate, weight } = this;
-    return { ride: this.written(), samples: [...this.samples], now: { speed, rolls, power, cadence, heartRate, weight } };
+    return { loop: this.route.data.name, ride: this.written(), samples: [...this.samples], now: { speed, rolls, power, cadence, heartRate, weight } };
   }
   /**
    * The same ride on the road of this map, without a stop. `at`: where they are on it, counted the way they go, and `line`, where laps begin and end there.
-   * `whole`: the lap goes on, because all of it so far was on the road that both maps have. Otherwise the next one begins at the line, as after the start.
+   * `lap`: it goes 'on', because all of it so far was on the road that both maps have. Or they have come over the 'line' of this map a moment ago, and it began there.
+   * Otherwise a 'new' one begins at the next line, as after the start.
    */
-  static over(ways: readonly [Route, Route], { ride, samples, now }: Handed, { back, at, line, whole }: { back: boolean; at: number; line: number; whole: boolean }, startedAt: number): Session {
-    const s = Session.again(ways, { ...ride, back, ghost: null, returns: false, best: null }, samples, startedAt), { route } = s;
+  static over(ways: readonly [Route, Route], { loop, ride, samples, now }: Handed, { back, at, line, lap }: { back: boolean; at: number; line: number; lap: Lapping }, startedAt: number): Session {
+    const s = Session.again(ways, { ...ride, back, ghost: null, returns: false, best: null, came: [...ride.came ?? [], { loop, laps: ride.laps.length - lapsOf(ride.came ?? []) }] }, samples, startedAt), { route } = s;
     s.base = at - s.distance;
-    if (whole && !ride.leads) {
-      s.line = at - (ride.distance - ride.lapFrom);
+    const began = lap === 'line' ? s.distance - route.wrap(at - line) : ride.lapFrom;
+    // They may have set off behind that line only.
+    if (lap === 'on' || (lap === 'line' && began >= 0)) {
+      Object.assign(s, { leads: false, line: at - (s.distance - began) });
+      if (lap === 'line') {
+        // When was that? The samples tell, one for every second.
+        const next = samples.findIndex((q) => q.distance > began), b = samples[next], a = samples[next - 1];
+        s.lapStart = !b ? s.elapsed : !a ? 0 : next - 1 + (began - a.distance) / Math.max(0.01, b.distance - a.distance);
+        s.workFrom = s.work - (next < 0 ? 0 : samples.slice(next).reduce((sum, q) => sum + q.power, 0));
+        s.lapCounted = false;
+      }
       // The parts of this loop are as long as its own lap, so the seconds are dealt out anew, one for every sample of the lap.
-      const first = Math.max(0, Math.ceil(s.lapStart)), lap = samples.slice(first), parts = new Array<number>(PARTS).fill(0);
+      const ridden = samples.slice(Math.floor(s.lapStart) + 1), parts = new Array<number>(PARTS).fill(0);
       const on = (place: number) => { const k = partAt(route.wrap(place), route.length); return back ? PARTS - 1 - k : k; };
-      for (const q of lap) parts[on(at - (s.distance - q.distance))]! += 1;
-      parts[on(at)]! += Math.max(0, s.lapTime - lap.length);
+      for (const q of ridden) parts[on(at - (s.distance - q.distance))]! += 1;
+      // The first of them was not a whole second, and the last one is not over yet.
+      parts[on(at - (ridden[0] ? s.distance - ridden[0].distance : 0))]! += s.lapTime - ridden.length;
       s.parts = parts;
     } else Object.assign(s, { leads: true, lapCounted: false, keys: false, line: at + route.wrap(line - at) });
     Object.assign(s, now, { age: 0, heartAge: 0 });
@@ -364,6 +388,12 @@ export class Session {
     return watts === null ? { kind: 'grade', grade: 0 } : { kind: 'power', watts };
   }
 
+  /** The laps on this loop, those from before they left it and came back too. */
+  get here() {
+    if (!this.came.length) return this.laps;
+    const { name } = this.route.data, on = this.came.flatMap((c) => new Array<string>(c.laps).fill(c.loop));
+    return this.laps.filter((_, i) => (on[i] ?? name) === name);
+  }
   /** Their fastest lap that may go on the list. */
   get bestLap(): Lap | null { return this.best && { ...this.best, riderKg: this.rider.riderKg, bikeKg: this.rider.bikeKg }; }
 
@@ -374,8 +404,8 @@ export class Session {
       maxPower: this.samples.reduce((a, s) => Math.max(a, s.power), 0),
       avgHeartRate: hr.length ? hr.reduce((a, s) => a + s.heartRate!, 0) / hr.length : null,
       avgCadence: turning.length ? turning.reduce((a, s) => a + s.cadence, 0) / turning.length : 0,
-      ascent: this.ascent, laps: this.laps,
-      best: this.bestLap, short: !this.best && this.pedals,
+      ascent: this.ascent, laps: this.laps, came: this.came,
+      best: this.bestLap, short: !this.best && this.pedals && !lapsOf(this.came),
     };
   }
 }

@@ -7,7 +7,7 @@ import { MAP, type MapId } from '../maps';
 import { INSIDE, SIDE } from './inside';
 import type { Handed as Pictures } from '../record/picture';
 import type { Given } from '../record/keeper';
-import type { Handed, Session } from '../ride/session';
+import type { Handed, Lapping, Session } from '../ride/session';
 import type { Passed } from '../ride/traffic';
 import type { View } from '../cameras';
 import type { Reading, SimSettings } from '../trainer/codec';
@@ -15,12 +15,17 @@ import type { TrainerState } from '../trainer/types';
 import type { Shown } from '../ui/types';
 
 /** Where the ride goes on: about how many metres along the other map's lap, the place itself, and which way round they ride there. */
-export interface Place { about: number; at: [lat: number, lon: number]; back: boolean }
+export interface Place {
+  about: number;
+  at: [lat: number, lon: number];
+  back: boolean;
+  /** They come over a road that the other map doesn't have, in this direction, east and north. From `at` a line leads straight over the junction to `about`. */
+  from?: [dx: number, dn: number];
+}
 /** A ride on its way to the other map, with everything that belongs to it. */
 export interface Handover extends Place {
   ride: Handed;
-  /** The lap goes on over there, see Session.over. */
-  whole: boolean;
+  lap: Lapping;
   road: Passed;
   kept: Given | null;
   counted: boolean;
@@ -52,8 +57,18 @@ export type Word =
   /** Go to this address, the whole window. */
   | { is: 'open'; url: string };
 
-/** Can this browser do it at all? Only those with the engine of Chrome know how to give a page a process, and phones and small computers have no memory for two maps. */
-export const able = (phone: boolean) => !phone && typeof navigator !== 'undefined' && 'userAgentData' in navigator && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) >= 8;
+interface About { userAgentData?: { brands?: { brand: string; version: string }[] }; deviceMemory?: number }
+/** Since about this version Chrome tells 16 GB from 8. Before, 8 was the most it said. */
+const TELLS = 147;
+/**
+ * Can this browser do it at all? Only those with the engine of Chrome know how to give a page a process. Two maps take about 5 GB, those on the graphics card included, and one takes 3:
+ * phones don't have that, and a computer with 8 GB would begin to stutter in the middle of the ride.
+ */
+export function able(phone: boolean, about: About | undefined = typeof navigator === 'undefined' ? undefined : (navigator as About)): boolean {
+  if (phone || !about?.userAgentData) return false;
+  const version = Number(about.userAgentData.brands?.find((b) => b.brand === 'Chromium')?.version ?? 0);
+  return (about.deviceMemory ?? 8) >= (version >= TELLS ? 16 : 8);
+}
 
 export class Link {
   /** The other page: not there, on its way, there, or it can't be had in this browser. */

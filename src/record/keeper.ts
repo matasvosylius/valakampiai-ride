@@ -55,6 +55,7 @@ function readable(x: unknown): x is Head {
     && none(h.keys, number) && none(r.ghost, number) && none(r.erg, number)
     && list(r.laps) && number(...r.laps) && list(r.parts) && r.parts.length === PARTS && number(...r.parts)
     && list(r.marks) && r.marks.every((m) => number(m?.start, m?.end))
+    && (r.came === undefined || (list(r.came) && r.came.every((c) => typeof c?.loop === 'string' && number(c.laps))))
     && none(r.best, (b) => number(b.seconds, b.watts) && list(b.parts) && number(...b.parts))
     && none(r.workout, (w) => number(w.duration) && list(w.segments) && w.segments.length > 0 && w.segments.every((s: any) => number(s?.duration) && none(s.from, number) && none(s.to, number)));
 }

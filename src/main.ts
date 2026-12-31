@@ -49,7 +49,7 @@ import { nameClear } from './ui/friends';
 import { Ui } from './ui/ui';
 import { parseWorkout, type Workout } from './workouts/parse';
 import { isMap, MAP, type MapId, mapFile, mapGone, outside } from './maps';
-import { BEFORE, Crossing, landed } from './over/crossing';
+import { across, BEFORE, Crossing, landed, straighten, STRAIGHTENS } from './over/crossing';
 import { INSIDE } from './over/inside';
 import { able, Link, type Handover, type Place as Spot, type Word } from './over/link';
 import { buildBuildings, seeded } from './world/buildings';
@@ -257,6 +257,7 @@ async function main() {
     overview?.close();
     tick(); // waiting time on the start screen is not riding time
     session = s;
+    unbend();
     ui.showUnfinished(unfinished = null);
     // The others ride at the pace this rider holds at those watts, partly sheltered.
     for (const road of ways?.roads ?? []) road.legs(settings.ftp, s.rider);
@@ -268,7 +269,7 @@ async function main() {
     legsRest(false);
     saddle.reset();
     nose.reset();
-    album.reset(s.laps.length);
+    album.reset(s.here.length);
     standing.ghost = 1;
     mode = 'ride';
     emptyRoad(RIDE_FROM + s.elapsed, s.back);
@@ -417,7 +418,7 @@ async function main() {
       crossing.take(side);
       const { wants, choice } = crossing;
       if (!wants) return;
-      if (link.state === 'ready') link.say({ is: 'near', place: spotOf(choice, BEFORE), step: world!.step }); else link.open(choice.other.map);
+      if (link.state === 'ready') link.say({ is: 'near', place: spotOf(choice), step: world!.step }); else link.open(choice.other.map);
     },
     nextCamera() { cameras?.next(); },
     greet() { greet(null); },
@@ -530,10 +531,20 @@ async function main() {
   if (!INSIDE) rejoin();
 
   // ---- over to the road of another map
-  /** The place `metres` before a fork, or where the rider is just now, as the other map finds it. */
-  const spotOf = ({ other, metres }: Choice, before = 0): Spot => {
-    const s = onMap(session!.at) + (ways!.back ? -1 : 1) * (metres - before);
-    return { about: other.at - (other.back ? -1 : 1) * before, at: route.latLon(s), back: other.back };
+  /** The place where they will go over to the other map, or do so `now`, as that one finds it. */
+  const spotOf = ({ stay, other, metres, shared }: Choice, now = false): Spot => {
+    const way = ways!.route, before = now ? metres : shared ? BEFORE : stay.bends, s = session!.at + metres - before, dir = other.back ? -1 : 1, { dx, dn } = way.at(s);
+    return { about: other.at + dir * (shared ? -before : other.bends), at: way.latLon(s), back: other.back, ...(!shared && { from: [dx, dn] as [number, number] }) };
+  };
+  /** The road runs differently at a junction just now, as they ride straight over it, until they are past this place. */
+  let bent: { way: Route; until: number } | null = null;
+  const unbend = () => { bent?.way.mend(); bent = null; };
+  /** Where a ride from the other map comes to this one: the place on its road, how far to the right of it, and what bends the road there. */
+  const comesTo = (p: Spot) => {
+    unbend();
+    if (!p.from) return { ...landed(route, p), bend: () => {} };
+    const way = ways!.routes[p.back ? 1 : 0], { s, to, bend } = across(way, { at: p.at, from: p.from }, p.back ? way.length - p.about : p.about, world!.ctx.heightAt);
+    return { s: p.back ? way.length - s : s, right: 0, bend: () => { bend(); bent = { way, until: to + 20 }; } };
   };
   /** Looks for forks ahead, and goes over to the other map where the rider wants to. With friends everybody stays on their loop. */
   const lookAhead = () => {
@@ -542,15 +553,17 @@ async function main() {
     const go = crossing.step(open ? nextFork(MAP.id, onMap(session.at), ways.back, route.length) : null, link.state === 'ready');
     if (crossing.waits) session.paused = true;
     else if (was) session.paused = false;
-    if (go) leave(crossing.choice!);
+    if (go) { leave(crossing.choice!); return; }
+    const c = crossing.choice, way = ways.route, over = crossing.wants && !!c && !c.shared && c.metres < STRAIGHTENS;
+    if (bent && (bent.way !== way || (bent.until === Infinity ? !over : session.at > bent.until))) unbend();
+    if (over && !bent) { straighten(way, session.at + c.metres - c.stay.bends); bent = { way, until: Infinity }; }
   };
   const leave = (c: Choice) => {
-    const s = session!, road = ways!, { traffic } = road, shared = c.shared > 0;
+    const s = session!, road = ways!, { traffic } = road, all = c.shared > 0 && !s.leads && !s.returns && s.lapMetres < c.shared - c.metres;
     keep();
     leaving = true;
     link.say({ is: 'ride', over: {
-      ...(shared ? spotOf(c, c.metres) : spotOf(c)),
-      ride: s.handed(), whole: shared && !s.leads && !s.returns && s.lapMetres < c.shared - c.metres, road: traffic.handed(c.metres + 25),
+      ...spotOf(c, true), ride: s.handed(), lap: c.stay.ends ? 'line' : all ? 'on' : 'new', road: traffic.handed(c.metres + 25),
       kept: keeper.give(), counted: meter.counted, keyed: meter.keyed, won: rep.won, greeted: rep.greeted, bests: { ...bests, [MAP.id]: s.best },
       trainer: trainer instanceof SimulatedTrainer ? trainer.watts : { name: trainer?.name ?? '', protocol: trainer?.protocol ?? '', state: trainer?.state ?? 'idle' },
       view: cameras!.view, muted: sound.muted, pictures: album.handed(), shown: ui.handed(), step: world!.step,
@@ -560,6 +573,7 @@ async function main() {
   const sleep = () => {
     if (!leaving) return;
     leaving = false;
+    unbend();
     mode = 'away';
     session = null;
     world?.renderer.setAnimationLoop(null);
@@ -569,9 +583,10 @@ async function main() {
   /** Draws the place where the ride will come over, so that nothing has to be loaded onto the graphics card at that moment. */
   const getReady = (p: Spot, step: number) => {
     if (mode !== 'away' || !world || !cameras || !ways) return;
-    const { s } = landed(route, p);
+    const { s, bend } = comesTo(p);
     overview?.close();
     emptyRoad(undefined, p.back);
+    bend();
     standAt(p.back ? route.length - s : s, false);
     world.expose(s, 99);
     aimAt();
@@ -582,11 +597,11 @@ async function main() {
     if (mode !== 'away' || !world || !cameras || !ways) return;
     settings = loadSettings();
     if (settings.rideAs !== wears) await (dressed = dressed.then(dress));
-    const { s: here, right } = landed(route, h), { length } = route, at = h.back ? length - here : here, own = trainer && !(trainer instanceof SimulatedTrainer) && !(trainer instanceof FarTrainer);
+    const { s: here, right, bend } = comesTo(h), { length } = route, at = h.back ? length - here : here, own = trainer && !(trainer instanceof SimulatedTrainer) && !(trainer instanceof FarTrainer);
     if (typeof h.trainer === 'number') { if (!(trainer instanceof SimulatedTrainer)) await attach(new SimulatedTrainer()); (trainer as unknown as SimulatedTrainer).goOn(h.trainer, h.ride.now.power); }
     else if (!own) await attach(new FarTrainer(h.trainer.name, h.trainer.protocol, h.trainer.state, (w) => link.say(w)));
     bests = h.bests;
-    const s = Session.over(ways.routes, h.ride, { back: h.back, at, line: h.back ? length - MAP.line : MAP.line, whole: h.whole }, Date.now() / 1000);
+    const s = Session.over(ways.routes, h.ride, { back: h.back, at, line: h.back ? length - MAP.line : MAP.line, lap: h.lap }, Date.now() / 1000);
     s.best = bests[MAP.id] ?? null;
     heard = s.best?.seconds ?? null;
     meter.start(s.distance, s.elapsed, h.counted, h.keyed);
@@ -594,6 +609,7 @@ async function main() {
     Object.assign(rep, { points: Math.max(0, Math.round(Number(localStorage.getItem(REP)) || 0)), won: h.won, greeted: h.greeted });
     if (h.kept) void keeper.adopt(h.kept);
     setOff(s);
+    bend();
     ui.goOn(h.shown);
     ways.traffic.receive({ ...h.road, x: h.road.x + (h.back ? -right : right) }, at);
     album.receive(h.pictures);
@@ -615,7 +631,7 @@ async function main() {
     switch (w.is) {
       case 'ready':
         // It was loaded anew by itself, after a ride. Nothing of the ride is here any more.
-        if (mode === 'away') link.say({ is: 'alone' }); else if (crossing.wants && crossing.choice) link.say({ is: 'near', place: spotOf(crossing.choice, BEFORE), step: world!.step });
+        if (mode === 'away') link.say({ is: 'alone' }); else if (crossing.wants && crossing.choice) link.say({ is: 'near', place: spotOf(crossing.choice), step: world!.step });
         break;
       case 'near': getReady(w.place, w.step); break;
       case 'ride': void arrive(w.over); break;
@@ -747,7 +763,7 @@ async function main() {
     for (const [at, name] of meta.streets) if (lapS >= at) street = name;
     return {
       speed: s.speed, power: s.power, average: s.average, cadence: s.cadence, heartRate: s.heartRate, grade: s.grade, elevation: route.elevation(lapS),
-      distance: s.distance, lapS, lap: s.laps.length + 1, lapTime: s.lapTime, riding: s.riding, lastLap: s.last,
+      distance: s.distance, lapS, lap: s.here.length + 1, lapTime: s.lapTime, riding: s.riding, lastLap: s.last,
       race: { from: s.lapBegan, metres: s.lapMetres, back: s.back, returns: s.returns, ahead: s.ahead, counted: s.lapCounted },
       ghostGap: s.ghostGap(), ghostLapS: g === null ? null : route.wrap(g), street,
       mode: s.workoutWatts !== null || erg !== null ? 'target' : 'hills', erg,
@@ -1042,7 +1058,7 @@ async function main() {
     if (mode === 'ride' && session && !session.paused && !halt.away && ways && !ways.turn.busy && !world.gone) {
       const at = session.at, { traffic } = ways, together = !['meet', 'break', undefined].includes(traffic.training?.place);
       album.look(world.renderer.domElement, {
-        elapsed: session.elapsed, speed: session.speed, power: session.power, laps: session.laps, together,
+        elapsed: session.elapsed, speed: session.speed, power: session.power, laps: session.here, together,
         // Near enough to be seen. The team also shows beside the rider.
         company: [...traffic.company.riders, ...traffic.cyclists].filter((c) => c.s - at < 25 && c.s - at > (together && traffic.mate(c) ? -1 : 3)).length,
       }, () => ui.display());

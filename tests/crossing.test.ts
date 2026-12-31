@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MAPS, type MapId } from '../src/maps';
 import { BEFORE, Crossing, landed, SIGHT } from '../src/over/crossing';
-import type { Word } from '../src/over/link';
+import { able, type Word } from '../src/over/link';
 import { FORKS, nextFork } from '../src/ride/forks';
 import { DEFAULT_RIDER } from '../src/ride/physics';
 import { Route, type RouteData } from '../src/ride/route';
@@ -33,7 +33,7 @@ const go = (a: MapId, from: number, whole?: boolean) => {
   const { s, choice: c, route } = upTo(a, from), to = ways(c.other.map), place = { about: c.other.at - c.metres, at: route.latLon(route.wrap(s.at)) };
   const { s: at, right } = landed(to[0], place), line = MAPS[c.other.map].line;
   const all = whole ?? (!s.leads && !s.returns && s.lapMetres < c.shared - c.metres);
-  return { s, c, at, right, whole: all, over: Session.over(to, structuredClone(s.handed()), { back: c.other.back, at, line, whole: all }, T0 + s.elapsed), to };
+  return { s, c, at, right, whole: all, over: Session.over(to, structuredClone(s.handed()), { back: c.other.back, at, line, lap: all ? 'on' : 'new' }, T0 + s.elapsed), to };
 };
 
 describe('the ride on the other map', () => {
@@ -86,7 +86,7 @@ describe('the ride on the other map', () => {
     const { s, choice: c, route } = upTo('ruda', 20_300);
     s.erg.hold(240, s.power);
     const to = ways('ruda-plus'), { s: at } = landed(to[0], { about: c.other.at - c.metres, at: route.latLon(route.wrap(s.at)) });
-    const over = on(Session.over(to, s.handed(), { back: false, at, line: MAPS['ruda-plus'].line, whole: true }, T0 + s.elapsed), 5);
+    const over = on(Session.over(to, s.handed(), { back: false, at, line: MAPS['ruda-plus'].line, lap: 'on' }, T0 + s.elapsed), 5);
     expect(over.erg.watts).toBe(240);
   });
 
@@ -109,7 +109,7 @@ describe('choosing', () => {
     x.step(at(SIGHT + 50), false);
     expect(x.now(0)).toBeNull();
     x.step(at(900), false);
-    expect(x.now(0)).toMatchObject({ left: { name: 'Kazlųrūdietiškas', way: 'Turn left', picked: true }, right: { name: 'Kazlųrūdietiškas+', way: 'Straight on', picked: false }, part: null });
+    expect(x.now(0)).toMatchObject({ left: { name: 'Kazlųrūdietiškas', way: 'Turn left, 31.8 km', picked: true }, right: { name: 'Kazlųrūdietiškas+', way: `Straight on, ${MAPS['ruda-plus'].km} km`, picked: false }, part: null });
     for (let m = 900; m > -5; m -= 10) expect(x.step(at(Math.max(0, m)), true)).toBe(false);
   });
   it('goes over just before the fork, once the other map is there, and waits for it otherwise', () => {
@@ -137,6 +137,30 @@ describe('choosing', () => {
     x.step(at(SIGHT + 100), true);
     x.step(at(1000), true);
     expect(x.now(0)).not.toBeNull();
+  });
+});
+
+describe('the laps of a ride over two loops', () => {
+  it('are kept apart', () => {
+    const { s } = upTo('ruda', 20_300), [there] = ways('ruda'), done = { ...s.handed(), loop: there.data.name };
+    done.ride.laps = [3600, 3500];
+    const over = Session.over(ways('ruda-plus'), done, { back: false, at: 21_150, line: MAPS['ruda-plus'].line, lap: 'new' }, T0 + s.elapsed);
+    expect(over.here).toEqual([]);
+    over.laps.push(5400);
+    expect(over.here).toEqual([5400]);
+    expect(over.summary().came).toEqual([{ loop: there.data.name, laps: 2 }]);
+    // Back on the first one its laps count on.
+    const home = Session.over(ways('ruda'), over.handed(), { back: true, at: 900, line: MAPS.ruda.line, lap: 'new' }, T0 + over.elapsed);
+    expect(home.here).toEqual([3600, 3500]);
+    expect(home.summary().came).toEqual([{ loop: there.data.name, laps: 2 }, { loop: ways('ruda-plus')[0].data.name, laps: 1 }]);
+  });
+});
+
+describe('who can choose', () => {
+  const chrome = (version: number, deviceMemory: number) => ({ userAgentData: { brands: [{ brand: 'Not.A/Brand', version: '24' }, { brand: 'Chromium', version: String(version) }] }, deviceMemory });
+  it('those whose computer has room for two maps, as far as the browser tells', () => {
+    expect([able(false, chrome(158, 16)), able(false, chrome(158, 32)), able(false, chrome(140, 8))]).toEqual([true, true, true]);
+    expect([able(false, chrome(158, 8)), able(false, chrome(140, 4)), able(true, chrome(158, 16)), able(false, {}), able(false, undefined)]).toEqual([false, false, false, false, false]);
   });
 });
 

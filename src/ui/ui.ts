@@ -1074,7 +1074,7 @@ export class Ui implements UiApi {
     for (const { side, el, name, what } of hud.roads) {
       const r = f[side];
       put(name, r.name);
-      put(what, `${r.way}, ${r.km} km`);
+      put(what, r.way);
       el.classList.toggle('asked', r.picked);
       el.setAttribute('aria-pressed', String(r.picked));
     }
@@ -1259,7 +1259,7 @@ export class Ui implements UiApi {
 
   private buildSummary() {
     const totals = h('dl', { className: 'totals' }), sum = h('p', { className: 'note', hidden: true });
-    const laps = h('ol', { className: 'laps' });
+    const laps = h('ol', { className: 'laps' }), where = h('p');
     const noLaps = h('p', { className: 'note' }, `No full laps this time. One lap is ${(this.route.length / 1000).toFixed(2)} km.`);
     const save = h('button', { type: 'button', className: 'primary wide', onclick: () => { this.actions.saveFit(); this.kept = true; } }, 'Save FIT file');
 
@@ -1284,7 +1284,7 @@ export class Ui implements UiApi {
 
     return {
       el: h('main', { className: 'sheet done day', hidden: true },
-        h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), h('p', {}, this.route.data.name)), this.fastest.asks.el, totals, sum, again),
+        h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), where), this.fastest.asks.el, totals, sum, again),
         h('section', { className: 'options' },
           h('div', { className: 'group' }, h('h2', {}, 'Laps'), laps, noLaps),
           this.fastest.after,
@@ -1293,7 +1293,7 @@ export class Ui implements UiApi {
               ' or ', out('https://app.trainingpeaks.com/', 'TrainingPeaks'), '.')),
           strava,
           picture)),
-      totals, sum, shot, film, what, savePicture, picture, laps, noLaps, save, name, field, why, upload, connect, strava, link, problem, again,
+      where, totals, sum, shot, film, what, savePicture, picture, laps, noLaps, save, name, field, why, upload, connect, strava, link, problem, again,
     };
   }
 
@@ -1449,12 +1449,16 @@ export class Ui implements UiApi {
     this.saved = !!s.saved;
     sum.hidden = !all && !s.saved;
     sum.textContent = [s.saved && 'This ride is saved in the game, under Leaderboard.', all === 'keyboard' ? 'Rides with the keyboard don’t count for your kilometres or the leaderboard.' : all && `All your rides so far: ${ridesSoFar(all)}.`].filter(Boolean).join(' ');
-    const best = Math.min(...s.laps);
-    laps.replaceChildren(...s.laps.map((t) =>
-      h('li', {}, h('b', {}, clock(Math.round(t))), t === best && s.laps.length > 1 ? h('small', {}, 'fastest') : null)));
+    // A ride may have led over several loops, and only the laps of the same one can be compared.
+    const own = this.route.data.name, over = [...new Set([...s.came.map((c) => c.loop), own])], on = [...s.came.flatMap((c) => new Array<string>(c.laps).fill(c.loop))];
+    laps.replaceChildren(...s.laps.map((t, i) => {
+      const loop = on[i] ?? own, same = s.laps.filter((_, k) => (on[k] ?? own) === loop), says = [over.length > 1 && loop, same.length > 1 && t === Math.min(...same) && 'fastest'].filter(Boolean).join(', ');
+      return h('li', {}, h('b', {}, clock(Math.round(t))), says ? h('small', {}, says) : null);
+    }));
+    this.summary.where.textContent = over.join(' and ');
     laps.hidden = !s.laps.length;
     noLaps.hidden = !!s.laps.length;
-    name.value = s.laps.length > 1 ? `${this.route.data.name}, ${s.laps.length} laps` : this.route.data.name;
+    name.value = over.length > 1 ? over.join(' and ') : s.laps.length > 1 ? `${this.route.data.name}, ${s.laps.length} laps` : this.route.data.name;
     this.showPictures(s.pictures ?? []);
     problem.textContent = '';
     this.kept = false;
