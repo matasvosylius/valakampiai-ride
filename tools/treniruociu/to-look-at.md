@@ -18,7 +18,7 @@ Looked at once more on 2026-12-31, and settled:
 
 At many junctions one side way was drawn twice, as a fork: once as noted by eye, with an angle up to 40° off, and once as in the open map. Where a picture shows a single way, the open map's direction was the right one, except at the northern way at 26058. Now one way is left at 2396, 2489, 2550, 2937, 3977, 14610, 15010, 22371, 23003, 23388, 24486, 25625, 25654, 26058, 30918, 31142, 31251, 31524 and 31790. Vėtrungės g., Malūno g., Arklių g., Statybininkų g. and Pakalnės g. are asphalt. The way at 25654 is an asphalt one and turns off to the east.
 
-These were corrected in `junctions.json` and `notes.json`, and by hand in `streets.png` and `streets.json`, because the raw map data was not at hand. What stood in the corrected ways (two signs, a pole, three fences, some bushes and 32 trees) was moved to their edges or cut back, the trees in `trees.bin` only. The next run of `streets.py` and `roadside.py` makes them from the notes.
+These were corrected in `junctions.json` and `notes.json`, and by hand in `streets.png` and `streets.json`, because the raw map data was not at hand. What stood in the corrected ways (three signs, a pole, three fences, some bushes and 34 trees) was moved to their edges or cut back, the trees in `trees.bin` only. The next run of `streets.py` and `roadside.py` makes them from the notes.
 
 Still two ways side by side, and nobody has checked whether both are real: 1063, 1269, 1378, 1730, 1954, 3123, 3185, 3606, 4563, 5868, 10390, 17532, 21225 and 25932.
 
