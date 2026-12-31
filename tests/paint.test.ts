@@ -48,8 +48,8 @@ describe.each(LOOPS.filter((loop) => existsSync(file(loop, 'streets.png'))))('pa
     expect(kinks).toBeLessThan(5);
   });
   it('has no tree on a street', () => {
-    const b = readFileSync(file(loop, 'trees.bin')), per = (JSON.parse(readFileSync(file(loop, 'world.json'), 'utf8')) as { per?: number }).per ?? 5, off: string[] = [];
-    for (let o = 0; o < b.length; o += 10) { const e = b.readInt16LE(o) / per, n = b.readInt16LE(o + 2) / per, d = inside(e, n); if (d !== null && d > -0.8) off.push(`${e}, ${n}: ${d.toFixed(2)} m`); }
+    const b = readFileSync(file(loop, 'trees.bin')), strips = loop === 'ruda-plus', per = (JSON.parse(readFileSync(file(loop, 'world.json'), 'utf8')) as { per?: number }).per ?? 5, off: string[] = [];
+    for (let o = 0; o < b.length; o += 10) { const e = b.readInt16LE(o) / per, n = b.readInt16LE(o + 2) / per, d = inside(e, n); if (d !== null && d > (strips && b[o + 9]! > 0 ? -0.5 : -0.8)) off.push(`${e}, ${n}: ${d.toFixed(2)} m`); } // one that was seen may stand in the narrow strip before a pavement
     expect(off).toEqual([]);
   });
 });

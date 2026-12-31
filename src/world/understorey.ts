@@ -685,7 +685,7 @@ export class Understorey {
   /** The hedges in a square. Beside paving there is room only for smaller bushes. */
   private sow(square: number, stands: Stand[], items: Parameters<Patches['add']>[0]) {
     const { data, radius } = this;
-    for (const { e: east, n: north, kind: what, wide, high, pick, far } of this.sown.get(square) ?? []) {
+    for (const { e: east, n: north, kind: what, wide, high, pick, far, tone } of this.sown.get(square) ?? []) {
       let e = east, n = north, room = data.paving.gap(e, n) - 0.1;
       if (LONG && room < wide / 2) { // it steps back from the footpath rather than growing as thin as a pole
         const back = Math.min(wide / 2 - room, 1.2);
@@ -694,6 +694,7 @@ export class Understorey {
       const kind = KINDS.findIndex((k) => k.kind === what), b = BUSHES[what], half = Math.min(wide / 2, room), y = data.heightAt(e, n) - 0.05;
       if (half < 0.25) continue;
       const s = half / radius[kind]!, sh = high / b.H, turn = pick * 40, l = lerp(0.88, 1.2, (pick * 7.3) % 1), hue = (((pick * 31) % 1) - 0.5) * 0.2, c = new THREE.Color(l * (1 + hue) * 0.93, l, l * (1 - hue) * 0.62);
+      if (tone) c.setRGB(l * tone[0], l * tone[1], l * tone[2]);
       items.push({ x: e, y, z: -n, kind, front: true, m: new THREE.Matrix4().compose(new THREE.Vector3(e, y, -n), new THREE.Quaternion().setFromAxisAngle(UP, turn), new THREE.Vector3(s, sh, s)), c });
       stands.push({ x: e, y, z: -n, w: 2 * half, h: b.H * 1.08 * sh, cell: kind, tint: c, flip: pick > 0.5, far });
     }

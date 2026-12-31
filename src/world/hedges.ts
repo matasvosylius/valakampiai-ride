@@ -2,8 +2,8 @@
  * The hedges noted along the long loops (notes.json in tools/ruda and tools/bezdonys), as lines: how a clipped one runs through its bends, so that fences.ts can draw
  * it as one skin, and where the bushes stand of which the others are made, thickets, bushes and lilac, which understorey.ts plants one by one.
  */
-import type { P2 } from './buildings';
-import type { Front } from './front';
+import type { P2, RGB } from './buildings';
+import type { Front, Seedling } from './front';
 import { rng, type Bush } from './treegen';
 import { MAP } from '../maps';
 
@@ -63,7 +63,7 @@ export function rings({ line, before, after }: Run, step: number): { p: P2; d: P
 }
 
 /** A bush beside the road: where, what, how wide and high in metres, and from how far away it is seen. `pick` is 0..1, for its colour and the way it is turned. */
-export interface Sprout { e: number; n: number; kind: Bush; wide: number; high: number; pick: number; far: number }
+export interface Sprout { e: number; n: number; kind: Bush; wide: number; high: number; pick: number; far: number; tone?: RGB }
 /** What closes a hedge from the ground up, and the looser kinds that stand in between now and then. */
 const WILD: Record<'thicket' | 'bushes' | 'lilac', [close: Bush[], loose: Bush[]]> = {
   thicket: [['willow', 'willow', 'willow', 'lilac', 'willow'], ['birch', 'hazel', 'birch', 'cherry']],
@@ -72,9 +72,18 @@ const WILD: Record<'thicket' | 'bushes' | 'lilac', [close: Bush[], loose: Bush[]
 };
 export const isWild = (kind: Hedge[0]): kind is keyof typeof WILD => kind in WILD;
 
-/** The little trees noted one by one beside the road. */
+/** What is planted here one by one: young trees, and the low round bushes of a garden with leaves in the colour of gold or of dark wine. */
+const YOUNG: Record<Seedling, RGB | null> = { pine: null, spruce: null, young: null, 'gold bush': [3.5, 2.4, 0.4], 'red bush': [1.35, 0.34, 0.75] };
+export const isSeedling = (what: string): what is Seedling => what in YOUNG;
+
+/** The little trees and bushes noted one by one beside the road. */
 export function* seedlings(plants: Front['plants']): Generator<Sprout> {
-  for (const [e, n, what, high, wide] of plants) if (what === 'pine' || what === 'spruce' || what === 'young') yield { e, n, kind: what === 'young' ? 'maples' : wide >= high * 1.3 ? what : high < 4 ? 'conifer' : 'fir', wide, high, pick: rng(Math.round(e * 13 + n * 7) + 700001)(), far: Math.max(160, high * 45) };
+  for (const [e, n, what, high, wide] of plants) {
+    if (!isSeedling(what)) continue;
+    const one = { e, n, wide, high, pick: rng(Math.round(e * 13 + n * 7) + 700001)(), far: Math.max(160, high * 45) }, tone = YOUNG[what];
+    if (tone) yield { ...one, wide: wide * 1.25, high: high * 0.82, kind: 'garden', tone }; // seen was the thick of it, not its longest twigs: low and round
+    else yield { ...one, kind: what === 'young' ? 'maples' : wide >= high * 1.3 ? what as Bush : high < 4 ? 'conifer' : 'fir' };
+  }
 }
 
 /** The bushes of all hedges that nobody clips, set so close that they grow into each other: in rows, as many as fit. The front one is lower, as the light comes from there. */

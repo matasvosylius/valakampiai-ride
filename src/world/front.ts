@@ -5,13 +5,13 @@
 import { MAP } from '../maps';
 import { Frame, box, hex, seeded, tube, type Buf, type P2, type RGB } from './buildings';
 import { CONC, GRAPHITE, broadThuja, card, clipped, cone, fruitTree, lath, mul, oldThuja, panel, shrub, type Look, type Mat, type V3 } from './fences';
-import { isWild, runs } from './hedges';
+import { isSeedling, isWild, runs } from './hedges';
 
 /** chain: soft netting on posts. mesh: stiff panels on a low base. sheet: ribbed steel. concrete: cast slabs between posts. rail: a pole or two. churchyard: pickets between white pillars. pillar boards: upright boards between masonry pillars. gabion: stones in cages of wire. noise wall: ribbed panels in bands of green and white on a concrete foot, or boards and clear panes if its colour is no green. blinds: upright slats against the glare of headlights, on the rail between two carriageways. */
 export const KINDS = ['mesh', 'chain', 'pickets', 'boards', 'slats', 'pillars', 'iron', 'sheet', 'concrete', 'wall', 'rail', 'churchyard', 'pillar boards', 'gabion', 'noise wall', 'blinds', 'bridge'] as const;
 export type Kind = (typeof KINDS)[number];
 /** Trees too small for the wood, planted one by one in understorey.ts. */
-export type Seedling = 'pine' | 'spruce' | 'young';
+export type Seedling = 'pine' | 'spruce' | 'young' | 'gold bush' | 'red bush';
 /** Positions are [east, north]. Lines are cut into short pieces that follow the road; `ends` tells which of theirs are open: 1 the first, 2 the last, 3 both. `second` is the colour of the pillars. */
 export interface Front {
   fences: [kind: Kind, high: number, colour: string, ends: number, line: P2[], second?: string][];
@@ -203,7 +203,7 @@ export function frontItems(front: Front, bare?: (e: number, n: number) => boolea
     const on = (t: number, u: number): V3 => { const e = a[0] + de * t - dn * u, q = a[1] + dn * t + de * u; return [e, heightAt(e, q) + 0.07 - (t < 0.1 ? 0.045 : 0), -q]; };
     for (let k = 0; k < n; k++) for (const [u0, u1] of [[-half, 0], [0, half]] as const) { const t0 = (k / n) * len, t1 = ((k + 1) / n) * len; buf('pavers').poly([on(t0, u1), on(t0, u0), on(t1, u0), on(t1, u1)], [0, 1, 0], [[u1, t0], [u0, t0], [u0, t1], [u1, t1]], mul(tone, 0.92 + rnd() * 0.12)); }
   } });
-  for (const [e, n, what, high, wide] of front.plants) if (what !== 'pine' && what !== 'spruce' && what !== 'young') out.push({ at: [e, n], make: (buf, heightAt) => {
+  for (const [e, n, what, high, wide] of front.plants) if (!isSeedling(what)) out.push({ at: [e, n], make: (buf, heightAt) => {
     const rnd = dice([e, n]), o: V3 = [e, heightAt(e, n), -n];
     if (what === 'thuja' && high > 5.5 && !MAP.wild) oldThuja(buf, o, high, wide, rnd);
     else if (what === 'thuja' && high > 5.5 && wide > high * 0.4) broadThuja(buf, o, high, wide, rnd);

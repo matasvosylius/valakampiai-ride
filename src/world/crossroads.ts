@@ -17,7 +17,7 @@ type Layer = [shape: Buf, look: THREE.Material, name: string, reach: number];
 const MIDDLES = [[0.5, 0.5], [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5]] as const, CORNERS = [[1 / 3, 1 / 3], [0.5, 0], [0, 0.5], [0.5, 0.5], [0.6, 0.2], [0.2, 0.6], [0.2, 0.2]] as const;
 /** In the order of KINDS in tools/loop/crossroads.py. */
 const enum Kind { Pavers, Slabs, Tar, Setts, Yellow, Red, Rubber, Turf, Chips, RedTar, PaleSetts, DarkTar }
-const KINDS = 13;
+const KINDS = 14;
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -149,6 +149,7 @@ export function crossroads(env: Environment, data: WorldData, surface: Surface, 
     ['pale setts', worn('pale setts', { map: pavers(true), color: new THREE.Color(1.36, 1.41, 1.45) }, 0.45), 300],
     ['new asphalt', worn('new tar', { map: tar, normalMap: bumps, color: new THREE.Color(1.12, 1.12, 1.13) }, 0.6), 600],
     ['crushed limestone', worn('white stone', { map: heap, roughness: 1, color: new THREE.Color(1.75, 1.74, 1.7) }, 0.45), 500],
+    ['red pavers', worn('red pavers', { map: pavers(), color: new THREE.Color(1.0, 0.53, 0.43) }, 0.8), 420],
   ];
   const lid = new THREE.MeshStandardMaterial({ map: castIron(), roughness: 0.62, metalness: 0.35, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   return [...looks.map(([name, look, reach], k): Layer => [layers[k]!, look, name, reach]), [dust, grit, 'dust', 200], [border, worn('border', { color: 0xa19c91 }, 0.6), 'borders', 160], [iron, env.patch(lid, { key: 'iron' }), 'manholes', 140],

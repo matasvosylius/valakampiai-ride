@@ -40,6 +40,8 @@ export interface RideMap {
   trucks?: readonly [number, number];
   /** Whether old fields run wild along it: young pines grow there, broad and light with boughs down to the grass, and the grass stands high until close to the houses. */
   wild?: boolean;
+  /** Whether every tree that was seen and noted stands, however close to a kerb, a wall or a garden. Elsewhere one that is short of room is left out. */
+  keeps?: boolean;
   /** From where to where cars drive the usual way round only, metres along the lap; the stretch may lead across its start. */
   oneWay?: readonly [number, number];
   /** Its shape for the loading screen and the badge, in the frame of the drawing in index.html, which is the one of Valakampiai. */
@@ -58,7 +60,7 @@ export const MAPS: Record<MapId, RideMap> = {
   valakampiai: { id: 'valakampiai', name: 'Valakampių žiedas', place: 'Vilnius', where: 'Loop in Vilnius', short: 'Valakampiai', file: 'valakampiu-ziedas', km: '5.27', folder: '/data/', home: 2680, line: 2780, glide: 420, overview: '/assets/overview/', stop: 'the bus stop by Lizdeikos g. 14', bus: true, outline: null },
   ruda: { id: 'ruda', name: 'Kazlųrūdietiškas', place: 'Kazlų Rūda', where: 'Loop from Kazlų Rūda', short: 'Kazlų Rūda', file: 'kazlurudietiskas', km: '31.8', folder: '/data/ruda/', home: 180, line: 280, glide: 3300, overview: '/assets/overview/ruda/', stop: 'the Ligoninė bus stop in Kazlų Rūda', bus: false, trucks: [2700, 9300], dog: 16_260, party: 30_958, outline: RUDA },
   bezdonys: { id: 'bezdonys', wild: true, name: 'Bezdonių - Tapelių ratas', place: 'Bezdonys', where: 'Loop through Bezdonys and Tapeliai', short: 'Bezdonys', file: 'bezdoniu-tapeliu-ratas', km: '20.3', folder: '/data/bezdonys/', home: 20_280, line: 64, glide: 14_800, overview: '/assets/overview/bezdonys/', stop: 'the Girinaičių bus stop on Balžio g.', stopBack: 'the Balžio bus stop on Balžio g.', bus: false, oneWay: [20_040, 180], outline: BEZDONYS, count: [200, 328] },
-  'ruda-plus': { id: 'ruda-plus', name: 'Kazlųrūdietiškas+', place: 'Kazlų Rūda', where: 'Long loop from Kazlų Rūda', short: 'Kazlų Rūda+', file: 'kazlurudietiskas-plus', km: '49.4', folder: '/data/ruda-plus/', home: 180, line: 280, glide: 3300, overview: '/assets/overview/ruda-plus/', stop: 'the Ligoninė bus stop in Kazlų Rūda', bus: false, trucks: [2700, 9300], dog: 16_266.4, party: 48_527.6, outline: RUDA_PLUS, count: [203, 240] },
+  'ruda-plus': { id: 'ruda-plus', keeps: true, name: 'Kazlųrūdietiškas+', place: 'Kazlų Rūda', where: 'Long loop from Kazlų Rūda', short: 'Kazlų Rūda+', file: 'kazlurudietiskas-plus', km: '49.4', folder: '/data/ruda-plus/', home: 180, line: 280, glide: 3300, overview: '/assets/overview/ruda-plus/', stop: 'the Ligoninė bus stop in Kazlų Rūda', bus: false, trucks: [2700, 9300], dog: 16_266.4, party: 48_527.6, outline: RUDA_PLUS, count: [203, 240] },
 };
 
 export const isMap = (id: unknown): id is MapId => typeof id === 'string' && Object.hasOwn(MAPS, id);
