@@ -155,7 +155,8 @@ for q in BESIDE:  # painted like the road that the loop comes from
             for e in crossroads.lines_in(side_.difference(unary_union([s['g'].buffer(3.4) for s in near if s['g'].distance(side_) < 3 and not s['g'].intersection(cars.buffer(2.5)).length > 9]))): made['paint'].run([np.array(p) for p in shapely.segmentize(e, 12).coords], .12) if edges == 'solid' else made['paint'].dashes(e, 0, e.length, 2.7, 2.7)
 made['paint'].within(unary_union([asphalt] + [made['by'][k] for k in ('tar', 'new tar', 'red tar')]).buffer(.01))
 made['by'] = {k: g.difference(homes) for k, g in made['by'].items()}; trodden = unary_union([g for k, g in made['by'].items() if k != 'chips'])
-walk = unary_union([paths_.difference(town), trodden]).difference(asphalt).difference(homes); dirt = unary_union(tracks + trails + soil + [made['by'].get('chips', Polygon())]).difference(asphalt).difference(unary_union([j.poly(p) for j in JUNCTIONS for p in j.q.get('lawn', [])]))
+# A path of the open map that runs along one that was noted is the same path.
+walk = unary_union([crossroads.beside_noted(paths_.difference(town), unary_union([g for k, g in noted if k not in ('chips', 'rubber')]), asphalt), trodden]).difference(asphalt).difference(homes); dirt = unary_union(tracks + trails + soil + [made['by'].get('chips', Polygon())]).difference(asphalt).difference(unary_union([j.poly(p) for j in JUNCTIONS for p in j.q.get('lawn', [])]))
 raised = []  # pavements behind a kerb, open where a street or a drive comes in
 for s0, s1, side, w, *tar in NOTES['pavements']:
     run = None

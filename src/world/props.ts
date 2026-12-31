@@ -9,6 +9,7 @@ import { inValakampiai, MAP } from '../maps';
 import { LAMPS_BLACK, LAMPS_LEFT, LAMPS_SEEN, PYLONS, RAILINGS, SEEN, SIGNS_SEEN, type Thing } from './roadside';
 import { mappedTrees } from './data';
 import { Pieces } from './pieces';
+import { bricked } from './skins';
 import { halved, small as phone } from './textures';
 import { pause } from './thrift';
 import type { WorldContext, WorldPart } from './types';
@@ -930,7 +931,11 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   if (hedge.idx.length) await add(hedge, std({ map: leafTexture(), roughness: 0.9 }, 'hedge'));
   await add(cable, std({ roughness: 0.7 }, 'cable'), false, info.pylons ? 1600 : 700);
   await add(tall, std({ roughness: 0.6, metalness: 0.2 }, 'tall'), true, 2600);
-  for (const [b, m, name, cast, reach] of made?.skins() ?? []) await add(b, std(m, name), cast, reach);
+  for (const [b, m, name, cast, reach] of made?.skins() ?? []) {
+    const look = std(m, name);
+    if (name === 'bricks') bricked(look, 2.1); // like the walls of the houses
+    await add(b, look, cast, reach);
+  }
   await add(glass, std({ color: 0x9fb0ac, transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }, 'glass'), false, 400);
   await add(mesh, std({ map: wireTexture(), transparent: true, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false }, 'wire'), false, 400);
   // A long row of lamps goes in lengths of its own, so that those far away cost nothing.

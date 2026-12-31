@@ -106,6 +106,8 @@ What could not be seen is a guess:
 - how houses look that stand behind trees or far from the road, and how deep houses reach back;
 - side streets beyond their first 30 m;
 - where each single tree of a wood stands, as on the loop round Bezdonys;
+- the small things on homes near Kazlų Rūda: which curtains and flowerpots stand behind the glass, which house has a lamp by the door, a meter, an aerial or a ladder on the roof, and which pole its cable comes from;
+- where moss grows between slabs, and where a path is cracked or mended;
 - the feet of the poles right of the long straight, which were hidden in the crops: up to 15 m off along the road;
 - the summer, where the pictures were taken in spring or autumn.
 

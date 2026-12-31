@@ -285,7 +285,8 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
         vec2 p = vWorld.xz;
         float n1 = fbm(p * 0.9), n3 = vnoise(p * 7.0), n4 = vnoise(p * 31.0);
         diffuseColor.rgb = vec3(0.62, 0.61, 0.57) * vColor * (0.82 + 0.25 * n4);
-        diffuseColor.a = (0.55 + 0.45 * smoothstep(0.22, 0.6, n3 * 0.5 + n1 * 0.6)) * (0.8 + 0.2 * n4) * (vColor.r < 0.3 ? 0.17 : vColor.b < 0.5 ? (vColor.r > 0.7 ? 0.8 : 0.45) : 1.0); // yellow paint is old and faint, tyre marks fainter still`);
+        diffuseColor.a = (0.55 + 0.45 * smoothstep(0.22, 0.6, n3 * 0.5 + n1 * 0.6)) * (0.8 + 0.2 * n4) * (vColor.r < 0.3 ? 0.17 : vColor.b < 0.5 ? (vColor.r > 0.7 ? 0.8 : 0.45) : 1.0); // yellow paint is old and faint, tyre marks fainter still
+        if (vColor.r > 3.0 * vColor.g) diffuseColor.a *= smoothstep(0.34, 0.60, n1 * 0.55 + n3 * 0.40 + n4 * 0.12); // the red has gone in patches, first where wheels turn`);
     },
   });
   const tar = texture('/assets/tex/asphalt_clean_diffuse.jpg', 'color'), bumps = texture('/assets/tex/asphalt_clean_nor_gl.jpg', 'data');
