@@ -140,13 +140,13 @@ class Noted:
         long = (b - a) % self.L; n = max(1, round(long / step)); return [(a + long * k / n) % self.L for k in range(n + 1)]
 
 def roads_beside(route):
-    """Where the loop follows a path for bikes: the road beside it, as route.py found it. Its middle point by point, half of its width, how its centre and its edges are painted, all along or from place to place, and where the open map has it."""
+    """Where the loop follows a path for bikes: the road beside it, as route.py found it. Its middle point by point, how high it lies, half of its width, how its centre and its edges are painted, all along or from place to place, and where the open map has it."""
     half, centre, sides, *parts = facts('seen.json', {}).get('beside', [3.5, 'long', 'none']); out = []; ds = route['length'] / len(route['x'])
     for q in route.get('beside', []):
         way = np.c_[q['x'], q['n']]; i = np.arange(len(way)); on = np.c_[route['x'], route['n']][(q['from'] + i) % len(route['x'])]; far = np.r_[0, np.cumsum(np.hypot(*np.diff(way, axis=0).T))]; to = lambda s: float(np.interp(s / ds - q['from'], i, far))
         back = np.interp(i, *zip([0, 0], *q['nearer'], [len(i) - 1, 0])) if 'nearer' in q else np.zeros(len(i)); off = way - on
         painted = [(to(a), to(b), c, e) for a, b, c, e in parts[0]] if parts else [(0, far[-1], centre, sides)]
-        out.append({'from': q['from'], 'way': way, 'half': half, 'painted': painted, 'map': way + off / np.maximum(np.hypot(*off.T), .1)[:, None] * back[:, None]})
+        out.append({'from': q['from'], 'way': way, 'z': np.array(q['z']) if 'z' in q else None, 'half': half, 'painted': painted, 'map': way + off / np.maximum(np.hypot(*off.T), .1)[:, None] * back[:, None]})
     return out
 
 def tracks_across(route):

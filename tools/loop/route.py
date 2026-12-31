@@ -71,9 +71,15 @@ def road_beside(a, b):
     p = shapely.get_coordinates(shapely.line_interpolate_point(road, m)); p = gaussian_filter1d(p, 2, axis=0, mode='nearest'); p[0], p[-1] = R[i0 % len(R)], R[i1 % len(R)]
     noted = [(int(round(s / DS)) - i0, far) for s, far in facts('seen.json', {}).get('beside off', []) if i0 < s / DS < i1]; nearer = []
     if noted:  # seen to run closer to the path than the open map has it, or farther off
-        gap = np.hypot(*(p - R[k % len(R)]).T); nearer = [[int(q), 0 if far is None else round(float(gap[q] - far), 2)] for q, far in noted]; p = p - (p - R[k % len(R)]) / np.maximum(gap, .1)[:, None] * np.interp(np.arange(len(k)), *zip([0, 0], *nearer, [len(k) - 1, 0]))[:, None]
+        gap = np.hypot(*(p - R[k % len(R)]).T); nearer = [[int(q), 0 if far is None else round(float(gap[q] - far), 2)] for q, far in noted]; p = p - (p - R[k % len(R)]) / np.maximum(gap, .1)[:, None] * gaussian_filter1d(np.interp(np.arange(len(k)), *zip([0, 0], *nearer, [len(k) - 1, 0])), 6, mode='nearest')[:, None]  # no kinks where one noted place follows another
+    # How high it lies, and how deep the ditch between the two is: as noted, else as deep as such ditches are there. None where loop.json says so, nor where a brook goes through.
+    told = [(s / DS - i0, up) for s, up in facts('seen.json', {}).get('beside level', [])]; soft = lambda v, w: gaussian_filter1d(v, w, mode='nearest'); up = soft(np.interp(np.arange(len(k)), *zip(*told)), 10) if told else np.zeros(len(k)); high = z[k % len(R)]; high = high + (soft(high + up, 4) - high) * np.clip(ends / 10, 0, 1)
+    left = (p[len(k) // 2] - R[k[len(k) // 2] % len(R)]) @ np.array([[0, -1], [1, 0]]) @ (R[(k[len(k) // 2] + 1) % len(R)] - R[k[len(k) // 2] % len(R)]) > 0; deep = np.full(len(k), .6)
+    for s0, s1, side, _, _, d in facts('notes.json', {}).get('verge', []):
+        if (side > 0) == left and d >= .15: deep[(k * DS >= s0) & (k * DS < s1)] = min(1, .5 + d)
+    for a, b in ABOUT.get('beside flat', []): deep[(k * DS >= a) & (k * DS < b)] = 0
     print(f'path from {i0 * DS:.0f} to {i1 * DS:.0f}: the road beside it is {road.length:.0f} m long, {np.median(np.hypot(*(p - R[k % len(R)]).T)):.1f} m away, at most {np.hypot(*(p - R[k % len(R)]).T).max():.1f}')
-    return {'from': int(i0), 'half': facts('seen.json', {}).get('beside', [3.5])[0], 'x': np.round(p[:, 0], 2).tolist(), 'n': np.round(p[:, 1], 2).tolist(), **({'nearer': nearer} if nearer else {}), **({'isles': isles} if (isles := facts('seen.json', {}).get('beside isles', [])) else {})}
+    return {'from': int(i0), 'half': facts('seen.json', {}).get('beside', [3.5])[0], 'x': np.round(p[:, 0], 2).tolist(), 'n': np.round(p[:, 1], 2).tolist(), 'z': np.round(high, 3).tolist(), 'deep': np.round(soft(deep, 4), 2).tolist(), **({'nearer': nearer} if nearer else {}), **({'isles': isles} if (isles := facts('seen.json', {}).get('beside isles', [])) else {})}
 on = [ways[u, v] in ALSO for u, v in zip(line, line[1:] + line[:1])]; beside, k = [], 0
 while k < len(on):
     e = k
