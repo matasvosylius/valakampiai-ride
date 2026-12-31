@@ -11,7 +11,7 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-KINDS = ['pavers', 'slabs', 'tar', 'setts', 'yellow', 'red', 'rubber', 'turf', 'chips', 'red tar', 'pale setts', 'new tar', 'white stone']
+KINDS = ['pavers', 'slabs', 'tar', 'setts', 'yellow', 'red', 'rubber', 'turf', 'chips', 'red tar', 'pale setts', 'new tar', 'white stone', 'red pavers']
 flat = lambda g: [q for q in getattr(g, 'geoms', [g]) if not q.is_empty]
 parts = lambda g: [q for q in flat(g) if q.geom_type == 'Polygon']
 lines_in = lambda g: [q for q in flat(shapely.line_merge(g) if g.geom_type == 'MultiLineString' else g) if q.geom_type == 'LineString']
@@ -116,13 +116,15 @@ def turns(R, D, L, roads, js, beside):
 def bent(points, most=50, step=.4):
     """A noted line drawn as a smooth curve through its points; only where it turns by more than `most` degrees it keeps its corner."""
     p = [np.array(q, float) for q in points]
-    if len(p) < 3 or np.hypot(*(p[0] - p[-1])) < .01: return p
+    if len(p) < 3: return p
+    round_ = np.hypot(*(p[0] - p[-1])) < .01  # it closes, as the line round an island does
     d = [(b - a) / max(1e-6, np.hypot(*(b - a))) for a, b in zip(p, p[1:])]; sharp = {i for i in range(1, len(p) - 1) if d[i - 1] @ d[i] < math.cos(math.radians(most))}; ways = [None if i in sharp else d[0] if i == 0 else d[-1] if i == len(p) - 1 else (d[i - 1] + d[i]) / np.hypot(*(d[i - 1] + d[i])) for i in range(len(p))]
+    if round_: ways[0] = ways[-1] = None if d[-1] @ d[0] < math.cos(math.radians(most)) else (d[-1] + d[0]) / np.hypot(*(d[-1] + d[0]))
     for i, o in ((0, 1), (len(p) - 1, len(p) - 2)):  # the ends go on turning as the line does next to them
-        if ways[o] is not None: v = d[0 if i == 0 else -1]; ways[i] = 2 * (v @ ways[o]) * v - ways[o]
+        if not round_ and ways[o] is not None: v = d[0 if i == 0 else -1]; ways[i] = 2 * (v @ ways[o]) * v - ways[o]
     out = [p[0]]
     for i in range(len(p) - 1):
-        a, b = p[i], p[i + 1]; l = np.hypot(*(b - a)); u, v = (d[i] if ways[i] is None else ways[i]) * l, (d[i] if ways[i + 1] is None else ways[i + 1]) * l; n = 1 if u @ d[i] > .9998 * l and v @ d[i] > .9998 * l else max(1, math.ceil(l / step))
+        a, b = p[i], p[i + 1]; l = np.hypot(*(b - a)); u, v = (d[i] if ways[i] is None else ways[i]) * l, (d[i] if ways[i + 1] is None else ways[i + 1]) * l; n = 1 if u @ d[i] > .9998 * l and v @ d[i] > .9998 * l else max(1, math.ceil(l / step), math.ceil(math.degrees(math.acos(np.clip(u @ v / max(1e-9, np.hypot(*u) * np.hypot(*v)), -1, 1))) / 9))
         out += [a * (2 * t ** 3 - 3 * t ** 2 + 1) + u * (t ** 3 - 2 * t ** 2 + t) + b * (3 * t ** 2 - 2 * t ** 3) + v * (t ** 3 - t ** 2) for t in np.arange(1, n + 1) / n]
     return out
 
@@ -277,6 +279,7 @@ def worn_red(paint, spots, ends, asphalt):
                 on = min(math.dist(v, a - out) for v in shapely.get_coordinates(hit)) - 1
             paint.line(a + out * (on + .05), a + out * (on + wide), .25, 4)
 
+LAID = ('arms', 'paved', 'tar', 'corners', 'walks', 'across', 'cut', 'hug', 'lines', 'soil', 'along', 'lawn')  # a plan that says nothing of these only tells what stands there, a shop front or a car wash: the edge of the road is none of its business
 def build(js, asphalt, noted, other, wide_open, side_of, tips=(), homes=Polygon(), lanes=()):
     """Everything between the kerbs and the fences: kerb lines, paving by kind, dropped kerbs and paint. `lanes` are lines that run through several plans. `noted` are the pavements along the loop
     as (kind, shape), `other` the footpaths of the map, `wide_open` the places where a drive crosses the pavement without breaking it."""
@@ -323,11 +326,11 @@ def build(js, asphalt, noted, other, wide_open, side_of, tips=(), homes=Polygon(
         for what, x, y, deg in q.get('marks', []): getattr(paint, what)(j.xy((x, y)), j.way(deg))
         covers += [[*np.round(j.xy(c[:2]), 2).tolist(), c[2] if len(c) > 2 else .36] for c in q.get('covers', [])]; drains += [[*np.round(j.xy(c[:2]), 2).tolist(), j.compass(c[2])] for c in q.get('drains', [])]
         bare = unary_union([j.poly(c) for c in q.get('bare', [])] + [a['short'].buffer(a['width'] / 2 + 1, cap_style='flat') for a in j.arms if not a.get('kerb', True)] + [Polygon()])
-        kerbs += lines_in(asphalt.boundary.intersection(j.ground.buffer(-.05)).difference(bare))
+        if any(q.get(k) for k in LAID): kerbs += lines_in(asphalt.boundary.intersection(j.ground.buffer(-.05)).difference(bare))
     asphalt = everywhere; ends = [*tips, *(e for j in js for e in tips_of(j))]; worn_red(paint, reds, ends, asphalt); more, let_in = carried_on([e for e in ends if e[3] != 'path'], by, kept, homes); drops += let_in; [by[k].append(g) for k, g in more]
     # What lies on top cuts what is below, so that no two kinds share a place.
     top = Polygon(); out = {}
-    for k in ('yellow', 'red', 'red tar', 'rubber', 'turf', 'setts', 'pale setts', 'slabs', 'tar', 'new tar', 'pavers', 'chips', 'white stone'):
+    for k in ('yellow', 'red', 'red pavers', 'red tar', 'rubber', 'turf', 'setts', 'pale setts', 'slabs', 'tar', 'new tar', 'pavers', 'chips', 'white stone'):
         if not by[k] and k in KINDS[9:]: out[k] = Polygon(); continue  # not on every loop
         g = unary_union(by[k]).difference(top); out[k] = unary_union([p for p in parts(g.buffer(-.02).buffer(.02)) if p.area > .12]); top = unary_union([top, out[k].buffer(.005)])
         if k == 'white stone': out[k] = ragged(out[k])
@@ -437,5 +440,5 @@ def yard_fronts(js, front):
             for f in q.get(what, []):
                 line = LineString([j.xy(p) for p in f[3]]); n = max(1, round(line.length / (f[5] if len(f) > 5 else 2.5 if what == 'fences' else 1))); p = [np.round(line.interpolate(k / n, normalized=True).coords[0], 2).tolist() for k in range(n + 1)]; most = 10 if what == 'fences' else 16
                 for k in range(0, n, most): front[what].append([*f[:3], *([3] if what == 'fences' else []), p[k:k + most + 1], *(f[4:5] if what == 'fences' else [])])
-        front['plants'] += [[*np.round(j.xy((x, y)), 2).tolist(), kind, high, wide] for x, y, kind, high, wide in q.get('plants', []) + [t for t in q.get('trees', []) if t[2] in ('thuja', 'apple')]]
+        front['plants'] += [[*np.round(j.xy((x, y)), 2).tolist(), kind, high, wide] for x, y, kind, high, wide in q.get('plants', []) + [t for t in q.get('trees', []) if t[2] in ('thuja', 'apple', 'gold bush', 'red bush')]]
         front['hedges'] += [['lilac', high, round(min(wide, 3), 1), [np.round(j.xy((x - wide * .25, y)), 2).tolist(), np.round(j.xy((x + wide * .25, y)), 2).tolist()]] for x, y, kind, high, wide in q.get('trees', []) if kind == 'lilac']

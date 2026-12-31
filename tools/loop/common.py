@@ -158,6 +158,7 @@ def tracks_across(route):
         if s['subtype'] == 'rail' and s['g'].distance(round_) < 1: out += [np.round(shapely.segmentize(g.simplify(.05), 12).coords, 2).tolist() for g in shapely.get_parts(shapely.line_merge(s['g'].intersection(round_))) if g.geom_type == 'LineString' and g.length > 8]
     return out
 
+GARDEN = ('thuja', 'apple', 'lilac', 'ball', 'gold bush', 'red bush')  # what somebody planted: drawn one by one, not as a tree of the wood
 def bushy(kind, tall):
     """The kind of a spruce or a pine that has branches down to the grass: those noted so, and lone ones that are still young. They stand among the bushes, not among the trees."""
     if FIELD_PINES and (kind in ('pine', 'dense pine') or kind in ('spruce', 'dense spruce') and tall >= 3.5): return None  # there they are trees, of a kind of their own

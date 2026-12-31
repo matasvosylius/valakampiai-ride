@@ -343,14 +343,14 @@ for s, side, width, _, long, gate in MORE('drives'):
     off, high, colour = (f[3], f[5] if f[4] != 'churchyard' else 2, f[6] if f[4] == gate or f[4] in ('chain', 'pickets', 'slats', 'pillar boards') and gate in ('mesh', 'boards') else KEPT[gate]) if f else (max(1, long), 1.6, KEPT[gate]); u = [beside((s + k * width / 2) % L, side, off) for k in (-1, 1)][::side]; front['gates'].append([gate, high, colour, *map(r2, u)])
 for s, side, off, kind, high, wide in MORE('trees'):
     if bushy(kind, high): front['plants'].append([*r2(beside(s % L, side, off)), bushy(kind, high), high, wide])
-    elif kind in ('thuja', 'apple', 'ball'): p = beside(s % L, side, off); front['plants'].append([*r2(p), 'bush' if kind == 'ball' else kind, high, wide])
+    elif kind in ('thuja', 'apple', 'ball', 'gold bush', 'red bush'): p = beside(s % L, side, off); front['plants'].append([*r2(p), 'bush' if kind == 'ball' else kind, high, wide])
     elif kind == 'lilac': i = at(s % L); p = beside(s % L, side, off); front['hedges'].append(['lilac', high, round(min(wide, 3), 1), [r2(p - D[i] * wide * .25), r2(p + D[i] * wide * .25)]])
     elif FIELD_PINES and (kind == 'pine' or kind.endswith('spruce') and high >= 3.5): continue
     elif LOOKED(s % L) and kind == 'willow' and high < 2.5: i = at(s % L); p = beside(s % L, side, off); front['hedges'].append(['thicket', high, wide, [r2(p - D[i] * .4), r2(p + D[i] * .4)]])  # a bush
     elif LOOKED(s % L) and kind != 'dead' and high < 2.5 and not kind.endswith(('pine', 'spruce')): front['plants'].append([*r2(beside(s % L, side, off)), 'young', high, wide])
     elif high < {'pine': 4.5, 'spruce': 4.5, 'young': 2.5}.get(kind, 0): p = beside(s % L, side, off); front['plants'].append([*r2(p), kind, high, wide])  # too small for the wood
 for a, b, side, off, step, kind, high in MORE('rows'):
-    if kind in ('thuja', 'apple'): front['plants'] += [[*r2(beside((a + k * step) % L, side, off)), kind, high, round(high * (.32 if kind == 'thuja' else .9), 1)] for k in range(int((b - a) % L // step) + 1)]
+    if kind in ('thuja', 'apple', 'gold bush', 'red bush'): front['plants'] += [[*r2(beside((a + k * step) % L, side, off)), kind, high, round(high * (.32 if kind == 'thuja' else .9), 1)] for k in range(int((b - a) % L // step) + 1)]
     if bushy(kind, high): front['plants'] += [[*r2(beside((a + k * step) % L, side, off)), bushy(kind, high), round(high * (.9 + .05 * (k * 3 % 5)), 1), round(min(high * .75, max(step * 2.2, 2.5)), 1)] for k in range(int((b - a) % L // step) + 1)]
 # A low wood is no row of thin trees: a thicket, or young pines and spruces so close that one sees nothing between them.
 for a, b, side, off, kinds, tall, thick in MORE('woods'):
@@ -495,29 +495,33 @@ cleared(front['fences'], 4, lambda q: 0); cleared(front['hedges'], 3, lambda q: 
 # Trees too: a planted one moves a little, and none grows through a car park.
 on_sand = shapely.union_all([j.poly(p).buffer(1.4) for j in JUNCTIONS for p in j.q.get('soil', []) if LOOKED(j.q['s'] % L)] + [Point(1e9, 1e9).buffer(1)])  # nor on the bare sand of a side road
 trees = np.fromfile(OUT + 'trees.bin', TREE); at_ = np.c_[trees['e'], trees['n']] / PER; keep = np.ones(len(trees), bool); felled = [(j.xy(q[:2]), q[2]) for j in JUNCTIONS for q in j.q.get('felled', [])]; own = cKDTree([j.xy(q[:2]) for j in JUNCTIONS for q in j.q.get('trees', [])] or [[1e9, 1e9]])
+ROUND = sorted(((x, y) for x in range(-20, 21) for y in range(-20, 21)), key=lambda q: math.hypot(*q))
+def nearest_place(p, fits, most):
+    """The nearest place for a tree where it fits: trees.bin only has places some 30 cm apart, so that rounding afterwards could put it onto a kerb again."""
+    c = np.round(np.asarray(p) * PER); return next((q for q in ((c + o) / PER for o in ROUND) if math.dist(q, p) <= most and fits(q)), None)
 for i in sorted({int(i) for j in JUNCTIONS for i in np.flatnonzero(np.hypot(*(at_ - j.o).T) < 60)}):
     p = at_[i]; car = any(math.hypot(p[0] - q[0], p[1] - q[1]) < 3 for q in cars)
     if not car and under.clear(p, .7, .25): continue
-    to = None if car or trees['w'][i] == 0 and trees['k'][i] not in (7, 12, 13) and under(p)[0] > .5 else under.aside(p, .7, .25, 2.6)
+    to = None if car or trees['w'][i] == 0 and trees['k'][i] not in (7, 12, 13) and under(p)[0] > .5 else nearest_place(p, lambda q: under.clear(q, .7, .25), 2.6)
     if to is None: keep[i] = False
     else: trees['e'][i], trees['n'][i] = np.round(np.array(to) * PER)
 keep &= ~np.any([np.hypot(*(at_ - p).T) < r for p, r in felled] + [np.zeros(len(trees), bool)], axis=0) | (own.query(at_)[0] < 1) | (trees['w'] > 0) & (trees['h'] >= 90); keep &= ~shapely.contains_xy(on_sand, at_) | (own.query(at_)[0] < 1)
 if ABOUT.get('signs'):  # a single tree that was seen there stands at its edge instead
     for i in np.flatnonzero(~keep & (trees['w'] > 0)):
         if not LOOKED(along(at_[i])) or any(math.dist(at_[i], p) < r for p, r in felled): continue
-        spots = [at_[i] + d * np.array([math.cos(t), math.sin(t)]) for d in np.arange(.4, 4.6, .4) for t in np.arange(0, 6.28, .4)]
-        to = next((p for p in spots if not on_sand.contains(Point(p)) and under.clear(p, .7, .25)), None)
+        to = nearest_place(at_[i], lambda q: not on_sand.contains(Point(q)) and under.clear(q, .7, .25), 4.6)
         if to is not None: trees['e'][i], trees['n'][i] = np.round(np.array(to) * PER); keep[i] = True
         else: print('LOST: a tree on paving at', round(along(at_[i]), 1))
 if ABOUT.get('signs'):  # a tree that was seen moves out of a wall, a pavement or the road; the game would leave it out there
     land = land_of(world)
     high = lambda p: float(map_coordinates(land, [[(world['half'] - p[1]) / world['step']], [(p[0] + world['half']) / world['step']]], order=1, mode='nearest')[0])
     walls = shapely.STRtree([shapely.Polygon(b['p']) for b in world['buildings']]); put = 0
-    def fits(p): i = int(rtree.query(p)[1]); g = Point(p); return under.clear(p, .5, .3) and abs((np.asarray(p) - R[i]) @ LEFT[i]) > max(HALF[1][i], HALF[-1][i]) + .7 and not len(walls.query(g, 'dwithin', 1.25)) and not on_sand.contains(g)
+    LEAST = .1 if ABOUT.get('strips') else .3  # metres to a pavement; the picture of the streets tells it to some 10 cm
+    def fits(p): i = int(rtree.query(p)[1]); g = Point(p); far = (np.asarray(p) - R[i]) @ LEFT[i]; return under.clear(p, .5, LEAST) and abs(far) > HALF[1 if far > 0 else -1][i] + (.62 if ABOUT.get('strips') else .7) and not len(walls.query(g, 'dwithin', 1.25)) and not on_sand.contains(g)
     for i in np.flatnonzero(keep & (trees['w'] > 0)):
         p = np.array([trees['e'][i], trees['n'][i]]) / PER
         if rtree.query(p)[0] > 60 or not LOOKED(along(p)) or fits(p): continue
-        to = next((q for d in np.arange(.4, 6, .4) for q in (p + d * np.array([math.cos(a), math.sin(a)]) for a in np.arange(0, 6.28, .35)) if fits(q)), None)
+        to = nearest_place(p, fits, 6)
         if to is None: print('LOST: no room for a tree at', round(along(p), 1)); continue
         trees['y'][i] = np.clip(round(trees['y'][i] + high(to) - high(p)), 0, 65535); trees['e'][i], trees['n'][i] = np.round(np.array(to) * PER); put += 1
     print('trees moved out of walls and paving', put)

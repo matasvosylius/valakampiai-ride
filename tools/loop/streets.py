@@ -233,16 +233,24 @@ json.dump({'x0': -HALF, 'n1': HALF, 'step': STEP, 'w': im.shape[1], 'h': im.shap
            'asphalt': [[s0, tone, wear, bare] for s0, _, _, tone, wear, bare in sorted(MORE('road'))],
            **({'tracks': RAILS} if RAILS else {}), **({'decks': [[a, b, c] for a, b, c, *_ in MORE('decks')]} if MORE('decks') else {}), 'bollards': [], 'posts': [], 'twins': [], 'poles': [], 'wires': [], 'mown': NOTES['mown'] + [[a, b, side, min(width, 30 if FIELD_PINES else 12)] for s0, s1, side, kind, width, _ in MORE('verge') if kind == 'lawn' for a, b in ([(s0, s1)] if s1 > s0 else [(s0, round(L)), (0, s1)])]}, open(OUT + 'streets.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 # No tree stands in a track, a drive, a yard or on a path, nor within a metre of one. Those of the tree map go, those that somebody noted move aside.
+# One that was seen in the strip of grass between the road and its pavement stays in it, as narrow as it is.
 T = np.fromfile(OUT + 'trees.bin', TREE); at_t = np.c_[T['e'], T['n']] / PER; close = np.flatnonzero(cKDTree(R).query(at_t)[0] < 170); FREE = 1.25
 ways_ = [LineString([beside(s % L, side * (edge_(s % L, side) - .3)), beside(s % L, side * (edge_(s % L, side) + max(1.5, long)))]).buffer(width / 2, cap_style='flat') for s, side, width, kind, long, _ in MORE('drives')]
 hard = [q for g in (asphalt, walk, dirt) for q in crossroads.Pieces(g, 30).at] + [q for g in ways_ for q in crossroads.parts(g)]; hard_ = shapely.STRtree(hard); inside = np.unique(close[hard_.query(shapely.points(at_t[close]), predicate='dwithin', distance=FREE)[0]])
 seen_t = [beside(s % L, side * (edge_(s % L, side) + off)) for s, side, off, *_ in MORE('trees')] + [j.xy(q[:2]) for j in JUNCTIONS for q in j.q.get('trees', [])] + [beside((s0 + k * step) % L, side * (edge_((s0 + k * step) % L, side) + off)) for s0, s1, side, off, step, *_ in MORE('rows') for k in range(int((s1 - s0) % L // step) + 1)]
-seen_t = cKDTree(np.array(seen_t + [[1e9, 1e9]])); stay = np.ones(len(T), bool); moved = []
+strip_t = [beside(s % L, side * (edge_(s % L, side) + off)) for s, side, off, *_ in MORE('trees') if any(sd == side and (s - a) % L <= (b - a) % L and off < o_ + .3 for a, b, sd, o_, *_ in MORE('walks'))] if ABOUT.get('strips') else []
+strip_t = cKDTree(np.array(strip_t + [[1e9, 1e9]])); seen_t = cKDTree(np.array(seen_t + [[1e9, 1e9]])); stay = np.ones(len(T), bool); moved = []
 for i in inside:
     p = at_t[i]; stay[i] = False
     if seen_t.query(p)[0] > .8: continue
     round_ = unary_union([hard[k] for k in hard_.query(Point(p).buffer(6))]); ring = [p + r * np.array([math.cos(a), math.sin(a)]) for r in np.arange(.2, 4.2, .2) for a in np.arange(0, 2 * math.pi, math.pi / 12)]
-    to = next((q for q in ring if round_.distance(Point(q)) >= FREE), None)
+    if strip_t.query(p)[0] < .8:
+        road_ = unary_union([q for q in polys[0] if q.distance(Point(p)) < 6]); there = lambda q, far, room: road_.distance(Point(q)) >= far and round_.distance(Point(q)) >= room
+        steps = sorted((p + np.array([x, y]) / PER for x in range(-5, 6) for y in range(-5, 6)), key=lambda q: math.dist(p, q))[:60]  # where trees.bin has a place
+        tight = next((q for far, room in ((.8, .5), (.75, .35), (.72, .2)) for q in steps if there(q, far, room)), None)
+        if tight is not None: stay[i] = True; T['e'][i], T['n'][i] = np.round(tight[0] * PER), np.round(tight[1] * PER); moved.append(round(float(np.hypot(*(tight - p))), 1)); continue
+    to = next((q for room in ((FREE, .6) if ABOUT.get('strips') else (FREE,)) for q in ring if round_.distance(Point(q)) >= room), None)
+    if to is None and ABOUT.get('strips'): print('LOST: no room for a noted tree', p.round(1).tolist(), 'at', round(float(rtree.query(p)[1]) * ds, 1))
     if to is not None: stay[i] = True; T['e'][i], T['n'][i] = np.round(to[0] * PER), np.round(to[1] * PER); moved.append(round(float(np.hypot(*(to - p))), 1))
 log('trees on paving: gone', int((~stay).sum()), 'moved aside', len(moved), 'by at most', max(moved, default=0)); T = T[stay]; T[by_square(T['e'], T['n'])].tofile(OUT + 'trees.bin')
 log('done')

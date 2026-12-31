@@ -4,7 +4,7 @@ The loop is long, so the ground is kept only near the road, as squares side by s
 Inputs : data/raw/<loop> (fetch.py), public/data/<loop>/route.json, tools/<loop>/seen.json and the other notes taken by eye
 Outputs: public/data/<loop>/world.json, height.bin (of a large map also near.bin), trees.bin, views.bin and the pictures ground, sun, land, wood and wide
 """
-import ctypes, json, math, os, subprocess, tempfile, time
+import ctypes, json, math, os, re, subprocess, tempfile, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import crossroads
 from common import *
@@ -180,6 +180,12 @@ log('heights', H.shape, H.min().round(1), H.max().round(1), 'ponds', len(ponds))
 
 # ---------- houses
 B, shapes = [], []; told = MORE('houses'); toldtree = cKDTree([h['at'] for h in told] or [[1e9, 1e9]])
+number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+IS = {**{k: number for k in ('storeys', 'storeyHeight', 'pitch', 'parapet', 'over')}, **{k: lambda v: bool(re.fullmatch('#[0-9a-fA-F]{6}', str(v))) for k in ('roofColour', 'colour', 'frames', 'plinth')},
+      'door': lambda v: v is False or isinstance(v, list) and len(v) == 2 and all(map(number, v)), 'level': lambda v: isinstance(v, bool), 'attic': lambda v: isinstance(v, bool)}
+for h in told:  # a word where a number belongs would make the walls vanish from the game without a word: it is named here, and left out
+    for q in [h] + [q for _, q in h.get('parts', [])]:
+        for k in [k for k in q if k in IS and not IS[k](q[k])]: print('houses: cannot read', k, repr(q[k]), 'of the house at', h['at']); del q[k]
 def fact_of(p, h):
     """What was noted about a house, in the words of house-facts.ts."""
     f = {k: v for k, v in h.items() if k in ('seen', 'look', 'storeys', 'attic', 'storeyHeight', 'roof', 'pitch', 'cover', 'roofColour', 'wall', 'colour', 'level', 'frames', 'accent', 'plinth', 'rails', 'windows', 'panels', 'parapet', 'boxes', 'faces', 'fence', 'over', 'door')}
@@ -197,7 +203,8 @@ for s, side, off, wide_, deep_, fact_ in NOTES['homes']:  # built since the map 
 for h in [h for h in told if 'parts' in h]:  # a house of several wings that the map draws as one
     h['gone'] = True
     for corners, fact_ in h['parts']:
-        built.append({**{k: None for k in built[0]}, 'g': Polygon(corners)}); told.append({**{k: v for k, v in h.items() if k not in ('parts', 'gone')}, **fact_, 'at': np.mean(corners, 0).tolist()})
+        built.append({**{k: None for k in built[0]}, 'g': Polygon(corners)}); wing = {**{k: v for k, v in h.items() if k not in ('parts', 'gone')}, **fact_, 'at': np.mean(corners, 0).tolist()}; told.append(wing)
+        if 'faces' in wing: wing['faces'] = [f for f in wing['faces'] if Polygon(corners).exterior.distance(Point(f['at'])) < 1]  # each wing has its own walls
 toldtree = cKDTree([h['at'] for h in told] or [[1e9, 1e9]])
 for b in built:
     g = b['g'].buffer(0); q = max(parts(g), key=lambda p: p.area) if parts(g) else None; d = b['g'].distance(line)
@@ -372,7 +379,7 @@ for s0, s1, side, off, step, kind, tall in NOTES['rows']:
         T_.append([*p, tall * rng.uniform(.85, 1.12), kind])
 T_ = [[*t, 0] for t in T_ if not MORE.covers(int(rtree.query(t[:2])[1]) * ds)]
 for s0, s1, side, off, step, kind, tall in MORE('rows'):
-    if kind in ('thuja', 'apple') or bushy(kind, tall): continue  # these stand in the gardens, see roadside.py
+    if kind in GARDEN or bushy(kind, tall): continue  # these stand in the gardens, see roadside.py
     long = (s1 - s0) % L
     if FIELD_PINES and (kind == 'dense pine' or kind == 'pine' and tall <= 9): ALONE[kind] = 15
     elif FIELD_PINES and kind == 'pine' and tall <= 13: ALONE[kind] = 9  # not yet bare to the crown
@@ -383,8 +390,8 @@ for s0, s1, side, off, step, kind, tall in MORE('rows'):
 for s, side, off, kind, tall, wide in MORE('trees'):
     if FIELD_PINES and (kind == 'dense pine' or kind == 'pine' and tall <= 9): T_.append([*beside(s % L, side, off), max(tall, 1.5), 9 if kind == 'pine' and tall >= 5.5 else 15, wide]); continue  # a bare foot from 5.5 m on, unless it was seen dense
     if FIELD_PINES and kind.endswith('spruce') and tall >= 3.5: T_.append([*beside(s % L, side, off), tall, 16 if kind == 'dense spruce' or tall < 14 else 14, wide]); continue  # green down to the grass
-    if kind not in ('thuja', 'apple', 'lilac', 'dead', 'ball') and not bushy(kind, tall) and tall >= (4.5 if kind in ('pine', 'spruce') else 2.5): T_.append([*beside(s % L, side, off), tall, ALONE[kind], wide])
-for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R)): T_ += [[*j.xy((x, y)), tall, ALONE[kind], wide] for x, y, kind, tall, wide in j.q.get('trees', []) if kind not in ('thuja', 'apple', 'lilac')]
+    if kind not in (*GARDEN, 'dead') and not bushy(kind, tall) and tall >= (4.5 if kind in ('pine', 'spruce') else 2.5): T_.append([*beside(s % L, side, off), tall, ALONE[kind], wide])
+for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R)): T_ += [[*j.xy((x, y)), tall, ALONE[kind], wide] for x, y, kind, tall, wide in j.q.get('trees', []) if kind not in GARDEN]
 if FIELD_PINES:  # a low wood of them is no row of thin trees: they stand so close that one sees nothing between them
     ALONE['pine'] = CODE['pine']
     for s0, s1, side, off, kinds, tall, thick in MORE('woods'):
