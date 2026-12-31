@@ -106,7 +106,7 @@ export function layPlots(ctx: WorldContext): Plot[] {
   const mains = planHouses(ctx).filter((h) => h.d <= REACH && h.look !== 'shed' && h.look !== 'block' && h.area >= 45);
   const along = Array.from({ length: Math.ceil(route.length / 4) }, (_, i) => route.at(i * 4)); // the same places for every house
   for (const h of mains) {
-    const { R } = h, rnd = seeded(h.index + 40011), big = h.look === 'institution', noted = ctx.meta.buildings[h.index]!.yard;
+    const { R } = h, rnd = seeded(h.own + 40011), big = h.look === 'institution', noted = ctx.meta.buildings[h.index]!.yard;
     let s0 = 0, best = Infinity;
     along.forEach((q, i) => { const d = Math.hypot(q.x - R.cx, q.n - R.cy); if (d < best) { best = d; s0 = i * 4; } });
     const q0 = route.at(s0), tx = (q0.x - R.cx) / best, tn = (q0.n - R.cy) / best;
@@ -221,7 +221,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
 
   /** Everything that belongs to one plot. It stops for breath between its parts, as on a long loop this is done while riding. */
   const furnish = function* (plot: Plot): Generator<undefined> {
-    const { house: h, poly, edges, ways } = plot, { R } = h, rnd = seeded(h.index + 90001), buf = bufs(R.cx, R.cy), big = h.look === 'institution';
+    const { house: h, poly, edges, ways } = plot, { R } = h, rnd = seeded(h.own + 90001), buf = bufs(R.cx, R.cy), big = h.look === 'institution';
     const near: P2[] = [];
     for (let s = 0; s < route.length; s += 4) { const q = route.at(s); if (Math.hypot(q.x - R.cx, q.n - R.cy) < 110) near.push([q.x, q.n]); }
     const offRoad = (e: number, n: number) => loopGap(e, n, near) - 3.4;

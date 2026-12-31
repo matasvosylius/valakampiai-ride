@@ -32,7 +32,7 @@ export interface WorldMeta {
   /** Ditches, banks and small mounds close to the road, on the long loop. */
   relief?: ReliefData;
   /** p: footprint corners, h: wall height, z: lowest ground height (y), roof type, d: distance from the road, use: what the map says it is. */
-  buildings: { p: [number, number][]; h: number; z: number; roof: 'gable' | 'flat'; d: number; use?: string; /** Noted by eye from the road, on the long loop. */ fact?: Partial<HouseFact>; /** Metres from the asphalt to where its plot begins, and whether something fences it off there. What that is, front.ts draws. */ yard?: [number, 0 | 1] }[];
+  buildings: { p: [number, number][]; /** Its number, where this map was put together out of two (tools/loop/join.py). Otherwise its place in the list. */ i?: number; h: number; z: number; roof: 'gable' | 'flat'; d: number; use?: string; /** Noted by eye from the road, on the long loop. */ fact?: Partial<HouseFact>; /** Metres from the asphalt to where its plot begins, and whether something fences it off there. What that is, front.ts draws. */ yard?: [number, 0 | 1] }[];
   /** Metres from the centre line to the farther edge of the asphalt at each route point, then to the left and right edge. */
   roadHalf: number[];
   roadLeft: number[];

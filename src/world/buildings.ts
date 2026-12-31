@@ -1,6 +1,6 @@
 /**
  * Houses. Footprints come from the map. Houses that can be seen from the loop follow house-facts.ts; the rest are
- * invented from the same local mix, seeded by the building's index so they never change between loads.
+ * invented from the same local mix, seeded by the building's number so they never change between loads.
  */
 import * as THREE from 'three';
 import { skyAt, type SkyLight } from './sky';
@@ -481,6 +481,8 @@ type Zone = { u0: number; u1: number; y0: number; y1: number; wall: Wall; colour
 /** Everything decided about one house before any geometry is made; yards.ts lays out its plot from the same plan. */
 export interface HousePlan {
   index: number;
+  /** The number its looks are made up from: a house that two maps have looks the same on both. */
+  own: number;
   p: P2[];
   R: Rect;
   area: number;
@@ -628,7 +630,7 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
   meta.buildings.forEach((src, index) => {
     const p = clean(src.p);
     if (p.length < 3) return;
-    const rnd = seeded(index + 1), R = minRect(p, src.fact?.turn), area = Math.abs(area2(p)) / 2, boxy = area / Math.max(1, 4 * R.la * R.lb), fact = factFor(src.p, src.use, area, src.fact);
+    const own = src.i ?? index, rnd = seeded(own + 1), R = minRect(p, src.fact?.turn), area = Math.abs(area2(p)) / 2, boxy = area / Math.max(1, 4 * R.la * R.lb), fact = factFor(src.p, src.use, area, src.fact);
     const mapped = Math.max(1, Math.round((src.h - 0.4) / 2.9)), roll = rnd(), near = src.d <= NEAR;
     const look: Look = fact?.look ?? (mapped === 1 && area < 60 ? 'shed' : mapped >= 5 ? 'block' : mapped >= 4 || area >= 380 ? 'institution'
       : mapped === 1 ? (roll < 0.6 ? 'cottage' : 'eighties')
@@ -683,7 +685,7 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
     const floor = fact?.over !== undefined ? low + fact.over : look === 'shed' ? high + 0.08 : low + { villa: 0.42, eighties: 0.7, modern: 0.22, cottage: 0.45, shed: 0, institution: 0.55, block: 0.8 }[look] + (high - low) * 0.75;
     const top = floor + storeys * sh + (attic && roof !== 'mansard' ? 0.45 : roof === 'hip' ? 0.12 : 0);
     const h: HousePlan = {
-      index, p, R, area, d: src.d, near, look, storeys, sh, attic, roof, parts, cover, roofCol, pitch, over: look === 'shed' ? 0.25 : roof === 'hip' ? (look === 'villa' ? 0.62 : 0.45) : 0.42,
+      index, own, p, R, area, d: src.d, near, look, storeys, sh, attic, roof, parts, cover, roofCol, pitch, over: look === 'shed' ? 0.25 : roof === 'hip' ? (look === 'villa' ? 0.62 : 0.45) : 0.42,
       parapet: fact?.parapet ?? (look === 'shed' ? 0.14 : 0.38), wall, wallCol, level: fact?.level ?? (look === 'cottage' ? rnd() < 0.7 : rnd() < 0.35), frame, trim, winW, winH, sill, spacing,
       wide: fact?.windows === 'wide' ? 0.75 : look === 'modern' ? 0.5 : look === 'villa' ? 0.24 : 0, ground: { low, high }, floor, top, ...(fact ? { fact } : {}), ...(accent ? { accent } : {}),
     };
@@ -830,7 +832,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
   /** Drawn with frames, gutters and all that. A phone does so only for houses beside the road. */
   const fine = (h: HousePlan) => h.near && (!onPhone() || h.d < 50);
   const raise = (h: HousePlan, slot: number) => {
-    const { p, R, floor, top, sh, storeys, look, fact, pitch, wallCol, trim, frame: frameCol } = h, near = fine(h), rnd = seeded(h.index + 7001), A = h.area;
+    const { p, R, floor, top, sh, storeys, look, fact, pitch, wallCol, trim, frame: frameCol } = h, near = fine(h), rnd = seeded(h.own + 7001), A = h.area;
     const buf = bufAt(near), shed = look === 'shed', big = grand(look), modern = look === 'modern', extra = (k: NonNullable<HouseFact['extras']>[number]) => fact?.extras?.includes(k) ?? false;
     const told = pick(rnd(), [CONCRETE, hex('#77736c'), hex('#5e5a55'), hex('#8d8172')]), plinthCol = fact?.plinth ? hex(fact.plinth) : told, gutterCol = modern ? GRAPHITE : pick(rnd(), [ZINC, trim, hex('#4a2f22'), hex('#2f3134')]);
     const uvOff = Math.floor(rnd() * 3), surround = look === 'cottage' ? PALE : look === 'villa' && !fact && rnd() < 0.3 ? hex('#e4dfd2') : undefined;
@@ -908,7 +910,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
           if (blind && (arch || faces.length || !(s > 0 && k === 0 && L < 13))) continue;
           if (near && boxed(k, s) && clear(uc)) continue;
           if (garage && s <= 0 && Math.abs(uc - garage.u) < garage.w / 2 + 0.3 + w / 2) continue;
-          if (shed && (garage || (i + h.index) % 2)) continue;
+          if (shed && (garage || (i + h.own) % 2)) continue;
           if (!clear(uc) || w < 0.45) continue;
           if (k === stair) { // stairwell: one tall strip of glass
             if (s === (door ? 1 : 0)) open.push({ u0: uc - 0.75, u1: uc + 0.75, y0: y + (door ? 0.5 : 1.5), y1: top - 0.75, kind: 'window', cell: 0, level: s });
