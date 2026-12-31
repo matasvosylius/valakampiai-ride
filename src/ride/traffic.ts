@@ -41,6 +41,9 @@ export interface Driven extends Vehicle, Owned {
   beside: boolean;
 }
 
+/** The road near the rider, on its way from one map to another. */
+export interface Passed { clock: number; x: number; speed: number; cars: Driven[] }
+
 /** What the drivers need to know about the loop. */
 export interface RoadFacts {
   /** Middle of each speed hump. */
@@ -365,6 +368,23 @@ export class Traffic {
     this.nextTruck = o.nextTruck;
     this.rider.x = x;
     o.clear(o.clock);
+  }
+
+  /** What another map needs to go on with this road at the same moment: the cars near the rider, by their distance from them. Those more than `ahead` metres ahead have gone the other way. */
+  handed(ahead: number): Passed {
+    const cars = this.cars.filter((c) => c.kind !== 'bus' && c.s - this.me < ahead && c.s - this.me > -400).map((c) => ({ ...c, s: c.s - this.me, past: -1 }));
+    return { clock: this.clock, x: this.rider.x, speed: this.speed, cars };
+  }
+  /** Goes on with it from there: the rider is at `s`. */
+  receive({ clock, x, speed, cars }: Passed, s: number) {
+    this.clear(clock);
+    Object.assign(this, { fresh: false, me: s, speed });
+    for (const c of cars) if (!this.cars.some((o) => o.kind === c.kind && o.slot === c.slot) && c.slot < ROOM_FOR[c.kind]) this.cars.push({ ...c, s: c.s + s, heard: 0, waits: false });
+    this.nextTowards = 150 + this.random() * 500;
+    this.nextAlong = 40 + this.random() * 80;
+    if (this.facts.trucks) this.nextTruck = 15 + this.random() * 35;
+    this.nextBus = clock + 90 + 150 * this.random();
+    this.rider.x = x;
   }
 
   /** True if trees and bends hide the loop at `b` from someone at `a`. */

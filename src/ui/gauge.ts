@@ -34,6 +34,8 @@ export class RecentWatts {
     return n ? sum / n : 0;
   }
   clear() { this.at.fill(-Infinity); }
+  /** The last seconds, for the page that goes on with the ride: how long ago, and how many watts. */
+  handed(now: number): [ago: number, watts: number][] { return [...this.at].map((t, i): [number, number] => [now - t, this.watts[i]!]).filter(([ago]) => ago < RecentWatts.SPAN).sort((a, b) => b[0] - a[0]); }
 }
 
 export type Way = '' | 'more' | 'less';

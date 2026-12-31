@@ -1,6 +1,7 @@
 import type { Done } from '../board/own-best';
 import type { Ridden } from '../board/ridden';
 import type { MapId } from '../maps';
+import type { ForkNow } from '../over/crossing';
 import type { Workout } from '../workouts/parse';
 import type { Meeting, Offer, Training } from '../ride/packs';
 import type { Who } from '../ride/road-users';
@@ -60,7 +61,12 @@ export interface RideState {
   stop: (Meeting & { phase: PullIn['phase']; left: number; blocked: boolean; /** There is still room to stop there. */ reach: boolean }) | null;
   /** Points for greeting other cyclists. */
   rep: number;
+  /** Two roads to choose from, a little farther on. */
+  fork: ForkNow | null;
 }
+
+/** What the display of a ride takes along to another map: the watts of the last seconds with it. */
+export interface Shown { keyboard: boolean; folded: boolean; heart: string | null; watts: [ago: number, watts: number][] }
 
 export interface Summary {
   seconds: number;
@@ -71,6 +77,8 @@ export interface Summary {
   avgCadence: number;
   ascent: number;
   laps: number[]; // seconds each
+  /** The loops they have come over from on this ride, in turn, and how many of the laps were ridden on each. The rest are of this one. */
+  came: readonly { loop: string; laps: number }[];
   /** The fastest lap that may go on the list of all riders. */
   best: Lap | null;
   /** A trainer was there, but it was not a full lap. */
@@ -167,6 +175,8 @@ export interface UiActions {
   /** The simplest workout: the next rides begin with these watts to hold, or with the hills again. */
   holdWatts(watts: number | null): void;
   settingsChanged(s: Settings): void;
+  /** At the fork ahead, take the road on this hand. */
+  takeRoad(side: 'left' | 'right'): void;
   nextCamera(): void;
   /** The rider raises an open palm to the cyclists nearby. */
   greet(): void;
