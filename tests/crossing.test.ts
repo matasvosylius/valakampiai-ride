@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MAPS, type MapId } from '../src/maps';
 import { across, BEFORE, Crossing, landed, SIGHT, straighten } from '../src/over/crossing';
-import type { Word } from '../src/over/link';
+import { able, type Word } from '../src/over/link';
 import { FORKS, nextFork } from '../src/ride/forks';
 import { DEFAULT_RIDER } from '../src/ride/physics';
 import { Route, type RouteData } from '../src/ride/route';
@@ -260,6 +260,14 @@ describe('choosing', () => {
     x.step(at(SIGHT + 100), true);
     x.step(at(1000), true);
     expect(x.now(0)).not.toBeNull();
+  });
+});
+
+describe('who can choose', () => {
+  const chrome = (version: number, deviceMemory: number) => ({ userAgentData: { brands: [{ brand: 'Not.A/Brand', version: '24' }, { brand: 'Chromium', version: String(version) }] }, deviceMemory });
+  it('those whose computer has room for two maps, as far as the browser tells', () => {
+    expect([able(false, chrome(158, 16)), able(false, chrome(158, 32)), able(false, chrome(140, 8))]).toEqual([true, true, true]);
+    expect([able(false, chrome(158, 8)), able(false, chrome(140, 4)), able(true, chrome(158, 16)), able(false, {}), able(false, undefined)]).toEqual([false, false, false, false, false]);
   });
 });
 

@@ -40,7 +40,7 @@ Bezdonių - Tapelių ratas and Treniruočių ratas share the 12 km from Bezdonys
 
 The other map loads while you ride on, in about half a minute. Choose too late and you wait at the junction until it is there. Your ride goes on as one: distance, time, watts, workout, heart rate and the trainer. A lap goes on too if you began it on the road that both share. Otherwise the next one begins at the start line. The page after the ride shows which lap was on which loop.
 
-This works in Chrome and Edge on a computer with at least 8 GB of memory, and not while you ride with friends. A team you ride with stays on its own loop.
+This works in Chrome and Edge on a computer with at least 16 GB of memory, and not while you ride with friends. A team you ride with stays on its own loop.
 
 ## Riding with friends
 
