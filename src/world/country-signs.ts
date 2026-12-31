@@ -17,6 +17,7 @@ export function sizeOfPlate(key: string): PlateSize {
   if (key.startsWith('board:')) return ['plate', 2.1, 0.12 + 0.42 * key.split('|').length];
   if (key === 'parking') return ['square', 0.6, 0.6];
   if (key === 'living') return ['plate', 0.9, 0.6];
+  if (key === 'rest area') return ['plate', 0.7, 1.05];
   if (key === 'white plate' || key === 'blue plate') return ['plate', 0.6, 0.2];
   if (key.startsWith('plate:')) return ['plate', 0.6, 0.27];
   if (key.startsWith('street:')) return ['plate', 1, 0.2];
@@ -209,6 +210,13 @@ export function countrySigns(g: CanvasRenderingContext2D, slot: Slot, keys: stri
     g.fillStyle = PALE; g.fillRect(0, 0, 168, 256); g.fillStyle = BLUE; g.fillRect(5, 5, 158, 246); g.strokeStyle = g.fillStyle = PALE; g.lineCap = 'butt';
     for (const y of [52, 104]) { stroke(15, 24, y + 44, 104, y - 4); arrow(98, y, 0.86, -0.5, 36); }
     stroke(15, 34, 236, 34, 204, 52, 180, 96, 158); arrow(92, 160, 0.86, -0.5, 36);
+  });
+  // A place to rest: a spruce and a bench, black on a white square.
+  put('rest area', 192, 288, () => {
+    g.fillStyle = PALE; g.fillRect(0, 0, 192, 288); g.fillStyle = BLUE; g.beginPath(); g.roundRect(5, 5, 182, 278, 8); g.fill();
+    g.fillStyle = PALE; g.fillRect(28, 60, 136, 136); g.fillStyle = g.strokeStyle = INK; g.lineCap = 'butt';
+    g.beginPath(); for (const [x, y] of [[72, 68], [92, 100], [82, 100], [102, 132], [90, 132], [112, 164], [32, 164], [54, 132], [42, 132], [62, 100], [52, 100]] as const) g.lineTo(x, y); g.closePath(); g.fill(); g.fillRect(67, 162, 10, 26);
+    stroke(7, 100, 171, 158, 171); stroke(6, 109, 171, 109, 188); stroke(6, 149, 171, 149, 188);
   });
   put('one way', 384, 128, () => { g.fillStyle = PALE; g.fillRect(0, 0, 384, 128); g.fillStyle = BLUE; g.fillRect(6, 6, 372, 116); g.fillStyle = g.strokeStyle = PALE; stroke(26, 60, 64, 280, 64); arrow(270, 64, 1, 0, 52); });
   put('one way ahead', 192, 192, () => { g.fillStyle = PALE; g.fillRect(0, 0, 192, 192); g.fillStyle = BLUE; g.fillRect(5, 5, 182, 182); g.fillStyle = g.strokeStyle = PALE; stroke(24, 96, 164, 96, 70); arrow(96, 74, 0, -1, 48); });
