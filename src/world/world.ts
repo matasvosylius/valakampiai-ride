@@ -149,6 +149,8 @@ export class World {
     const there = (t: THREE.Texture) => (renderer.properties.get(t) as { __version?: number }).__version === t.version;
     await renderer.compileAsync(scene, camera);
     if (!going()) return;
+    // Asking a new drawing program for its inputs takes the longest, and otherwise happens when it first draws.
+    for (const p of renderer.info.programs ?? []) { const from = performance.now(); p.getUniforms(); p.getAttributes(); if (performance.now() - from > 1) await turn(); if (!going()) return; }
     const pictures: THREE.Texture[] = [];
     scene.traverse((o) => {
       for (const m of [(o as THREE.Mesh).material].flat()) if (m) for (const t of Object.values(m)) if (t instanceof THREE.Texture && !t.isRenderTargetTexture && t.version && !sent.has(t) && !there(t)) { sent.add(t); pictures.push(t); }

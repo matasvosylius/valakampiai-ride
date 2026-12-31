@@ -14,8 +14,11 @@ export const SIGHT = 2000;
 export const BEFORE = 60;
 /** Seconds that a choice has to stand before the ride goes over for it. */
 export const STANDS = 1.2;
-/** The other page gets a place ready so many seconds ahead of the rider, it is good for so many metres around it, and it is asked again after so many seconds. */
-const LEAD = 1.5, GOOD = 80, AGAIN = 8;
+/**
+ * The other page gets a place ready so many seconds ahead of the rider, it is good for so many metres around it, and it is asked again after so many seconds.
+ * That work slows down the ride a little, so it waits until the ride can go over, but no longer than until so many seconds before it has to.
+ */
+const LEAD = 1.5, GOOD = 80, AGAIN = 8, SOON = 8;
 /** Whoever comes over a road that only one of the two has goes over where it begins to bend, see Arm. From so many metres before the fork the road runs straight on for them. */
 export const STRAIGHTENS = 70;
 
@@ -62,11 +65,12 @@ export class Crossing {
     return metres < shared && !!this.place?.set && Math.abs(at - this.place.at) < GOOD && time - this.since >= STANDS && clear();
   }
   /** What the other page has to get ready now: a place so many metres ahead of the rider, or null as long as the last one is good. `speed`: m/s. */
-  prepare({ at, time }: Here, speed: number): number | null {
+  prepare({ at, time, clear }: Here, speed: number): number | null {
     const { choice: c, place: p } = this;
     if (!c || !this.wants) return null;
     const last = c.metres - (c.shared ? BEFORE : c.stay.bends);
     if (p && (time - p.asked < AGAIN || (p.set && (!c.shared || at < p.at + GOOD)))) return null;
+    if (c.shared && last > speed * SOON && !clear()) return null;
     const ahead = Math.max(0, c.shared ? Math.min(last, speed * LEAD) : last);
     this.place = { at: at + ahead, asked: time, set: false };
     return ahead;

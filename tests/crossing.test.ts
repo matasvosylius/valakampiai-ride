@@ -139,6 +139,17 @@ describe('choosing', () => {
     x.take('left', 19);
     expect(x.prepare(here(3, 24), 12)).toBeNull();
   });
+  it('doesn’t trouble the other page as long as the ride can’t go over anyway, unless the fork is near', () => {
+    const x = new Crossing(), here = (time: number, free: boolean) => ({ at: 0, time, clear: () => free });
+    x.step(at(900), true, here(10, false));
+    x.take('right', 10);
+    expect(x.prepare(here(10, false), 12)).toBeNull();
+    expect(x.prepare(here(11, true), 12)).toBeCloseTo(18);
+    const y = new Crossing();
+    y.step(at(BEFORE + 90), true, here(10, false));
+    y.take('right', 10);
+    expect(y.prepare(here(10, false), 12)).toBeCloseTo(18);
+  });
   it('goes over just before the fork at the latest, and waits there for the other map if it isn’t there yet', () => {
     const x = new Crossing();
     x.step(at(500), false);
