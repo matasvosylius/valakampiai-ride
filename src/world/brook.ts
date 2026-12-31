@@ -27,32 +27,47 @@ const COLOURS: Record<Side, [beam: string, wall: string]> = { concrete: ['#a5a19
 
 interface Found { d: number; half: number; level: number; end: number; u: number }
 
+/** Farther than this from the middle of a brook nobody asks for it, and its banks have long run out. */
+const FAR = 40;
+/** So many stretches of a brook lie in one box: what is far from the box need not be measured against each of them. */
+const TOGETHER = 6;
+interface Box { from: number; to: number; e0: number; e1: number; n0: number; n1: number }
+const boxed = (line: BrookData['line'], from: number, to: number): Box => {
+  const p = line.slice(from - 1, to + 1), e = p.map((q) => q[0]), n = p.map((q) => q[1]);
+  return { from, to, e0: Math.min(...e), e1: Math.max(...e), n0: Math.min(...n), n1: Math.max(...n) };
+};
+/** Square of the metres from a place to a box. */
+const away = (b: Box, e: number, n: number) => { const x = Math.max(b.e0 - e, 0, e - b.e1), y = Math.max(b.n0 - n, 0, n - b.n1); return x * x + y * y; };
+
 export class Brooks {
-  private balls: { e: number; n: number; r: number }[];
+  private boxes: { all: Box; parts: Box[]; long: number[] }[];
 
   constructor(readonly list: BrookData[]) {
-    this.balls = list.map(({ line }) => {
-      const m = line[Math.floor(line.length / 2)]!;
-      return { e: m[0], n: m[1], r: Math.max(...line.map((p) => Math.hypot(p[0] - m[0], p[1] - m[1]))) + 16 };
+    this.boxes = list.map(({ line }) => {
+      const long = [0], last = line.length - 1, parts: Box[] = [];
+      for (let i = 1; i <= last; i++) long.push(long[i - 1]! + Math.hypot(line[i]![0] - line[i - 1]![0], line[i]![1] - line[i - 1]![1]));
+      for (let i = 1; i <= last; i += TOGETHER) parts.push(boxed(line, i, Math.min(last, i + TOGETHER - 1)));
+      return { all: boxed(line, 1, last), parts, long };
     });
   }
 
   /** The brook at a place, if one is near. */
   find(e: number, n: number): Found | null {
     let best: Found | null = null;
-    this.balls.forEach((ball, k) => {
-      if ((e - ball.e) ** 2 + (n - ball.n) ** 2 > ball.r ** 2) return;
+    for (let k = 0; k < this.boxes.length; k++) {
+      const { all, parts, long } = this.boxes[k]!;
+      if (away(all, e, n) >= FAR * FAR) continue;
       const { line, wide } = this.list[k]!;
-      let u = 0, long = 0, least = Infinity, at = 0, level = 0;
-      for (let i = 1; i < line.length; i++) {
-        const a = line[i - 1]!, b = line[i]!, x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y), t = Math.min(1, Math.max(0, ((e - a[0]) * x + (n - a[1]) * y) / (l * l))), d = Math.hypot(a[0] + x * t - e, a[1] + y * t - n);
-        if (d < least) { least = d; at = long + l * t; level = a[2] + (b[2] - a[2]) * t; }
-        long += l;
+      let least = FAR * FAR, at = -1, level = 0;
+      for (const part of parts) if (away(part, e, n) < least) for (let i = part.from; i <= part.to; i++) {
+        const a = line[i - 1]!, b = line[i]!, x = b[0] - a[0], y = b[1] - a[1], t = Math.min(1, Math.max(0, ((e - a[0]) * x + (n - a[1]) * y) / (x * x + y * y))), p = a[0] + x * t - e, q = a[1] + y * t - n, d = p * p + q * q;
+        if (d < least) { least = d; at = long[i - 1]! + (long[i]! - long[i - 1]!) * t; level = a[2] + (b[2] - a[2]) * t; }
       }
-      u = at;
-      if (best && best.d - best.half < least - wide / 2) return;
-      best = { d: least, half: Math.max(0.15, (wide / 2) * (1 + 0.1 * Math.sin(u * 0.31 + k) + 0.05 * Math.sin(u * 0.83))), level, end: Math.min(at, long - at), u };
-    });
+      if (at < 0) continue;
+      const d = Math.sqrt(least);
+      if (best && best.d - best.half < d - wide / 2) continue;
+      best = { d, half: Math.max(0.15, (wide / 2) * (1 + 0.1 * Math.sin(at * 0.31 + k) + 0.05 * Math.sin(at * 0.83))), level, end: Math.min(at, long[line.length - 1]! - at), u: at };
+    }
     return best;
   }
 
