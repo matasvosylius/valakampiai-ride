@@ -47,7 +47,7 @@ export interface HouseFact {
   panels?: string;
   /** small: little ones high up, far apart, as a cowshed has them. */
   windows?: 'tall' | 'ribbon' | 'wide' | 'small';
-  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | 'church' | 'panels' | 'hall' | 'docks' | /** Upright ribs of render between the windows, from the ground to the roof, and brown tiles between them along its edge. */ 'ribs')[];
+  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | 'church' | 'panels' | 'hall' | /** A hall with doors for lorries in its long walls. A shop, whose front a plan has built, has only one: at the free end of the front or round that corner. */ 'docks' | /** Upright ribs of render between the windows, from the ground to the roof, and brown tiles between them along its edge. */ 'ribs')[];
   /** Compass directions that a wall without windows faces; a short one keeps a single window at its left end. */
   blind?: number[];
   parapet?: number;

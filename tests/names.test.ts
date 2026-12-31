@@ -43,6 +43,10 @@ describe('names', () => {
     });
     expect(Math.max(...cells.map((c, i) => c.w / signs[i]![0]))).toBeGreaterThan(crisp);
   });
+  it('hangs under the slab of a flat roof instead of going through it', () => {
+    const top = (up: number, slab: boolean) => { const letters = new Buf(); nameSign({ boards: new Buf(), letters, paint: new Buf(), metal: new Buf() }, [100, 50, up, 3, 0.8, 180, 10, { kind: 'letters', lines: [['A', '#d8262c']], wall: 1 }], [0, 0, 1, 1], flat, () => ({ top: 3.1, slab })); let y = -Infinity; for (let k = 1; k < letters.pos.length; k += 3) y = Math.max(y, letters.pos.all[k]!); return y; };
+    expect(top(2.6, true)).toBeCloseTo(2.98, 5); expect(top(1.9, true)).toBeCloseTo(2.7, 5); expect(top(3.2, true)).toBeCloseTo(4, 5); expect(top(2.6, false)).toBeCloseTo(3.4, 5);
+  });
   it('gives each its own piece of the picture', () => {
     const signs = Array.from({ length: 20 }, (_, k): NameSign => [k, 0, 2, 3, 1, 0, 8, { kind: 'board', lines: [[`Nr. ${k}`, '#000000']] }]), art = picture(signs, true);
     expect(new Set(signs.map((_, k) => art.uv(k).join())).size).toBe(20);

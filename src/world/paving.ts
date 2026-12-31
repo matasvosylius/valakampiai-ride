@@ -8,6 +8,7 @@ import type { Front } from './front';
 import type { Living } from './life';
 import type { Mound, Stack } from './heaps';
 import type { Made } from './made';
+import type { Grave } from './graves';
 import type { NameSign } from './names';
 import type { Sculpture } from './sculptures';
 import { Sheet, coarser, pixels, type Tiles } from './tiles';
@@ -37,6 +38,8 @@ export interface StreetData {
   drains?: [number, number, number][];
   /** Grass kept short, as polygons. */
   lawns: [number, number][][];
+  /** How many of the last of them somebody looks after, parks and cemeteries: no wild flower stands there. */
+  tidy?: number;
   /** Signs at a place of their own: [east, north, compass heading they face, height, plates from the top]. */
   signs: [number, number, number, number, string[]][];
   /** Other things there: [east, north, compass heading they face, what, side of the road, colour]. */
@@ -92,8 +95,12 @@ export interface StreetData {
   sculptures?: Sculpture[];
   mounds?: Mound[];
   stacks?: Stack[];
+  /** The plots of a cemetery. */
+  graves?: Grave[];
   /** State of the asphalt from this distance on: [distance, 0 fresh and dark to 1 old and pale, 0 perfect to 3 cracked and patched, metres of bare earth at its edges]. */
   asphalt?: [number, number, number, number][];
+  /** Where the loop turns at a junction: from, to, and 1 where its own road bends with it. With 0 it goes from one road onto another, and has no paint and no wheel tracks of its own in between. */
+  turns?: [number, number, number][];
   /** Set where the picture is kept in squares. */
   tiles?: Tiles;
 }

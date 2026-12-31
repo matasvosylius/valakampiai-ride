@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { MAP } from '../maps';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
-import { CARRIED, kerbed, planked, wearGlsl } from './asphalt';
+import { CARRIED, kerbed, openGlsl, planked, wearGlsl } from './asphalt';
+import { curved, mitred, rowsOf } from './bend';
 import { NOISE } from './noise.glsl';
 import { streetMap } from './ground';
 import { Pieces, enough, only } from './pieces';
@@ -45,6 +46,9 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
     const p = route.at(k * EVERY);
     [1, -1].forEach((side, c) => { const d = data.roadHalfAt(k * EVERY, side) + 3.2; if ([-3, 0, 3].some((a) => data.paving.dirtGap(p.x - p.dn * side * d + p.dx * a, p.n + p.dx * side * d + p.dn * a) < -0.4)) joins[k * 4 + c] = 255; });
   }
+  // Where the loop turns from one road into another it has no look of its own: there lies the asphalt of the junction.
+  const between = (s: number, a: number, b: number) => route.wrap(s - a) <= route.wrap(b - a);
+  if (aged) for (const [a, b, own] of info.turns ?? []) if (!own) for (let k = 0; k < long; k++) if (between(k * EVERY, route.wrap(a - 4), route.wrap(b + 4))) joins[k * 4 + 2] = 255;
   const tracks = new THREE.DataTexture(joins, 2048, Math.max(1, down), THREE.RGBAFormat, THREE.UnsignedByteType);
   tracks.needsUpdate = true;
   const ages = new THREE.DataTexture(state, 2048, Math.max(1, down), THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -60,7 +64,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}
-        uniform sampler2D tA, tN, tLitter; uniform vec2 uCross[${count}]; uniform sampler2D uCentre; ${streets.glsl} uniform vec3 uHump[${humps.length}]; varying vec3 vRoad; vec2 rBump; float rRough;${aged ? `
+        uniform sampler2D tA, tN, tLitter; uniform vec2 uCross[${count}]; uniform sampler2D uCentre; ${streets.glsl}${aged ? openGlsl(info.tiles!) : ''} uniform vec3 uHump[${humps.length}]; varying vec3 vRoad; vec2 rBump; float rRough;${aged ? `
         uniform sampler2D uAges, uTracks; vec4 along8(sampler2D t, float s) { float k = s / ${EVERY}.0, i = floor(k); vec4 a = texelFetch(t, ivec2(int(mod(i, 2048.0)), int(i / 2048.0)), 0), b = texelFetch(t, ivec2(int(mod(i + 1.0, 2048.0)), int((i + 1.0) / 2048.0)), 0); return mix(a, b, k - i); }` : ''}
         float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }`)
         .replace('#include <map_fragment>', /* glsl */ `
@@ -94,7 +98,10 @@ ${aged ? /* glsl */ `
           float web = min(abs(vnoise(p * 3.4) - 0.5), abs(vnoise(p * 2.6 + 17.0) - 0.5));
           c *= 1.0 - 0.38 * band(web, 0.014, fwidth(web) + 0.008) * where_ * smoothstep(1.6, 2.8, wear);
           c *= 1.0 + 0.10 * torn * (n3 - 0.5);` : ''}
-${aged ? wearGlsl() : ''}
+${aged ? /* glsl */ `${wearGlsl()}
+          // Where asphalt goes on beyond the edge, and in the corner where the loop leaves its road, there is one asphalt for all: ground.ts draws it on by the same rule.
+          vec4 joins = along8(uTracks, s);
+          float mouth = smoothstep(0.25, 0.8, (street(p).r - 0.5) * ${(2 * info.range).toFixed(1)} - ed), open_ = max(joins.b, mouth * smoothstep(1.7, 0.15, ed + (n1 - 0.5) * 0.9));` : ''}
           // Dark repair patches, laid along the lanes as in the aerial photos.
           float pc = floor(s / 26.0), ps = s - pc * 26.0, h1 = hash12(vec2(pc, 1.0)), h2 = hash12(vec2(pc, 2.0)), h3 = hash12(vec2(pc, 3.0));
           float px = (h2 > 0.5 ? 1.0 : -1.0) * hw * (0.45 + 0.25 * h3);
@@ -103,7 +110,8 @@ ${aged ? wearGlsl() : ''}
           float often = ${aged ? 'mix(0.03, 0.80, wear / 3.0)' : '0.36'}, patched = (1.0 - smoothstep(-paa, paa, pin)) * step(h1, often);
           c = mix(c, a * vec3(0.80, 0.80, 0.81), patched * 0.8);
           c *= 1.0 - 0.25 * band(abs(pin), 0.02, paa) * step(h1, often);
-          // Centre line: 2 m dash and 6 m gap in the open, 3 and 1 before junctions, solid before a crossing.
+${aged ? `          if (open_ > 0.0) { c = mix(c, openAsphalt(p, a, fwidth(p.x) + fwidth(p.y) + 0.012, n3), open_); rRough = mix(rRough, 0.88, open_); patched *= 1.0 - open_; filled *= 1.0 - open_; gone_ *= 1.0 - open_; }
+` : ''}          // Centre line: 2 m dash and 6 m gap in the open, 3 and 1 before junctions, solid before a crossing.
           float aax = fwidth(x) + 0.003, aas = fwidth(s) + 0.004;
           float mode = floor(${rows > 1 ? `texelFetch(uCentre, ivec2(int(mod(s, ${wide}.0)), int(s / ${wide}.0)), 0).r` : `texture2D(uCentre, vec2(s / ${metres}.0, 0.5)).r`} * 255.0 + 0.5);${lined ? ' float marks = floor(mode / 4.0); mode -= marks * 4.0;' : ''}
           float dash = mode < 0.5 ? band(abs(mod(s, 8.0) - 4.0), 1.0, aas) : mode < 1.5 ? band(abs(mod(s, 4.0) - 1.5), 1.5, aas) : mode < 2.5 ? 1.0 : 0.0;
@@ -135,12 +143,12 @@ ${aged ? wearGlsl() : ''}
           rRough = mix(rRough, 0.62, mark);
           // Needles and dust gather at the edges.
 ${aged ? '' : '          float ed = hw - abs(x);'}
-          // Open mouths of side streets are swept clean by turning cars.
+${aged ? '' : `          // Open mouths of side streets are swept clean by turning cars.
           float mouth = smoothstep(0.25, 0.8, (street(p).r - 0.5) * ${(2 * info.range).toFixed(1)} - ed);
-          float litter = (1.0 - mouth) * smoothstep(0.34${aged ? ' + 0.22 * min(shoulder, 1.5)' : ''}, 0.0, ed + (n1 - 0.5) * 0.5 + (n3 - 0.5) * 0.2);
+`}          float litter = (1.0 - ${aged ? 'max(mouth, joins.b)' : 'mouth'}) * smoothstep(0.34${aged ? ' + 0.22 * min(shoulder, 1.5)' : ''}, 0.0, ed + (n1 - 0.5) * 0.5 + (n3 - 0.5) * 0.2);
           vec3 lc = texture2D(tLitter, p / 1.7).rgb; lc = dot(lc, vec3(0.33)) * ${aged ? 'mix(vec3(0.62, 0.53, 0.40), vec3(1.28, 1.10, 0.84), min(shoulder, 1.0))' : 'vec3(0.62, 0.53, 0.40)'};
           c = mix(c, lc, litter * 0.7);
-${aged ? `          vec4 joins = along8(uTracks, s); float dirt = x < 0.0 ? joins.r : joins.g;
+${aged ? `          float dirt = (x < 0.0 ? joins.r : joins.g) * (1.0 - open_);
 ${CARRIED}` : ''}
           diffuseColor.rgb = c;
           rBump = (texture2D(tN, q).xy * 2.0 - 1.0) * (1.0 - 0.6 * mark);${decks.length ? planked(decks.map(([from, to, c]) => [from, to, tint(c)])) : ''}`)
@@ -155,14 +163,20 @@ ${CARRIED}` : ''}
   const cross = [-1, -0.5, 0, 0, 0.5, 1];
   const SEG = 60;
   for (let start = 0; start < route.count; start += SEG) {
-    const rows = Math.min(SEG, route.count - start) + 1;
+    // In a sharp corner a few more rows, on a smooth curve. What crosses itself on the inner side is worked out together with the rows before and behind.
+    const many_ = Math.min(SEG, route.count - start), at = aged ? rowsOf(route, start, many_) : Array.from({ length: many_ + 1 }, (_, r) => start + r), rows = at.length;
     let pos: number[] = [], road: number[] = [], many = rows;
-    const idx: number[] = [], wide = cross.length;
+    const idx: number[] = [], wide = cross.length, ends = [1, -1].map((side) => {
+      if (!aged || rows === many_ + 1) return null;
+      const all = rowsOf(route, start - 14, many_ + 28), way = all.map((f) => curved(route, f)), edge = way.map((p, r): [number, number] => { const o = data.roadHalfAt(all[r]! * route.ds, side) * side; return [p.x - p.dn * o, p.n + p.dx * o]; });
+      mitred(edge, way);
+      return edge.slice(all.indexOf(start));
+    });
     for (let r = 0; r < rows; r++) {
-      const s = (start + r) * route.ds, p = route.at(s), left = data.roadHalfAt(s, 1), right = data.roadHalfAt(s, -1);
+      const s = at[r]! * route.ds, p = ends[0] ? curved(route, at[r]!) : route.at(s), left = data.roadHalfAt(s, 1), right = data.roadHalfAt(s, -1);
       for (let c = 0; c < wide; c++) {
-        const hw = c < wide / 2 ? left : right, d = cross[c]! * hw; // + is right of travel
-        pos.push(p.x + p.dn * d, p.z - Math.abs(d) * 0.018, -(p.n - p.dx * d));
+        const hw = c < wide / 2 ? left : right, d = cross[c]! * hw, end = ends[c < wide / 2 ? 0 : 1]?.[r], out = Math.abs(cross[c]!); // + is right of travel
+        pos.push(end ? p.x + (end[0] - p.x) * out : p.x + p.dn * d, p.z - Math.abs(d) * 0.018, -(end ? p.n + (end[1] - p.n) * out : p.n - p.dx * d));
         road.push(d, s, hw);
       }
     }

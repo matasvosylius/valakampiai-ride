@@ -182,7 +182,11 @@ describe.each(['ruda', 'bezdonys', 'ruda-plus'] as const)('the long loop: %s', (
     for (const [from, to] of (notes.unseen ?? []) as [number, number][]) expect(to - from, `nobody looked from ${from} to ${to}`).toBeLessThan(600);
     expect(end).toBeGreaterThan(route.length - 2);
     for (const key of ['fences', 'hedges', 'drives', 'trees', 'rows', 'woods', 'fields', 'verge', 'walks', 'road', 'signs', 'things']) for (const [s] of notes[key] ?? []) if (!((s as number) >= 0 && (s as number) <= route.length)) throw new Error(`${key} at ${s} m`);
-    for (const h of notes.houses.filter((q) => !q.gone).flatMap((q): { at: [number, number] }[] => (q.parts ? q.parts.map(([p]) => ({ at: [p.reduce((v, c) => v + c[0]!, 0) / p.length, p.reduce((v, c) => v + c[1]!, 0) / p.length] })) : [q]))) expect(world.buildings.some((b) => Math.hypot(b.p.reduce((v, q) => v + q[0], 0) / b.p.length - h.at[0], b.p.reduce((v, q) => v + q[1], 0) / b.p.length - h.at[1]) < 2), `house at ${h.at}`).toBe(true);
+    // The middle of an outline by its area, since the map leaves out corners that lie on a straight wall.
+    const middle = (p: number[][]): [number, number] => { let a = 0, x = 0, y = 0; p.forEach((q, i) => { const o = p[(i + 1) % p.length]!, c = (q[0]! - p[0]![0]!) * (o[1]! - p[0]![1]!) - (o[0]! - p[0]![0]!) * (q[1]! - p[0]![1]!); a += c; x += c * (q[0]! + o[0]! + p[0]![0]!); y += c * (q[1]! + o[1]! + p[0]![1]!); }); return [x / a / 3, y / a / 3]; };
+    const wings = notes.houses.filter((q) => !q.gone && q.parts).flatMap((q) => q.parts!.map(([p]) => middle(p))), built = world.buildings.map((b) => middle(b.p));
+    for (const [e, n] of wings) expect(built.some((b) => Math.hypot(b[0] - e, b[1] - n) < 2), `wing of a house at ${e}, ${n}`).toBe(true);
+    for (const h of notes.houses.filter((q) => !q.gone && !q.parts)) expect(world.buildings.some((b) => Math.hypot(b.p.reduce((v, q) => v + q[0], 0) / b.p.length - h.at[0], b.p.reduce((v, q) => v + q[1], 0) / b.p.length - h.at[1]) < 2), `house at ${h.at}`).toBe(true);
   });
   it('has squares that fit their pictures', () => {
     const size = (name: string) => { const b = readFileSync(file(name)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };

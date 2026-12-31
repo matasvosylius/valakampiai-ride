@@ -1,10 +1,13 @@
-/** The wooden church of Bagotoji, measured by eye: two towers with tin spires beside a round gable, a nave with a chapel on each side, and a lower altar end. */
+/** Two wooden churches with a pair of towers each, measured by eye: the ochre one of Bagotoji and the pale one of Kazlų Rūda. */
 import { box, Frame, hex, rect, tube, type Buf, type P2, type RGB } from './buildings';
 import { mul, type V3 } from './fences';
 
 const OCHRE = hex('#e2a24a'), BASE = hex('#cf8f3f'), BROWN = hex('#6f4435'), PALE = hex('#e6e4db'), TIN = hex('#a9adad'), BRIGHT = hex('#c3c8ca'), RUST = hex('#978a77'), STONE = hex('#8a867c'), DARK = hex('#242628'), DOOR = hex('#7c4f28');
 
-/** `f` stands in the middle of the front, at the ground, and looks at the road. Behind the front the depth counts below nought. */
+/**
+ * Bagotoji: tin spires beside a round gable, a nave with a chapel on each side, and a lower altar end. `f` stands in the middle of the front, at the
+ * ground, and looks at the road. Behind the front the depth counts below nought.
+ */
 export function woodenChurch(buf: (m: 'timber' | 'plain' | 'glass' | 'plaster') => Buf, f: Frame): void {
   const timber = buf('timber'), plain = buf('plain'), glass = buf('glass'), stone = buf('plaster');
   /** A wall of any outline; the boards lie level or stand upright. */
@@ -152,4 +155,122 @@ export function woodenChurch(buf: (m: 'timber' | 'plain' | 'glass' | 'plaster') 
   slope([back(-28.3).p(-4.9, 5.2, 0), back(-28.3).p(4.9, 5.2, 0), f.p(0, 9, -24.4)], [-f.w[0] * 0.95, 1, -f.w[2] * 0.95], TIN);
   for (const g of four(0, -17, 0.6)) { wall(g, [[-0.6, 10.6], [0.6, 10.6], [0.6, 12.7], [-0.6, 12.7]], 0); box(plain, g, -0.68, 0.68, 12.65, 12.75, -0.05, 0.1, BROWN, 'b'); plain.poly([g.p(-0.72, 12.75, 0.12), g.p(0.72, 12.75, 0.12), g.p(0, 14.6, -0.6)], [g.w[0] * 0.93, 0.36, g.w[2] * 0.93], [[0, 0], [1, 0], [0.5, 1]], BRIGHT); }
   cross(f.p(0, 14.55, -17), 1.1);
+}
+
+/**
+ * Kazlų Rūda, the church of the Heart of Jesus: pale level boards with a pattern of brown beams on the towers and the gable, steep four-sided spires,
+ * a wide nave and low rooms beside the altar. `f` as above; its front looks away from the road.
+ */
+export function paleChurch(buf: (m: 'timber' | 'plain' | 'glass' | 'plaster') => Buf, f: Frame): void {
+  const timber = buf('timber'), plain = buf('plain'), glass = buf('glass'), stone = buf('plaster');
+  const CREAM = hex('#e9dcab', 0.95), BEAM = hex('#4d3529'), WHITE = hex('#eceae2'), SHEET = hex('#a4aaad'), SPIRE = hex('#b4babd'), SEAM = mul(SHEET, 0.82), DARK_ = hex('#26282a');
+  const wall = (g: Frame, pts: P2[], w = 0) => timber.poly(pts.map(([u, v]) => g.p(u, v, w)), g.w, pts.map(([u, v]): P2 => [v, u]), CREAM);
+  /** A beam on a wall from one point to another. */
+  const beam = (g: Frame, a: P2, b: P2, wide = 0.17, c: RGB = BEAM, out = 0.05) => {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / l, y = (b[1] - a[1]) / l, u: V3 = [g.u[0] * x + g.v[0] * y, g.u[1] * x + g.v[1] * y, g.u[2] * x + g.v[2] * y], v: V3 = [g.v[0] * x - g.u[0] * y, g.v[1] * x - g.u[1] * y, g.v[2] * x - g.u[2] * y];
+    box(plain, new Frame(g.p(a[0], a[1], 0), u, v), 0, l, -wide / 2, wide / 2, 0, out, c, 'blr');
+  };
+  /** A field between two posts and two rails, with two braces across it. */
+  const crossed = (g: Frame, u0: number, u1: number, v0: number, v1: number) => { beam(g, [u0, v0], [u1, v1], 0.13, BEAM, 0.04); beam(g, [u0, v1], [u1, v0], 0.13, BEAM, 0.043); };
+  /** The usual wall: a foot of concrete, level boards up to `top`, brown posts at the corners and a brown board at the foot. */
+  const side = (g: Frame, u0: number, u1: number, top: number, corners = true) => {
+    rect(stone, g, u0, u1, -1.2, 0.45, 0.05, STONE); box(plain, g, u0, u1, 0.45, 0.6, 0, 0.09, BEAM, 'b'); wall(g, [[u0, 0.45], [u1, 0.45], [u1, top], [u0, top]]);
+    if (corners) for (const u of [u0 + 0.11, u1 - 0.11]) beam(g, [u, 0.5], [u, top], 0.22);
+  };
+  const four = (u: number, w: number, half: number) => [f.u, f.w].flatMap((d) => [1, -1].map((k) => { const o = f.p(u, 0, w), n: V3 = [d[0] * k, 0, d[2] * k]; return new Frame([o[0] + n[0] * half, o[1], o[2] + n[2] * half], [n[2], 0, -n[0]], [0, 1, 0]); }));
+  /** Glass in a broad white frame, cut into small panes; `round`: with half a circle on top. */
+  const window = (g: Frame, u: number, v: number, wide: number, high: number, parts: number, round = false) => {
+    const a = wide / 2, arc = (r: number, k = 12): P2[] => Array.from({ length: k + 1 }, (_, j): P2 => [u + Math.cos((j / k) * Math.PI) * r, v + high + Math.sin((j / k) * Math.PI) * r]), top = round ? arc(a) : [[u + a, v + high], [u - a, v + high]] as P2[];
+    const rim = round ? arc(a + 0.15) : [[u + a + 0.15, v + high + 0.15], [u - a - 0.15, v + high + 0.15]] as P2[];
+    plain.poly(([[u - a - 0.15, v - 0.15], [u + a + 0.15, v - 0.15], ...rim] as P2[]).map(([x, y]) => g.p(x, y, 0.045)), g.w, [[0, 0], [1, 0], ...rim], WHITE);
+    glass.poly(([[u - a, v], [u + a, v], ...top] as P2[]).map(([x, y]) => g.p(x, y, 0.055)), g.w, ([[u - a, v], [u + a, v], ...top] as P2[]).map(([x, y]): P2 => [0.0625 + ((x - u) / wide) * 0.095, 0.52 + ((y - v) / (high + (round ? a : 0))) * 0.44]), [1, 1, 1]);
+    const all = high + (round ? a : 0), step = wide / parts;
+    for (let k = 1; k < parts; k++) { const x = u - a + step * k, y = v + high + (round ? Math.sqrt(Math.max(0, a * a - (x - u) ** 2)) : 0); box(plain, g, x - 0.022, x + 0.022, v, y, 0.05, 0.075, WHITE, 'btd'); }
+    for (let y = step; y < all - 0.1; y += step) { const half = y > high ? Math.sqrt(Math.max(0, a * a - (y - high) ** 2)) : a; box(plain, g, u - half, u + half, v + y - 0.016, v + y + 0.016, 0.05, 0.072, WHITE, 'blr'); }
+    box(plain, g, u - a - 0.2, u + a + 0.2, v - 0.22, v - 0.14, 0, 0.12, WHITE, 'b');
+  };
+  const slope = (pts: V3[], n: V3, c: RGB) => {
+    const l = Math.hypot(...n), up: V3 = [n[0] / l, n[1] / l, n[2] / l], uv = pts.map((_, i): P2 => [i % 2, i >> 1]);
+    plain.poly(pts, up, uv, c); plain.poly([...pts].reverse().map((p): V3 => [p[0], p[1] - 0.12, p[2]]), [-up[0], -up[1], -up[2]], uv, mul(BEAM, 0.8));
+  };
+  /** Four slopes from a square to a smaller one above it. */
+  const spire = (u: number, w: number, r0: number, y0: number, r1: number, y1: number, c: RGB) => {
+    const k = Math.atan2(r0 - r1, y1 - y0);
+    for (const g of four(u, w, 0)) { plain.poly([g.p(-r0, y0, r0), g.p(r0, y0, r0), g.p(r1, y1, r1), g.p(-r1, y1, r1)], [g.w[0] * Math.cos(k), Math.sin(k), g.w[2] * Math.cos(k)], [[0, 0], [1, 0], [1, 1], [0, 1]], c); for (const s of [-1, 1]) if (r0 > 0.8) tube(plain, [g.p(s * r0 * 0.33, y0, r0 + 0.01), g.p(s * r1 * 0.33, y1, r1 + 0.01)], 0.02, 3, mul(c, 0.86)); }
+  };
+
+  // ---------------------------------------------------------------- the two towers
+  const W = 7.79, T = 2.15, TOP = 9.4;
+  for (const k of [-1, 1]) {
+    const u = k * (W - T), w = -T;
+    for (const g of four(u, w, T)) {
+      side(g, -T, T, TOP); const front = g.w[0] * f.w[0] + g.w[2] * f.w[2] > 0.9, a = T - 0.11;
+      for (const y of [3.35, 4.35, 7.0, 8.0, 9.3]) beam(g, [-T, y], [T, y]);
+      beam(g, [0, 3.35], [0, 4.35]); beam(g, [0, 7], [0, 8]); for (const [p, q] of [[-a, 0], [0, a]] as const) { crossed(g, p, q, 3.35, 4.35); crossed(g, p, q, 7, 8); }
+      if (front) window(g, 0, 1.35, 0.95, 1.5, 3); window(g, 0, 4.85, 0.85, 1.65, 3);
+      box(plain, g, -T - 0.28, T + 0.28, TOP, TOP + 0.16, -0.4, 0.3, BEAM, 'b');
+    }
+    const B = T - 0.3, HEAD = 13.1;
+    for (const g of four(u, w, B)) {
+      wall(g, [[-B, TOP + 0.1], [B, TOP + 0.1], [B, HEAD], [-B, HEAD]]); for (const x of [-B + 0.11, B - 0.11]) beam(g, [x, TOP + 0.1], [x, HEAD], 0.22); for (const y of [TOP + 0.75, HEAD - 0.1]) beam(g, [-B, y], [B, y]);
+      crossed(g, -B + 0.2, 0, TOP + 0.16, TOP + 0.75); crossed(g, 0, B - 0.2, TOP + 0.16, TOP + 0.75);
+      // Slats under a round arch, where the bells are.
+      const arc = Array.from({ length: 11 }, (_, j): P2 => [Math.cos((j / 10) * Math.PI) * 0.72, 11.9 + Math.sin((j / 10) * Math.PI) * 0.72]);
+      plain.poly(([[-0.86, 10.4], [0.86, 10.4], ...arc.map(([x, y]): P2 => [x * 1.2, 11.9 + (y - 11.9) * 1.2])] as P2[]).map(([x, y]) => g.p(x, y, 0.045)), g.w, [[0, 0], [1, 0], ...arc], WHITE);
+      plain.poly(([[-0.72, 10.52], [0.72, 10.52], ...arc] as P2[]).map(([x, y]) => g.p(x, y, 0.055)), g.w, [[0, 0], [1, 0], ...arc], mul(BEAM, 0.55));
+      for (let y = 10.6; y < 12.5; y += 0.17) { const half = y > 11.9 ? Math.sqrt(Math.max(0.01, 0.52 - (y - 11.9) ** 2)) : 0.72; box(plain, g, -half, half, y, y + 0.08, 0.05, 0.1, mul(BEAM, 1.35), 'blr'); }
+      box(plain, g, -B - 0.34, B + 0.34, HEAD, HEAD + 0.14, -0.6, 0.36, BEAM, 'b');
+    }
+    spire(u, w, B + 0.42, HEAD + 0.1, 1.45, HEAD + 0.95, SPIRE); spire(u, w, 1.45, HEAD + 0.95, 0.42, HEAD + 6.1, SPIRE);
+    for (const g of four(u, w, 0)) { // a small round window low on each side of the spire, under a little hood
+      const at = 1.24, y = HEAD + 1.9, ring = (r: number) => Array.from({ length: 12 }, (_, j): V3 => g.p(Math.cos((j / 12) * 6.2832) * r, y + Math.sin((j / 12) * 6.2832) * r, at + 0.1 + (r < 0.3 ? 0.01 : 0)));
+      tube(plain, [g.p(0, y, at - 0.4), g.p(0, y, at + 0.09)], 0.4, 12, SPIRE); plain.poly(ring(0.4), g.w, ring(0.4).map((): P2 => [0, 0]), WHITE); plain.poly(ring(0.27), g.w, ring(0.27).map((): P2 => [0, 0]), DARK_);
+    }
+    // The lantern, its cap, a ball and a cross.
+    const L = HEAD + 6.1; spire(u, w, 0.58, L, 0.58, L + 0.12, BEAM); for (const g of four(u, w, 0.36)) { wall(g, [[-0.36, L], [0.36, L], [0.36, L + 1.25], [-0.36, L + 1.25]]); box(plain, g, -0.17, 0.17, L + 0.3, L + 1.02, 0, 0.012, DARK_, 'b'); }
+    spire(u, w, 0.56, L + 1.22, 0.05, L + 2.7, SPIRE);
+    const c = new Frame(f.p(u, L + 2.6, w), f.u, f.v); tube(plain, [c.p(0, 0, 0), c.p(0, 0.12, 0), c.p(0, 0.28, 0), c.p(0, 0.44, 0), c.p(0, 0.5, 0)], [0.03, 0.15, 0.2, 0.14, 0.03], 9, BRIGHT, true);
+    box(plain, c, -0.035, 0.035, 0.45, 1.95, -0.025, 0.025, DARK_); box(plain, c, -0.42, 0.42, 1.35, 1.42, -0.025, 0.025, DARK_);
+  }
+
+  // ---------------------------------------------------------------- the nave, and its gable between the towers
+  const EAVES = 5.1, RIDGE = 12, END = -27.4, fall = (RIDGE - EAVES) / W, on = (u: number) => RIDGE - Math.abs(u) * fall, IN = W - 2 * T;
+  const m = f.at(0, 0, -0.7), high = on(IN);
+  side(m, -IN, IN, high, false); wall(m, [[-IN, high], [IN, high], [0, RIDGE]]);
+  for (const y of [4.05, 7.75]) beam(m, [-IN, y], [IN, y]); beam(m, [-IN, high], [IN, high]); for (const s of [-1, 1]) { beam(m, [s * IN * 0.62, high], [s * IN * 0.62, on(IN * 0.62) - 0.1]); beam(m, [s * IN * 0.62, 7.75], [s * IN * 0.62, high]); crossed(m, Math.min(s * IN, s * IN * 0.62), Math.max(s * IN, s * IN * 0.62), 7.75, high); beam(m, [s * IN, high - 0.12], [0, RIDGE - 0.14], 0.24, BEAM, 0.1); }
+  beam(m, [-0.75, high], [-0.75, on(0.75) - 0.12]); beam(m, [0.75, high], [0.75, on(0.75) - 0.12]);
+  window(m, 0, 9.5, 0.85, 0.85, 2); // the small square one in the gable
+  { // The large one over the door: half a wheel.
+    const R = 1.85, y = 5.1, arc = (r: number) => Array.from({ length: 19 }, (_, j): P2 => [Math.cos((j / 18) * Math.PI) * r, y + Math.sin((j / 18) * Math.PI) * r]);
+    plain.poly([m.p(-R - 0.2, y - 0.18, 0.045), m.p(R + 0.2, y - 0.18, 0.045), ...arc(R + 0.2).map(([a, b]) => m.p(a, b, 0.045))], m.w, [[0, 0], [1, 0], ...arc(1)], WHITE);
+    glass.poly(arc(R).map(([a, b]) => m.p(a, b, 0.055)), m.w, arc(R).map(([a, b]): P2 => [0.0625 + a * 0.026, 0.54 + (b - y) * 0.2]), [1, 1, 1]);
+    for (let j = 1; j < 8; j++) { const a = (j / 8) * Math.PI; tube(plain, [m.p(Math.cos(a) * 0.5, y + Math.sin(a) * 0.5, 0.06), m.p(Math.cos(a) * R, y + Math.sin(a) * R, 0.06)], 0.022, 4, WHITE); }
+    for (const r of [0.5, 1.2]) tube(plain, arc(r).map(([a, b]) => m.p(a, b, 0.06)), 0.022, 4, WHITE);
+  }
+  box(plain, m, -1.2, 1.2, 0.45, 3.5, 0, 0.09, BEAM, 'b'); // two panelled wings, glass over them, and steps
+  for (const s of [-1, 1]) { box(plain, m, s > 0 ? 0.03 : -1, s > 0 ? 1 : -0.03, 0.5, 2.75, 0.09, 0.11, hex('#6b4630'), 'b'); for (const y of [0.65, 1.35, 2.05]) box(plain, m, s * 0.52 - 0.34, s * 0.52 + 0.34, y, y + 0.55, 0.11, 0.135, hex('#7d5539'), 'b'); }
+  rect(glass, m, -1, 1, 2.85, 3.35, 0.1, [1, 1, 1], [0.01, 0.6, 0.115, 0.7]);
+  [[2.6, 2.4], [2.2, 1.95], [1.8, 1.5]].forEach(([wide, out], j) => box(stone, m, -wide!, wide!, -0.8, 0.14 + j * 0.15, 0, out!, STONE));
+  for (const s of [-1, 1]) {
+    const n: V3 = [f.u[0] * s * fall, 1, f.u[2] * s * fall], turn = (p: V3[]) => (s > 0 ? p : p.reverse());
+    for (const [u, w0, w1] of [[IN, -0.35, -2 * T], [W + 0.5, -2 * T, END - 0.4]] as const) slope(turn([f.p(s * u, on(u), w0), f.p(s * u, on(u), w1), f.p(0, RIDGE, w1), f.p(0, RIDGE, w0)]), n, SHEET);
+    for (let w = -4.8; w > END; w -= 0.6) tube(plain, [f.p(s * (W + 0.49), on(W + 0.49) + 0.02, w), f.p(0, RIDGE + 0.02, w)], 0.018, 3, SEAM);
+    const g = new Frame(f.p(s * W, 0, 0), [-f.w[0] * s, 0, -f.w[2] * s], [0, 1, 0]), to = (w: number) => -w * s, long = (w0: number, w1: number, fr: Frame, top: number) => side(fr, Math.min(to(w0), to(w1)), Math.max(to(w0), to(w1)), top);
+    long(-2 * T, END, g, EAVES); beam(g, [to(-2 * T), EAVES - 0.12], [to(END), EAVES - 0.12], 0.24);
+    for (const w of [-6.6, -10.2, -13.8, -17.4]) window(g, to(w), 1.7, 1.25, 2.75, 4);
+    // The low annexe beside the nave, and the room beside the altar.
+    const a0 = s > 0 ? -19.4 : -20.5, OUT = s > 0 ? 10.98 : 10.48, q = new Frame(f.p(s * OUT, 0, 0), g.u, g.v), LOW = 2.9;
+    long(a0, END, q, LOW); window(q, to(a0 - 2.2), 1.15, 0.9, 1.3, 3); window(q, to(a0 - 5.4), 1.15, 0.9, 1.3, 3);
+    for (const [w, d] of [[a0, 1], [END - 0.2, -1]] as const) { const c = new Frame(f.p((s * (W + OUT)) / 2, 0, w), [f.u[0] * d, 0, f.u[2] * d], [0, 1, 0]), x = (OUT - W) / 2; side(c, -x, x, LOW); const near = -s * d * x; wall(c, near > 0 ? [[-x, LOW], [x, LOW], [x, LOW + 1.5]] : [[-x, LOW], [x, LOW], [-x, LOW + 1.5]]); if (d > 0) { box(plain, c, -0.55, 0.55, 0.45, 2.5, 0, 0.08, BEAM, 'b'); box(plain, c, -0.43, 0.43, 0.5, 2.4, 0.08, 0.1, hex('#6b4630'), 'b'); } }
+    slope(turn([f.p(s * (OUT + 0.35), LOW - 0.12, a0 + 0.35), f.p(s * (OUT + 0.35), LOW - 0.12, END - 0.5), f.p(s * W, LOW + 1.65, END - 0.5), f.p(s * W, LOW + 1.65, a0 + 0.35)]), [f.u[0] * s * 0.5, 1, f.u[2] * s * 0.5], SHEET);
+    const S = s > 0 ? 9.25 : 8.87, A = s > 0 ? 5.02 : 4.07, r = new Frame(f.p(s * S, 0, 0), g.u, g.v);
+    long(END, -31.9, r, LOW); window(r, to(-29.7), 1.15, 0.9, 1.3, 3); const e = new Frame(f.p((s * (S + A)) / 2, 0, -31.9), [-f.u[0], 0, -f.u[2]], [0, 1, 0]); side(e, -(S - A) / 2, (S - A) / 2, LOW); window(e, 0, 1.15, 0.9, 1.3, 3);
+    slope(turn([f.p(s * (S + 0.35), LOW - 0.12, END), f.p(s * (S + 0.35), LOW - 0.12, -32.2), f.p(s * A, LOW + 1.5, -32.2), f.p(s * A, LOW + 1.5, END)]), [f.u[0] * s * 0.42, 1, f.u[2] * s * 0.42], SHEET);
+    const x = new Frame(f.p(s * A, 0, 0), g.u, g.v); long(END, -35.38, x, EAVES); beam(x, [to(END), EAVES - 0.12], [to(-35.38), EAVES - 0.12], 0.24); window(x, to(-33.7), 1.7, 1.1, 2.6, 4);
+  }
+  // The altar end: lower and narrower, its roof falling to three sides.
+  const back = new Frame(f.p(0.475, 0, -35.38), [-f.u[0], 0, -f.u[2]], [0, 1, 0]), H = 4.545, far = new Frame(f.p(0, 0, END), [-f.u[0], 0, -f.u[2]], [0, 1, 0]);
+  side(back, -H, H, EAVES); beam(back, [-H, EAVES - 0.12], [H, EAVES - 0.12], 0.24); side(far, -W, W, EAVES); wall(far, [[-W, EAVES], [W, EAVES], [0, RIDGE]]); for (const s of [-1, 1]) beam(far, [s * W, EAVES], [0, RIDGE - 0.14], 0.24, BEAM, 0.1);
+  for (const s of [-1, 1]) { const pts = [back.p(-s * (H + 0.4), EAVES - 0.2, -8.3), back.p(-s * (H + 0.4), EAVES - 0.2, 0.4), back.p(0, 8.7, -3.6), back.p(0, 8.7, -8.3)]; slope(s > 0 ? pts : pts.reverse(), [f.u[0] * s * 0.76, 1, f.u[2] * s * 0.76], SHEET); }
+  slope([back.p(-H - 0.4, EAVES - 0.2, 0.4), back.p(H + 0.4, EAVES - 0.2, 0.4), back.p(0, 8.7, -3.6)], [back.w[0] * 0.92, 1, back.w[2] * 0.92], SHEET);
 }

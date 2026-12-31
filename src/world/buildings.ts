@@ -836,6 +836,11 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     const uvOff = Math.floor(rnd() * 3), surround = look === 'cottage' ? PALE : look === 'villa' && !fact && rnd() < 0.3 ? hex('#e4dfd2') : undefined;
     const box0 = boxes[slot]!, neighbours = near ? plans.filter((_, j) => { const b = boxes[j]!; return j !== slot && b[0] < box0[2] + 2 && b[2] > box0[0] - 2 && b[1] < box0[3] + 2 && b[3] > box0[1] - 2; }) : [];
     const blockedAt = (e: number, n: number) => inside(p, e, n) || neighbours.some((o) => inside(o.p, e, n));
+    if (extra('church') && Math.hypot(R.cx - 4655, R.cy - 910) < 25) { // Kazlų Rūda: the front looks east, away from the road
+      const e = 4673.18, n = 907.97, out = [0.99484, -0.10147] as const, ys = [[0, 0], [-7.8, -4], [7.8, -4], [0, -35]].map(([u, w]) => heightAt(e - out[1] * u! + out[0] * w!, n + out[0] * u! + out[1] * w!));
+      church?.paleChurch(buf, Frame.facing(e, n, Math.max(...ys) - 0.1, ...out));
+      return;
+    }
     if (extra('church')) { // the wooden one of Bagotoji, whose towers stand at the road
       const [a, b] = [[-4534.44, -2070.69], [-4543.6, -2083.81]] as const, e = (a[0] + b[0]) / 2, n = (a[1] + b[1]) / 2;
       church?.woodenChurch(buf, Frame.facing(e, n, Math.max(heightAt(e, n), heightAt(...a), heightAt(...b)), a[1] - b[1], b[0] - a[0]));
@@ -861,6 +866,8 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     // One balcony per house, two or three on bigger blocks.
     const balconyWall = near && !shed && storeys > 1 && !extra('bays') && !extra('loggias') && (rnd() < (big ? 0.3 : 0.55) || extra('balcony')) ? (big ? longest : pick(rnd(), edges.map((e, i) => ({ e, i })).filter((q) => q.e.L > 5).map((q) => q.i))) : -1;
 
+    const gated = extra('docks') && halls ? halls.gates(edges, ctx.paving.info.made ?? []) : [];
+
     // ================================================================ walls
     edges.forEach(({ a, b, L }, i) => {
       if (L < 0.05) return;
@@ -877,6 +884,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       const open: Opening[] = [], zones: Zone[] = [], g = grid(h, L);
       const ground = (u: number) => heightAt(at(u)[0], at(u)[1]);
       const clear = (u: number) => !blockedAt(at(u)[0] + dn * 0.8, at(u)[1] - dx * 0.8);
+      const gates = gated[i] ?? [];
       const bays = extra('ribs') && L > 4; // ribs from the ground to the roof, and all between two of them is window with a field of brick below
       const cell = () => { const r = rnd(); return r < 0.3 ? 0 : r < 0.5 ? 1 : r < 0.62 ? 2 : r < 0.72 ? 3 : r < 0.8 ? 4 : r < 0.83 ? 5 : r < 0.92 ? 6 : 7; };
       const door = h.door?.edge === i ? h.door : undefined, garage = h.garage?.edge === i ? h.garage : undefined;
@@ -894,7 +902,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       for (let s = cellar ? -1 : 0; s < storeys; s++) {
         const y = floor + s * sh;
         if (fact?.windows === 'ribbon' && L > 7 && !(blind && faces.length)) {
-          for (const [u0, u1] of door ? [[0.9, door.u - 2.6], [door.u + 2.6, L - 0.9]] as const : [[L * 0.14, L * 0.8]] as const) if (u1 - u0 > 1.2 && clear((u0 + u1) / 2)) open.push({ u0, u1, y0: y + 0.85, y1: y + 2.55, kind: 'window', cell: cell(), level: s });
+          for (const [u0, u1] of door ? [[0.9, door.u - 2.6], [door.u + 2.6, L - 0.9]] as const : gates.length === 1 ? [[L * 0.14, Math.min(L * 0.8, gates[0]! - 2.6)], [Math.max(L * 0.14, gates[0]! + 2.6), L * 0.8]] as const : [[L * 0.14, L * 0.8]] as const) if (u1 - u0 > 1.2 && clear((u0 + u1) / 2)) open.push({ u0, u1, y0: y + 0.85, y1: y + 2.55, kind: 'window', cell: cell(), level: s });
         }
         if (fact?.windows === 'small' && L > 7 && !(blind && faces.length)) for (let k = 0, n = Math.floor(L / 5.2); k < n; k++) { const u = ((k + 0.5) / n) * L; if (clear(u) && !(door && Math.abs(u - door.u) < 1.6)) open.push({ u0: u - 0.5, u1: u + 0.5, y0: y + sh - 1.25, y1: y + sh - 0.6, kind: 'window', cell: cell(), level: s }); }
         for (let k = 0; k < g.n; k++) {
@@ -1039,7 +1047,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
           if (k < g.n) box(buf('plain'), f, u + 0.17, at_(k + 1) - 0.17, top - 0.35, wallTop - 0.03, 0, 0.18, hex('#6f4a38'), 'bd');
         }
       }
-      if (extra('hall') || extra('docks')) halls?.sheds(buf, f, L, { base, floor, top, edge: wallTop, wall: wallCol, frame: frameCol, docks: extra('docks') && L > 15, open: open.map((o) => [o.u0, o.u1, o.y0, o.y1]), free: (u) => clear(u) && Math.abs(ground(u) - floor) < 1.6, ground });
+      if (extra('hall') || extra('docks')) halls?.sheds(buf, f, L, { base, floor, top, edge: wallTop, wall: wallCol, frame: frameCol, docks: gates, open: open.map((o) => [o.u0, o.u1, o.y0, o.y1]), free: (u) => clear(u) && Math.abs(ground(u) - floor) < 1.6, ground });
       if (extra('bays') && L > 9) for (let u = 0.15; u < L; u += 0.42) if (!open.some((o) => o.level === 0 && u > o.u0 - 0.1 && u < o.u1 + 0.1)) box(buf('timber'), f, u, u + 0.07, floor - 0.05, floor + sh - 0.12, 0, 0.1, mul(wallCol, 0.8), 'bd');
       if (extra('loggias') && L > 14) for (let k = 1; k < g.n; k += 2) {
         const u = g.at(k), hw = Math.min(1.65, g.full * 0.55), foot = at(u);

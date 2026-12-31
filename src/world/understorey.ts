@@ -448,6 +448,20 @@ export interface Plant { e: number; n: number; stem: number; spread: number }
 /** Everything of one kind that stands in one square of ground, ready to copy into a mesh. */
 export interface Patch { x: number; z: number; pos: Float32Array; kind: Uint8Array; front: Uint8Array; mat: Float32Array; col: Float32Array }
 
+/** Tells whether a place lies in one of these outlines. */
+export function within(outlines: [number, number][][]): (e: number, n: number) => boolean {
+  const all = outlines.map((p) => ({ p, x0: Math.min(...p.map((q) => q[0])), x1: Math.max(...p.map((q) => q[0])), n0: Math.min(...p.map((q) => q[1])), n1: Math.max(...p.map((q) => q[1])) }));
+  return (e, n) => all.some(({ p, x0, x1, n0, n1 }) => {
+    if (e < x0 || e > x1 || n < n0 || n > n1) return false;
+    let hit = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const a = p[i]!, b = p[j]!;
+      if (a[1] > n !== b[1] > n && e < ((b[0] - a[0]) * (n - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit;
+    }
+    return hit;
+  });
+}
+
 export class Patches {
   private cells = new Map<number, Patch>();
   constructor(readonly size: number) {}
