@@ -895,9 +895,18 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         if (y + 1.5 < top - 0.6) for (let k = 0; k < n; k++) open.push({ u0: 0.6 + k * w + 0.35, u1: 0.6 + (k + 1) * w - 0.35, y0: y, y1: y + 1.35, kind: 'window', cell: cell(), level: 0 });
       }
       const holy = fact?.windows === 'church', high = top - floor;
-      if (holy && L > 2.4) for (let k = 0, tower = high > L * 1.7, n = tower ? 1 : Math.max(1, Math.round(L / 5)), hh = tower ? 2.4 : Math.min(4.4, high * 0.5); k < n; k++) {
-        const u = ((k + 0.5) / n) * L, w = tower ? 1.2 : 1.35, y1 = tower ? top - 1.1 : floor + high * 0.5 + hh / 2 + 0.3;
-        if (tower || clear(u)) open.push({ u0: u - w / 2, u1: u + w / 2, y0: y1 - hh, y1, kind: 'window', cell: 0, level: 0 });
+      if (holy && L > 2.4) {
+        const tower = high > L * 1.7, tall = !tower && high > 8, n = tower ? 1 : Math.max(1, Math.round(L / (tall ? 5.8 : 5))), hh = tower ? 2.4 : Math.min(4.4, high * 0.5), w = tower ? 1.2 : 1.35, y1 = tower ? top - 1.1 : floor + high * 0.5 + hh / 2 + (tall ? 0.9 : 0.3);
+        const hole = (u: number, y0: number, y1: number) => { open.push({ u0: u - w / 2, u1: u + w / 2, y0, y1, kind: 'window', cell: 0, level: 0 }); };
+        for (let k = 0; k < n; k++) {
+          const u = ((k + 0.5) / n) * L;
+          if (tower || clear(u)) hole(u, y1 - hh, y1);
+          if (tall && clear(u)) hole(u, floor + 1.2, floor + 2.6);
+        }
+        if (tower && high > 16) { // the storey under the top one is open too, and a dark cornice runs round between them
+          hole(L / 2, y1 - hh - 4.6, y1 - 4.6);
+          for (const y of [top - 4.6, top - 9.2]) zones.push({ u0: 0, u1: L, y0: y - 0.16, y1: y + 0.16, wall: 'plaster', colour: hex('#4a4d50') });
+        }
       }
       for (let s = cellar ? -1 : 0; s < storeys; s++) {
         const y = floor + s * sh;

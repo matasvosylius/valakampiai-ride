@@ -108,12 +108,12 @@ How well the rest is known differs from part to part. Metres count from the begi
 
 What is still a guess:
 
-- how high the churches in Nemenčinė and Bezdonys are, and the windows and the door of the one in Nemenčinė;
+- how high the churches in Nemenčinė and Bezdonys are, and the door of the one in Nemenčinė;
 - the backs of the houses, how long and deep many of them are where the map has no outline, and how high trees, hedges and banks are: by eye;
 - the kinds of the trees that had no leaves in the pictures;
-- the piers of the bridge over the Neris, and how far the three round towers of the culture centre in Nemenčinė stand apart;
+- how far the three round towers of the culture centre in Nemenčinė stand apart;
 - the pumps and boxes of the filling station in Nemenčinė, and its name, which was not read;
-- whether M. K. Oginskio g. and Kosmonautų g. are gravel or worn asphalt;
+- some side ways between the start and 25,932 that are still drawn as two, listed in `tools/treniruociu/to-look-at.md`;
 - the road between 11,700 and 11,800 as it is today;
 - how steep the steepest places are. The surveys there see the tops of trees too.
 

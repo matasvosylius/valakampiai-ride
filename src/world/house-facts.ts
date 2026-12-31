@@ -45,7 +45,7 @@ export interface HouseFact {
   rails?: string[];
   /** Pale fields around and below the windows. */
   panels?: string;
-  /** small: little ones high up, far apart, as a cowshed has them. church: one row of high ones over the whole wall, those of a tower at its top; only a part with a `porch` has a door. */
+  /** small: little ones high up, far apart, as a cowshed has them. church: one row of high ones over the whole wall, on a high wall also small ones below them, those of a tower at its top, on a high one in two storeys; only a part with a `porch` has a door. */
   windows?: 'tall' | 'ribbon' | 'wide' | 'small' | 'church';
   extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | /** A cross on the ridge, at the end nearer to the road, or in the middle of a hipped roof. */ 'cross' | 'church' | 'panels' | 'hall' | 'docks')[];
   /** Compass directions that a wall without windows faces; a short one keeps a single window at its left end. */
