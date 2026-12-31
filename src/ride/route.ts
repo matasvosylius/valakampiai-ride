@@ -132,6 +132,23 @@ export class Route {
     };
   }
 
+  /** What the points of a detour were before it. */
+  private were: [k: number, x: number, n: number, z: number][] = [];
+  /** For a moment the road runs differently between two places: `line` tells where it is so many metres after the first. There is one at a time. */
+  detour(from: number, to: number, line: (metres: number) => { x: number; n: number; z: number }) {
+    this.mend();
+    const { x, n, z } = this.data;
+    for (let i = Math.ceil(from / this.ds); i * this.ds <= to; i++) {
+      const k = this.wrapIndex(i), p = line(i * this.ds - from);
+      this.were.push([k, x[k]!, n[k]!, z[k]!]);
+      x[k] = p.x; n[k] = p.n; z[k] = p.z;
+    }
+  }
+  /** The road runs as it always did. */
+  mend() {
+    for (const [k, x, n, z] of this.were.splice(0).reverse()) { this.data.x[k] = x; this.data.n[k] = n; this.data.z[k] = z; }
+  }
+
   /** Metres along the lap of the point on it nearest to a place. */
   nearest(x: number, n: number): number {
     const { x: rx, n: rn } = this.data;

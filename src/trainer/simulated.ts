@@ -32,6 +32,9 @@ export class SimulatedTrainer implements Trainer {
     this.watts = Math.max(0, Math.min(900, this.watts + dw));
   }
 
+  /** The legs that were turning on another map's page go on at the same watts. */
+  goOn(watts: number, now: number) { this.watts = watts; this.shown = now; }
+
   /** Not pedalling, for instance while they are off the bike. The watts from before are kept for afterwards. */
   resting = false;
 

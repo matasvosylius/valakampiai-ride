@@ -139,7 +139,7 @@ describe('what the display says about the lines', () => {
   it('tells the way to the start, to the finish and to the end of the ride', () => {
     expect(at(0, 0, 5300, { ahead: 93 })).toBe('The start line is in 100 m'); expect(at(0, 0, 5300, { ahead: 1240 })).toBe('The start line is in 1.2 km');
     expect(at(30, 3, 5170)).toBe('The clock is running'); expect(at(900, 100, 4300)).toBe(''); expect(at(4800, 600, 400)).toBe('Finish in 200 m');
-    expect(at(5020, 0, 180, { untimed: true })).toBe('The ride ends in 180 m. T turns round.'); expect(at(5020, 0, 180, { untimed: true }, false)).toBe('The ride ends in 180 m'); expect(at(5201, 0, -1, { untimed: true })).toBe('');
+    expect(at(5020, 0, 180, { untimed: true })).toBe('The ride ends in 180 m. T turns round.'); expect(at(5020, 0, 180, { untimed: true }, false)).toBe('The ride ends in 180 m'); expect(at(5020, 0, 180, { untimed: true, on: true })).toBe(''); expect(at(5201, 0, -1, { untimed: true })).toBe('');
     expect(at(2000, 0, 3200, { untimed: true })).toBe(''); expect(at(4900, 0, 300, { untimed: true })).toBe('Finish in 100 m'); expect(at(240, 90, 4000, { returns: true })).toBe('Back at the start line in 240 m');
   });
 });

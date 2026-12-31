@@ -29,6 +29,19 @@ They train with you for one to two hours: Zone 2 (2 h), an easy spin (1 h), temp
 
 Behind another rider you save up to about a third of the air resistance, and close to half behind several. You go faster for the same watts, and the panel shows how many watts you save.
 
+## Choosing your road
+
+Where the roads of two loops part, you can go over to the other one without stopping. From 2 km before such a place the display shows both roads: press **←** or **→**, or click one. Do nothing and you stay on your own.
+
+Bezdonių - Tapelių ratas and Treniruočių ratas share the 12 km from Bezdonys through Ąžuolinė and Tapeliai:
+
+- **In Bezdonys** the two part. From the loop you can ride on to Nemenčinė and Verkiai, and from there you can go on over the loop.
+- **Where Treniruočių ratas ends**, the loop round Bezdonys begins. Take it and you ride on into a lap of it, or finish there.
+
+The other map loads while you ride on, in about half a minute. Choose too late and you wait at the junction until it is there. Your ride goes on as one: distance, time, watts, workout, heart rate and the trainer. A lap goes on too if you began it on the road that both share. Otherwise the next one begins at the start line. The page after the ride shows which lap was on which loop.
+
+This works in Chrome and Edge on a computer with at least 16 GB of memory, and not while you ride with friends. A team you ride with stays on its own loop.
+
 ## Riding with friends
 
 Up to eight of you can ride on the same road at the same time, everybody at home on their own trainer, or with the keyboard or a phone.
@@ -119,6 +132,7 @@ The line of keys at the bottom folds away after a few seconds. **H** brings it b
 | Key | Button | What it does |
 |---|---|---|
 | **→** | Bus stop | Pulls in at the bus stop where teams wait |
+| **← →** | Choose your road | Before a junction where two loops part, see [Choosing your road](#choosing-your-road) |
 | **←** | Ride on alone | Back onto the road from the bus stop |
 | **1 2 3** | | Picks a team at the bus stop |
 | **J**, **L** | Join, Leave | Joins the group near you, or leaves it |
