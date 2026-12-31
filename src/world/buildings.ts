@@ -474,7 +474,7 @@ const FRAMES = [PALE, hex('#efeeea'), hex('#4b3021'), GRAPHITE, hex('#6a4227')];
 const DOORS = list(1, '#4b3021', '#2d3033', '#6d4526', '#28382f', '#5a2a22', '#6f7274');
 const ZINC = hex('#9a9d9f'), CONCRETE = hex('#8d8a84'), DARK = hex('#1b1c1d'), STEEL = hex('#b9bcbd');
 
-const FINE = 1500; // metres from the eye: frames, gutters and sills farther away are much smaller than a dot of the picture
+const FINE = 700; // metres from the eye: frames, gutters and sills farther away are much smaller than a dot of the picture
 const NEAR = 90; // metres from the road (centre of the house) that still get modelled windows
 type Zone = { u0: number; u1: number; y0: number; y1: number; wall: Wall; colour: RGB };
 
