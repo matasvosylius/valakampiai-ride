@@ -559,7 +559,7 @@ async function main() {
    */
   const unseen = () => {
     const s = session!, c = crossing.choice!, at = onMap(s.at), { length } = route, by = (place: number | undefined, clear: number) => place !== undefined && Math.abs(((((at - place) % length) + length * 1.5) % length) - length / 2) < clear;
-    return !document.hidden && !s.paused && !s.returns && (s.leads || s.lapMetres < c.shared - c.metres) && !halt.asked && !nose.busy && !by(s.lapBegan, 120) && !by(MAP.line, 120) && !by(MAP.dog, 200) && !(MAP.party !== undefined && by(MAP.party + 70, 260))
+    return !document.hidden && !s.paused && !s.returns && (s.leads || s.lapMetres < c.shared - c.metres) && !halt.asked && !nose.busy && !by(onMap(s.lapBegan), 120) && !by(MAP.line, 120) && !by(MAP.dog, 200) && !(MAP.party !== undefined && by(MAP.party + 70, 260))
       && ways!.traffic.allCome;
   };
   /** Looks for forks ahead, and goes over to the other map where the rider wants to. With friends everybody stays on their loop. */

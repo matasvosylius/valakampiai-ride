@@ -191,6 +191,7 @@ PLACED = {'lawns': line_mid, 'signs': first_, 'things': first_, 'courts': lambda
           'sculptures': first_, 'mounds': first_, 'stacks': lambda q: mid(q[3]), 'life': first_}
 for k, spot in PAINTED.items(): out[k] = places(xa.get(k, []), xb.get(k, []), spot, True)
 for k, spot in PLACED.items(): out[k] = places(xa.get(k, []), xb.get(k, []), spot)
+out['life'] = [q for q in out['life'] if all_.query(q[:2])[0] < 140]  # those farther off stand by the other loop's own road
 for k in ('pavements', 'edges', 'mown', 'decks'): out[k] = spans(xa.get(k, []), xb.get(k, []))
 for k in ('centre', 'asphalt'): out[k] = steps(xa[k], xb[k])
 out['humps'] = spots(xa['humps'], xb['humps'])
