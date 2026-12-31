@@ -4,13 +4,25 @@
  */
 import { Route } from './route';
 
-/** Such a stretch of the loop: `side` is where the path lies as one rides, 1 right of the road. */
-export interface Path { from: number; to: number; side: 1 | -1; half: number }
+/**
+ * Such a stretch of the loop: `side` is where the path lies as one rides, 1 right of the road. `isles` is what lies along the middle of the cars' road, an
+ * island or a lane for turning: half as wide as so many metres at each of these places, and evenly wider or narrower between them.
+ */
+export interface Path { from: number; to: number; side: 1 | -1; half: number; isles?: [number, number][] }
+/** Half as wide as that is at `s`. */
+export function isleAt({ isles = [] }: Path, s: number): number {
+  const k = isles.findIndex(([at]) => at > s);
+  if (k < 1) return 0;
+  const [a, from] = isles[k - 1]!, [b, to] = isles[k]!;
+  return from + ((to - from) * (s - a)) / (b - a);
+}
+/** From the middle of the cars' road to the edge of its asphalt: there it is wider by as much. */
+export const halfAt = (path: Path, s: number) => path.half + isleAt(path, s);
 
 export function pathsOf(route: Route): Path[] {
-  return (route.data.beside ?? []).map(({ from, half, x, n }) => {
+  return (route.data.beside ?? []).map(({ from, half, x, n, isles }) => {
     const k = x.length >> 1, p = route.at((from + k) * route.ds);
-    return { from: from * route.ds, to: (from + x.length - 1) * route.ds, side: (p.x - x[k]!) * p.dn - (p.n - n[k]!) * p.dx > 0 ? 1 : -1, half };
+    return { from: from * route.ds, to: (from + x.length - 1) * route.ds, side: (p.x - x[k]!) * p.dn - (p.n - n[k]!) * p.dx > 0 ? 1 : -1, half, ...(isles && { isles }) };
   });
 }
 
@@ -33,4 +45,4 @@ export function roadOf(route: Route, height?: (e: number, n: number) => number):
   return new Route({ ...data, x, n, z, ghost: [] });
 }
 
-export const mirroredPaths = (paths: readonly Path[], L: number): Path[] => paths.map(({ from, to, side, half }): Path => ({ from: L - to, to: L - from, side: side > 0 ? -1 : 1, half })).sort((a, b) => a.from - b.from);
+export const mirroredPaths = (paths: readonly Path[], L: number): Path[] => paths.map(({ from, to, side, half, isles }): Path => ({ from: L - to, to: L - from, side: side > 0 ? -1 : 1, half, ...(isles && { isles: isles.map(([s, wide]): [number, number] => [L - s, wide]).reverse() }) })).sort((a, b) => a.from - b.from);

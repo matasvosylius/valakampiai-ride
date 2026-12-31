@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { CARS, DIESEL, sizeOf, Traffic } from '../src/ride/traffic';
+import { CARS, RARE, sizeOf, Traffic } from '../src/ride/traffic';
 import { mirrored, mirroredFacts } from '../src/ride/turning';
 import { diesel, motor } from '../src/sound/levels';
 import { Smoke } from '../src/world/smoke';
@@ -28,12 +28,16 @@ describe.each([['Valakampiai', ''], ['Kazlų Rūda', 'ruda/'], ['Bezdonys', 'bez
     expect(met).toBeGreaterThan(3);
     expect(hardest).toBeGreaterThan(others + 1);
   }, 90_000);
-  it('is about one car in eight, whichever way round the rider goes', () => {
+  it('comes past a few times in a ride and no more, whichever way round the rider goes', () => {
     goTo(folder);
     for (const [r, f] of [[route, facts], [mirrored(route), mirroredFacts(facts, route.length)]] as const) {
-      const t = new Traffic(r, f, dice(8)), seen = new Set<object>(), black = new Set<object>();
-      for (let k = 0; k < 60_000; k++) { t.update(1 / 10, r.wrap(k * 0.9), 9, []); for (const c of t.cars) { seen.add(c); if (c.diesel) black.add(c); } expect(t.cars.length).toBeLessThanOrEqual(CARS + 1); }
-      expect(black.size / seen.size).toBeGreaterThan(DIESEL.share * 0.5); expect(black.size / seen.size).toBeLessThan(DIESEL.share * 1.7);
+      const t = new Traffic(r, f, dice(8)), black = new Set<object>();
+      for (let k = 0; k < 72_000; k++) { // two hours
+        t.update(1 / 10, r.wrap(k * 0.9), 9, []);
+        for (const c of t.cars) if (c.diesel && (c.s - t.at) * c.dir > 0) black.add(c);
+        expect(t.cars.length).toBeLessThanOrEqual(CARS + 1);
+      }
+      expect(black.size).toBeGreaterThan(1); expect(black.size).toBeLessThanOrEqual(RARE.bmws);
     }
   }, 90_000);
 });

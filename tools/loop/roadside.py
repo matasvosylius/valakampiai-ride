@@ -193,7 +193,7 @@ for a, b, step, only, kind in MORE('posts'):
 SHELTER = {'glass': 'steel shelter', 'steel': 'grey shelter', 'wood': 'wood shelter', 'brick': 'brick shelter', 'panels': 'panel shelter'}
 spots += [[s % L, side, max(off, 1) + .8, SHELTER[kind], *colour] for s, side, off, kind, *colour in MORE('shelters') if kind != 'none']
 NAMES = {'big bin': 'container', 'tyre': 'tyres', 'logs': 'logs', 'log pile': 'logs', 'bus shelter': 'steel shelter', 'notice board': 'board', 'roadside cross': 'cross', 'letterbox': 'letterboxes', 'post box': 'letterboxes', 'car': 'parked car'}
-KNOWN = 'bench bin container recycling board billboard cross shrine boulder stone well transformer cabinet flag mirror bales logs tractor trailer swings greenhouse mast tyres stump carving letterboxes'.split() + ['water tower', 'wheelie bin', 'stork nest', 'picnic table', 'climbing frame', 'parked car', 'grey box', 'transformer tower', 'dark containers', 'satellite dish', 'fountain', 'statue', 'flower bed', 'pallets', 'field stone', 'black bin', 'half tyre', 'silo', 'chimney', 'gas box', 'beehives', 'low post', 'statue small', 'flower bowl', 'grave', 'camera pole', 'gazebo', 'washing line', 'trampoline', 'ball bush', 'oak pillars', 'price tower', 'pumps', 'direction board', 'brushwood', 'heap', 'pole barrier', 'culvert', 'bare trunk', 'war memorial', 'pine shrine', 'striped mast', 'pollard', 'factory chimney', 'steel chimney', 'tank', 'steel box', 'meter box', 'small cabinet', 'tall cabinet', 'letterbox', 'pipe end', 'wood chips', 'log wall', 'info pillar', 'advertising pillar', 'gantry', 'silos', 'cyclones', 'conveyor', 'lattice pylon', 'substation', 'steep hut', 'hydrant', 'cable drums', 'portable toilet', 'crossing barrier']
+KNOWN = 'bench bin container recycling board billboard cross shrine boulder stone well transformer cabinet flag mirror bales logs tractor trailer swings greenhouse mast tyres stump carving letterboxes'.split() + ['water tower', 'wheelie bin', 'stork nest', 'picnic table', 'climbing frame', 'parked car', 'grey box', 'transformer tower', 'dark containers', 'satellite dish', 'fountain', 'statue', 'flower bed', 'pallets', 'field stone', 'black bin', 'half tyre', 'silo', 'chimney', 'gas box', 'beehives', 'low post', 'lane post', 'statue small', 'flower bowl', 'grave', 'camera pole', 'gazebo', 'washing line', 'trampoline', 'ball bush', 'oak pillars', 'price tower', 'pumps', 'direction board', 'brushwood', 'heap', 'pole barrier', 'culvert', 'bare trunk', 'war memorial', 'pine shrine', 'striped mast', 'pollard', 'factory chimney', 'steel chimney', 'tank', 'steel box', 'meter box', 'small cabinet', 'tall cabinet', 'letterbox', 'pipe end', 'wood chips', 'log wall', 'info pillar', 'advertising pillar', 'gantry', 'silos', 'cyclones', 'conveyor', 'lattice pylon', 'substation', 'steep hut', 'hydrant', 'cable drums', 'portable toilet', 'crossing barrier']
 cars, odd = own_cars, {}; mouths = [a['short'] for j in JUNCTIONS for a in j.arms]
 for s, side, off, what, *colour in MORE('things'):
     what = NAMES.get(what, what)
@@ -249,6 +249,7 @@ for a, b, side, off in MORE('rails'):  # the same light rail where it was noted
     barriers += [run[k:k + 46] for k in range(0, len(run) - 2, 45)]
 
 rails = own_rails + [q for q in rails if not planned(q[len(q) // 2])]; barriers = [q for q in barriers if not planned(q[len(q) // 2])]; out += own_things
+flex = [q[:2] for q in out if q[3] == 'lane post']; out = [q for q in out if q[3] != 'lane post']  # those stand on the asphalt on purpose
 
 # ---------- high-voltage lines with the pylons of the map, and the low lines that were noted
 pylons, feet = [], [t for t in things if t['class'] in ('power_tower', 'power_pole')]
@@ -435,12 +436,13 @@ print('names', len(names_), 'on walls', sum('wall' in q[7] for q in names_), 'sc
 
 # ---------- in town, nothing stands on the asphalt or in the way of those who walk
 under = crossroads.Underfoot(streets, np.asarray(Image.open(OUT + 'streets.png'))); in_town = lambda p: any(np.hypot(*(np.asarray(p[:2]) - j.o)) < 48 for j in JUNCTIONS); moved = 0
+STAY = {tuple(np.round(j.xy(q[:2]), 2).tolist()) for j in JUNCTIONS if j.q.get('stays') for q in j.q.get('signs', [])}  # on an island in the road
 def step_aside(list_, get=lambda q: q, road=.45, walk=.1, seen=None):
     """`seen`: how far from the road and the pavements it has to be where every sign was noted."""
     global moved; usual = road, walk
     for q in list(list_):
         p = get(q); there = LOOKED(along(p[:2])); road, walk = seen if seen and there else usual
-        if not in_town(p) or under.clear(p, road, walk): continue
+        if not in_town(p) or tuple(p[:2]) in STAY or under.clear(p, road, walk): continue
         to = under.aside(p, road, walk); moved += 1
         if to is None: list_.remove(q); print('LOST: no room for', q, 'at', round(along(p[:2]), 1)) if there else None
         else: p[:2] = to
@@ -493,7 +495,7 @@ if ABOUT.get('signs'):  # a tree that was seen moves out of a wall, a pavement o
 trees = trees[keep]; trees[by_square(trees['e'], trees['n'])].tofile(OUT + 'trees.bin'); print('trees taken away', int((~keep).sum()))
 
 world.update({'crossings': sorted([round(s, 1) for s in planned_crossings] + [s for s in world['crossings'] if all(abs(wrap(s - q)) > 14 for q in planned_crossings)]), 'streets': names, 'limits': limits[1], 'stops': stops, 'lamps': [], 'wild': wild, 'shelters': shelter, 'benches': bench, 'bins': bins})
-streets.update({'signs': signs, 'corners': corners, 'things': out, 'made': made, 'rails': rails, 'barriers': barriers, 'pylons': pylons, 'poles': poles, 'wires': wires, 'lamps': lamps, **({'masts': twins} if twins else {}), 'front': front, 'bays': cars, 'names': names_, 'sculptures': sculptures, 'mounds': mounds, 'stacks': stacks})
+streets.update({'signs': signs, 'corners': corners, 'flex': flex, 'things': out, 'made': made, 'rails': rails, 'barriers': barriers, 'pylons': pylons, 'poles': poles, 'wires': wires, 'lamps': lamps, **({'masts': twins} if twins else {}), 'front': front, 'bays': cars, 'names': names_, 'sculptures': sculptures, 'mounds': mounds, 'stacks': stacks})
 for name, o in (('world', world), ('streets', streets)): json.dump(o, open(f'{OUT}{name}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 print('signs', len(signs), 'corners', len(corners), 'things', len(out), 'rails', len(rails), 'barriers', len(barriers), sum(len(q) for q in barriers) * 4, 'pylons', [(k, len(p)) for k, _, p in pylons], 'lamps', len(lamps), 'stops', stops, 'bends', [(round(a), round(b)) for a, b, _ in bends], 'wild', sum(b - a for a, b in wild))
 print('streets', names); print('limits', limits[1])

@@ -474,7 +474,7 @@ const FRAMES = [PALE, hex('#efeeea'), hex('#4b3021'), GRAPHITE, hex('#6a4227')];
 const DOORS = list(1, '#4b3021', '#2d3033', '#6d4526', '#28382f', '#5a2a22', '#6f7274');
 const ZINC = hex('#9a9d9f'), CONCRETE = hex('#8d8a84'), DARK = hex('#1b1c1d'), STEEL = hex('#b9bcbd');
 
-const FINE = 1500; // metres from the eye: frames, gutters and sills farther away are much smaller than a dot of the picture
+const FINE = 700; // metres from the eye: frames, gutters and sills farther away are much smaller than a dot of the picture
 const NEAR = 90; // metres from the road (centre of the house) that still get modelled windows
 type Zone = { u0: number; u1: number; y0: number; y1: number; wall: Wall; colour: RGB };
 
@@ -1031,6 +1031,8 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         for (let k = 0; k <= n; k++) { const u = Math.min(L - 0.08, Math.max(0.08, (k / n) * L)); box(buf('plain'), f, u - 0.07, u + 0.07, floor + 0.3, top - 0.1, 0.02, 0.17, hex('#b9bdc0'), 'bd'); }
       }
       if (bays) {
+        // Nearly all of it is window, and glass casts no shadow: a wall inside, which nobody sees, keeps the sun from shining through the house.
+        rect(buf('plain'), f, 0.25, L - 0.25, base, top - 0.05, -0.25, DARK);
         const at_ = (k: number) => k === 0 ? 0.17 : k === g.n ? L - 0.17 : (g.at(k - 1) + g.at(k)) / 2;
         for (let k = 0; k <= g.n; k++) {
           const u = at_(k); if (!door || Math.abs(u - door.u) > door.w / 2 + 0.5) box(buf('plaster'), f, u - 0.17, u + 0.17, base, wallTop + 0.05, 0, 0.32, mul(wallCol, 1.06), 'bd');

@@ -57,7 +57,7 @@ R, length = resample(R, DS)
 # Height: the surveys are coarse and a road is even, so nothing shorter than some 300 m is believed, or some 80 m where the land is known better.
 sharp = sharpness(np.arange(len(R)) * DS, length); z = np.zeros(len(R))
 if sharp.max() > 0: z += sharp * gaussian_filter1d(Land()(*R.T) + seen_hills(*R.T, R, DS), 20 / DS, mode='wrap')
-if sharp.min() < 1: z += (1 - sharp) * gaussian_filter1d(Ground()(*R.T), 80, mode='wrap')
+if sharp.min() < 1: z += (1 - sharp) * (gaussian_filter1d(Ground()(*R.T), 80, mode='wrap') + seen_hills(*R.T, R, DS))
 for s, _, *more in facts('notes.json', {}).get('humps', []):  # a flat hump that is noted with its height: the road goes up its ramps, 1.5 m long, and down again
     if len(more) > 1: z += more[1] * np.clip(1 - (np.abs((np.arange(len(R)) * length / len(R) - s + length / 2) % length - length / 2) - more[0]) / 1.5, 0, 1)
 grade = np.gradient(np.r_[z[-1], z, z[0]], length / len(R))[1:-1] * 100
@@ -73,7 +73,7 @@ def road_beside(a, b):
     if noted:  # seen to run closer to the path than the open map has it, or farther off
         gap = np.hypot(*(p - R[k % len(R)]).T); nearer = [[int(q), 0 if far is None else round(float(gap[q] - far), 2)] for q, far in noted]; p = p - (p - R[k % len(R)]) / np.maximum(gap, .1)[:, None] * np.interp(np.arange(len(k)), *zip([0, 0], *nearer, [len(k) - 1, 0]))[:, None]
     print(f'path from {i0 * DS:.0f} to {i1 * DS:.0f}: the road beside it is {road.length:.0f} m long, {np.median(np.hypot(*(p - R[k % len(R)]).T)):.1f} m away, at most {np.hypot(*(p - R[k % len(R)]).T).max():.1f}')
-    return {'from': int(i0), 'half': facts('seen.json', {}).get('beside', [3.5])[0], 'x': np.round(p[:, 0], 2).tolist(), 'n': np.round(p[:, 1], 2).tolist(), **({'nearer': nearer} if nearer else {})}
+    return {'from': int(i0), 'half': facts('seen.json', {}).get('beside', [3.5])[0], 'x': np.round(p[:, 0], 2).tolist(), 'n': np.round(p[:, 1], 2).tolist(), **({'nearer': nearer} if nearer else {}), **({'isles': isles} if (isles := facts('seen.json', {}).get('beside isles', [])) else {})}
 on = [ways[u, v] in ALSO for u, v in zip(line, line[1:] + line[:1])]; beside, k = [], 0
 while k < len(on):
     e = k
