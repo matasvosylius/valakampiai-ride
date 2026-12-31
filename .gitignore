@@ -22,3 +22,7 @@ demo-video/
 /public/assets/tex/leafy_grass_arm.jpg
 /public/assets/tex/pine_bark_arm.jpg
 /public/assets/tex/sparse_grass*
+
+# A step on the way to public/data/ruda, see docs/MAP-DATA.md.
+/public/data/ruda-own
+/public/assets/overview/ruda-own

@@ -86,7 +86,7 @@ Signs that could not be read are left out. A few places were pictured long ago, 
 
 | Part | Where it comes from |
 |---|---|
-| The first 21 km, to the corner in Bartininkai | The notes of Kazlųrūdietiškas, moved to the metres of this loop by a script (`carry.py`). Change them in `tools/ruda`, never here |
+| The first 21 km, to the corner in Bartininkai, and the last 0.9 km | The notes of Kazlųrūdietiškas, moved to the metres of this loop by a script (`carry.py`). Change them in `tools/ruda`, never here. Both maps have the very same files of it, see below |
 | The rest of the way, 28 km | The roads in the open map: 2612 to Antanavas, 136 to the southernmost corner, 230 and 183 through Ąžuolų Būda, and the bike path beside road 183 to Kazlų Rūda. There the loop goes over the level crossing on Žemaitės g., because the straight way leads over a bridge with stairs |
 | The bike path | The rider rides on it, and cars drive on the road beside it |
 | The railways, with their tracks and level crossings | Where the open map has them, laid with rails, sleepers and stones |
@@ -131,9 +131,21 @@ tools/loop/world.py ruda       land, trees, houses, and what can be seen from wh
 tools/loop/streets.py ruda     side roads, pavements, lines
 tools/loop/roadside.py ruda    signs, lamps, poles, rails
 tools/loop/life.py ruda        cows, storks, hay bales and the like in the fields
+tools/loop/join.py ruda-own    only for the shorter one of two loops that share their road: see below, about 2 minutes
 tools/loop/overview.py ruda    the view from above on the start page: about 4 minutes
 tools/shrink.py data/ruda assets/overview/ruda    smaller pictures for phones and weak laptops
 ```
+
+**Kazlųrūdietiškas is put together out of two.** Riders can go over from it to Kazlųrūdietiškas+ in the middle of a ride, and must not see it. Two maps that are built one after the other never look the same, as each throws its own dice for the trees. So `public/data/ruda` is not built by `world.py` itself: `join.py` takes the 22 km that both have from the finished files of `ruda-plus`, and the 10 km from Bartininkai on from `ruda-own`, a loop with the notes of `tools/ruda` in the coordinates of `ruda-plus`. After changing anything in `tools/ruda` or `tools/ruda-plus`:
+
+```
+the tools from carry.py to life.py for ruda-plus, then for ruda-own the same ones
+tools/loop/join.py ruda-own
+tools/loop/overview.py ruda-own
+tools/shrink.py data/ruda assets/overview/ruda
+```
+
+`public/data/ruda-own` is only a step on the way, and not kept.
 
 The tools know nothing of a single loop. What belongs to one is in its own folder, `tools/ruda` or `tools/bezdonys`: `loop.json` says where the loop is, which places it goes through and on which kinds of road, and the notes say what stands beside it. For another loop, make another folder, and add its name to `LONG` in `src/world/pack.ts`, to `LOOPS` in `tools/shrink.py` and to `src/maps.ts`.
 

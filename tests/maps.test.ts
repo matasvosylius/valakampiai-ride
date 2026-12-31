@@ -4,6 +4,7 @@ import { Friend } from '../src/friends/friend';
 import { read, write, type News } from '../src/friends/wire';
 import { trace, VIEW } from '../src/loading/lap';
 import { asked, chosen, inAddress, mapGone, MAPS } from '../src/maps';
+import { FORKS } from '../src/ride/forks';
 import { Route, type RouteData } from '../src/ride/route';
 import { PACKED } from '../src/world/pack';
 import type { StreetData } from '../src/world/paving';
@@ -76,14 +77,29 @@ describe('friends on different maps', () => {
 
 describe.each(['ruda', 'bezdonys', 'ruda-plus'] as const)('the long loop: %s', (loop) => {
   const file = (name: string) => new URL(`../public/data/${loop}/${name}`, import.meta.url), json = <T>(name: string) => JSON.parse(readFileSync(file(name), 'utf8')) as T;
-  const own = (name: string): unknown => JSON.parse(readFileSync(new URL(`../tools/${loop}/${name}`, import.meta.url), 'utf8')), LEAST = LOOPS[loop];
+  const of = (folder: string, name: string): unknown => JSON.parse(readFileSync(new URL(`../tools/${folder}/${name}`, import.meta.url), 'utf8')), LEAST = LOOPS[loop];
   /** Together with what was taken over for a road that another loop uses too (tools/loop/carry.py). */
+  type Notes = unknown[] | Record<string, unknown[]>;
+  const both = (a: Notes, b: Notes): Notes => (Array.isArray(a) ? [...a, ...b as unknown[]] : Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, [...(a[k] ?? []), ...((b as typeof a)[k] ?? [])]])));
+  const shared = (folder: string, name: string) => (of(folder, 'shared.json') as Record<string, Notes>)[name.replace('.json', '')]!;
   const facts = <T>(name: string): T => {
-    const mine = own(name); if (loop !== 'ruda-plus') return mine as T;
-    const more = (own('shared.json') as Record<string, unknown>)[name.replace('.json', '')];
-    if (Array.isArray(mine)) return [...more as unknown[], ...mine as unknown[]] as T;
-    const a = more as Record<string, unknown[]>, b = mine as Record<string, unknown[]>;
-    return Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, [...(a[k] ?? []), ...(b[k] ?? [])]])) as T;
+    if (loop === 'bezdonys') return of(loop, name) as T;
+    const long = both(shared('ruda-plus', name), of('ruda-plus', name) as Notes); if (loop === 'ruda-plus') return long as T;
+    return both(cut(long, true), cut(shared('ruda-own', name), false)) as T;
+  };
+  /** The short loop is put together out of the long one and a road of its own (tools/loop/join.py). So are the notes for it, in its own metres. */
+  const cut = (notes: Notes, theirs: boolean): Notes => {
+    const [out, home] = FORKS.map((f) => f.roads.ruda!.at) as [number, number], back = FORKS[1]!.roads['ruda-plus']!.at - home, SPANS = 'done unseen fences hedges rows woods open fields verge walks road lines rails posts banks'.split(' ');
+    const to = (s: number) => (theirs ? (s < out ? s : s >= home + back ? s - back : null) : s > out + 2 && s < home - 2 ? s : null);
+    const near = ([e, n]: [number, number]) => { let best = 190, at = -1; for (let i = 0; i < route.count; i++) { const d = Math.hypot(data.x[i]! - e, data.n[i]! - n); if (d < best) { best = d; at = i * route.ds; } } return at < 0 ? null : (at < out || at > home) === theirs ? at : null; };
+    const move = (key: string, q: unknown): unknown[] => {
+      if (typeof q !== 'object') return [q];
+      if (!Array.isArray(q)) { const o = q as { s?: number; at?: [number, number]; parts?: [[number, number][], unknown][] }, spot = o.at ?? o.parts?.[0]?.[0][0]; if (o.s === undefined && !spot) return [q];
+        const at = o.s === undefined ? near(spot!) : to(o.s); return at === null ? [] : [o.s === undefined ? q : { ...o, s: at }]; }
+      const [a, b, ...rest] = q as [number, number]; if (!SPANS.includes(key)) { const at = to(a); return at === null ? [] : [[at, b, ...rest]]; }
+      return (theirs ? [[0, out], [home + back, Infinity]] as const : [[out, home]] as const).flatMap(([from, end]) => { const x = Math.max(a, from), y = Math.min(b, end), d = theirs && from ? back : 0; return y - x > 1 ? [[x - d, y - d, ...rest]] : []; });
+    };
+    return Array.isArray(notes) ? notes.flatMap((q) => move('', q)) : Object.fromEntries(Object.entries(notes).map(([k, list]) => [k, list.flatMap((q) => move(k, q))]));
   };
   const data = json<RouteData>('route.json'), route = new Route(data), world = json<WorldMeta>('world.json'), streets = json<StreetData>('streets.json'), PER = world.per ?? 5; // steps to a metre in trees.bin
   it('is as long as the start page says, closed, and without a break', () => {

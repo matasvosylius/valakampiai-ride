@@ -38,8 +38,10 @@ def mine(p):
     p = np.asarray(p, float).reshape(-1, 2); s, a = shared.query(p)[0], arm.query(p)[0]; return ease(s, 150, 230) * ease(s - a, -40, 40)
 is_mine = lambda p: bool(mine([p])[0] > .5)
 CORE = 120
-core = lambda p: min(math.dist(p, e) for e in ends) < CORE
-is_mine_painted = lambda p: is_mine(p) or core(p)
+def painted_(p):
+    """The same for what is painted on the ground: this loop's own also round the places where the two part, and all along its own road from there."""
+    p = np.asarray(p, float).reshape(-1, 2); a = arm.query(p)[0]; return (mine(p) > .5) | (np.min([np.hypot(*(p - e).T) for e in ends], 0) < CORE) | (a < 30) & (a < shared.query(p)[0])
+is_mine_painted = lambda p: bool(painted_([p])[0])
 
 # ---------- heights
 wa, wb = read(OUT, 'world.json'), read(OLD, 'world.json'); assert (wa['half'], wa['grid'], wa.get('per')) == (wb['half'], wb['grid'], wb.get('per'))
@@ -98,11 +100,9 @@ def sheets(name, ta, tb, tn, scale=1):
         if not all(there): best = inside(a, ta, pa[q]) if there[0] else inside(b, tb, pb[q])
         else:
             # Only a square that both have a part in is looked at point by point.
-            some = off[np.linspace(0, full - 1, 9).astype(int)]; u, v = np.meshgrid(x0 + some, n1 - some); m = mine(np.c_[u.ravel(), v.ravel()]) > .5; h_ = tn['size'] / 2
-            cut = painted(name) and min(math.dist((x0 + h_, n1 - h_), e) for e in ends) < CORE + 2 * h_
-            if cut or m.any() and not m.all():
-                u, v = np.meshgrid(x0 + off, n1 - off); p_ = np.c_[u.ravel(), v.ravel()]; m = mine(p_) > .5
-                if cut: m |= np.min([np.hypot(*(p_ - e).T) for e in ends], 0) < CORE
+            test = painted_ if painted(name) else lambda p: mine(p) > .5; some = off[np.linspace(0, full - 1, 9).astype(int)]; u, v = np.meshgrid(x0 + some, n1 - some); m = test(np.c_[u.ravel(), v.ravel()])
+            if m.any() and not m.all():
+                u, v = np.meshgrid(x0 + off, n1 - off); m = test(np.c_[u.ravel(), v.ravel()])
                 best = np.where(m.reshape(full, full)[..., None], inside(a, ta, pa[q]), inside(b, tb, pb[q]))
             else: best = inside(a, ta, pa[q]) if m.all() else inside(b, tb, pb[q])
         out[r * full:(r + 1) * full, c * full:(c + 1) * full] = best
@@ -122,8 +122,8 @@ to = arm.query(p, distance_upper_bound=1500)[0]; w = np.zeros(len(p), bool); w[n
 
 xa, xb = read(OUT, 'streets.json'), read(OLD, 'streets.json'); sta, stb = xa['tiles'], xb['tiles']
 def needed(q):
-    r, c = divmod(q, stb['cols']); m = ((c + .5) * stb['size'] + stb['x0'], stb['n1'] - (r + .5) * stb['size']); return (q in in_a if is_mine_painted(m) else q in in_b or q in in_a and core(m)) and all_.query(m)[0] < 260
-in_a, in_b = set(sta['at']), set(stb['at']); streets = shaped(frame(sta, stb, needed, lambda n: stb['across'])); sheets('streets.png', sta, stb, streets)
+    r, c = divmod(q, stb['cols']); m = ((c + .5) * stb['size'] + stb['x0'], stb['n1'] - (r + .5) * stb['size']); return (q in in_a if is_mine_painted(m) else q in in_b or q in in_a and is_edge(m)) and all_.query(m)[0] < 260
+is_edge = lambda p: any(is_mine_painted((p[0] + x, p[1] + y)) for x in (-20, 0, 20) for y in (-20, 0, 20)); in_a, in_b = set(sta['at']), set(stb['at']); streets = shaped(frame(sta, stb, needed, lambda n: stb['across'])); sheets('streets.png', sta, stb, streets)
 print('squares of ground', len(tiles['at']), 'of streets', len(streets['at']))
 
 # ---------- trees, and which squares can be seen from where
@@ -133,7 +133,7 @@ def grown(T, p, H_, w): T = T.copy(); T['y'] = np.round((T['y'] / 100 + w['hmin'
 T = np.r_[grown(Tb[fromb], pb[fromb], Hb, wb), grown(Ta[froma], pa[froma], Ha, wa)]; T = T[by_square(T['e'], T['n'])]; T.tofile(NEW + 'trees.bin'); print('trees', len(T), 'its own', int(froma.sum()), 'left out', int((~fromb).sum()))
 def views(folder):
     v, o, out = np.fromfile(folder + 'views.bin', '<u2'), 0, []
-    while o < len(v): out.append(v[o + 1:o + 1 + v[o]]); o += v[o] + 1
+    while o < len(v): out.append(v[o + 1:o + 1 + int(v[o])]); o += int(v[o]) + 1
     return out
 LEG = 64; va, vb = views(OUT), views(OLD); seen = []; filled = set(((HALF - T['n'] / PER) // 64 * (2 * HALF // 64) + (T['e'] / PER + HALF) // 64).astype(int) % 65536)
 for k in range(math.ceil(L / LEG)):
@@ -147,8 +147,8 @@ np.array(seen).astype('<u2').tofile(NEW + 'views.bin')
 
 # ---------- everything that is told in words and numbers
 mid = lambda pts: tuple(np.asarray(pts, float).reshape(-1, 2).mean(0))
-def places(a, b, spot, painted_=False):
-    test = is_mine_painted if painted_ else is_mine
+def places(a, b, spot, paint=False):
+    test = is_mine_painted if paint else is_mine
     return [q for q in b if not test(spot(q)) and all_.query(spot(q))[0] < 1500] + [q for q in a if test(spot(q))]
 first_ = lambda q: (q[0], q[1]); PER_ROAD = lambda a, b, key: np.r_[np.array(b[key])[:first], np.interp(sa, np.arange(len(A)) * da, a[key]), np.array(b[key])[last:]].round(2).tolist()
 def lays(a, b):

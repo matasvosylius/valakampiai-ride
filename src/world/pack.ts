@@ -12,7 +12,7 @@ const col = (size: Column['size'], way: Way = 'plain', side?: number): Column =>
 
 /** The long loops made by tools/loop, by the names of their folders. `large`: their heights come in two files, height.bin and near.bin (heights.ts). */
 export const LONG: Record<string, { large: boolean }> = {
-  ruda: { large: false },
+  ruda: { large: true },
   bezdonys: { large: false },
   'ruda-plus': { large: true },
 };

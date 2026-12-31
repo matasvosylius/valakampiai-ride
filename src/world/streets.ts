@@ -39,7 +39,9 @@ export function resample(p: P2[], step: number): P2[] {
 }
 
 export async function buildStreets(env: Environment, data: WorldData, surface: Surface): Promise<WorldPart> {
-  const { info } = data.paving, { route } = data, pieces = new Pieces('streets', data.route), { object } = pieces, rnd = seeded(41);
+  const { info } = data.paving, { route } = data, pieces = new Pieces('streets', data.route), { object } = pieces;
+  /** Small differences go by the place, so that two maps with the same road have the same ones. */
+  const diceAt = (e: number, n: number) => seeded(Math.round(e * 13 + n * 7) + 300007);
   object.name = 'streets';
 
   // ---------------------------------------------------------------- kerb stones
@@ -72,7 +74,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     let run = 0;
     for (let i = 0; i + 1 < rows.length; i++) {
       const A = rows[i]!, B = rows[i + 1]!, n = normal[i]!, len = Math.hypot(pts[i + 1]![0] - pts[i]![0], pts[i + 1]![1] - pts[i]![1]);
-      const t = 0.86 + rnd() * 0.24, c: RGB = [t, t * 0.985, t * 0.95];
+      const t = 0.86 + diceAt(pts[i]![0], pts[i]![1])() * 0.24, c: RGB = [t, t * 0.985, t * 0.95];
       for (const k of faces) {
         const nx = n[0] * side, nn = n[1] * side;
         const nor: V3 = k === 0 ? [-nx, 0.05, nn] : k === 1 ? [-nx * 0.7, 0.7, nn * 0.7] : k === 2 ? [0, 1, 0] : [nx, 0, -nn];
@@ -202,7 +204,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
   // ---------------------------------------------------------------- posts and poles
   const posts = new Buf(), red = hex('#b3221c'), pale = hex('#e4e2da'), black = hex('#17181a'), concrete = hex('#a29d92'), steel = hex('#6d7072'), glaze = hex('#5a3420');
   for (const [e, n] of info.bollards) {
-    const y = surface.at(e, n), lx = (rnd() - 0.5) * 0.05, ln = (rnd() - 0.5) * 0.05;
+    const rnd = diceAt(e, n), y = surface.at(e, n), lx = (rnd() - 0.5) * 0.05, ln = (rnd() - 0.5) * 0.05;
     const at = (h: number): V3 => [e + lx * h, y + h, -(n + ln * h)];
     for (const [a, b, c] of [[-0.2, 0.18, red], [0.18, 0.36, pale], [0.36, 0.54, red], [0.54, 0.72, pale], [0.72, 0.82, red]] as [number, number, RGB][]) tube(posts, [at(a), at(b)], 0.045, 10, c, b > 0.8);
   }

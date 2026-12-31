@@ -37,7 +37,7 @@ export const PARTS = 20;
  */
 export const LOOPS = {
   valakampiai: { length: ROAD.length, seconds: [300, 3600], part: [8, 1800], legs: 7, lists: 'board' },
-  ruda: { length: 31788.5, seconds: [1800, 21_600], part: [48, 10_800], legs: 6.6, lists: 'board:ruda' },
+  ruda: { length: 31802.55, seconds: [1800, 21_600], part: [48, 10_800], legs: 6.6, lists: 'board:ruda' },
   bezdonys: { length: 20316.17, seconds: [1150, 14_400], part: [31, 7200], legs: 6.7, lists: 'board:bezdonys' },
   'ruda-plus': { length: 49358.85, seconds: [2800, 32_400], part: [75, 16_200], legs: 6.4, lists: 'board:ruda-plus' },
 };

@@ -1,6 +1,7 @@
 /** The asphalt: surface, wear, repairs and markings, all in one shader. */
 import * as THREE from 'three';
 import { MAP } from '../maps';
+import { seamOf } from '../ride/forks';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
 import { CARRIED, kerbed, planked, wearGlsl } from './asphalt';
@@ -27,6 +28,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
   };
   const count = u.uCross.value.length;
   // Centre line pattern for every metre of the lap.
+  const seam = seamOf(MAP.id);
   const { info } = data.paving, metres = Math.ceil(route.length), rows = Math.ceil(metres / WIDE), wide = rows > 1 ? WIDE : metres, modes = new Uint8Array(wide * rows);
   info.centre.forEach(([from, mode], i) => modes.fill(mode, from, info.centre[i + 1]?.[0] ?? metres));
   // And the lines along the edges, 2 bits for each side.
@@ -64,12 +66,13 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
         uniform sampler2D uAges, uTracks; vec4 along8(sampler2D t, float s) { float k = s / ${EVERY}.0, i = floor(k); vec4 a = texelFetch(t, ivec2(int(mod(i, 2048.0)), int(i / 2048.0)), 0), b = texelFetch(t, ivec2(int(mod(i + 1.0, 2048.0)), int((i + 1.0) / 2048.0)), 0); return mix(a, b, k - i); }` : ''}
         float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }`)
         .replace('#include <map_fragment>', /* glsl */ `
-          float x = vRoad.x, s = vRoad.y, hw = vRoad.z; // metres right of centre, metres along, metres from the centre to the edge on this side
+          float x = vRoad.x, s0 = vRoad.y, hw = vRoad.z; // metres right of centre, metres along, metres from the centre to the edge on this side
+          float s = s0${seam < route.length ? ` > ${seam.toFixed(1)} ? s0 - ${route.length.toFixed(2)} : s0` : ''}; // for whatever is made up from the metres, see seamOf
           vec2 p = vWorld.xz;
           float n1 = fbm(vec2(x * 0.9, s * 0.16)), n2 = fbm(p * 0.05), n3 = vnoise(p * 6.0);
           vec2 q = p / 1.9;
           vec3 a = mix(texture2D(tA, q).rgb, texture2D(tA, mat2(0.6, 0.8, -0.8, 0.6) * q * 0.63 + 0.3).rgb, 0.45);
-${aged ? `          vec4 aged = along8(uAges, s); float wear = aged.y * 3.0, shoulder = aged.z * 2.55, torn = smoothstep(0.8, 3.0, wear), loose = aged.w;
+${aged ? `          vec4 aged = along8(uAges, s0); float wear = aged.y * 3.0, shoulder = aged.z * 2.55, torn = smoothstep(0.8, 3.0, wear), loose = aged.w;
           vec3 c = a * mix(vec3(0.80, 0.81, 0.83), vec3(2.70, 2.62, 2.48), clamp(aged.x + 0.16 * (vnoise(vec2(s * 0.012, 21.0)) - 0.5), 0.0, 1.0));` : `          vec3 c = a * mix(vec3(1.06, 1.07, 1.08), vec3(1.30, 1.27, 1.22), smoothstep(0.35, 0.65, vnoise(vec2(s * 0.004, 21.0))));`}
           c *= 0.86 + 0.3 * n2;
           rRough = 0.88;
@@ -85,7 +88,7 @@ ${aged ? `          vec4 aged = along8(uAges, s); float wear = aged.y * 3.0, sho
           float cell = floor(s / 9.0); float along = s - cell * 9.0;
           float cr = hash12(vec2(cell, 4.0));
           float cd = abs(along - 4.5 - (fbm(vec2(x * 1.3, cell * 9.1)) - 0.5) * 0.9 - (vnoise(vec2(x * 11.0, cell)) - 0.5) * 0.10);
-          c *= 1.0 - 0.45 * band(cd, 0.012, fwidth(s) + 0.006) * step(${aged ? 'mix(0.98, 0.30, wear / 3.0)' : '0.80'}, cr) * smoothstep(0.35, 0.6, vnoise(vec2(x * 1.3, cell))) * 0.5;
+          c *= 1.0 - 0.45 * band(cd, 0.012, fwidth(s0) + 0.006) * step(${aged ? 'mix(0.98, 0.30, wear / 3.0)' : '0.80'}, cr) * smoothstep(0.35, 0.6, vnoise(vec2(x * 1.3, cell))) * 0.5;
 ${aged ? /* glsl */ `
           // Old asphalt cracks lengthwise under the wheels, and where it is worst into small scales.
           float where_ = smoothstep(0.62 - 0.30 * torn, 0.80 - 0.22 * torn, vnoise(vec2(s * 0.05, x * 0.5 + 40.0)));
@@ -104,12 +107,12 @@ ${aged ? wearGlsl() : ''}
           c = mix(c, a * vec3(0.80, 0.80, 0.81), patched * 0.8);
           c *= 1.0 - 0.25 * band(abs(pin), 0.02, paa) * step(h1, often);
           // Centre line: 2 m dash and 6 m gap in the open, 3 and 1 before junctions, solid before a crossing.
-          float aax = fwidth(x) + 0.003, aas = fwidth(s) + 0.004;
-          float mode = floor(${rows > 1 ? `texelFetch(uCentre, ivec2(int(mod(s, ${wide}.0)), int(s / ${wide}.0)), 0).r` : `texture2D(uCentre, vec2(s / ${metres}.0, 0.5)).r`} * 255.0 + 0.5);${lined ? ' float marks = floor(mode / 4.0); mode -= marks * 4.0;' : ''}
+          float aax = fwidth(x) + 0.003, aas = fwidth(s0) + 0.004;
+          float mode = floor(${rows > 1 ? `texelFetch(uCentre, ivec2(int(mod(s0, ${wide}.0)), int(s0 / ${wide}.0)), 0).r` : `texture2D(uCentre, vec2(s0 / ${metres}.0, 0.5)).r`} * 255.0 + 0.5);${lined ? ' float marks = floor(mode / 4.0); mode -= marks * 4.0;' : ''}
           float dash = mode < 0.5 ? band(abs(mod(s, 8.0) - 4.0), 1.0, aas) : mode < 1.5 ? band(abs(mod(s, 4.0) - 1.5), 1.5, aas) : mode < 2.5 ? 1.0 : 0.0;
           float cross_ = 0.0, clear_ = 1.0;
           for (int i = 0; i < ${count}; i++) {
-            float ds = s - uCross[i].x, ad = abs(ds);
+            float ds = s0 - uCross[i].x, ad = abs(ds);
             if (uCross[i].y < 0.5) {
               cross_ = max(cross_, band(ad, 2.0, aas) * band(abs(mod(x + 10.0, 1.0) - 0.5), 0.25, aax) * band(abs(x), hw - 0.25, aax));
               clear_ *= smoothstep(2.6, 3.2, ad);
@@ -120,8 +123,8 @@ ${aged ? wearGlsl() : ''}
           }
           // Checkered paint on the ramps of a speed hump.
           for (int i = 0; i < ${humps.length}; i++) {
-            float hd = abs(s - uHump[i].x) - uHump[i].y, row = floor((hd - 0.25 * uHump[i].z) / 0.5);
-            float on = step(0.0, hd) * step(hd, 1.5) * (uHump[i].z > 0.5 ? step(0.0, (s - uHump[i].x) * x) * step(0.25, hd) * step(hd, 1.25) : 1.0) * step(0.5, fract((floor((x + 20.0) / 0.5) + row) * 0.5 + 0.25));
+            float hd = abs(s0 - uHump[i].x) - uHump[i].y, row = floor((hd - 0.25 * uHump[i].z) / 0.5);
+            float on = step(0.0, hd) * step(hd, 1.5) * (uHump[i].z > 0.5 ? step(0.0, (s0 - uHump[i].x) * x) * step(0.25, hd) * step(hd, 1.25) : 1.0) * step(0.5, fract((floor((x + 20.0) / 0.5) + row) * 0.5 + 0.25));
             cross_ = max(cross_, on * band(abs(x), hw - 0.15, aax));
             clear_ *= smoothstep(1.7, 2.2, hd);
           }
@@ -140,7 +143,7 @@ ${aged ? '' : '          float ed = hw - abs(x);'}
           float litter = (1.0 - mouth) * smoothstep(0.34${aged ? ' + 0.22 * min(shoulder, 1.5)' : ''}, 0.0, ed + (n1 - 0.5) * 0.5 + (n3 - 0.5) * 0.2);
           vec3 lc = texture2D(tLitter, p / 1.7).rgb; lc = dot(lc, vec3(0.33)) * ${aged ? 'mix(vec3(0.62, 0.53, 0.40), vec3(1.28, 1.10, 0.84), min(shoulder, 1.0))' : 'vec3(0.62, 0.53, 0.40)'};
           c = mix(c, lc, litter * 0.7);
-${aged ? `          vec4 joins = along8(uTracks, s); float dirt = x < 0.0 ? joins.r : joins.g;
+${aged ? `          vec4 joins = along8(uTracks, s0); float dirt = x < 0.0 ? joins.r : joins.g;
 ${CARRIED}` : ''}
           diffuseColor.rgb = c;
           rBump = (texture2D(tN, q).xy * 2.0 - 1.0) * (1.0 - 0.6 * mark);${decks.length ? planked(decks.map(([from, to, c]) => [from, to, tint(c)])) : ''}`)

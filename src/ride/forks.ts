@@ -17,9 +17,9 @@ interface Fork {
 /** tests/forks.test.ts holds these against the roads themselves. */
 export const FORKS: readonly Fork[] = [
   // Antanavo g. and Kazlų Rūdos g.: left on the short loop, straight on for Antanavas on the long one.
-  { shared: 33, long: 22_066, after: false, roads: { ruda: { at: 21_178, bearing: 103 }, 'ruda-plus': { at: 21_182, bearing: 214 } } },
+  { shared: 33, long: 22_066, after: false, roads: { ruda: { at: 21_182, bearing: 103 }, 'ruda-plus': { at: 21_182, bearing: 214 } } },
   // The same two on the other side, for those who ride the other way round.
-  { shared: 74, long: 22_066, after: true, roads: { ruda: { at: 30_902, bearing: 254 }, 'ruda-plus': { at: 48_475, bearing: 139 } } },
+  { shared: 74, long: 22_066, after: true, roads: { ruda: { at: 30_918.7, bearing: 254 }, 'ruda-plus': { at: 48_475, bearing: 139 } } },
 ];
 
 /** One of the two roads: on which map it goes on, and how far it turns off, degrees, to the right if more than 0. */
@@ -61,6 +61,15 @@ export function nextFork(map: MapId, s: number, back: boolean, length: number): 
 export function neighbour(map: MapId): MapId | null {
   for (const { roads, ends } of FORKS) if (roads[map] && (!ends || ends === map)) return (Object.keys(roads) as MapId[]).find((id) => id !== map) ?? null;
   return null;
+}
+
+/**
+ * From so many metres on, the road counts back from the end of the lap for whatever is made up from its metres, like cracks in the asphalt. The two maps are of different
+ * lengths, and the road that both have goes on past the start line, so only that way it looks the same in both. The place is in the middle of the road of its own.
+ */
+export function seamOf(map: MapId): number {
+  const at = FORKS.flatMap(({ roads, ends }) => (roads[map] && !ends ? [roads[map].at] : []));
+  return at.length < 2 ? Infinity : (Math.min(...at) + Math.max(...at)) / 2;
 }
 
 /** The one of the two that lies on this hand of the other. */

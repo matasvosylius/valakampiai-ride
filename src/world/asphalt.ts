@@ -28,11 +28,11 @@ export function kerbed(route: Route, kerbs: StreetData['kerbs'], half: (s: numbe
 const MEAN = 0.103;
 
 /**
- * Goes before the paint. Knows x, s, hw, p, a (the picture of the asphalt), c (the colour so far), wear 0..3, torn 0..1, lane (metres from the middle of the lane),
+ * Goes before the paint. Knows x, s, s0, hw, p, a (the picture of the asphalt), c (the colour so far), wear 0..3, torn 0..1, lane (metres from the middle of the lane),
  * n1, n3 and `loose`, 1 where no kerb holds the edge. `range`: metres that the picture of the streets reaches on both sides of an edge.
  */
 export const wearGlsl = () => /* glsl */ `
-          float fine = fwidth(x) + 0.5 * fwidth(s), side = x < 0.0 ? 0.0 : 1.0, grain = dot(a, vec3(0.3333)) / ${MEAN}, old = smoothstep(0.3, 1.8, wear), ed = hw - abs(x);
+          float fine = fwidth(x) + 0.5 * fwidth(s0), side = x < 0.0 ? 0.0 : 1.0, grain = dot(a, vec3(0.3333)) / ${MEAN}, old = smoothstep(0.3, 1.8, wear), ed = hw - abs(x);
           // The tar between the stones wears off first, so light and dark ones stand out.
           c *= mix(1.0, clamp(0.30 + 0.72 * grain, 0.45, 2.1), 0.35 + 0.50 * old);
           if (fine < 0.012) c *= 1.0 + (vnoise(p * 105.0) - 0.5) * (0.5 + 0.5 * old) * (1.0 - smoothstep(0.004, 0.012, fine));
@@ -67,7 +67,7 @@ export const wearGlsl = () => /* glsl */ `
           }
           // Frost cracks a road straight across, again and again; those are sealed too, as is the seam between the lanes here and there.
           float fc = floor(s / 27.0), f1 = hash12(vec2(fc, 51.0)), f2 = hash12(vec2(fc, 52.0)), across = abs(mod(s, 27.0) - 5.0 - 17.0 * f2 - (f1 - 0.5) * 0.5 * x - (vnoise(vec2(x * 1.1, fc)) - 0.5) * 0.55 - (vnoise(vec2(x * 6.0, fc)) - 0.5) * 0.10);
-          float ends = f1 < 0.25 ? step(0.0, x) : f1 > 0.8 ? step(x, 0.0) : 1.0, wide_ = 0.022 + 0.022 * vnoise(vec2(x * 1.7, fc + 9.0)), faa = fwidth(s) * 0.7 + 0.004;
+          float ends = f1 < 0.25 ? step(0.0, x) : f1 > 0.8 ? step(x, 0.0) : 1.0, wide_ = 0.022 + 0.022 * vnoise(vec2(x * 1.7, fc + 9.0)), faa = fwidth(s0) * 0.7 + 0.004;
           float filled = across > 0.05 + faa ? 0.0 : (1.0 - smoothstep(wide_ - faa, wide_ + faa, across)) * min(1.0, wide_ / (0.5 * faa + 0.5 * wide_)) * ends * step(hash12(vec2(fc, 53.0)), 0.22 + 0.6 * old);
           float joint = (1.0 - smoothstep(0.020 - laa, 0.020 + laa, abs(x - 0.16 - wobble))) * smoothstep(0.50, 0.56, vnoise(vec2(s * 0.021, 61.0)) + 0.1 * old);
           filled = max(filled, joint * min(1.0, 0.03 / (laa + 0.01))) * (1.0 - relaid);

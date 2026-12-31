@@ -5,7 +5,7 @@ import { AREA, AT_BIKE, DOOR, DOWN, FLATS, Lads, lasts, LONG, onWay, STEPS, TOP,
 import { LINES } from '../src/ride/lines';
 import { Route, type RouteData } from '../src/ride/route';
 
-const L = 31788.5, seeded = (a: number) => () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
+const L = 31802.55, seeded = (a: number) => () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
 const along = (a: number, b: number) => { const d = (((b - a) % L) + L) % L; return d > L / 2 ? d - L : d; };
 /** Somewhere in the middle of the flats. Places are given as metres past it, the way the rider goes. */
 const MID = 31033, INSIDE = [AREA.from - MID, AREA.to - MID] as const;

@@ -332,7 +332,9 @@ class Site {
 // ---------------------------------------------------------------- the builder
 
 export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
-  const { meta, route, heightAt } = ctx, site = await Site.create(ctx), rnd = seeded(77), { info } = ctx.paving;
+  const { meta, route, heightAt } = ctx, site = await Site.create(ctx), { info } = ctx.paving;
+  /** Small differences go by the place, so that two maps with the same road have the same ones. */
+  const diceAt = (e: number, n: number) => seeded(Math.round(e * 13 + n * 7) + 300007);
   const [farm, country] = meta.tiles ? await Promise.all([import('./farmyard'), import('./country')]) : []; // what stands along a country road, only one map has it
   const made = meta.tiles ? await import('./extras').then((m) => m.extras(ctx)) : null;
   const streets = [...new Set(info.corners ? info.corners.flatMap((c) => c[2].map((b) => b[2])) : [...meta.streets.map((s) => s[1]), ...SIDE_STREETS.map((s) => s[3])])];
@@ -376,7 +378,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   type Plate = { shape: keyof typeof OUTLINE; w: number; h: number; key: string; y: number; both?: boolean; flag?: number };
   /** Galvanised pole with plates. (outE, outN) is where the faces look. */
   const signPost = (e: number, n: number, outE: number, outN: number, height: number, plates: Plate[], tone = GALV) => {
-    const y = heightAt(e, n), f = Frame.facing(e, n, y, outE, outN), lean = (rnd() - 0.5) * 0.02, lean2 = (rnd() - 0.5) * 0.02;
+    const rnd = diceAt(e, n), y = heightAt(e, n), f = Frame.facing(e, n, y, outE, outN), lean = (rnd() - 0.5) * 0.02, lean2 = (rnd() - 0.5) * 0.02;
     const up = new Frame(f.o, f.u, [lean, 1, lean2]);
     const wide = Math.max(...plates.map((p) => (MAP.wild && /^(town|end):/.test(p.key) ? 1 : p.w))) > 1.2 ? [-0.45, 0.45] : [0]; // a big one stands on two legs
     for (const u of wide) tube(metal, [up.p(u, -0.3, 0), up.p(u, height, 0)], tone === GALV ? 0.03 : 0.036, 9, tone, true);
@@ -807,11 +809,12 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   for (const [s, LAMP_SIDE, off] of lampList) {
     const q = off === null ? site.find(s, LAMP_SIDE, 1.2, 9) : site.beside(s, LAMP_SIDE, off);
     if (!q) continue;
-    const e = new THREE.Euler((rnd() - 0.5) * 0.018, Math.atan2(q.dn * LAMP_SIDE, q.dx * LAMP_SIDE), (rnd() - 0.5) * 0.018, 'YXZ');
+    const rnd = diceAt(q.e, q.n), e = new THREE.Euler((rnd() - 0.5) * 0.018, Math.atan2(q.dn * LAMP_SIDE, q.dx * LAMP_SIDE), (rnd() - 0.5) * 0.018, 'YXZ');
     lampTint.push(s >= LAMPS_BLACK[0] && s <= LAMPS_BLACK[1] ? new THREE.Color(0.05, 0.05, 0.053) : new THREE.Color(1, 1, 1));
     lampAt.push(new THREE.Matrix4().compose(new THREE.Vector3(q.e, heightAt(q.e, q.n), -q.n), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(1, 1, 1)));
   }
   for (const [e, n, deg, kind] of info.lamps ?? []) if (kind === 'steel' || kind === 'black') {
+    const rnd = diceAt(e, n);
     lampTint.push(kind === 'black' ? new THREE.Color(0.05, 0.05, 0.053) : new THREE.Color(1, 1, 1));
     lampAt.push(new THREE.Matrix4().compose(new THREE.Vector3(e, heightAt(e, n), -n), new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.018, Math.PI - (deg * Math.PI) / 180, (rnd() - 0.5) * 0.018, 'YXZ')), new THREE.Vector3(1, 1, 1)));
   }
@@ -838,7 +841,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     const total = run[run.length - 1]!, N = Math.round(total / 2.9), on = (d: number): P2 => { let k = 1; while (k < run.length - 1 && run[k]! < d) k++; const t = (d - run[k - 1]!) / (run[k]! - run[k - 1]! || 1), a = pts[k - 1]!, b = pts[k]!; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
     const TUBE = hex('#8d9294');
     for (let k = 0; k <= N; k++) {
-      const a = on((total * k) / N), y = heightAt(a[0], a[1]), lean = (rnd() - 0.5) * 0.05;
+      const a = on((total * k) / N), rnd = diceAt(a[0], a[1]), y = heightAt(a[0], a[1]), lean = (rnd() - 0.5) * 0.05;
       tube(metal, [[a[0], y - 0.3, -a[1]], [a[0] + lean, y + 1.06, -a[1] + lean]], 0.03, 8, TUBE, true);
       if (k === N) continue;
       const b = on((total * (k + 1)) / N), y1 = heightAt(b[0], b[1]), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u: P2 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], sag = (rnd() - 0.5) * 0.03;
@@ -851,7 +854,8 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   }
 
   // ================================================================ fences, hedges and walls
-  meta.fences.forEach((fence, index) => {
+  meta.fences.forEach((fence) => {
+    const rnd = diceAt(fence.p[0]![0], fence.p[0]![1]), own = Math.round(fence.p[0]![0] * 3 + fence.p[0]![1] * 5);
     if (fence.k === 'hedge' && info.front) return; // yards.ts draws those along with the noted ones
     // Only the kind is mapped. Fences close to the road get timber pickets, the others welded green mesh.
     const near = fence.p.some((q) => site.gap(q[0], q[1]) < 18);
@@ -884,7 +888,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
           box(paint, f, -0.02, w + 0.02, top, top + 0.06, -0.16, 0.16, GREY);
         } else if (k < n) {
           // Clipped hedge: a lumpy box, finely cut so the outline is uneven.
-          const hr = seeded(index * 997 + i * 131 + k), N = Math.ceil(w / 0.25), V = 6, HH = 1.5, D = 0.42;
+          const hr = seeded(own * 997 + i * 131 + k), N = Math.ceil(w / 0.25), V = 6, HH = 1.5, D = 0.42;
           const ring = (c: number) => Array.from({ length: V * 2 + 3 }, (_, m): [number, number] => {
             const j = seeded(Math.round((e0 + n0 * 3) * 40) + c * 37 + m)() * 0.09, up = m <= V ? m / V : m <= V + 2 ? 1 : (2 * V + 2 - m) / V;
             return m <= V ? [D + j - up * 0.05, up * HH] : m === V + 1 ? [0, HH + j] : [-D - j + up * 0.05, up * HH];

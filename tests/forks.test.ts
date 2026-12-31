@@ -19,9 +19,9 @@ describe('forks', () => {
     const dir = fork.after ? 1 : -1, first = routeOf(a), second = routeOf(b);
     it(`${k}: both maps have the same road all the way to it`, () => {
       for (let d = 2; d < fork.long - 5; d += 20) {
-        // The two were measured one by one, so the metres drift apart by a few on the way.
-        const here = first.latLon(one.at + dir * d), near = Math.min(...Array.from({ length: 17 }, (_, i) => apart(here, second.latLon(two.at + dir * d + i - 8))));
-        expect(near, `${a} ${Math.round(one.at + dir * d)}`).toBeLessThan(3);
+        // tools/loop/join.py puts one of them together from the other, metre by metre.
+        expect(apart(first.latLon(one.at + dir * d), second.latLon(two.at + dir * d)), `${a} ${Math.round(one.at + dir * d)}`).toBeLessThan(0.1);
+        expect(Math.abs(first.elevation(one.at + dir * d) - second.elevation(two.at + dir * d))).toBeLessThan(0.02);
       }
     });
     it(`${k}: beyond it each has its own, in the direction given`, () => {
@@ -35,26 +35,27 @@ describe('forks', () => {
   }
 
   it('offers the long loop at the end of the road that both have', () => {
-    const c = nextFork('ruda', 20_178, false, 31_788.5)!;
-    expect(c).toMatchObject({ metres: 1000, stay: { map: 'ruda' }, other: { map: 'ruda-plus', at: 21_182, back: false }, shared: 22_066 });
+    const c = nextFork('ruda', 20_182, false, 31_802.55)!;
+    expect(c.metres).toBeCloseTo(1000);
+    expect(c).toMatchObject({ stay: { map: 'ruda' }, other: { map: 'ruda-plus', at: 21_182, back: false }, shared: 22_066 });
     expect([wayOf(c.stay), wayOf(c.other)]).toEqual(['Turn left', 'Straight on']);
     expect([roadOn('left', c).map, roadOn('right', c).map]).toEqual(['ruda', 'ruda-plus']);
   });
   it('offers the short loop to those on the long one', () => {
     const c = nextFork('ruda-plus', 21_082, false, 49_358.85)!;
-    expect(c).toMatchObject({ metres: 100, stay: { map: 'ruda-plus' }, other: { map: 'ruda', at: 21_178, back: false } });
+    expect(c).toMatchObject({ metres: 100, stay: { map: 'ruda-plus' }, other: { map: 'ruda', at: 21_182, back: false } });
     expect([roadOn('left', c).map, roadOn('right', c).map]).toEqual(['ruda', 'ruda-plus']);
   });
   it('does the same the other way round', () => {
-    const c = nextFork('ruda', 100, true, 31_788.5)!;
-    expect(c.metres).toBeCloseTo(986.5);
+    const c = nextFork('ruda', 100, true, 31_802.55)!;
+    expect(c.metres).toBeCloseTo(983.85);
     expect(c.other).toMatchObject({ map: 'ruda-plus', at: 48_475, back: true });
     expect([wayOf(c.stay), wayOf(c.other)]).toEqual(['Straight on', 'Turn left']);
   });
   it('has nothing for those who come back over a road of only one map, or where there is no fork', () => {
     // Around the corner onto the other road, or back the way they came: not without a stop.
-    expect(nextFork('ruda', 25_000, false, 31_788.5)?.metres).toBeCloseTo(31_788.5 - 25_000 + 21_178);
-    expect(nextFork('ruda', 25_000, true, 31_788.5)?.other.at).toBe(48_475);
+    expect(nextFork('ruda', 25_000, false, 31_802.55)?.metres).toBeCloseTo(31_802.55 - 25_000 + 21_182);
+    expect(nextFork('ruda', 25_000, true, 31_802.55)?.other.at).toBe(48_475);
     expect(nextFork('valakampiai', 100, false, 5268.68)).toBeNull();
   });
 });
