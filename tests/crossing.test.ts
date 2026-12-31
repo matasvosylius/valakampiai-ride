@@ -135,9 +135,9 @@ describe('choosing', () => {
     x.take('right', 10);
     expect(x.prepare(here(0, 10), 12)).toBeCloseTo(6);
     expect(x.prepare(here(1, 12), 12)).toBeNull();
-    expect(x.prepare(here(2, 14.5), 12)).not.toBeNull();
-    x.take('left', 15);
-    expect(x.prepare(here(3, 20), 12)).toBeNull();
+    expect(x.prepare(here(2, 18.5), 12)).not.toBeNull();
+    x.take('left', 19);
+    expect(x.prepare(here(3, 24), 12)).toBeNull();
   });
   it('goes over just before the fork at the latest, and waits there for the other map if it isn’t there yet', () => {
     const x = new Crossing();

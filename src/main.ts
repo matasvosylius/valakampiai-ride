@@ -605,19 +605,30 @@ async function main() {
   };
   /** Draws the place where the ride will come over, so that nothing has to be loaded onto the graphics card at that moment. */
   const getReady = (p: Spot, step: number) => {
-    if (mode !== 'away' || !world || !cameras || !ways) return;
-    const { s, bend } = comesTo(p);
-    overview?.close();
-    emptyRoad(undefined, p.back);
-    bend();
-    standAt(p.back ? route.length - s : s, false);
-    world.expose(s, 99);
-    aimAt();
-    world.go(step);
-    world.render(focus, 0);
-    link.say({ is: 'set' });
+    // A page in the background is slow to go on after each step, and nobody sees what is missing there.
+    const mine = ++wanted, going = () => mine === wanted && mode === 'away', seen = () => going() && !document.hidden;
+    readying = readying.then(async () => {
+      if (!going() || !world || !cameras || !ways) return;
+      const { s, bend } = comesTo(p);
+      overview?.close();
+      emptyRoad(undefined, p.back);
+      bend();
+      standAt(p.back ? route.length - s : s, false);
+      world.expose(s, 99);
+      aimAt();
+      world.go(step);
+      if (seen()) await world.raise(focus, seen);
+      if (seen()) await world.ease(false, seen);
+      if (!going()) return;
+      world.render(focus, 0);
+      link.say({ is: 'set' });
+    }).catch((e) => console.warn('The place ahead is not ready', e));
   };
+  /** The place that was asked for last, and the work on it. */
+  let wanted = 0, readying = Promise.resolve();
   const arrive = async (h: Handover) => {
+    wanted++;
+    await readying;
     if (mode !== 'away' || !world || !cameras || !ways) return;
     settings = loadSettings();
     if (settings.rideAs !== wears) await (dressed = dressed.then(dress));
@@ -1167,6 +1178,8 @@ async function main() {
   if (INSIDE) {
     link.say({ is: 'loads', part: 0.9 });
     standAt(MAP.home);
+    aimAt();
+    await world.raise(focus);
     await world.ease();
     mode = 'away';
     ui.setLoading(1, true);

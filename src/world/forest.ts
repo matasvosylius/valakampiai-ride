@@ -5,6 +5,7 @@ import { inSightOfFork } from '../ride/forks';
 import type { WorldData } from './data';
 import { onPhone } from './device';
 import { SHADOW_RADIUS, type Environment } from './environment';
+import { spare, unfinished } from './haste';
 import { NOISE } from './noise.glsl';
 import type { Seen } from './seen';
 import { PLOT } from './stock';
@@ -206,7 +207,8 @@ export class Forest implements WorldPart {
       this.queue = ready.filter((q) => !this.planted.has(q)).reverse();
     }
     if (!this.queue.length) return false;
-    const next = stock.corner(this.queue[this.queue.length - 1]!), jumped = Math.hypot(next.x + PLOT / 2 - c.x, next.z + PLOT / 2 - c.z) < PLOT * 2, until = performance.now() + 1.2;
+    unfinished();
+    const next = stock.corner(this.queue[this.queue.length - 1]!), jumped = Math.hypot(next.x + PLOT / 2 - c.x, next.z + PLOT / 2 - c.z) < PLOT * 2, until = spare(1.2);
     let close = false;
     for (let i = 0; this.queue.length && (jumped || i < 1 || performance.now() < until); i++) {
       const q = this.queue.pop()!, { x, z } = stock.corner(q), { items, stands } = this.read(stock.trees(q), rng(q + 99));

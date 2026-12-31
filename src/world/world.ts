@@ -10,6 +10,7 @@ import { buildRoad } from './road';
 import { buildStreets } from './streets';
 import { STEPS, budget, down, firstStep, type Level, type Quality } from './pace';
 import { finished, lean, setAnisotropy, small, texture, usePictures } from './textures';
+import { hurry } from './haste';
 import { breathe, forgetPictures, handOver, pause } from './thrift';
 import { pixels } from './tiles';
 import type { WorldContext, WorldPart } from './types';
@@ -132,26 +133,36 @@ export class World {
   /** Gets everything ready that is out of view just now, so that nothing has to be prepared while riding. */
   warm() { this.renderer.compile(this.scene, this.camera); }
 
+  /** Makes everything that stands within sight of a place far from the last one, before anybody looks. `going`: whether it is still wanted. */
+  async raise(focus: THREE.Vector3, going = () => true) {
+    this.camera.updateMatrixWorld();
+    this.env.update(focus);
+    while (going() && hurry(() => { for (const p of this.parts) p.update?.(this.camera, 0, this.elapsed); })) await breathe();
+  }
+
   /**
-   * The same, and everything onto the graphics card, a little at a time: a ride goes on in another page (over/link.ts), and both draw with the same card.
-   * Every picture and every part of the world is sent by itself, with time for a few pictures of the ride in between.
+   * The same as `warm`, and everything onto the graphics card, a little at a time: a ride goes on in another page (over/link.ts), and both draw with the same card.
+   * Every picture and every part of the world is sent by itself, with time for a few pictures of the ride in between. `all`: also what is out of view.
    */
-  async ease() {
-    const { renderer, scene, camera } = this, turn = () => new Promise<void>((r) => setTimeout(r, 40)), sent = new Set<THREE.Texture>();
+  async ease(all = true, going = () => true) {
+    const { renderer, scene, camera } = this, turn = () => new Promise<void>((r) => setTimeout(r, all ? 40 : 16)), sent = new Set<THREE.Texture>();
+    const there = (t: THREE.Texture) => (renderer.properties.get(t) as { __version?: number }).__version === t.version;
     await renderer.compileAsync(scene, camera);
+    if (!going()) return;
     const pictures: THREE.Texture[] = [];
     scene.traverse((o) => {
-      for (const m of [(o as THREE.Mesh).material].flat()) if (m) for (const t of Object.values(m)) if (t instanceof THREE.Texture && !t.isRenderTargetTexture && t.version && !sent.has(t)) { sent.add(t); pictures.push(t); }
+      for (const m of [(o as THREE.Mesh).material].flat()) if (m) for (const t of Object.values(m)) if (t instanceof THREE.Texture && !t.isRenderTargetTexture && t.version && !sent.has(t) && !there(t)) { sent.add(t); pictures.push(t); }
     });
-    for (const t of pictures) { renderer.initTexture(t); await turn(); }
+    for (const t of pictures) { renderer.initTexture(t); await turn(); if (!going()) return; }
     const parts = scene.children.filter((o) => !(o as THREE.Light).isLight), shown = parts.map((o) => o.visible), size = renderer.getSize(new THREE.Vector2());
     // Only the shapes are wanted, so a corner of the picture will do.
     renderer.setViewport(0, 0, 32, 32);
     for (const o of parts) o.visible = false;
     for (const [i, o] of parts.entries()) {
-      if (!shown[i]) continue;
+      if (!going()) break;
+      if (!shown[i] && !all) continue;
       const culled = new Map<THREE.Object3D, boolean>();
-      o.traverse((c) => { culled.set(c, c.frustumCulled); c.frustumCulled = false; });
+      if (all) o.traverse((c) => { culled.set(c, c.frustumCulled); c.frustumCulled = false; });
       o.visible = true;
       renderer.render(scene, camera);
       o.visible = false;

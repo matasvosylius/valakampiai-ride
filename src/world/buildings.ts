@@ -3,6 +3,7 @@
  * invented from the same local mix, seeded by the building's number so they never change between loads.
  */
 import * as THREE from 'three';
+import { spare, unfinished } from './haste';
 import { skyAt, type SkyLight } from './sky';
 import { factFor, type HouseFact, type Look, type RoofKind } from './house-facts';
 import { Pieces } from './pieces';
@@ -1505,7 +1506,8 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       // A row that is half built is finished first, unless the view has jumped to another place.
       if (half && away(half.row, camera.position) > BEHIND) { half = null; chunks.clear(); }
       if (!half && next) half = { row: next, done: 0 };
-      const till = performance.now() + (least < 200 ? 1e4 : 3);
+      if (half) unfinished();
+      const till = spare(least < 200 ? 1e4 : 3);
       while (half) {
         const { row, done } = half;
         if (done < row.slots.length) { const slot = row.slots[done]!; raise(plans[slot]!, slot); half.done++; } else {

@@ -5,6 +5,7 @@ import type { WorldData } from './data';
 import type { Environment } from './environment';
 import { CROPS, type RoadIndex } from './ground';
 import { onPhone } from './device';
+import { spare, unfinished } from './haste';
 import { texture } from './textures';
 import { rng } from './treegen';
 import type { WorldPart } from './types';
@@ -290,7 +291,8 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
       if (made.size > 2600) for (const k of made) if (Math.hypot(Math.floor(k / 4096) - 1024 - a0, (k % 4096) - 1024 - b0) > span + 6) { made.delete(k); patches.drop(k); }
     }
     if (!queue.length) return false;
-    const jumped = queue.some((c) => c.d < span * 0.3), late = 1 - queue[queue.length - 1]!.d / span, until = performance.now() + 0.7 + 5 * late;
+    unfinished();
+    const jumped = queue.some((c) => c.d < span * 0.3), late = 1 - queue[queue.length - 1]!.d / span, until = spare(0.7 + 5 * late);
     for (let i = 0; queue.length && (jumped || i < 2 || performance.now() < until); i++) { const c = queue.pop()!; made.add(Patches.key(c.a, c.b)); plant(c.a, c.b); }
     return jumped;
   };

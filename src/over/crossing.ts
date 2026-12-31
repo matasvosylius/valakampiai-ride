@@ -15,7 +15,7 @@ export const BEFORE = 60;
 /** Seconds that a choice has to stand before the ride goes over for it. */
 export const STANDS = 1.2;
 /** The other page gets a place ready so many seconds ahead of the rider, it is good for so many metres around it, and it is asked again after so many seconds. */
-const LEAD = 1.5, GOOD = 80, AGAIN = 4;
+const LEAD = 1.5, GOOD = 80, AGAIN = 8;
 /** Whoever comes over a road that only one of the two has goes over where it begins to bend, see Arm. From so many metres before the fork the road runs straight on for them. */
 export const STRAIGHTENS = 70;
 
