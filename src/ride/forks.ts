@@ -72,6 +72,15 @@ export function seamOf(map: MapId): number {
   return at.length < 2 ? Infinity : (Math.min(...at) + Math.max(...at)) / 2;
 }
 
+/**
+ * Is this on the road that only this map has, but near enough to where the roads part to be seen from there? On the other map it is just a street in the fields, and what stands
+ * beside it has to look the same on both.
+ */
+export function inSightOfFork(map: MapId, s: number, reach = 400): boolean {
+  const at = FORKS.flatMap(({ roads, ends }) => (roads[map] && !ends ? [roads[map].at] : []));
+  return at.length > 1 && s > Math.min(...at) && s < Math.max(...at) && (s < Math.min(...at) + reach || s > Math.max(...at) - reach);
+}
+
 /** The one of the two that lies on this hand of the other. */
 export const roadOn = (side: 'left' | 'right', { stay, other }: Choice): Road => ((!!stay.ends || stay.turn < other.turn) === (side === 'left') ? stay : other);
 export const wayOf = ({ turn, ends }: Road) => (ends ? 'Finish here' : Math.abs(turn) < STRAIGHT ? 'Straight on' : turn < 0 ? 'Turn left' : 'Turn right');

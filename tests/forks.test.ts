@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { MapId } from '../src/maps';
-import { FORKS, nextFork, roadOn, wayOf } from '../src/ride/forks';
+import { FORKS, inSightOfFork, nextFork, roadOn, wayOf } from '../src/ride/forks';
 import { Route, type RouteData } from '../src/ride/route';
 
 const routes = new Map<MapId, Route>();
@@ -58,4 +58,10 @@ describe('forks', () => {
     expect(nextFork('ruda', 25_000, true, 31_802.55)?.other.at).toBe(48_475);
     expect(nextFork('valakampiai', 100, false, 5268.68)).toBeNull();
   });
+});
+
+it('knows the stretch of its own road that is seen from the junction', () => {
+  expect([21_000, 21_300, 21_700, 25_000, 30_700, 31_000].map((s) => inSightOfFork('ruda', s))).toEqual([false, true, false, false, true, false]);
+  expect([21_300, 48_300, 48_600].map((s) => inSightOfFork('ruda-plus', s))).toEqual([true, true, false]);
+  expect(inSightOfFork('bezdonys', 5000)).toBe(false);
 });

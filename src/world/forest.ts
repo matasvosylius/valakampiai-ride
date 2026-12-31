@@ -1,6 +1,7 @@
 /** The trees: full models close by, lighter ones farther out, flat pictures of the same trees beyond. */
 import * as THREE from 'three';
 import { MAP, inValakampiai } from '../maps';
+import { inSightOfFork } from '../ride/forks';
 import type { WorldData } from './data';
 import { onPhone } from './device';
 import { SHADOW_RADIUS, type Environment } from './environment';
@@ -242,7 +243,7 @@ export class Forest implements WorldPart {
       }
       if (road < 26) {
         // The map's tree heights know nothing about where the road widens.
-        const near = roads.nearest(e, n), d = near ? data.roadGap(e, n, near) : 99;
+        const near = roads.nearest(e, n), d = near && !inSightOfFork(MAP.id, near.i * data.route.ds) ? data.roadGap(e, n, near) : 99;
         if (d < (stays ? 0.6 : 1.3)) continue;
         lane = d;
         clear = Math.min(clear, d);
