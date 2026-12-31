@@ -13,6 +13,21 @@ export const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /** The same in the middle of a long step, where memory is short. */
 export const pause = () => (small() ? breathe() : undefined);
+/** Something old that nobody needs. Once it is let go of, only a thorough clean-up takes it away. */
+let mark: object | null = {};
+/**
+ * After a step of making a `large` map that throws away hundreds of megabytes: waits until the browser has cleared them. Safari only does so once
+ * nothing has been going on for a while, and until then everything that comes next is added on top, which is more than a phone has.
+ */
+export async function clearUp(large: boolean) {
+  await pause();
+  if (!large || !onPhone() || !('WeakRef' in globalThis)) return;
+  const old = new WeakRef(mark ?? {}), wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  mark = null;
+  for (let i = 0; i < 25 && old.deref(); i++) await wait(100);
+  await wait(100); // the memory itself goes back a moment later
+  mark = {};
+}
 
 /** So many numbers to a sheet. */
 const SHEET = 1 << 15;

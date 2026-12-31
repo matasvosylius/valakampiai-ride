@@ -107,9 +107,9 @@ export function layPlots(ctx: WorldContext): Plot[] {
   const along = Array.from({ length: Math.ceil(route.length / 4) }, (_, i) => route.at(i * 4)); // the same places for every house
   for (const h of mains) {
     const { R } = h, rnd = seeded(h.index + 40011), big = h.look === 'institution', noted = ctx.meta.buildings[h.index]!.yard;
-    let s0 = 0, best = Infinity;
-    along.forEach((q, i) => { const d = Math.hypot(q.x - R.cx, q.n - R.cy); if (d < best) { best = d; s0 = i * 4; } });
-    const q0 = route.at(s0), tx = (q0.x - R.cx) / best, tn = (q0.n - R.cy) / best;
+    let near = 0, least = Infinity;
+    for (let i = 0; i < along.length; i++) { const q = along[i]!, d = (q.x - R.cx) ** 2 + (q.n - R.cy) ** 2; if (d < least) { least = d; near = i; } }
+    const s0 = near * 4, best = Math.sqrt(least), q0 = route.at(s0), tx = (q0.x - R.cx) / best, tn = (q0.n - R.cy) / best;
 
     // ---- start from a rectangle square to the house; stop each side at the first street that runs along it
     let edges: Edge[] = [];

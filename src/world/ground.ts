@@ -248,9 +248,11 @@ export class RoadIndex {
   nearest(x: number, n: number): { i: number; d: number } | null {
     let best = Infinity, bi = -1;
     const { x: rx, n: rn } = this.data.route.data;
+    // Asked millions of times while the world is made, so it leaves nothing behind that the browser would have to clear away.
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-      for (const i of this.cells.get(this.key(x + a * 24, n + b * 24)) ?? []) {
-        const d = (rx[i]! - x) ** 2 + (rn[i]! - n) ** 2;
+      const cell = this.cells.get(this.key(x + a * 24, n + b * 24));
+      if (cell) for (let k = 0; k < cell.length; k++) {
+        const i = cell[k]!, d = (rx[i]! - x) ** 2 + (rn[i]! - n) ** 2;
         if (d < best) { best = d; bi = i; }
       }
     }

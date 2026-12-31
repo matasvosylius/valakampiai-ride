@@ -111,34 +111,36 @@ export function box(b: Buf, f: Frame, u0: number, u1: number, v0: number, v1: nu
 /** Smooth tube along a path of points; one radius, or one per point. */
 export function tube(b: Buf, path: V3[], radius: number | number[], sides: number, c: RGB, caps = false): void {
   if (onPhone()) sides = Math.max(3, Math.round(sides * 0.6));
-  const dirs = path.map((_, i): V3 => {
-    const a = path[Math.max(0, i - 1)]!, d = path[Math.min(path.length - 1, i + 1)]!;
-    return unit([d[0] - a[0], d[1] - a[1], d[2] - a[2]]);
-  });
-  let ref: V3 = Math.abs(dirs[0]![1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
-  let prev = -1, run = 0;
-  path.forEach((p, i) => {
-    const d = dirs[i]!, r = typeof radius === 'number' ? radius : radius[i]!;
-    const s = unit(cross(ref, d)), t = cross(d, s);
-    ref = t;
-    if (i) run += Math.hypot(p[0] - path[i - 1]![0], p[1] - path[i - 1]![1], p[2] - path[i - 1]![2]);
-    const base = b.pos.length / 3;
+  // Asked for every bar of every mast and fence, so it works without small lists: those would add up to hundreds of megabytes before the browser clears them.
+  const { pos, nor, uv, col, idx } = b, [cr, cg, cb] = c, last = path.length - 1;
+  let rx = 0, ry = 1, rz = 0, prev = -1, run = 0;
+  for (let i = 0; i <= last; i++) {
+    const p = path[i]!, from = path[Math.max(0, i - 1)]!, to = path[Math.min(last, i + 1)]!, r = typeof radius === 'number' ? radius : radius[i]!, [px, py, pz] = p;
+    let dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2], l = Math.hypot(dx, dy, dz) || 1;
+    dx /= l; dy /= l; dz /= l;
+    if (!i && Math.abs(dy) > 0.9) { rx = 1; ry = 0; }
+    let sx = ry * dz - rz * dy, sy = rz * dx - rx * dz, sz = rx * dy - ry * dx;
+    l = Math.hypot(sx, sy, sz) || 1;
+    sx /= l; sy /= l; sz /= l;
+    const tx = dy * sz - dz * sy, ty = dz * sx - dx * sz, tz = dx * sy - dy * sx;
+    rx = tx; ry = ty; rz = tz;
+    if (i) run += Math.hypot(px - from[0], py - from[1], pz - from[2]);
+    const base = pos.length / 3;
     for (let k = 0; k <= sides; k++) {
-      const a = (k / sides) * Math.PI * 2, x = Math.cos(a), y = Math.sin(a);
-      const n: V3 = [s[0] * x + t[0] * y, s[1] * x + t[1] * y, s[2] * x + t[2] * y];
-      b.vert([p[0] + n[0] * r, p[1] + n[1] * r, p[2] + n[2] * r], n, a * r, run, c);
-      if (prev >= 0 && k) b.idx.push(prev + k - 1, prev + k, base + k, prev + k - 1, base + k, base + k - 1);
+      const a = (k / sides) * Math.PI * 2, x = Math.cos(a), y = Math.sin(a), nx = sx * x + tx * y, ny = sy * x + ty * y, nz = sz * x + tz * y;
+      pos.push(px + nx * r, py + ny * r, pz + nz * r); nor.push(nx, ny, nz); uv.push(a * r, run); col.push(cr, cg, cb);
+      if (prev >= 0 && k) idx.push(prev + k - 1, prev + k, base + k, prev + k - 1, base + k, base + k - 1);
     }
-    if (caps && (i === 0 || i === path.length - 1)) {
-      const n = i ? d : neg(d), ring: V3[] = [];
+    if (caps && (i === 0 || i === last)) {
+      const first = pos.length / 3, way = i ? 1 : -1;
       for (let k = 0; k < sides; k++) {
-        const a = ((i ? k : -k) / sides) * Math.PI * 2, x = Math.cos(a) * r, y = Math.sin(a) * r;
-        ring.push([p[0] + s[0] * x + t[0] * y, p[1] + s[1] * x + t[1] * y, p[2] + s[2] * x + t[2] * y]);
+        const a = ((way * k) / sides) * Math.PI * 2, x = Math.cos(a) * r, y = Math.sin(a) * r;
+        pos.push(px + sx * x + tx * y, py + sy * x + ty * y, pz + sz * x + tz * y); nor.push(way * dx, way * dy, way * dz); uv.push(0, 0); col.push(cr, cg, cb);
       }
-      b.poly(ring, n, ring.map((): P2 => [0, 0]), c);
+      for (let k = 2; k < sides; k++) idx.push(first, first + k - 1, first + k);
     }
     prev = base;
-  });
+  }
 }
 
 export const hex = (s: string, k = 1): RGB => {

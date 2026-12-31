@@ -67,7 +67,7 @@ import { closedNow, keepNote } from './world/crash';
 import { around } from './loading/inside';
 import { again } from './loading/loader';
 import { TOUCH, gesture } from './ui/gestures';
-import { makeAll } from './world/thrift';
+import { clearUp, makeAll } from './world/thrift';
 import { buildYards } from './world/yards';
 import { costume, Rider } from './world/rider';
 import { Land } from './world/understorey';
@@ -922,9 +922,11 @@ async function main() {
     };
     const { ctx } = world;
     ui.setLoading(0, false, 'Building the houses…');
-    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildTrucks(ctx, MAP.trucks ? TRUCKS : 0), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
+    const spots = parkedCars(world.data), rested = <P>(make: () => P) => async () => { await clearUp(!!meta.near); return make(); };
+    const made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildTrucks(ctx, MAP.trucks ? TRUCKS : 0), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), rested(() => buildProps(ctx)), rested(() => buildYards(ctx))] as const,
       (part) => world!.add(part));
     [cars, buses, trucks, others] = made;
+    await clearUp(!!meta.near);
     const { humps, centre } = ctx.paving.info, yards = yardsOn(MAP.id, route.length);
     ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, ...(meta.islands && { islands: meta.islands }), left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, ...(yards && { yards }), ...(MAP.oneWay && { oneWay: MAP.oneWay }), ...(MAP.roundabouts && { roundabouts: MAP.roundabouts }), buses: MAP.bus && !pocket, ...(MAP.trucks && { trucks: MAP.trucks }) });
     land = await Land.of(world.data);
