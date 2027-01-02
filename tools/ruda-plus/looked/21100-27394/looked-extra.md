@@ -23,7 +23,7 @@
 - things `low post` (a bent metal tube beside the pavement; the one at 25280 has a small blue plate), `letterbox`. Roof cover `shingles`.
 
 ## Level of the road
-The hollow at 23500 (-3.2 m) is not there: road and gardens run level from 23440 to 23600. Heights that Google shows for its camera (whole metres): 21328 52, 21715 51, 22083 51, 22454 51, 22600 50, 22847 51, 22981 50, **23290 49**, 23465 51, 23496 52, 23536 52, 23752 51, 23991 50, 24175 48, 24360 46, 25275 and 25378 48, 26140 to 26563 47, 26691 48, 27063 47, 27322 47. The low place is a flat dip at about 23290-23310, where a ditch with reeds passes under the road (marker posts on both sides). It is not steep; no figure in metres can be given.
+The hollow at 23500 (-3.2 m) is not there: road and gardens run level from 23440 to 23600. The low place is a flat dip at about 23290-23310, where a ditch with reeds passes under the road (marker posts on both sides). It is not steep; no figure in metres can be given.
 
 ## Far edges of the open road (metres from the line)
 | from-to | left | right |
