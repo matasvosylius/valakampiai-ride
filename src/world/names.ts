@@ -106,7 +106,13 @@ export const EMBLEMS: Record<string, Emblem> = {
     field('#d5202c')(g, w, h); g.fillStyle = '#ffffff'; const t = h * 0.44;
     for (const side of [-1, 1]) for (const k of [0, 1, 2]) { const x = w / 2 + side * (h * 0.4 + k * h * 0.98), a = side * h * 0.44; path(g, [[x, 0], [x + side * t, 0], [x + a + side * t, h / 2], [x + side * t, h], [x, h], [x + a, h / 2]]); g.fill(); }
   } },
-  viada: { wide: 1, bg: '#ffffff', ink: '#0b4da0', draw: (g, w, h) => { g.fillStyle = '#f08a1c'; path(g, [[0, h * 0.1], [w * 0.36, h * 0.1], [w * 0.5, h * 0.62], [w * 0.64, h * 0.1], [w, h * 0.1], [w * 0.64, h * 0.95], [w * 0.36, h * 0.95]]); g.fill(); } },
+  viada: { wide: 1, bg: '#c4161c', ink: '#ffffff', draw: (g, w, h) => {  // a deer that leaps
+    g.fillStyle = g.strokeStyle = '#ffffff'; g.lineCap = g.lineJoin = 'round';
+    path(g, [[w * 0.16, h * 0.56], [w * 0.3, h * 0.47], [w * 0.55, h * 0.46], [w * 0.66, h * 0.3], [w * 0.73, h * 0.25], [w * 0.88, h * 0.33], [w * 0.86, h * 0.37], [w * 0.75, h * 0.38], [w * 0.69, h * 0.58], [w * 0.5, h * 0.64], [w * 0.3, h * 0.66], [w * 0.2, h * 0.64]]); g.fill();
+    for (const [wide, line] of [[0.045, [[0.64, 0.56], [0.8, 0.66], [0.72, 0.77]]], [0.045, [[0.6, 0.58], [0.72, 0.74], [0.63, 0.84]]], [0.05, [[0.25, 0.6], [0.16, 0.74], [0.04, 0.8]]], [0.05, [[0.3, 0.62], [0.24, 0.8], [0.12, 0.89]]], [0.03, [[0.7, 0.28], [0.6, 0.18], [0.44, 0.13]]], [0.03, [[0.62, 0.2], [0.6, 0.07]]], [0.03, [[0.53, 0.155], [0.48, 0.05]]], [0.03, [[0.72, 0.26], [0.7, 0.13], [0.78, 0.04]]]] as const) {
+      g.lineWidth = w * wide; g.beginPath(); line.forEach(([x, y], k) => k ? g.lineTo(w * x, h * y) : g.moveTo(w * x, h * y)); g.stroke();
+    }
+  } },
   circlek: { wide: 1, bg: '#ffffff', ink: '#d5202c', draw: (g, w, h) => { disc(g, w / 2, h / 2, w * 0.48, '#d5202c'); write(g, 'K', w * 0.28, h * 0.26, w * 0.44, h * 0.48, '#ffffff', 'heavy', false); } },
   iki: word(1.7, 'IKI', '#ffffff', '#d5202c', 'heavy', 0.18), norfa: word(3.1, 'NORFA', '#ffd200', '#0c4da2'), rimi: word(2, 'Rimi', '#ffffff', '#d5202c', 'round', 0.4),
   lidl: { wide: 1, bg: '#0050aa', ink: '#ffffff', says: /^lidl$/i, draw: (g, w, h) => { field('#0050aa')(g, w, h); disc(g, w / 2, h / 2, w * 0.46, '#e3000f'); disc(g, w / 2, h / 2, w * 0.41, '#ffef00'); write(g, 'LIDL', w * 0.16, h * 0.34, w * 0.68, h * 0.3, '#0050aa', 'heavy', true); } },

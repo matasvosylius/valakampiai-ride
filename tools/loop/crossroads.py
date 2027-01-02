@@ -11,7 +11,7 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-KINDS = ['pavers', 'slabs', 'tar', 'setts', 'yellow', 'red', 'rubber', 'turf', 'chips', 'red tar', 'pale setts', 'new tar', 'white stone', 'red pavers']
+KINDS = ['pavers', 'slabs', 'tar', 'setts', 'yellow', 'red', 'rubber', 'turf', 'chips', 'red tar', 'pale setts', 'new tar', 'white stone', 'red pavers', 'pink pavers']
 flat = lambda g: [q for q in getattr(g, 'geoms', [g]) if not q.is_empty]
 parts = lambda g: [q for q in flat(g) if q.geom_type == 'Polygon']
 lines_in = lambda g: [q for q in flat(shapely.line_merge(g) if g.geom_type == 'MultiLineString' else g) if q.geom_type == 'LineString']
@@ -27,7 +27,7 @@ def eased(points, most=7):
 
 class Junction:
     def __init__(self, q, R, D, at):
-        self.q = q; self.o = R[at(q['s'])]; self.h = D[at(q['s'])]; self.r = np.array([self.h[1], -self.h[0]]); self.deg = math.degrees(math.atan2(self.h[0], self.h[1]))
+        self.q = q; self.o = R[at(q['s'])]; self.h = D[at(q['s'])] if 'way' not in q else np.array([math.sin(math.radians(q['way'])), math.cos(math.radians(q['way']))]); self.r = np.array([self.h[1], -self.h[0]]); self.deg = math.degrees(math.atan2(self.h[0], self.h[1]))
         self.arms = [dict(a, g=LineString(eased([self.xy(p) for p in a['line']]))) for a in q.get('arms', [])]
         for a in self.arms: a['short'] = shapely.ops.substring(a['g'], 0, a.get('until', 45))
         self.disc = unary_union([Point(self.o).buffer(q.get('r', 20))] + [Polygon([self.xy(p) for p in g]) for g in q.get('zone', [])])
@@ -330,7 +330,7 @@ def build(js, asphalt, noted, other, wide_open, side_of, tips=(), homes=Polygon(
     asphalt = everywhere; ends = [*tips, *(e for j in js for e in tips_of(j))]; worn_red(paint, reds, ends, asphalt); more, let_in = carried_on([e for e in ends if e[3] != 'path'], by, kept, homes); drops += let_in; [by[k].append(g) for k, g in more]
     # What lies on top cuts what is below, so that no two kinds share a place.
     top = Polygon(); out = {}
-    for k in ('yellow', 'red', 'red pavers', 'red tar', 'rubber', 'turf', 'setts', 'pale setts', 'slabs', 'tar', 'new tar', 'pavers', 'chips', 'white stone'):
+    for k in ('yellow', 'red', 'red pavers', 'pink pavers', 'red tar', 'rubber', 'turf', 'setts', 'pale setts', 'slabs', 'tar', 'new tar', 'pavers', 'chips', 'white stone'):
         if not by[k] and k in KINDS[9:]: out[k] = Polygon(); continue  # not on every loop
         g = unary_union(by[k]).difference(top); out[k] = unary_union([p for p in parts(g.buffer(-.02).buffer(.02)) if p.area > .12]); top = unary_union([top, out[k].buffer(.005)])
         if k == 'white stone': out[k] = ragged(out[k])
