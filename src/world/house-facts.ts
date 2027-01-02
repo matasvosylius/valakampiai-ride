@@ -24,6 +24,7 @@ export interface HouseFact {
   /** Rooms under the roof. */
   attic?: boolean;
   storeyHeight?: number;
+  /** Stays as noted on a house of several wings too: a gable then has one over each of them. */
   roof?: RoofKind;
   cover?: 'clay' | 'slate' | 'sheet' | 'thatch';
   /** Tint over the roof picture for tiles, plain colour for sheet metal. */
@@ -47,7 +48,7 @@ export interface HouseFact {
   panels?: string;
   /** small: little ones high up, far apart, as a cowshed has them. church: one row of high ones over the whole wall, on a high wall also small ones below them, those of a tower at its top, on a high one in two storeys; only a part with a `porch` has a door. */
   windows?: 'tall' | 'ribbon' | 'wide' | 'small' | 'church';
-  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | /** A cross on the ridge, at the end nearer to the road, or in the middle of a hipped roof. */ 'cross' | 'church' | 'panels' | 'hall' | /** A hall with doors for lorries in its long walls. A shop, whose front a plan has built, has only one: at the free end of the front or round that corner. */ 'docks' | /** Upright ribs of render between the windows, from the ground to the roof, and brown tiles between them along its edge. */ 'ribs')[];
+  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | /** An arched window in the gable of a wing. */ 'arched' | /** A cross on the ridge, at the end nearer to the road, or in the middle of a hipped roof. */ 'cross' | 'church' | 'panels' | 'hall' | /** A hall with doors for lorries in its long walls. A shop, whose front a plan has built, has only one: at the free end of the front or round that corner. */ 'docks' | /** Upright ribs of render between the windows, from the ground to the roof, and brown tiles between them along its edge. */ 'ribs')[];
   /** Compass directions that a wall without windows faces; a short one keeps a single window at its left end. */
   blind?: number[];
   parapet?: number;

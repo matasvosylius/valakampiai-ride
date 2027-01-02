@@ -15,6 +15,12 @@
   [31150, 31788]
  ],
  "houses": [
+  {"at": [5030.1, -2153.0], "seen": "clear", "look": "cottage", "storeys": 1, "attic": true, "roof": "mansard", "cover": "sheet", "roofColour": "#7a5346", "wall": "timber", "colour": "#5f5345", "level": true, "frames": "#d9d4c6"},
+  {"at": [4875.5, -2072.5], "seen": "partly", "look": "modern", "storeys": 1, "storeyHeight": 2.8, "roof": "hip", "pitch": 24, "cover": "sheet", "roofColour": "#6d4f47", "wall": "plaster", "colour": "#8a6f5c"},
+  {"at": [4872.6, -2137.3], "seen": "partly", "look": "shed", "storeys": 1, "storeyHeight": 2.5, "roof": "slab", "pitch": 6, "cover": "slate", "roofColour": "#b3b0a8", "attic": false},
+  {"at": [4869.1, -2175.2], "seen": "clear", "look": "cottage", "storeys": 1, "attic": true, "roof": "gable", "pitch": 42, "cover": "slate", "roofColour": "#7d7a78", "wall": "plaster", "colour": "#c98a70", "frames": "#6a3f30"},
+  {"at": [4919.4, -2350.4], "seen": "partly", "look": "institution", "storeys": 2, "storeyHeight": 3.9, "roof": "flat", "wall": "plaster", "colour": "#cdc9bd", "frames": "#e6e3da", "accent": {"on": "piers", "wall": "plaster", "colour": "#c8963e"}},
+  {"at": [4646.8, -2431.3], "seen": "partly", "look": "cottage", "storeys": 1, "attic": true, "roof": "gable", "cover": "sheet", "roofColour": "#6b4d42"},
   {"at": [986.1, 4514.4], "seen": "clear", "look": "shed", "storeys": 1, "storeyHeight": 0.4, "roof": "arch", "cover": "sheet", "roofColour": "#c9cdce", "wall": "plaster", "colour": "#aab3b6", "accent": {"on": "base", "wall": "plaster", "colour": "#7a4032"}},
   {"at": [4346.0, -425.9], "seen": "no", "gone": true},
   {"at": [5036.0, -2138.5], "seen": "clear", "look": "villa", "storeys": 2, "storeyHeight": 3, "roof": "hip", "pitch": 22, "cover": "sheet", "roofColour": "#5b3c2f", "wall": "timber", "level": true, "colour": "#38352a", "frames": "#e4e0d4", "extras": ["porch"]},
