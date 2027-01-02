@@ -16,7 +16,7 @@ const { LOOPS, PARTS: SERVER_PARTS, ROAD, cleanName, createBoard, pretend, redis
   PARTS: number; ROAD: Record<string, number>; LOOPS: Record<string, { length: number }>; cleanName(s: unknown): string | null; weekOf(now: number): string; wrongWith(lap: object): string | null;
   createBoard(o: object): (r: Request) => Promise<Response>; pretend(now?: () => number): (c: unknown[][]) => Promise<unknown[]>; redis(url: string, token: string): (c: unknown[][]) => Promise<unknown[]>;
 };
-const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData), longOnes = (['ruda', 'bezdonys', 'ruda-plus'] as const).map((map) => [map, new Route(JSON.parse(readFileSync(`public/data/${map}/route.json`, 'utf8')) as RouteData)] as const);
+const route = new Route(JSON.parse(readFileSync('public/data/route.json', 'utf8')) as RouteData), longOnes = (['ruda', 'bezdonys', 'ruda-plus', 'treniruociu'] as const).map((map) => [map, new Route(JSON.parse(readFileSync(`public/data/${map}/route.json`, 'utf8')) as RouteData)] as const);
 
 const even = (seconds: number) => new Array<number>(PARTS).fill(seconds / PARTS);
 /** Rides `laps` laps with these watts at each second. */
@@ -145,7 +145,7 @@ describe('the check', () => {
     expect(SERVER_PARTS).toBe(PARTS);
     expect(ROAD).toMatchObject({ length: route.length, crr: DEFAULT_RIDER.crr, rho: DEFAULT_RIDER.rho, efficiency: DEFAULT_RIDER.efficiency, cda: DEFAULT_RIDER.cda });
     expect([LAP, LOOPS.valakampiai!.length]).toEqual([route.length, route.length]);
-    for (const [map, long] of longOnes) expect(LOOPS[map]!.length).toBe(long.length);
+    for (const [map, long] of longOnes) { const { length, drop = 0 } = LOOPS[map]! as { length: number; drop?: number }, [a, b] = long.open ?? [0, 0]; expect(length).toBeCloseTo(long.lap, 6); expect(drop).toBeCloseTo(Math.abs(long.elevation(a) - long.elevation(b)), 0); }
     expect(ROAD.cda! * (60 / ROAD.cdaAt!) ** ROAD.cdaPower!).toBeCloseTo(riderOf(60, 9).cda, 6);
   });
   it('lets every honest lap through', () => {
@@ -238,8 +238,8 @@ describe('the list', () => {
   });
   it('has a list of its own for each loop', async () => {
     const { ask } = start(), all = async (about: string) => (await ask('GET', undefined, {}, about)).body.all.map((r) => (r as { seconds?: number }).seconds);
-    for (const [map, seconds] of [['ruda', 3500], ['bezdonys', 2300]] as const) await ask('POST', { ...lap, map, id: ID(1), name: 'Ona', seconds, parts: even(seconds) });
-    expect([await all(''), await all('?map=ruda'), await all('?map=bezdonys')]).toEqual([[], [3500], [2300]]);
+    for (const [map, seconds] of [['ruda', 3500], ['bezdonys', 2300], ['treniruociu', 4700]] as const) await ask('POST', { ...lap, map, id: ID(1), name: 'Ona', seconds, parts: even(seconds) });
+    expect([await all(''), await all('?map=ruda'), await all('?map=bezdonys'), await all('?map=treniruociu')]).toEqual([[], [3500], [2300], [4700]]);
   });
   it('hears from the game which loop a lap was ridden on', async () => {
     const { at, ask } = start(), { net, kept } = browser(at, ask);

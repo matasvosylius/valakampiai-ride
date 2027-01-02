@@ -225,7 +225,7 @@ export class FriendsCard {
   private copied = 0;
   private async pass() {
     const url = this.link.value;
-    if (TOUCH && 'share' in navigator) { navigator.share({ title: MAP.name, text: `Ride the ${MAP.short} loop with me`, url }).catch(() => { /* they changed their mind */ }); return; }
+    if (TOUCH && 'share' in navigator) { navigator.share({ title: MAP.name, text: MAP.finish === undefined ? `Ride the ${MAP.short} loop with me` : `Ride ${MAP.name} with me`, url }).catch(() => { /* they changed their mind */ }); return; }
     try { await navigator.clipboard.writeText(url); } catch { this.link.focus(); this.link.select(); return; }
     put(this.share, 'Copied');
     clearTimeout(this.copied);

@@ -5,6 +5,7 @@ import { MAP, mapFile } from '../maps';
 import { Bed, Brooks } from './brook';
 import { Buf } from './buildings';
 import type { WorldData } from './data';
+import { aloft } from './decks';
 import { onPhone } from './device';
 import type { Environment } from './environment';
 import { NOISE } from './noise.glsl';
@@ -253,9 +254,11 @@ export class RoadIndex {
   nearest(x: number, n: number): { i: number; d: number } | null {
     let best = Infinity, bi = -1;
     const { x: rx, n: rn } = this.data.route.data;
+    // Asked millions of times while the world is made, so it leaves nothing behind that the browser would have to clear away.
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-      for (const i of this.cells.get(this.key(x + a * 24, n + b * 24)) ?? []) {
-        const d = (rx[i]! - x) ** 2 + (rn[i]! - n) ** 2;
+      const cell = this.cells.get(this.key(x + a * 24, n + b * 24));
+      if (cell) for (let k = 0; k < cell.length; k++) {
+        const i = cell[k]!, d = (rx[i]! - x) ** 2 + (rn[i]! - n) ** 2;
         if (d < best) { best = d; bi = i; }
       }
     }
@@ -432,6 +435,9 @@ export class Surface {
     return { d, y };
   }
 
+  /** The land itself, also where a bridge or the road lies above it. */
+  under(e: number, n: number): number { return this.terrain(e, n); }
+
   private terrain(e: number, n: number): number {
     const { half, step, grid } = this.data.meta, bed = this.bed?.over(e, n);
     if (bed !== null && bed !== undefined) return bed;
@@ -451,7 +457,9 @@ export class Surface {
   }
 
   at(e: number, n: number): number {
-    const ground = this.terrain(e, n), at = this.locate(e, n), strip = at && this.strip(at);
+    const ground = this.terrain(e, n), at = this.locate(e, n), deck = at && aloft(this.data.meta.decks, at.s);
+    if (deck) { const d = Math.abs(at.off); return d > deck.wide / 2 ? ground : this.data.route.elevation(at.s) + (d < this.data.roadHalfAt(at.s, at.off) ? -d * 0.018 : 0.16); }
+    const strip = at && this.strip(at);
     if (strip === null) return ground;
     return Math.abs(at!.off) < this.data.roadHalfAt(at!.s, at!.off) ? strip : Math.max(ground, strip);
   }
@@ -576,10 +584,11 @@ function buildVerge(env: Environment, data: WorldData, surface: Surface): Pieces
     const steps = Math.min(SEG, route.count - start), at = info.asphalt?.length ? rowsOf(route, start, steps) : Array.from({ length: steps + 1 }, (_, r) => start + r); // closer together in a sharp corner, like those of the asphalt
     for (const side of [1, -1]) {
       const fine = surface.fine(start, side), beyond = surface.beyond(start, side), cols = (fine ? FINE.length + beyond : OFFS.length + 1) + 1; // the last one is a skirt that closes the gap to the terrain
-      let pos: number[] = [], nor: number[] = [], edge: number[] = [];
+      let pos: number[] = [], nor: number[] = [], edge: number[] = [], bridge: number[] = []; // 1 where a bridge carries the road from this row to the next: no ground beside it there
       const idx: number[] = [], bends = at.length > steps + 1, rows = at.length;
       for (const f of at) {
         const s = f * route.ds, i = Math.floor(f), t = f - i;
+        bridge.push(aloft(data.meta.decks, s + route.ds / 2) ? 1 : 0);
         const p = bends ? curved(route, f) : route.at(s), hw = data.roadHalfAt(s, side);
         const lx = -p.dn * side, ln = p.dx * side; // outward
         const here = surface.row(route.wrapIndex(i), side, fine, beyond), next = fine || t ? surface.row(route.wrapIndex(i + 1), side, fine, beyond) : here;
@@ -596,10 +605,10 @@ function buildVerge(env: Environment, data: WorldData, surface: Surface): Pieces
       }
       let left = rows;
       if (small()) {
-        const strips = [{ v: pos, size: 3, most: 0.03 }, { v: nor, size: 3, most: 0.1 }, { v: edge, size: 1, most: 0.03 }], stay = enough(rows, cols, strips);
-        [pos, nor, edge] = strips.map((q) => only(q, cols, stay)) as [number[], number[], number[]]; left = stay.length;
+        const strips = [{ v: pos, size: 3, most: 0.03 }, { v: nor, size: 3, most: 0.1 }, { v: edge, size: 1, most: 0.03 }], over = { v: bridge.flatMap((b) => Array<number>(cols).fill(b)), size: 1, most: 0.01 }, stay = enough(rows, cols, [...strips, over]);
+        [pos, nor, edge] = strips.map((q) => only(q, cols, stay)) as [number[], number[], number[]]; bridge = stay.map((r) => bridge[r]!); left = stay.length;
       }
-      for (let r = 0; r < left - 1; r++) for (let c = 0; c < cols - 1; c++) {
+      for (let r = 0; r < left - 1; r++) if (!bridge[r]) for (let c = 0; c < cols - 1; c++) {
         const a = r * cols + c, b = a + cols;
         if (side < 0) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1);
       }
@@ -635,7 +644,12 @@ function buildRiver(env: Environment, data: WorldData): THREE.Object3D {
 
 /** Each pond lies as high as the land around it. */
 function buildPonds(env: Environment, data: WorldData): THREE.Object3D {
-  const geo = mergeGeometries(data.meta.ponds!.map(({ level, ring }) => new THREE.ShapeGeometry(new THREE.Shape(ring.map(([x, n]) => new THREE.Vector2(x, n)))).rotateX(-Math.PI / 2).translate(0, level, 0)));
+  const geo = mergeGeometries(data.meta.ponds!.map(({ level, ring, falls }) => {
+    const flat = new THREE.ShapeGeometry(new THREE.Shape(ring.map(([x, n]) => new THREE.Vector2(x, n)))), at = flat.getAttribute('position');
+    // The corners come out in an order of their own.
+    if (falls) { const more = new Map(ring.map(([x, n], i) => [`${Math.fround(x)} ${Math.fround(n)}`, falls[i]!])); for (let i = 0; i < at.count; i++) at.setZ(i, more.get(`${at.getX(i)} ${at.getY(i)}`) ?? 0); }
+    return flat.rotateX(-Math.PI / 2).translate(0, level, 0);
+  }));
   const mesh = new THREE.Mesh(geo, water(env));
   mesh.onBeforeRender = () => { waterTime.value = performance.now() / 1000; };
   return mesh;

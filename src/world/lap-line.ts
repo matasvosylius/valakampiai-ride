@@ -43,7 +43,7 @@ export class LapLine implements WorldPart {
 
   /** `s`: metres along the loop the usual way round, or null for no line at all. */
   put(s: number | null) {
-    const { length } = this.ctx.route, off = s === null || this.at === null ? Infinity : Math.abs(((s - this.at) % length + length * 1.5) % length - length / 2);
+    const off = s === null || this.at === null ? Infinity : Math.abs(this.ctx.route.close(s, this.at) - this.at);
     if (s === this.at || off < 1) return;
     for (const o of [...this.object.children]) { this.object.remove(o); (o as THREE.Mesh).geometry.dispose(); }
     this.at = s;

@@ -1,4 +1,5 @@
 /** Pictures from the ride, for the rider to keep: a few moments worth it, each with the ride display as it stood. */
+import { MAP } from '../maps';
 
 /** Riding seconds before the first one, before the first best, and at least between two. */
 const FIRST = 6, WARM = 15, APART = 5;
@@ -91,7 +92,7 @@ export class Album {
     // Just over the line, while the display shows the time.
     if (laps.length > this.laps) {
       this.laps = laps.length;
-      if (laps.at(-1)! <= Math.min(...laps)) return { reason: 'lap', score: 0, label: laps.length > 1 ? 'Fastest lap' : 'Lap done' };
+      if (laps.at(-1)! <= Math.min(...laps)) return { reason: 'lap', score: 0, label: MAP.finish === undefined ? (laps.length > 1 ? 'Fastest lap' : 'Lap done') : laps.length > 1 ? 'Fastest time' : 'Over the line' };
     }
     const best = (r: Reason, score: number) => { const o = old(r); return score > o.score * (o.age > STALE ? 1 : BETTER); };
     if (elapsed > WARM && push && best('push', this.watts)) return { reason: 'push', score: this.watts, label: 'Hardest push' };

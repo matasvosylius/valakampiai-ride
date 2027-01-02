@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Buf, Frame, box, canvas, canvasTexture, hex, seeded, tube, type RGB } from './buildings';
 import { raiseBridge } from './bridge';
+import { raiseDecks } from './decks';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
 import { KERB_H, KERB_W, slabs } from './footing';
@@ -219,8 +220,8 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     box(posts, f, -0.06, 0.06, 0.92, 1.0, -0.04, 0.04, pale);
     box(posts, f, -0.022, 0.022, 0.76, 0.88, 0.042, 0.046, (hit?.off ?? 0) > 0 ? pale : hex('#c4531d'));
   }
-  for (const [e, n, high] of [...info.twins.map((q) => [...q, 9] as const), ...(info.masts ?? [])]) {
-    const p = route.at(surface.locate(e, n)?.s ?? 0), f = Frame.facing(e, n, surface.at(e, n), p.dx, p.dn), dark = hex('#24272a');
+  for (const [e, n, high, colour = '#24272a'] of [...info.twins.map((q): [number, number, number, string?] => [...q, 9]), ...(info.masts ?? [])]) {
+    const p = route.at(surface.locate(e, n)?.s ?? 0), f = Frame.facing(e, n, surface.at(e, n), p.dx, p.dn), dark = hex(colour);
     tube(posts, [f.p(0, -0.3, 0), f.p(0, 1.2, 0), f.p(0, 1.26, 0), f.p(0, high, 0)], [0.09, 0.09, 0.068, 0.045], 10, dark, true);
     for (const k of [-1, 1]) {
       tube(posts, [f.p(0, high - 0.3, 0), f.p(k * 0.5, high + 0.02, 0), f.p(k * 1.5, high + 0.12, 0)], 0.03, 7, dark);
@@ -261,6 +262,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
   });
 
   const deck = info.bridge ? raiseBridge(info.bridge, { walk, posts, strip }, (e, n) => surface.at(e, n)) : new Buf();
+  if (data.meta.decks) raiseDecks(data.meta.decks, route, { deck, posts, strip }, (s, side) => data.roadHalfAt(s, side), (e, n) => surface.under(e, n));
 
   await pause();
   // ---------------------------------------------------------------- materials

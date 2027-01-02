@@ -7,7 +7,7 @@ import { MAP } from '../maps';
 import type { WorldData } from './data';
 import { onPhone } from './device';
 import type { Environment } from './environment';
-import { hex, type RGB } from './buildings';
+import { hex, inside, type RGB } from './buildings';
 import { Shape, bothSides, type V3 } from './shape';
 import { rng } from './treegen';
 import type { WorldPart } from './types';
@@ -145,18 +145,20 @@ export async function buildScatter(env: Environment, data: WorldData, density: n
   };
 
   const kept = paving.info.tidy ?? 0, tidy = within(kept ? paving.info.lawns.slice(-kept) : []);
+  const water = (data.meta.ponds ?? []).map(({ ring }) => { const x = ring.map((p) => p[0]), y = ring.map((p) => p[1]); return { ring, e0: Math.min(...x), e1: Math.max(...x), n0: Math.min(...y), n1: Math.max(...y) }; });
 
   let patches = new Patches(CELL), made = new Set<number>(), dense = density;
   const q = new THREE.Quaternion(), pos = new THREE.Vector3(), size3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const sow = (a: number, b: number) => {
     const r = rng(Math.imul(a, 83492791) ^ Math.imul(b, 29996224)), items: Parameters<Patches['add']>[0] = [], mid = verge((a + 0.5) * CELL, -(b + 0.5) * CELL);
     if (!mid) return;
+    const wet = water.filter((w) => w.e1 > a * CELL && w.e0 < (a + 1) * CELL && w.n1 > -(b + 1) * CELL && w.n0 < -b * CELL);
     const tries = Math.round(230 * dense), row = Math.max(1, Math.round(Math.sqrt(tries)));
     for (let i = 0; i < tries; i++) {
       const x = (a + ((i % row) + r()) / row) * CELL, z = (b + ((Math.floor(i / row) % row) + r()) / row) * CELL, e = x, n = -z, roll = r(), pick = r(), size = r(), turn = r() * 6.283, tone = r(), rank = r();
       if (paving.gap(e, n) < 0.06 || data.bare?.(e, n)) continue;
       const v = verge(e, n);
-      if (!v || v.gap < 0.06 || v.gap > 22) continue;
+      if (!v || v.gap < 0.06 || v.gap > 22 || wet.some((w) => inside(w.ring, e, n))) continue;
       const crop = cropAt(e, n), sand = land.sand(e, n) > 0.5 || paving.dirtGap(e, n) < 0.05, trim = tidy(e, n), forest = land.forest(e, n);
       let kind = -1, s = 1, reach = lerp(FAR, 24, Math.sqrt(rank)), brown = 0;
       if (crop === 3 && MAP.wild) continue; // a beach
