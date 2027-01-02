@@ -30,11 +30,13 @@ test.each(['ruda', 'bezdonys', 'ruda-plus', 'treniruociu'])('animals and bales s
   const life: Living[] = read(map, 'streets').life, route = read(map, 'route'), { roadHalf } = read(map, 'world'), kinds = new Set(life.map((q) => q[3]));
   expect([...kinds].filter((k) => !ALL.includes(k))).toEqual([]); expect(kinds.size).toBeGreaterThan(map.startsWith('ruda') ? 8 : 4); // beside the other two no bales or tractors were seen
   if (map === 'ruda') expect(kinds).toEqual(new Set(ALL));
+  // Where a loop shares a road with another one, whoever rides straight on there comes past those of the other one.
+  const other = map === 'treniruociu' ? read('bezdonys', 'route') : route;
   for (const [e, n, way, what] of life) {
     let gap = Infinity;
     for (let i = 0; i < route.x.length; i++) gap = Math.min(gap, Math.hypot(route.x[i] - e, route.n[i] - n) - roadHalf[i]);
     expect(gap, `${what} at ${e}, ${n}`).toBeGreaterThan(4);
-    expect(gap).toBeLessThan(140);
+    if (gap >= 140) expect(Math.min(...other.x.map((x: number, i: number) => Math.hypot(x - e, other.n[i] - n)))).toBeLessThan(145);
     expect(way >= 0 && way <= 360).toBe(true);
   }
 });

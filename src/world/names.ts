@@ -172,7 +172,7 @@ function notices(g: G, w: number, h: number, rim: number, sort: number, seed: nu
 
 /** Paints one sign into a box of w x h. Its colour runs `rim` farther out on every side, so that nothing foreign shines in from its neighbours. */
 export function paint(g: G, w: number, h: number, rim: number, { kind = 'board', lines = [], bg, logo, font = 'bold', stripe, prices, sort = 0 }: Look): void {
-  if (kind === 'notice') return notices(g, w, h, rim, sort, Math.round(w * 31 + h * 17), bg);
+  if (kind === 'notice') return notices(g, w, h, rim, sort, sort * 97, bg);
   const mark = emblem(logo, lines), loose = kind === 'letters', back = bg ?? mark?.bg ?? (lines.some((l) => light(l[1])) ? '#2f4a6a' : '#efefea');
   let x = 0, y = 0, W = w, H = h;
   if (loose) { const c = lines[0]?.[1] ?? mark?.ink ?? '#808080'; g.globalAlpha = 0.03; g.fillStyle = c; g.fillRect(-rim, -rim, w + 2 * rim, h + 2 * rim); g.globalAlpha = 1; } // see-through, but of the colour of the letters

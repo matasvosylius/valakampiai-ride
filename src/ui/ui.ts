@@ -17,7 +17,7 @@ import { FriendsCard } from './friends';
 import { LoopDrawing, Marker, lapNews, wayNews, workoutChart } from './loop';
 import { Panels, type Tool } from './panels';
 import { Pins, type Place } from './pins';
-import type { MapPlace, MapView, RideState, Settings, Sign, StravaStatus, Summary, Talk, Together, UiActions, UiApi, Unfinished } from './types';
+import type { MapPlace, MapView, RideState, Settings, Shown, Sign, StravaStatus, Summary, Talk, Together, UiActions, UiApi, Unfinished } from './types';
 
 type Screen = 'start' | 'explore' | 'ride' | 'summary' | 'flight';
 
@@ -827,6 +827,14 @@ export class Ui implements UiApi {
     const pullText = document.createTextNode('Pull in');
     const pull = key('→', pullText, 'Stop at the bus stop and choose a team in peace', () => this.actions.pullIn(), 'join'), alone = key('←', 'Ride on alone', 'Back onto the road without a team', () => this.actions.rideOn());
     const stop = h('section', { className: 'plate company stop', hidden: true, attrs: { 'aria-label': 'Teams at the bus stop' } }, h('div', { className: 'head' }, h('div', {}, stopHead, stopState), pull, alone), ...rows.map((q) => q.el));
+    // Two roads ahead: one row for each, on the side it lies on, with the arrow that takes it.
+    const forkHead = h('p', { className: 'who' }, 'Choose your road'), forkState = h('p', { className: 'state' });
+    const roads = (['left', 'right'] as const).map((side) => {
+      const name = h('b', { className: 'team' }), what = h('span', { className: 'what' });
+      const el = h('button', { type: 'button', className: 'row', onclick: pressed(() => this.actions.takeRoad(side)) }, h('kbd', {}, side === 'left' ? '←' : '→'), h('span', { className: 'team-of' }, name, what));
+      return { side, el, name, what };
+    });
+    const fork = h('section', { className: 'plate company stop fork', hidden: true, attrs: { 'aria-label': 'Two roads ahead' } }, h('div', { className: 'head' }, forkHead, forkState), h('div', { className: 'roads' }, ...roads.map((r) => r.el)));
     const offer = h('section', { className: 'plate company offer', hidden: true, attrs: { 'aria-label': 'A group to join' } }, h('div', {}, offerWho, offerWhat, offerWhere), join);
 
     // ---- the bottom row: every key and what it does
@@ -846,10 +854,10 @@ export class Ui implements UiApi {
 
     const how = h('p', { className: 'how', hidden: true });
     const notice = h('p', { className: 'notice', hidden: true, attrs: { role: 'alert' } });
-    const el = h('div', { className: 'hud', hidden: true }, effort, h('div', { className: 'middle' }, notice, training, stop, offer), place, road, TOUCH ? how : keys);
+    const el = h('div', { className: 'hud', hidden: true }, effort, h('div', { className: 'middle' }, notice, fork, training, stop, offer), place, road, TOUCH ? how : keys);
 
     return { el, place, lapLine, r, map, profile, dots, zones, way, wind, rival, rivalPlace, rivalText, done, doneLap, doneTime, doneWatts, note, around, caption, near, gapCell, gapLabel, heartCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
-      training, task, state, hint, plan, bunched, offer, offerWho, offerWhat, offerWhere, join, joinText, stop, stopHead, stopState, rows, pull, pullText, alone, power, erg, ergWhose, ergKey, ergText, keys, how, chart: null as ReturnType<typeof workoutChart> | null };
+      fork, forkState, roads, training, task, state, hint, plan, bunched, offer, offerWho, offerWhat, offerWhere, join, joinText, stop, stopHead, stopState, rows, pull, pullText, alone, power, erg, ergWhose, ergKey, ergText, keys, how, chart: null as ReturnType<typeof workoutChart> | null };
   }
 
   private setPaused(paused: boolean) {
@@ -889,11 +897,12 @@ export class Ui implements UiApi {
       r.speed.set(Math.round(state.speed * 36));
       r.grade.set(Math.round(state.grade * 1000) || 0);
       this.updateCompany(state, watts, now);
+      this.updateFork(state.fork);
       this.updateRival(state);
     }
 
     r.lapTime.set(Math.floor(state.lapTime));
-    const { race } = state, { lap: length } = this.route, news = race.left == null ? lapNews(state.lap, state.lapTime, race.metres, length, race.returns, race.ahead) : wayNews(state.lapTime, race.metres, length, race.left, race, !TOUCH);
+    const { race } = state, { lap: length } = this.route, news = race.left == null ? lapNews(state.lap, state.lapTime, race.metres, length, race.returns, race.ahead) : wayNews(state.lapTime, race.metres, length, race.left, { ...race, on: !!state.fork && [state.fork.left, state.fork.right].some((r) => r.other && r.picked) }, !TOUCH);
     if (this.hud.lapLine.textContent !== news) { this.hud.lapLine.textContent = news; this.hud.lapLine.hidden = !news; }
     r.lap.set(state.lap);
     r.riding.set(Math.floor(state.riding));
@@ -1040,6 +1049,35 @@ export class Ui implements UiApi {
       put(hud.offerWhere, o.asked ? 'They roll out when you get there' : `${o.waits ? 'At the bus stop' : o.off < 0 ? 'Behind you' : 'Ahead of you'}${far ? `, ${far} m` : ''}`);
       put(hud.joinText, o.asked ? 'Never mind' : 'Join');
       hud.join.classList.toggle('asked', o.asked);
+    }
+  }
+
+  /** What the display knows that the page with the other map can't. */
+  handed(): Shown { return { keyboard: this.onKeyboard, folded: this.hud.keys.classList.contains('folded'), heart: this.heartRateName, watts: this.recent.handed(performance.now()) }; }
+  /** The display of a ride that has just come over from another map: as it was there. */
+  goOn({ keyboard, folded, heart, watts }: Shown) {
+    this.onKeyboard = keyboard;
+    this.heartRateName = heart;
+    this.showRide();
+    this.hud.how.hidden = true;
+    if (folded) this.foldKeys(true);
+    const now = performance.now();
+    for (const [ago, w] of watts) this.recent.add(now - ago, w);
+  }
+
+  /** The two roads at the next fork. */
+  private updateFork(f: RideState['fork']) {
+    const { hud } = this, put = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
+    hud.fork.hidden = !f;
+    if (!f) return;
+    const far = f.metres >= 1000 ? `${(f.metres / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(f.metres / 10) * 10)} m`;
+    put(hud.forkState, `In ${far}`);
+    for (const { side, el, name, what } of hud.roads) {
+      const r = f[side];
+      put(name, r.name);
+      put(what, r.way);
+      el.classList.toggle('asked', r.picked);
+      el.setAttribute('aria-pressed', String(r.picked));
     }
   }
 
@@ -1191,6 +1229,7 @@ export class Ui implements UiApi {
     const onButton = e.target instanceof HTMLButtonElement;
     if (e.key === 'Escape' || (e.key === ' ' && !onButton)) { e.preventDefault(); this.setPaused(true); }
     else if (e.key === 'h' || e.key === 'H') this.foldKeys();
+    else if (this.lastState?.fork && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); this.actions.takeRoad(e.key === 'ArrowLeft' ? 'left' : 'right'); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); this.actions.pullIn(); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); if (this.lastState?.stop?.phase === 'asked') this.actions.pullIn(); else this.actions.rideOn(); }
     else if (e.key >= '1' && e.key <= '3') this.pickTeam(Number(e.key) - 1);
@@ -1219,7 +1258,7 @@ export class Ui implements UiApi {
 
   private buildSummary() {
     const totals = h('dl', { className: 'totals' }), sum = h('p', { className: 'note', hidden: true });
-    const laps = h('ol', { className: 'laps' });
+    const laps = h('ol', { className: 'laps' }), where = h('p');
     const noLaps = h('p', { className: 'note' }, this.route.open ? `Not the whole way this time. From line to line it is ${(this.route.lap / 1000).toFixed(2)} km.` : `No full laps this time. One lap is ${(this.route.lap / 1000).toFixed(2)} km.`);
     const save = h('button', { type: 'button', className: 'primary wide', onclick: () => { this.actions.saveFit(); this.kept = true; } }, 'Save FIT file');
 
@@ -1244,7 +1283,7 @@ export class Ui implements UiApi {
 
     return {
       el: h('main', { className: 'sheet done day', hidden: true },
-        h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), h('p', {}, this.route.data.name)), this.fastest.asks.el, totals, sum, again),
+        h('section', { className: 'lead' }, h('header', {}, h('h1', {}, 'Ride finished'), where), this.fastest.asks.el, totals, sum, again),
         h('section', { className: 'options' },
           h('div', { className: 'group' }, h('h2', {}, this.route.open ? 'From line to line' : 'Laps'), laps, noLaps),
           this.fastest.after,
@@ -1253,7 +1292,7 @@ export class Ui implements UiApi {
               ' or ', out('https://app.trainingpeaks.com/', 'TrainingPeaks'), '.')),
           strava,
           picture)),
-      totals, sum, shot, film, what, savePicture, picture, laps, noLaps, save, name, field, why, upload, connect, strava, link, problem, again,
+      where, totals, sum, shot, film, what, savePicture, picture, laps, noLaps, save, name, field, why, upload, connect, strava, link, problem, again,
     };
   }
 
@@ -1409,12 +1448,16 @@ export class Ui implements UiApi {
     this.saved = !!s.saved;
     sum.hidden = !all && !s.saved;
     sum.textContent = [s.saved && 'This ride is saved in the game, under Leaderboard.', all === 'keyboard' ? 'Rides with the keyboard don’t count for your kilometres or the leaderboard.' : all && `All your rides so far: ${ridesSoFar(all)}.`].filter(Boolean).join(' ');
-    const best = Math.min(...s.laps);
-    laps.replaceChildren(...s.laps.map((t) =>
-      h('li', {}, h('b', {}, clock(Math.round(t))), t === best && s.laps.length > 1 ? h('small', {}, 'fastest') : null)));
+    // A ride may have led over several loops, and only the laps of the same one can be compared.
+    const own = this.route.data.name, over = [...new Set([...s.came.map((c) => c.loop), own])], on = [...s.came.flatMap((c) => new Array<string>(c.laps).fill(c.loop))];
+    laps.replaceChildren(...s.laps.map((t, i) => {
+      const loop = on[i] ?? own, same = s.laps.filter((_, k) => (on[k] ?? own) === loop), says = [over.length > 1 && loop, same.length > 1 && t === Math.min(...same) && 'fastest'].filter(Boolean).join(', ');
+      return h('li', {}, h('b', {}, clock(Math.round(t))), says ? h('small', {}, says) : null);
+    }));
+    this.summary.where.textContent = over.join(' and ');
     laps.hidden = !s.laps.length;
     noLaps.hidden = !!s.laps.length;
-    name.value = s.laps.length > 1 ? `${this.route.data.name}, ${this.route.open ? s.laps.length === 2 ? 'there and back' : `${s.laps.length} times` : `${s.laps.length} laps`}` : this.route.data.name;
+    name.value = over.length > 1 ? over.join(' and ') : s.laps.length > 1 ? `${this.route.data.name}, ${this.route.open ? s.laps.length === 2 ? 'there and back' : `${s.laps.length} times` : `${s.laps.length} laps`}` : this.route.data.name;
     this.showPictures(s.pictures ?? []);
     problem.textContent = '';
     this.kept = false;

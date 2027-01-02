@@ -1,6 +1,7 @@
 /** What stands beside the loop from Kazlų Rūda: writing, carved figures, heaps, stacks of wood, the furniture works. */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Buf, Frame } from '../src/world/buildings';
+import { noticeBoards } from '../src/world/extras';
 import { frontItems, KINDS as FENCES } from '../src/world/front';
 import { ENDS, heapHeight, LOOSE, mound, stack, STACKED, type Loose, type Stacked } from '../src/world/heaps';
 import { EMBLEMS, nameSign, paint, picture, room, type Look, type NameSign } from '../src/world/names';
@@ -20,6 +21,15 @@ function sound(bufs: Buf[], reach = 40): number {
   for (const b of bufs) { const p = b.pos.all, i = b.idx.all, many = b.pos.length / 3; for (let k = 0; k < b.pos.length; k += 3) if (!(Math.abs(p[k]! - 100) < reach && Math.abs(p[k + 1]!) < 45 && Math.abs(p[k + 2]! + 50) < reach)) throw new Error(`a corner at ${p[k]}, ${p[k + 1]}, ${p[k + 2]}`); for (let k = 0; k < b.idx.length; k++) if (i[k]! >= many) throw new Error('a corner that is not there'); n += b.triangles; }
   return n;
 }
+
+describe('notice boards', () => {
+  const at = (e: number, n: number) => [e, n, 0, 'board'] as const, sorts = (list: ReturnType<typeof at>[]) => new Map(noticeBoards(list).map((b) => [`${b[0]} ${b[1]}`, b[7].sort]));
+  it('show the same wherever they come in the list, so that two maps with the same road look alike', () => {
+    const all = [at(4607, 3045), at(-483, -6874), at(6511, -4699), at(485, 7075), at(5047, -156), at(5017, 501)], some = sorts(all.filter((_, i) => i !== 1 && i !== 2));
+    expect(some.size).toBe(4); for (const [place, sort] of some) expect(sorts(all).get(place)).toBe(sort);
+  });
+  it('are not alike where two stand side by side', () => { const [a, b] = [...sorts([at(-4481, 1256), at(-4487, 1254)]).values()]; expect(a).not.toBe(b); });
+});
 
 describe('names', () => {
   const LOOKS: Look['kind'][] = ['letters', 'board', 'totem', 'post', 'banner'];

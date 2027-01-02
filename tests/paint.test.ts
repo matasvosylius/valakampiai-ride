@@ -5,7 +5,7 @@ import type { StreetData } from '../src/world/paving';
 import type { Tiles } from '../src/world/tiles';
 
 /** The loops whose streets have been made since paint is cut off at the edge of the asphalt. The older ones follow when they are made again. */
-const LOOPS = ['ruda-plus'];
+const LOOPS = ['ruda', 'ruda-plus'];
 const file = (loop: string, name: string) => new URL(`../public/data/${loop}/${name}`, import.meta.url);
 
 /** A picture of 8 bits to a colour, as its bytes row by row. */
@@ -48,8 +48,14 @@ describe.each(LOOPS.filter((loop) => existsSync(file(loop, 'streets.png'))))('pa
     expect(kinks).toBeLessThan(5);
   });
   it('has no tree on a street', () => {
-    const b = readFileSync(file(loop, 'trees.bin')), strips = loop === 'ruda-plus', per = (JSON.parse(readFileSync(file(loop, 'world.json'), 'utf8')) as { per?: number }).per ?? 5, off: string[] = [];
-    for (let o = 0; o < b.length; o += 10) { const e = b.readInt16LE(o) / per, n = b.readInt16LE(o + 2) / per, d = inside(e, n); if (d !== null && d > (strips && b[o + 9]! > 0 ? -0.5 : -0.8)) off.push(`${e}, ${n}: ${d.toFixed(2)} m`); } // one that was seen may stand in the narrow strip before a pavement
+    const b = readFileSync(file(loop, 'trees.bin')), per = (JSON.parse(readFileSync(file(loop, 'world.json'), 'utf8')) as { per?: number }).per ?? 5, off: string[] = [];
+    for (let o = 0; o < b.length; o += 10) { const e = b.readInt16LE(o) / per, n = b.readInt16LE(o + 2) / per, d = inside(e, n); if (d !== null && d > (b[o + 9]! > 0 ? -0.5 : -0.8)) off.push(`${e}, ${n}: ${d.toFixed(2)} m`); } // one that was seen may stand in the narrow strip before a pavement
     expect(off).toEqual([]);
   });
+});
+
+it('draws the road the other loop rides on also on the shorter map, as far as it can be seen from the fork', () => {
+  const inside = asphalt('ruda', JSON.parse(readFileSync(file('ruda', 'streets.json'), 'utf8')) as StreetData), way = JSON.parse(readFileSync(file('ruda-plus', 'route.json'), 'utf8')) as { ds: number; x: number[]; n: number[] }, gone: number[] = [];
+  for (const [from, to] of [[21_184, 21_384], [48_275, 48_475]] as const) for (let s = from; s < to; s += 5) { const i = Math.round(s / way.ds); if ((inside(way.x[i]!, way.n[i]!) ?? -9) < 1) gone.push(s); }
+  expect(gone).toEqual([]);
 });

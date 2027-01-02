@@ -16,6 +16,8 @@ import { plantCrowns } from './crowns';
 /** overview.json, written by tools/overview.py and tools/loop/overview.py. Positions are [east, north]. */
 export interface OverviewMeta {
   half: number;
+  /** Where the middle of the pictures and of the trees is, if not in the middle of the map. */
+  at?: [number, number];
   /** Half the width of the finer picture of the ground. */
   ground: number;
   /** Trees stand up to this far from the middle. */
@@ -70,11 +72,11 @@ export class Relief {
     const air = makeAir(ctx.sky, files.meta.sun, ctx.meta.river.level, new THREE.Vector2(mid(x), -mid(n)), new THREE.Vector2(files.meta.reach, files.meta.far.half));
     const relief = new Relief(air, files.meta, ctx.heightAt, ctx);
     for (const t of [files.ground, files.farPicture]) { t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; }
-    const pictures = { uGround: { value: files.ground }, uFar: { value: files.farPicture }, uHalf: { value: new THREE.Vector2(files.meta.ground, files.meta.far.half) } };
-    const crowns = await plantCrowns(renderer, files.trees, files.meta.woods, (e, n) => (Math.max(Math.abs(e), Math.abs(n)) < files.meta.half ? ctx.heightAt(e, n) : farHeight(files, e, n)), air, files.meta.grow);
+    const at = files.meta.at ?? [0, 0], pictures = { uAt: { value: new THREE.Vector2(...at) }, uGround: { value: files.ground }, uFar: { value: files.farPicture }, uHalf: { value: new THREE.Vector2(files.meta.ground, files.meta.far.half) } };
+    const crowns = await plantCrowns(renderer, files.trees, files.meta.woods, (e, n) => (Math.max(Math.abs(e), Math.abs(n)) < files.meta.half ? ctx.heightAt(e, n) : farHeight(files, e, n)), air, files.meta.grow, at);
     relief.redraw = crowns.draw;
     relief.scene.add(sky(air), land(air, heights, pictures), beyond(air, files, pictures), houses(air, ctx, files.meta), crowns.group);
-    if (ctx.meta.river.rings.length) relief.scene.add(water(air, ctx.meta.river.level, files.meta.far.half, pictures)); // ponds and brooks are painted
+    if (ctx.meta.river.rings.length) relief.scene.add(water(air, ctx.meta.river.level, files.meta.far.half, pictures, at)); // ponds and brooks are painted
     relief.scene.onBeforeRender = (_renderer, _scene, camera) => crowns.near(camera.position);
     return relief;
   }
@@ -124,10 +126,10 @@ function sky(air: Air): THREE.Mesh {
   return m;
 }
 
-/** A square grid of heights as a mesh. Rows run from north to south. */
-function gridMesh(count: number, half: number, height: (i: number, j: number) => number, material: THREE.Material): THREE.Mesh {
+/** A square grid of heights as a mesh, `at` is its middle. Rows run from north to south. */
+function gridMesh(count: number, half: number, height: (i: number, j: number) => number, material: THREE.Material, [e, n]: readonly [number, number] = [0, 0]): THREE.Mesh {
   const pos = new Float32Array(count * count * 3), idx = new Uint32Array((count - 1) * (count - 1) * 6), step = (2 * half) / (count - 1);
-  for (let j = 0, k = 0; j < count; j++) for (let i = 0; i < count; i++) { pos[k++] = i * step - half; pos[k++] = height(i, j); pos[k++] = j * step - half; }
+  for (let j = 0, k = 0; j < count; j++) for (let i = 0; i < count; i++) { pos[k++] = i * step - half + e; pos[k++] = height(i, j); pos[k++] = j * step - half - n; }
   for (let j = 0, k = 0; j < count - 1; j++) for (let i = 0; i < count - 1; i++) { const a = j * count + i, b = a + 1, c = a + count, d = c + 1; idx.set([a, c, b, b, c, d], k); k += 6; }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -137,13 +139,13 @@ function gridMesh(count: number, half: number, height: (i: number, j: number) =>
   return mesh;
 }
 
-type Pictures = Record<'uGround' | 'uFar' | 'uHalf', THREE.IUniform>;
+type Pictures = Record<'uAt' | 'uGround' | 'uFar' | 'uHalf', THREE.IUniform>;
 const PICTURES = /* glsl */ `
-  uniform sampler2D uGround, uFar; uniform vec2 uHalf;
+  uniform sampler2D uGround, uFar; uniform vec2 uHalf, uAt;
   vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
   /** The painted ground, melting into the rough picture of the land beyond. */
   vec3 painted(vec2 xz) {
-    vec2 q = vec2(xz.x, -xz.y);
+    vec2 q = vec2(xz.x, -xz.y) - uAt;
     vec3 far = linear(texture2D(uFar, q / (2.0 * uHalf.y) + 0.5).rgb);
     float edge = max(abs(q.x), abs(q.y)) + 60.0 * sin(q.x * 0.013 + q.y * 0.021) * sin(q.y * 0.017 - q.x * 0.008);
     return mix(linear(texture2D(uGround, q / (2.0 * uHalf.x) + 0.5).rgb), far, smoothstep(uHalf.x - 260.0, uHalf.x - 70.0, edge));
@@ -164,17 +166,17 @@ function beyond(air: Air, files: Files, pictures: Pictures): THREE.Mesh {
     uniforms: { ...air, ...pictures }, vertexShader: GROUND_VERTEX,
     fragmentShader: /* glsl */ `${AIR} ${PICTURES} varying vec3 vWorld;
       void main() { gl_FragColor = vec4(show(hazed(painted(vWorld.xz), vWorld)), 1.0); }`,
-  }));
+  }), files.meta.at);
 }
 
 /** Height of the land beyond the mapped square. */
 function farHeight(files: Files, e: number, n: number): number {
-  const { half, step, low, scale } = files.meta.far, raw = new Uint16Array(files.far), count = (2 * half) / step + 1, u = (e + half) / step, v = (half - n) / step, i = Math.floor(u), j = Math.floor(v), at = (k: number, l: number) => raw[l * count + k]! * scale + low;
+  const { half, step, low, scale } = files.meta.far, raw = new Uint16Array(files.far), count = (2 * half) / step + 1, [e0, n0] = files.meta.at ?? [0, 0], u = (e - e0 + half) / step, v = (half - n + n0) / step, i = Math.floor(u), j = Math.floor(v), at = (k: number, l: number) => raw[l * count + k]! * scale + low;
   return THREE.MathUtils.lerp(THREE.MathUtils.lerp(at(i, j), at(i + 1, j), u - i), THREE.MathUtils.lerp(at(i, j + 1), at(i + 1, j + 1), u - i), v - j);
 }
 
-function water(air: Air, level: number, half: number, pictures: Pictures): THREE.Mesh {
-  const geo = new THREE.PlaneGeometry(2 * half, 2 * half).rotateX(-Math.PI / 2).translate(0, level, 0);
+function water(air: Air, level: number, half: number, pictures: Pictures, [e, n]: readonly [number, number]): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(2 * half, 2 * half).rotateX(-Math.PI / 2).translate(e, level, -n);
   const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms: { ...air, ...pictures }, vertexShader: GROUND_VERTEX,
     fragmentShader: /* glsl */ `${AIR} ${WHOLE_SKY} ${PICTURES} varying vec3 vWorld;

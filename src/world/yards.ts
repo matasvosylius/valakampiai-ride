@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Buf, Frame, box, canvas, canvasTexture, hex, inside, planHouses, procedural, rect, seeded, tube, type HousePlan, type P2, type RGB } from './buildings';
 import { BROWN, CONC, GALV, GRAPHITE, GREEN, GROWN, clipped, cone, fruitTree, gate, hedge, hull, mul, panel, shrub, type Look, type Mat, type V3 } from './fences';
 import type { Item } from './front';
+import { spare, unfinished } from './haste';
 import { mapped } from './hedges';
 import type { FenceKind } from './house-facts';
 import { mappedTrees } from './data';
@@ -500,7 +501,8 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
       if (busy && (busy.g.box.distanceToPoint(camera.position) > behind)) { busy = null; lawns.clear(); chunks.clear(); }
       if (!busy && next) busy = { g: next, work: all(next) };
       if (!busy) return;
-      const till = performance.now() + (least < 30 ? 1e4 : least < 130 ? 12 : 1.5);
+      unfinished();
+      const till = spare(least < 30 ? 1e4 : least < 130 ? 12 : 1.5);
       while (busy && performance.now() < till) step();
     },
   };

@@ -13,9 +13,10 @@ import { plant } from './works';
 
 type Skin = [Buf, THREE.MeshStandardMaterialParameters, name: string, cast: boolean, reach: number];
 
-/** The notice boards among what was noted at the roadside. No two near each other show the same. */
-const noticeBoards = (things: readonly (readonly [number, number, number, string, number?, string?])[]): NameSign[] => things.filter((t) => t[3] === 'board').map(([e, n, face, , , bg], i) => {
-  const sort = (i * 3 + 1) % 4, wide = [1.35, 1.6, 1.5, 1.25][sort]!; return [e, n, 0.85, wide, [1, 1.1, 1.05, 1.15][sort]!, face, 5, { kind: 'notice', sort, ...(bg ? { bg } : {}) }];
+/** The notice boards among what was noted at the roadside. What hangs on one goes by its place, so that two maps with the same road show the same; no two near each other are alike. */
+export const noticeBoards = (things: readonly (readonly [number, number, number, string, number?, string?])[]): NameSign[] => things.filter((t) => t[3] === 'board').map(([e, n, face, , , bg], i, all) => {
+  const own = (k: number) => Math.round(Math.abs(all[k]![0]) / 8 + Math.abs(all[k]![1]) / 8), before = all.findIndex((q, k) => k < i && Math.hypot(q[0] - e, q[1] - n) < 90);
+  const sort = (before < 0 ? own(i) : own(before) + 1) % 4, wide = [1.35, 1.6, 1.5, 1.25][sort]!; return [e, n, 0.85, wide, [1, 1.1, 1.05, 1.15][sort]!, face, 5, { kind: 'notice', sort, ...(bg ? { bg } : {}) }];
 });
 
 export function extras(ctx: WorldContext) {
