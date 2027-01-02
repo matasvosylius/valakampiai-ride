@@ -245,14 +245,14 @@
   "phone": "/assets/phone/data/ruda-plus/ground.webp"
  },
  "/data/ruda-plus/land.png": {
-  "of": "e8063f6df3",
+  "of": "34f5670f71",
   "high": "/assets/high/data/ruda-plus/land.webp",
   "medium": "/assets/medium/data/ruda-plus/land.webp",
   "low": "/assets/low/data/ruda-plus/land.webp",
   "phone": "/assets/phone/data/ruda-plus/land.webp"
  },
  "/data/ruda-plus/sun.png": {
-  "of": "3b8ada4777",
+  "of": "94bedc48f1",
   "high": "/assets/high/data/ruda-plus/sun.webp",
   "medium": "/assets/medium/data/ruda-plus/sun.webp",
   "low": "/assets/low/data/ruda-plus/sun.webp",
@@ -341,7 +341,7 @@
   "low": "/assets/low/overview/bezdonys/far.webp"
  },
  "/assets/overview/ruda-plus/ground.webp": {
-  "of": "2930fd82c2",
+  "of": "3f12f2ef87",
   "low": "/assets/low/overview/ruda-plus/ground.webp"
  },
  "/assets/overview/ruda-plus/far.webp": {
