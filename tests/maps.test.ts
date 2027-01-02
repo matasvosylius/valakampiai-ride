@@ -305,7 +305,7 @@ describe.each(['ruda', 'bezdonys', 'ruda-plus', 'treniruociu'] as const)('the lo
   it('can draw every house as it was noted', () => {
     // A kind of house that nobody can draw comes out as nothing at all.
     for (const { fact, p } of world.buildings) for (const [key, words] of Object.entries(HOUSE)) if (fact?.[key as keyof typeof HOUSE]) expect(Object.keys(words), `${key} of the house at ${p[0]}`).toContain(fact[key as keyof typeof HOUSE]);
-    if (loop !== 'ruda') expect(world.buildings.filter((b) => b.fact?.extras?.includes('church')), 'the wooden church of Bagotoji').toEqual([]);
+    if (!loop.startsWith('ruda')) expect(world.buildings.filter((b) => b.fact?.extras?.includes('church')), 'the churches of Bagotoji and Kazlų Rūda').toEqual([]);
   });
   it('knows what each of its buildings is for', () => {
     for (const b of world.buildings) if (b.use && b.use !== 'agricultural') expect(byUse(b.use, 500, 1), b.use).toBeDefined();
