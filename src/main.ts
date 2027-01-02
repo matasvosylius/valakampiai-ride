@@ -931,6 +931,7 @@ async function main() {
     ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, ...(meta.islands && { islands: meta.islands }), left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, ...(yards && { yards }), ...(MAP.oneWay && { oneWay: MAP.oneWay }), ...(MAP.roundabouts && { roundabouts: MAP.roundabouts }), buses: MAP.bus && !pocket, ...(MAP.trucks && { trucks: MAP.trucks }) }, Math.random, ctx.heightAt);
     land = await Land.of(world.data);
     verges = new Verges(ctx, (e, n, reach) => world!.forest.around(e, n, reach));
+    await clearUp(!!meta.near);
     ghost = new Rider(world.ctx, { ghost: true });
     world.place(ghost.object);
     stream = new Stream(world.ctx);
@@ -938,6 +939,7 @@ async function main() {
     if (ctx.paving.info.graves) world.add((await import('./world/graves')).buildGraves(ctx, ctx.paving.info.graves));
     if (MAP.dog) { dog = { is: new Dog(route.length), figure: new DogFigure(ctx, !pocket) }; world.place(dog.figure.object); }
     if (MAP.party) { const are = new Lads(route.length); party = { are, figures: new Party(ctx, are, !pocket) }; world.place(party.figures.object); }
+    await clearUp(!!meta.near);
     // Somebody may have come back to their friends before all this was there.
     shareRoad();
     await (dressed = dressed.then(dress));
@@ -980,6 +982,7 @@ async function main() {
     plan(MAP.home, false, () => standAt(MAP.home))(1e3);
     overview.open(true);
   }
+  await clearUp(!!meta.near);
   world.warm();
   // How fast is this computer? Better to know now than to stutter through the first minute.
   standAt(MAP.home);
