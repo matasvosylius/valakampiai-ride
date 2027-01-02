@@ -33,6 +33,8 @@ export interface RiderPose {
   lean: number;
   /** 0 = left hand on the bars, 1 = raised with an open palm. A steady climb from 0 to 1 already starts and ends softly. */
   wave?: number;
+  /** Shows before a corner where they turn: the left arm held out to the side at -1, the right one at 1, both hands on the bars at 0. */
+  arm?: number;
   /** Where the head turns: -1 far to the rider's own left, 1 far to the right. */
   gaze?: number;
   /** 0..1: how far they have come to rest with a foot on the ground, in which of the three ways (see stances.ts), and with which foot. */
@@ -350,20 +352,23 @@ export class Rider {
     d.headRoll = -d.chestRoll * 0.2 + 0.008 * wander + pose.lean * 0.3;
     d.headYaw = 0.025 * Math.sin(t * 0.37) + 0.012 * Math.sin(t * 0.83 + 2);
     d.headPitch = 0.01 * Math.sin(t * 0.61) - 0.006 * e * Math.cos(2 * a - 0.6);
-    d.wave = this.ghostly ? 0 : clamp(pose.wave ?? 0, 0, 1);
+    const arm = this.ghostly || pose.away ? 0 : clamp(pose.arm ?? 0, -1, 1);
+    d.aside = arm < 0; d.out = Math.max(0, arm);
+    d.wave = this.ghostly ? 0 : d.aside ? -arm : clamp(pose.wave ?? 0, 0, 1);
     d.rise = d.turn = d.swing = 0;
     if (d.wave > 0) {
       // One hand carries the trunk now: it comes up a little, opens towards the raised arm and settles over the other hand.
       const up = smooth(0, 1, d.wave);
       d.chestRoll -= 0.075 * up; d.chestSway += 0.014 * up; d.dip += 0.018 * up; d.rise = 0.05 * up; d.turn = 0.1 * up;
       d.sway += 0.005 * up;
-      d.swing = 0.085 * Math.sin((this.waving += dt * 6.4)) * smooth(0.6, 1, d.wave);
+      if (!d.aside) d.swing = 0.085 * Math.sin((this.waving += dt * 6.4)) * smooth(0.6, 1, d.wave);
     } else this.waving = 0;
     // With an arm in the air there is no hand left for it.
-    const free = this.ghostly || d.wave > 0 || pose.away ? 0 : 1;
+    const free = this.ghostly || d.wave > 0 || d.out > 0 || pose.away ? 0 : 1;
     // The rider's own eyes see no upper arm, so there the elbow stays lower.
     d.elbow = free * clamp(pose.elbow ?? 0, 0, 1) * (d.own ? 0.3 : 1); d.fingers = free * clamp(pose.fingers ?? 0, 0, 1);
-    d.sweep = pose.away ? 0 : clamp(pose.sweep ?? 0, 0, 1) * (1 - smooth(0, 0.3, d.wave)); d.brush = pose.brush ?? 0;
+    d.sweep = pose.away ? 0 : clamp(pose.sweep ?? 0, 0, 1) * (1 - smooth(0, 0.3, d.wave + d.out)); d.brush = pose.brush ?? 0;
+    if (d.out > 0) { const up = smooth(0, 1, d.out); d.chestRoll += 0.055 * up; d.chestSway -= 0.012 * up; d.dip += 0.014 * up; d.rise = 0.04 * up; d.turn -= 0.1 * up; d.sway -= 0.005 * up; }
     // That shoulder goes back with the arm.
     if (d.sweep > 0) { d.turn -= 0.13 * d.sweep; d.chestRoll += 0.05 * d.sweep; d.chestSway -= 0.01 * d.sweep; }
     // The shoulder gives way, or the arm would be too straight for the elbow to go anywhere.
