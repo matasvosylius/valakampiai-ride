@@ -10,7 +10,7 @@ import { onPhone } from '../world/device';
 import type { Workout } from '../workouts/parse';
 import { LEAST, MOST } from '../ride/erg';
 import { cancelled, clamp, clock, dayTime, describe, h, icon, lasts, message, minutes, svg, type Child } from './dom';
-import { Aim, Bunched, PlanBar, RecentWatts, ZoneBar, type Way } from './gauge';
+import { Aim, Bunched, PlanBar, type Readings, readings, RecentWatts, ZoneBar, type Way } from './gauge';
 import { LAP } from '../board/ridden';
 import { FastestLaps, totals as ridesSoFar } from './board';
 import { FriendsCard } from './friends';
@@ -115,6 +115,8 @@ export class Ui implements UiApi {
   private bandMode: 'paused' | 'finish' | 'leave' | null = null;
   private nextSlow = 0;
   private readonly recent = new RecentWatts();
+  /** The numbers as they stand on the screen just now, another object whenever one of them changes. */
+  readings: Readings = { watts: 0, cadence: 0, speed: 0 };
   private readonly aim = new Aim();
   private street = '';
   private riderKey = NaN;
@@ -892,6 +894,7 @@ export class Ui implements UiApi {
       r.power.set(watts);
       r.average.set(Math.round(state.average));
       r.cadence.set(Math.round(state.cadence));
+      this.readings = readings(this.readings, watts, state.cadence, state.speed);
       r.heart.set(state.heartRate === null ? null : Math.round(state.heartRate));
       this.hud.heartCell.hidden = state.heartRate === null && !this.heartRateName;
       r.speed.set(Math.round(state.speed * 36));
