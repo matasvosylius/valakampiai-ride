@@ -252,14 +252,14 @@
   "phone": "/assets/phone/data/ruda-plus/land.webp"
  },
  "/data/ruda-plus/sun.png": {
-  "of": "0cad4805db",
+  "of": "3b8ada4777",
   "high": "/assets/high/data/ruda-plus/sun.webp",
   "medium": "/assets/medium/data/ruda-plus/sun.webp",
   "low": "/assets/low/data/ruda-plus/sun.webp",
   "phone": "/assets/phone/data/ruda-plus/sun.webp"
  },
  "/data/ruda-plus/wood.png": {
-  "of": "67c13ac689",
+  "of": "1674609268",
   "high": "/assets/high/data/ruda-plus/wood.webp",
   "medium": "/assets/medium/data/ruda-plus/wood.webp",
   "low": "/assets/low/data/ruda-plus/wood.webp"
@@ -341,11 +341,11 @@
   "low": "/assets/low/overview/bezdonys/far.webp"
  },
  "/assets/overview/ruda-plus/ground.webp": {
-  "of": "64a68bcd18",
+  "of": "2930fd82c2",
   "low": "/assets/low/overview/ruda-plus/ground.webp"
  },
  "/assets/overview/ruda-plus/far.webp": {
-  "of": "2d771f04dc",
+  "of": "a7bd13ad74",
   "low": "/assets/low/overview/ruda-plus/far.webp"
  },
  "/assets/overview/treniruociu/ground.webp": {
