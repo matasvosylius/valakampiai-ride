@@ -117,6 +117,19 @@ export class Bunch {
     for (const r of loners) if (Math.abs(r.x) < 4.2) this.packs.alone(flip(r));
     this.packs.settle();
   }
+  /** Everybody who rides near the rider, for another map to go on with, by their distance from them. Teams that wait at a stop stay behind. */
+  handed(me: number, near: (off: number) => boolean): Other[] {
+    const stay = new Set<Other>([...this.packs.waiting, ...this.across].flatMap((p) => p.mates));
+    return this.riders.filter((r) => !r.from && !stay.has(r) && Math.abs(r.x) < 4.2 && near(r.s - me)).map((r) => ({ ...r, s: r.s - me, party: r.id }));
+  }
+  /** Goes on with them: those who ride the rider's way each for themselves from now on. */
+  receive(riders: readonly Other[], me: number) {
+    for (const q of riders) { const r = { ...q, s: q.s + me }; if (r.dir > 0) this.packs.alone(r); else this.loners.push(r); }
+    this.packs.settle();
+  }
+  /** Those who can't come along to another map as they are: a group, whoever trains with the rider, and the teams at a stop. */
+  get bound(): Other[] { return [...this.packs.packs.filter((p) => p.mates.length > 1 || p.mode === 'wait' || p.mode === 'with').flatMap((p) => p.mates), ...this.across.flatMap((p) => p.mates)]; }
+
   /** The teams at the stop across the road, whose people are among the `loners` meanwhile. */
   private across: Packs['waiting'] = [];
 

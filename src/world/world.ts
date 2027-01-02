@@ -10,6 +10,7 @@ import { buildRoad } from './road';
 import { buildStreets } from './streets';
 import { STEPS, budget, down, firstStep, type Level, type Quality } from './pace';
 import { finished, lean, setAnisotropy, small, texture, usePictures } from './textures';
+import { hurry } from './haste';
 import { breathe, clearUp, forgetPictures, handOver, pause } from './thrift';
 import { pixels } from './tiles';
 import type { WorldContext, WorldPart } from './types';
@@ -132,6 +133,48 @@ export class World {
   /** Gets everything ready that is out of view just now, so that nothing has to be prepared while riding. */
   warm() { this.renderer.compile(this.scene, this.camera); }
 
+  /** Makes everything that stands within sight of a place far from the last one, before anybody looks. `going`: whether it is still wanted. */
+  async raise(focus: THREE.Vector3, going = () => true) {
+    this.camera.updateMatrixWorld();
+    this.env.update(focus);
+    while (going() && hurry(() => { for (const p of this.parts) p.update?.(this.camera, 0, this.elapsed); })) await breathe();
+  }
+
+  /**
+   * The same as `warm`, and everything onto the graphics card, a little at a time: a ride goes on in another page (over/link.ts), and both draw with the same card.
+   * Every picture and every part of the world is sent by itself, with time for a few pictures of the ride in between. `all`: also what is out of view.
+   */
+  async ease(all = true, going = () => true) {
+    const { renderer, scene, camera } = this, turn = () => new Promise<void>((r) => setTimeout(r, all ? 40 : 16)), sent = new Set<THREE.Texture>();
+    const there = (t: THREE.Texture) => (renderer.properties.get(t) as { __version?: number }).__version === t.version;
+    await renderer.compileAsync(scene, camera);
+    if (!going()) return;
+    // Asking a new drawing program for its inputs takes the longest, and otherwise happens when it first draws.
+    for (const p of renderer.info.programs ?? []) { const from = performance.now(); p.getUniforms(); p.getAttributes(); if (performance.now() - from > 1) await turn(); if (!going()) return; }
+    const pictures: THREE.Texture[] = [];
+    scene.traverse((o) => {
+      for (const m of [(o as THREE.Mesh).material].flat()) if (m) for (const t of Object.values(m)) if (t instanceof THREE.Texture && !t.isRenderTargetTexture && t.version && !sent.has(t) && !there(t)) { sent.add(t); pictures.push(t); }
+    });
+    for (const t of pictures) { renderer.initTexture(t); await turn(); if (!going()) return; }
+    const parts = scene.children.filter((o) => !(o as THREE.Light).isLight), shown = parts.map((o) => o.visible), size = renderer.getSize(new THREE.Vector2());
+    // Only the shapes are wanted, so a corner of the picture will do.
+    renderer.setViewport(0, 0, 32, 32);
+    for (const o of parts) o.visible = false;
+    for (const [i, o] of parts.entries()) {
+      if (!going()) break;
+      if (!shown[i] && !all) continue;
+      const culled = new Map<THREE.Object3D, boolean>();
+      if (all) o.traverse((c) => { culled.set(c, c.frustumCulled); c.frustumCulled = false; });
+      o.visible = true;
+      renderer.render(scene, camera);
+      o.visible = false;
+      for (const [c, was] of culled) c.frustumCulled = was;
+      await turn();
+    }
+    parts.forEach((o, i) => { o.visible = shown[i]!; });
+    renderer.setViewport(0, 0, size.x, size.y);
+  }
+
   /** On a phone, once everything stands and has been drawn: lets go of what was only needed to make it. */
   tidy() {
     if (!onPhone()) return;
@@ -170,13 +213,16 @@ export class World {
     this.resize();
   }
 
+  /** Waits until the graphics card has drawn all it was given. Asking for one point of the picture is the only way to do that in a browser. */
+  finish() { const gl = this.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
+
   /** Milliseconds it takes to draw what is in view just now, from the first order until the graphics chip is done: the best of a few, as chips wake up slowly. */
   time(focus: THREE.Vector3, most = 700): number {
-    const gl = this.renderer.getContext(), px = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), from = performance.now();
+    const from = performance.now();
     let best = Infinity;
     this.render(focus, 0);
-    done();
-    for (let i = 0; i < 12 && (i < 2 || performance.now() - from < most); i++) { const t = performance.now(); this.render(focus, 0); done(); best = Math.min(best, performance.now() - t); }
+    this.finish();
+    for (let i = 0; i < 12 && (i < 2 || performance.now() - from < most); i++) { const t = performance.now(); this.render(focus, 0); this.finish(); best = Math.min(best, performance.now() - t); }
     return best;
   }
 
@@ -207,6 +253,10 @@ export class World {
     // An eye takes in dark woods and bright sky at once, so the sky is held back where the picture opens up.
     this.env.sky.material.uniforms.uGain!.value = Math.pow(1 / this.renderer.toneMappingExposure, 0.7);
   }
+
+  /** The wind and the light just now, for a page that goes on with this very moment. */
+  get air(): [wind: number, light: number] { return [this.elapsed, this.renderer.toneMappingExposure]; }
+  set air([wind, light]) { this.elapsed = wind; this.renderer.toneMappingExposure = light; }
 
   resize() {
     const el = this.renderer.domElement.parentElement!;

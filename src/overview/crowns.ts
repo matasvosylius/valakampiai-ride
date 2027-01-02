@@ -75,8 +75,8 @@ async function photograph(renderer: THREE.WebGLRenderer): Promise<{ color: THREE
   return { color: color.texture, face: face.texture, draw };
 }
 
-/** `half` is half the width of the square that `file` covers. With `grow` the trees shrink into the painted ground between these two distances from the camera. */
-export async function plantCrowns(renderer: THREE.WebGLRenderer, file: ArrayBuffer, half: number, heightAt: (e: number, n: number) => number, air: Air, grow?: [number, number]): Promise<{ group: THREE.Group; draw(): void; near(eye: THREE.Vector3): void }> {
+/** `half` is half the width of the square that `file` covers, and `[e0, n0]` its middle. With `grow` the trees shrink into the painted ground between these two distances from the camera. */
+export async function plantCrowns(renderer: THREE.WebGLRenderer, file: ArrayBuffer, half: number, heightAt: (e: number, n: number) => number, air: Air, grow?: [number, number], [e0, n0]: readonly [number, number] = [0, 0]): Promise<{ group: THREE.Group; draw(): void; near(eye: THREE.Vector3): void }> {
   const { color, face, draw } = await photograph(renderer), group = new THREE.Group(), count = file.byteLength / 8, u16 = new Uint16Array(file), u8 = new Uint8Array(file);
   const mat = new THREE.ShaderMaterial({
     alphaToCoverage: true, uniforms: { ...air, uColor: { value: color }, uFace: { value: face }, uGrow: { value: new THREE.Vector2(...(grow ?? [1e6, 2e6])) } },
@@ -135,10 +135,10 @@ export async function plantCrowns(renderer: THREE.WebGLRenderer, file: ArrayBuff
     const square = squareOf(from);
     let to = from + 1;
     while (to < count && squareOf(to) === square) to++;
-    const n = to - from, at = new Float32Array(n * 3), look = new Uint8Array(n * 4), ce = ((square % 64) + 0.5) * SQUARE - half, cn = half - (Math.floor(square / 64) + 0.5) * SQUARE;
+    const n = to - from, at = new Float32Array(n * 3), look = new Uint8Array(n * 4), ce = ((square % 64) + 0.5) * SQUARE - half + e0, cn = half + n0 - (Math.floor(square / 64) + 0.5) * SQUARE;
     let low = Infinity, high = -Infinity;
     for (let i = 0; i < n; i++) {
-      const j = from + i, e = (u16[j * 4]! / 65535 * 2 - 1) * half, m = (u16[j * 4 + 1]! / 65535 * 2 - 1) * half, y = heightAt(e, m);
+      const j = from + i, e = (u16[j * 4]! / 65535 * 2 - 1) * half + e0, m = (u16[j * 4 + 1]! / 65535 * 2 - 1) * half + n0, y = heightAt(e, m);
       at[i * 3] = e - ce; at[i * 3 + 1] = y; at[i * 3 + 2] = cn - m;
       for (let k = 0; k < 4; k++) look[i * 4 + k] = u8[j * 8 + 4 + k]!;
       low = Math.min(low, y); high = Math.max(high, y);

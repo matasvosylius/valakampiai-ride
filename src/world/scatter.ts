@@ -8,6 +8,7 @@ import type { WorldData } from './data';
 import { onPhone } from './device';
 import type { Environment } from './environment';
 import { hex, inside, type RGB } from './buildings';
+import { spare, unfinished } from './haste';
 import { Shape, bothSides, type V3 } from './shape';
 import { rng } from './treegen';
 import type { WorldPart } from './types';
@@ -205,7 +206,8 @@ export async function buildScatter(env: Environment, data: WorldData, density: n
       if (made.size > 1200) for (const k of made) if (Math.hypot(Math.floor(k / 4096) - 1024 - a0, (k % 4096) - 1024 - b0) > span + 5) { made.delete(k); patches.drop(k); }
     }
     if (!queue.length) return false;
-    const jumped = queue.at(-1)!.d < span * 0.3, until = performance.now() + 0.8;
+    unfinished();
+    const jumped = queue.at(-1)!.d < span * 0.3, until = spare(0.8);
     for (let i = 0; queue.length && (jumped || i < 1 || performance.now() < until); i++) { const c = queue.pop()!; made.add(Patches.key(c.a, c.b)); sow(c.a, c.b); }
     return jumped;
   };

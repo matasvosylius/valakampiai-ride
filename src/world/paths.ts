@@ -36,7 +36,7 @@ export const pathGlsl = /* glsl */ `
             c *= 0.90 + 0.16 * clean; c = mix(c, c * vec3(0.66, 0.74, 0.50), (1.0 - clean) * damp_ * 0.55);
             float blot = vnoise(p * 1.3 + 90.0) * 0.55 + vnoise(p * 4.1 + 40.0) * 0.45; c *= 1.0 - 0.17 * smoothstep(0.55, 0.75, blot) + 0.10 * smoothstep(0.42, 0.25, blot);
             // Frost: thin cracks right across, some only to the middle, old ones with moss in them.
-            float kc = floor(s / 11.0), k1 = hash12(vec2(kc, 151.0)), k2 = hash12(vec2(kc, 152.0)), k3 = hash12(vec2(kc, 153.0)), kaa = fwidth(s) * 0.7 + 0.002;
+            float kc = floor(s / 11.0), k1 = hash12(vec2(kc, 151.0)), k2 = hash12(vec2(kc, 152.0)), k3 = hash12(vec2(kc, 153.0)), kaa = fwidth(s0) * 0.7 + 0.002;
             float ka = abs(mod(s, 11.0) - 2.0 - 7.0 * k2 - (k1 - 0.5) * 0.7 * x - (vnoise(vec2(x * 1.4, kc)) - 0.5) * 0.45 - (vnoise(vec2(x * 7.0, kc)) - 0.5) * 0.09), kw = 0.004 + 0.012 * k3 * k3 + 0.006 * vnoise(vec2(x * 5.0, kc + 3.0));
             float split_ = (1.0 - smoothstep(kw - kaa * 0.5, kw + kaa, ka)) * min(1.0, 2.4 * kw / (kaa + kw)) * step(k1, 0.30 + 0.45 * smoothstep(0.2, 1.6, wear)) * (k3 < 0.35 ? smoothstep(-0.1, 0.25, k2 > 0.5 ? x : -x) : 1.0);
             // Roots of the trees beside it: a crack that comes in from one edge and runs along for a few metres; the asphalt over it is lifted a little and pale.

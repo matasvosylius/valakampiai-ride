@@ -42,6 +42,19 @@ export interface Driven extends Vehicle, Owned {
   beside: boolean;
 }
 
+/** The road near the rider, on its way from one map to another. */
+export interface Passed {
+  clock: number;
+  x: number;
+  speed: number;
+  cars: Driven[];
+  riders: Other[];
+  /** Trucks and black BMWs that have come past in this ride, those of the `cars` that are among them by their name, and seconds on that road until the next truck. */
+  came: { trucks: number; bmws: number };
+  counted: string[];
+  nextTruck: number;
+}
+
 /** What the drivers need to know about the loop. */
 export interface RoadFacts {
   /** Middle of each speed hump. */
@@ -408,6 +421,34 @@ export class Traffic {
     this.nextTruck = o.nextTruck;
     this.rider.x = x;
     o.clear(o.clock);
+  }
+
+  /** What another map needs to go on with this road at the same moment: who is near the rider, by their distance from them. Those more than `ahead` metres ahead have gone the other way. */
+  handed(ahead: number): Passed {
+    const near = (off: number) => off < ahead && off > -800, cars = this.cars.filter((c) => c.kind !== 'bus' && near(c.s - this.me));
+    return {
+      clock: this.clock, x: this.rider.x, speed: this.speed, cars: cars.map((c) => ({ ...c, s: c.s - this.me, past: -1 })), riders: this.bunch.handed(this.me, near),
+      came: { ...this.came }, counted: cars.filter((c) => this.counted.has(c)).map((c) => c.id), nextTruck: this.nextTruck,
+    };
+  }
+  /** Can everybody whom the rider sees go along? A bus can't, and neither can a group. */
+  get allCome() { return [...this.cars.filter((c) => c.kind === 'bus'), ...this.bunch.bound].every((c) => this.unseen(c.s)); }
+  /** Goes on with it from there: the rider is at `s`. */
+  receive({ clock, x, speed, cars, riders, came, counted, nextTruck }: Passed, s: number) {
+    this.clear(clock);
+    Object.assign(this, { fresh: false, me: s, speed, came: { ...came } });
+    for (const c of cars) {
+      if (this.cars.some((o) => o.kind === c.kind && o.slot === c.slot) || c.slot >= ROOM_FOR[c.kind]) continue;
+      const here = { ...c, s: c.s + s, heard: 0, waits: false };
+      this.cars.push(here);
+      if (counted.includes(c.id)) this.counted.add(here);
+    }
+    this.bunch.receive(riders, s);
+    this.nextTowards = 150 + this.random() * 500;
+    this.nextAlong = 40 + this.random() * 80;
+    if (this.facts.trucks) this.nextTruck = nextTruck;
+    this.nextBus = clock + 90 + 150 * this.random();
+    this.rider.x = x;
   }
 
   /** True if trees and bends hide the loop at `b` from someone at `a`. */

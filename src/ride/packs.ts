@@ -160,8 +160,8 @@ export const ligonine = (L: number): [Yard, Yard] => [{
 }];
 /** East of Vilnius: the bay of the Girinaičių stop just after the start. The road there goes one way only, so whoever rides the other way round finds the teams at the Balžio stop, on the other end of Balžio g. The bays are the ones in tools/bezdonys/seen.json. */
 export const girinaiciai = (L: number): [Yard, Yard] => [{
-  stand: [33.5, 6.5], along: 6.68, narrows: 52, end: 62, bay: [[20, 2.9], [29, 6.2], [55, 6.2], [67, 2.9]],
-  teams: [[[39.6, 7.62, 0.3, 2], [37.4, 7.42, -0.22, 0]], [[45.6, 7.45, -0.3, 0], [43.4, 7.66, 0.34, 1]], [[51.4, 7.62, 0.28, 1], [49.2, 7.42, -0.26, 2]]],
+  stand: [34.5, 6.5], along: 6.66, narrows: 53, end: 63, bay: [[21, 2.9], [30, 6.2], [56, 6.2], [68, 2.9]],
+  teams: [[[40.6, 7.6, 0.3, 2], [38.4, 7.4, -0.22, 0]], [[46.6, 7.43, -0.3, 0], [44.4, 7.64, 0.34, 1]], [[52.4, 7.6, 0.28, 1], [50.2, 7.4, -0.26, 2]]],
 }, {
   stand: [L - 3493, 4.65], along: 4.82, narrows: L - 3472, end: L - 3462, bay: [[L - 3516, 3.35], [L - 3510, 4.3], [L - 3469, 4.3], [L - 3464, 3.35]],
   teams: [[[L - 3487, 5.7, 0.3, 2], [L - 3489.2, 5.5, -0.22, 0]], [[L - 3481, 5.55, -0.3, 0], [L - 3483.2, 5.75, 0.34, 1]], [[L - 3475.2, 5.7, 0.28, 1], [L - 3477.4, 5.5, -0.26, 2]]],

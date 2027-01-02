@@ -20,6 +20,10 @@
 @media (max-width: 1100px) and (min-height: 600px) { :root { --u: 1vw; } }
 
 #ui { pointer-events: none; }
+/* The page with the other map, over/link.ts. */
+#side { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; transition: opacity .35s linear; }
+#side.soon { opacity: .003; }
+#side.on { opacity: 1; pointer-events: auto; }
 .ui, .ui * { box-sizing: border-box; }
 .ui [hidden] { display: none !important; }
 .ui {
@@ -292,7 +296,7 @@
 :is(.strip, .blocks) .marker.line i { top: -3px; left: -1px; width: 3px; background: #fff; box-shadow: 0 0 0 1px var(--pine-deep); }
 
 /* In the middle: the training with others, or whoever could be joined */
-.middle { position: absolute; top: var(--rim); left: 50%; transform: translateX(-50%); width: max(calc(24 * var(--u)), 20em); display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(.6 * var(--u)); justify-items: center; }
+.middle { position: absolute; top: var(--rim); left: 50%; transform: translateX(-50%); width: var(--wide, max(calc(24 * var(--u)), 20em)); display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(.6 * var(--u)); justify-items: center; }
 .company { position: static; width: 100%; }
 .company .head { display: flex; justify-content: space-between; align-items: center; gap: 1em; }
 .who { font-weight: 600; min-width: 0; }
@@ -323,6 +327,12 @@
 .row .watts-of { font-weight: 700; text-align: right; line-height: 1.25; }
 .row .watts-of small { display: block; font-size: 1em; font-weight: 500; color: var(--bark); }
 .row.asked .what { color: var(--sun); font-weight: 600; }
+/* Two roads: side by side, as they lie ahead. */
+.middle:has(> .fork:not([hidden])) { --wide: max(calc(34 * var(--u)), 27em); }
+.fork .head { align-items: baseline; }
+.hud .stop.fork .head > p { flex: 0 1 auto; }
+.fork .roads { display: grid; grid-template-columns: 1fr 1fr; gap: calc(.35 * var(--u)); }
+#ui .fork .row :is(.team, .what) { white-space: nowrap; }
 .offer { grid-template-columns: 1fr auto; align-items: center; }
 .offer .task { font-size: calc(1.5 * var(--u)); }
 .offer :is(.what, .state) { color: var(--bark); font-weight: 500; white-space: normal; }

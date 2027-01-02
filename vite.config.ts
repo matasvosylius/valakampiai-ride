@@ -77,6 +77,8 @@ const site = (): Plugin => ({
   },
   // The loading screen shows the version. Link previews want a whole address: Vercel tells the build which one the site has.
   transformIndexHtml: (html) => html.replaceAll('%VERSION%', VERSION).replaceAll('%SITE%', process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : ''),
+  // The page with the other map (src/over/link.ts) gets a process of its own while developing, too.
+  configureServer: (server) => { server.middlewares.use((req, res, next) => { if (new URL(req.url ?? '/', 'http://localhost').searchParams.has('side')) res.setHeader('Document-Isolation-Policy', 'isolate-and-credentialless'); next(); }); },
   // `vite preview` answers with the same headers as Vercel will, so that what they forbid shows up here first.
   configurePreviewServer(server) {
     const { headers } = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as { headers: Rule[] };
