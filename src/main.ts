@@ -19,7 +19,7 @@ import { pose, REACH, stretch, withNames, worth } from './record/together';
 import { FRIEND, isFriend, MOST_FRIENDS } from './ride/company';
 import { cueShape } from './ride/cue';
 import { FIRST, holdable } from './ride/erg';
-import { neighbour, nextFork, type Choice } from './ride/forks';
+import { neighbour, nextFork, ownOf, type Choice } from './ride/forks';
 import { DEFAULT_RIDER, riderOf } from './ride/physics';
 import { LOST, yardsOn, type Training } from './ride/packs';
 import { isWho, TEAM_NAMES, type Cyclist, type Who } from './ride/road-users';
@@ -48,8 +48,8 @@ import type { MapPlace, RideState, Settings, Sign, Summary, UiActions } from './
 import { nameClear } from './ui/friends';
 import { Ui } from './ui/ui';
 import { parseWorkout, type Workout } from './workouts/parse';
-import { isMap, MAP, type MapId, mapFile, mapGone, outside } from './maps';
-import { across, type Across, Crossing, runAlong, type Here, landed, STRAIGHTENS } from './over/crossing';
+import { MAPS, isMap, MAP, type MapId, mapFile, mapGone, outside } from './maps';
+import { across, type Across, Crossing, runAlong, SIGHT, type Here, landed, STRAIGHTENS } from './over/crossing';
 import { INSIDE } from './over/inside';
 import { able, Link, type Handover, type Place as Spot, type Word } from './over/link';
 import { buildBuildings, seeded } from './world/buildings';
@@ -421,6 +421,9 @@ async function main() {
     takeRoad(side) {
       if (mode === 'ride' && session && !session.paused && !leaving) crossing.take(side, performance.now() / 1000);
     },
+    askRoad(other) {
+      if (mode === 'ride' && session && !session.paused && !leaving) crossing.ask(other, performance.now() / 1000);
+    },
     nextCamera() { cameras?.next(); },
     greet() { greet(null); },
     // It takes a hand, so not while they wave.
@@ -569,11 +572,26 @@ async function main() {
   };
   /** The other page gets ready for the ride, or is. */
   let awaits = false;
+  /** The next fork on their way, however far it is. */
+  let parts: Choice | null = null;
+  /** The road that only this map has, for the other page, a point every few metres. */
+  const ownWay = () => {
+    const own = ownOf(MAP.id, route), way: [number, number][] = [];
+    if (own) for (let s = own[0]; ; s = Math.min(s + 20, own[1])) { way.push(route.latLon(s)); if (s >= own[1]) break; }
+    return way;
+  };
+  /** That fork as the small map shows it. `at`: where they are, metres along the lap. */
+  const otherRoad = (at: number): RideState['other'] => {
+    if (!parts || link.state !== 'ready') return null;
+    const { other, stay, shared, metres } = parts, own = ownOf(MAP.id, route), picked = crossing.asked, ends = !!stay.ends;
+    return { name: MAPS[other.map].name, metres, picked, ends, meets: !shared, late: metres < SIGHT && !crossing.choice, instead: picked && shared > 0 && !ends && !(own && at > own[0] && at < own[1]) };
+  };
   /** Looks for forks ahead, and goes over to the other map where the rider wants to. With friends everybody stays on their loop. */
   const lookAhead = () => {
     if (mode !== 'ride' || !session || !ways || leaving || session.paused) return;
     const open = !friends && !ways.turn.busy && !halt.away, here: Here = { at: session.distance, time: performance.now() / 1000, speed: session.speed, clear: unseen, beside: () => { const { traffic } = ways!; return traffic.shown.cars.some((c) => c.s > traffic.at - 10 && c.s < traffic.at + 40); } };
-    if (crossing.step(open ? nextFork(MAP.id, onMap(session.at), ways.back, route.length) : null, link.state === 'ready', here)) { leave(crossing.choice!); return; }
+    parts = open ? nextFork(MAP.id, onMap(session.at), ways.back, route.length) : null;
+    if (crossing.step(parts, link.state === 'ready', here)) { leave(crossing.choice!); return; }
     const ahead = crossing.prepare(here);
     if (crossing.wants !== awaits) { link.soon(awaits = crossing.wants); if (!awaits) link.say({ is: 'rest' }); }
     if (ahead !== null) link.say({ is: 'near', place: spotOf(crossing.choice!, crossing.choice!.metres - ahead), step: world!.step });
@@ -707,7 +725,8 @@ async function main() {
   function hearOther(w: Word) {
     switch (w.is) {
       // It was loaded anew by itself, after a ride. Nothing of the ride is here any more.
-      case 'ready': if (mode === 'away') link.say({ is: 'alone' }); break;
+      case 'ready': link.say({ is: 'way', way: ownWay() }); if (mode === 'away') link.say({ is: 'alone' }); break;
+      case 'way': { const own = ownOf(MAP.id, route); if (own) ui.showOther(w.way.map((p) => route.placeOf(p)), own); break; }
       case 'near': getReady(w.place, w.step); break;
       case 'rest': if (mode === 'away') wanted++; break;
       case 'set': crossing.ready(w.path); break;
@@ -852,7 +871,7 @@ async function main() {
       ghostGap: s.ghostGap(), ghostLapS: g === null ? null : route.wrap(g), street,
       mode: s.workoutWatts !== null || erg !== null ? 'target' : 'hills', erg,
       workout: p && s.workout ? { workout: s.workout, t: s.elapsed, index: p.index, target: p.target, left: p.left, done: p.done } : null,
-      paused: s.paused, draft: s.draft, saved: s.saved, fork: crossing.now(), training: ways?.traffic.training ?? null, ...near(s), rep: rep.points,
+      paused: s.paused, draft: s.draft, saved: s.saved, fork: crossing.now(), other: otherRoad(lapS), training: ways?.traffic.training ?? null, ...near(s), rep: rep.points,
     };
   };
 
@@ -1226,6 +1245,7 @@ async function main() {
     await world.ease();
     mode = 'away';
     ui.setLoading(1, true);
+    link.say({ is: 'way', way: ownWay() });
     link.say({ is: 'ready' });
   } else {
     if (show) {

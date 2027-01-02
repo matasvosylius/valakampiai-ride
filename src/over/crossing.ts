@@ -41,8 +41,10 @@ export interface Here { at: number; time: number; speed: number; clear: () => bo
 export class Crossing {
   /** The fork ahead, once it is in sight. */
   choice: Choice | null = null;
-  /** They take the road of the other map. */
+  /** They take the road of the other map, and there is a fork in sight where they can. */
   wants = false;
+  /** They have asked for it, maybe long before that fork is in sight. */
+  asked = false;
   /** There is nothing to choose at this fork any more: they have just come straight over it from the other map, or it is too late. */
   private done = false;
   /** Since when they want it, seconds. */
@@ -60,15 +62,18 @@ export class Crossing {
     if (!near) this.done = false;
     const same = !!near && !!was && c!.other.at === was.other.at && c!.metres <= was.metres + 200;
     if (!same) this.wants = false;
+    if (was && !same) this.asked = false;
     const last = near ? Crossing.last(c!) : 0, left = near ? c!.metres - last : 0;
     if (near && !this.done) {
       // Whoever wants it goes over as soon as it can't be seen, or else at the last moment. Straight over a junction both maps lead them along the same line, so there is time to let a car go by first.
       const set = there && this.wants && !!this.place?.set;
       if (set && (left <= 0 ? c!.shared || c!.metres < MUST || !here.beside?.() : this.early(c!, here))) { this.choice = c; return true; }
       this.done = this.wants ? !there || (!set && c!.metres <= (c!.shared ? LATE : last)) : there && left < here.speed * NEEDS;
+      if (this.done) this.asked = false;
     }
     this.choice = near && there && !this.done ? c : null;
     if (!this.choice) this.wants = false;
+    else if (this.asked && !this.wants) this.want(true, here.time);
     if (!this.wants) this.place = this.path = null;
     return false;
   }
@@ -92,14 +97,20 @@ export class Crossing {
   /** It is ready there. */
   ready(path: Path | null = null) { if (this.place) { this.place.set = true; this.path = path; } }
   /** The road on that hand, please. */
-  take(side: 'left' | 'right', time = 0) {
-    if (!this.choice) return;
-    const was = this.wants;
-    this.wants = roadOn(side, this.choice) === this.choice.other;
-    if (this.wants !== was) { this.since = time; this.place = this.path = null; }
+  take(side: 'left' | 'right', time = 0) { if (this.choice) this.ask(roadOn(side, this.choice) === this.choice.other, time); }
+  /** The road of the other map, please, or not after all. Before the fork is in sight it is only kept in mind. */
+  ask(other: boolean, time = 0) {
+    this.asked = other;
+    if (this.choice) this.want(other, time);
+  }
+  private want(other: boolean, time: number) {
+    if (this.wants === other) return;
+    this.wants = other;
+    this.since = time;
+    this.place = this.path = null;
   }
   /** They have come over from the other map, or start anew. `done`: straight over the junction, so there is nothing to choose any more. */
-  reset(done = false) { this.choice = this.place = this.path = null; this.wants = false; this.done = done; }
+  reset(done = false) { this.choice = this.place = this.path = null; this.wants = this.asked = false; this.done = done; }
 
   now(): ForkNow | null {
     const c = this.choice;
@@ -109,11 +120,9 @@ export class Crossing {
   }
 }
 
-const placeOf = ({ data: { origin: [la0, lo0] } }: Route, [lat, lon]: Place['at']): [x: number, n: number] => [(lon - lo0) * 111_320 * Math.cos((la0 * Math.PI) / 180), (lat - la0) * 111_132];
-
 /** The place on this map's road that is the same as one on the other's: metres along the lap, and how far to the right of the middle of the road here the middle of the road there is. */
 export function landed(route: Route, { about, at }: Pick<Place, 'about' | 'at'>, reach = 15): { s: number; right: number } {
-  const [x, n] = placeOf(route, at);
+  const [x, n] = route.placeOf(at);
   let s = about, least = Infinity, right = 0;
   for (let d = -reach; d <= reach; d += 0.25) {
     const p = route.at(about + d), e = x - p.x, m = n - p.n, far = Math.hypot(e, m);
@@ -141,7 +150,7 @@ export interface Across {
  * which leads the way they ride. `heightAt`: of the ground here.
  */
 export function across(route: Route, { at, from: [dx, dn] }: Pick<Place, 'at'> & { from: [number, number] }, to: number, heightAt: (x: number, n: number) => number): Across {
-  const [x, n] = placeOf(route, at);
+  const [x, n] = route.placeOf(at);
   let end = to, p: RoutePoint = route.at(end);
   // Whoever has got farther before anybody looked comes to it later.
   for (let k = 0; k < 40 && (p.x - x) * dx + (p.n - n) * dn < 15; k++) p = route.at(end += 4);
@@ -160,7 +169,7 @@ export function across(route: Route, { at, from: [dx, dn] }: Pick<Place, 'at'> &
   const on = (m: number): { x: number; n: number; z: number } => { if (m >= long) return route.at(end + m - long); const [e, o] = spot(m); return { x: e, n: o, z: heightAt(e, o) + lift }; };
   const points = Array.from({ length: Math.ceil((long + BEYOND) / STEP) }, (_, k) => on(k * STEP)), { origin: [la, lo] } = route.data, wide = 111_320 * Math.cos((la * Math.PI) / 180);
   const find = (at: Place['at']) => {
-    const [e, o] = placeOf(route, at);
+    const [e, o] = route.placeOf(at);
     let best = null as number | null, least = 2;
     for (let k = 1; k < points.length; k++) {
       const a = points[k - 1]!, b = points[k]!, l = Math.hypot(b.x - a.x, b.n - a.n), t = Math.min(1, Math.max(0, ((e - a.x) * (b.x - a.x) + (o - a.n) * (b.n - a.n)) / (l * l))), d = Math.hypot(a.x + (b.x - a.x) * t - e, a.n + (b.n - a.n) * t - o);
@@ -173,7 +182,7 @@ export function across(route: Route, { at, from: [dx, dn] }: Pick<Place, 'at'> &
 
 /** From `s` on the road runs along that line for whoever is going to ride straight on over the junction: neither they nor the camera follow its bend any more. */
 export function runAlong(route: Route, s: number, path: Path) {
-  const points = path.map(([lat, lon, z]) => [...placeOf(route, [lat, lon]), z] as const), last = points.length - 1;
+  const points = path.map(([lat, lon, z]) => [...route.placeOf([lat, lon]), z] as const), last = points.length - 1;
   route.detour(s, s + last * STEP - 0.01, (m) => {
     const k = Math.min(last - 1, Math.floor(m / STEP)), f = m / STEP - k, a = points[k]!, b = points[k + 1]!, at = (i: 0 | 1 | 2) => a[i] + (b[i] - a[i]) * f;
     return { x: at(0), n: at(1), z: at(2) };

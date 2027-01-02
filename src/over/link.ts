@@ -65,6 +65,8 @@ export interface Handover extends Place {
 export type Word =
   /** The page inside has begun, `apart` if it has a process of its own. It is there. */
   | { is: 'here'; apart: boolean } | { is: 'ready' } | { is: 'failed' }
+  /** The road that only the map of this page has, for the small map of the other one. */
+  | { is: 'way'; way: [lat: number, lon: number][] }
   /** Get everything ready that can be seen from there. That is done, and so runs the line that leads there straight over a junction. Take the ride. It can be seen by now. */
   | { is: 'near'; place: Place; step: number } | { is: 'rest' } | { is: 'set'; path: Path | null } | { is: 'ride'; over: Handover } | { is: 'drawn' }
   /** It took too long, so the ride goes on where it was. */

@@ -59,10 +59,29 @@ describe('forks', () => {
     expect(c.other).toMatchObject({ map: 'ruda-plus', at: 48_475, back: true });
     expect([wayOf(c.stay), wayOf(c.other)]).toEqual(['Straight on', 'Turn left']);
   });
-  it('has nothing for those who come back over a road of only one map, or where there is no fork', () => {
-    // Around the corner onto the other road, or back the way they came: not without a stop.
-    expect(nextFork('ruda', 25_000, false, 31_802.55)?.metres).toBeCloseTo(31_802.55 - 25_000 + 21_182);
-    expect(nextFork('ruda', 25_000, true, 31_802.55)?.other.at).toBe(48_475);
+  it('offers the road of the other one round the corner to those who come over a road that only one has', () => {
+    const PLUS = 49_358.85, RUDA = 31_802.55;
+    // From Bartininkai into Kazlų Rūda on the short loop: right, and over the long one the other way round. And from Antanavas on the long one: left.
+    const a = nextFork('ruda', 29_918.7, false, RUDA)!, b = nextFork('ruda-plus', 47_475, false, PLUS)!;
+    expect(a).toMatchObject({ stay: { map: 'ruda' }, other: { map: 'ruda-plus', at: 48_475, back: true }, shared: 0 });
+    expect(a.metres).toBeCloseTo(1000);
+    expect([wayOf(a.stay), wayOf(a.other)]).toEqual(['Straight on', 'Turn right']);
+    expect(b).toMatchObject({ metres: 1000, stay: { map: 'ruda-plus' }, other: { map: 'ruda', at: 30_918.7, back: true }, shared: 0 });
+    expect([wayOf(b.stay), wayOf(b.other)]).toEqual(['Turn right', 'Turn left']);
+    // The same in Bartininkai for those who ride the other way round.
+    const c = nextFork('ruda', 22_182, true, RUDA)!, d = nextFork('ruda-plus', 22_182, true, PLUS)!;
+    expect(c.metres).toBeCloseTo(1000); expect(c).toMatchObject({ other: { map: 'ruda-plus', at: 21_182, back: false }, shared: 0 });
+    expect([wayOf(c.stay), wayOf(c.other)]).toEqual(['Turn right', 'Turn left']);
+    expect(d.metres).toBeCloseTo(1000); expect(d).toMatchObject({ other: { map: 'ruda', at: 21_182, back: false }, shared: 0 });
+    expect([wayOf(d.stay), wayOf(d.other)]).toEqual(['Straight on', 'Turn right']);
+  });
+  it('has something to choose wherever two of them meet, from every side', () => {
+    // Where the one road of both begins or ends, both of its arms are there to come from.
+    for (const { roads, ends, after } of FORKS) for (const [map, arm] of Object.entries(roads) as [MapId, { at: number }][]) for (const back of [false, true]) {
+      if (ends && (ends !== map || back)) continue;
+      const before = arm.at + (back ? 300 : -300), c = nextFork(map, before, back, routeOf(map).length);
+      expect(c?.metres, `${map} ${arm.at} ${back} ${after}`).toBeCloseTo(300, 0);
+    }
     expect(nextFork('valakampiai', 100, false, 5268.68)).toBeNull();
   });
 });
@@ -82,17 +101,17 @@ describe('the forks between Bezdonys and Verkiai', () => {
   });
   it('offers the loop to those who come from Verkiai: straight on, the other way round', () => {
     const c = nextFork('treniruociu', 31_064, false, TREN)!;
-    expect(c).toMatchObject({ metres: 1000, other: { map: 'bezdonys', at: 9_349.85, back: true }, shared: 0 });
+    expect(c.metres).toBeCloseTo(1000); expect(c).toMatchObject({ other: { map: 'bezdonys', at: 9_349.85, back: true }, shared: 0 });
     expect([wayOf(c.stay), wayOf(c.other)]).toEqual(['Turn left', 'Straight on']);
   });
   it('and to those who come back from Bezdonys', () => {
     const c = nextFork('treniruociu', 33_064, true, TREN)!;
-    expect(c).toMatchObject({ metres: 1000, other: { map: 'bezdonys', at: 9_349.85, back: true }, shared: 11_880 });
+    expect(c.metres).toBeCloseTo(1000); expect(c).toMatchObject({ other: { map: 'bezdonys', at: 9_349.85, back: true }, shared: 11_880 });
     expect([wayOf(c.stay), wayOf(c.other)]).toEqual(['Turn right', 'Turn left']);
   });
   it('offers the loop where the way from Verkiai ends, and only there', () => {
     const c = nextFork('treniruociu', 42_270, false, TREN)!;
-    expect(c).toMatchObject({ metres: 1000, stay: { map: 'treniruociu', ends: true }, other: { map: 'bezdonys', at: 243.7, back: false } });
+    expect(c.metres).toBeCloseTo(1000); expect(c).toMatchObject({ stay: { map: 'treniruociu', ends: true }, other: { map: 'bezdonys', at: 243.7, back: false } });
     expect([wayOf(roadOn('left', c)), wayOf(roadOn('right', c))]).toEqual(['Finish here', 'Straight on']);
     // Those on the loop have nothing to choose there, and nobody on the way back from its end.
     expect(nextFork('bezdonys', 20_000, false, BEZ)?.other.at).toBe(32_064);

@@ -63,7 +63,12 @@ export interface RideState {
   rep: number;
   /** Two roads to choose from, a little farther on. */
   fork: ForkNow | null;
+  /** The road of the other map, which they can choose from far off, or null where none parts from theirs. */
+  other: OtherRoad | null;
 }
+
+/** `metres`: to where the roads part. `picked`: they take it. `instead`: and not the rest of the one they are on. `ends`: theirs is at its end there. `meets`: they come to it over a road that only theirs has. `late`: they are so close to it that nothing can be chosen any more. */
+export interface OtherRoad { name: string; metres: number; picked: boolean; instead: boolean; ends: boolean; meets: boolean; late: boolean }
 
 /** What the display of a ride takes along to another map: the watts of the last seconds with it. */
 export interface Shown { keyboard: boolean; folded: boolean; heart: string | null; watts: [ago: number, watts: number][] }
@@ -177,6 +182,8 @@ export interface UiActions {
   settingsChanged(s: Settings): void;
   /** At the fork ahead, take the road on this hand. */
   takeRoad(side: 'left' | 'right'): void;
+  /** The same from far off: the road of the other map, or not after all. */
+  askRoad(other: boolean): void;
   nextCamera(): void;
   /** The rider raises an open palm to the cyclists nearby. */
   greet(): void;
