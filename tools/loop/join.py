@@ -172,8 +172,15 @@ print('squares of ground', len(tiles['at']), 'of streets', len(streets['at']))
 Ta, Tb = np.fromfile(OUT + 'trees.bin', TREE), np.fromfile(OLD + 'trees.bin', TREE); where = lambda T: np.c_[T['e'], T['n']] / PER
 theirs = cKDTree(B[first:last, :2]); pb = where(Tb); near_ = all_.query(pb)[0]; fromb = (mine(pb) <= .5) & ((near_ < 900) | (theirs.query(pb)[0] > 175)); pa = where(Ta); froma = mine(pa) > .5
 if BOTH: froma &= ~shapely.contains_xy(shapely.union_all([shapely.Polygon(q['ring']).buffer(0) for q in wa['ponds']]).buffer(-.5), pa)  # the loops of before had some trees in the water
+def on_street(p, high):
+    """What stands on the asphalt, or closer to it than a tree or a bush may: the edge of a street isn't the same to the centimetre in both."""
+    im = np.asarray(Image.open(NEW + 'streets.png'))[..., 0]; full = streets['px'] + 2 * streets['rim']; c, r = (np.floor(v / streets['size']).astype(int) for v in (p[:, 0] - streets['x0'], streets['n1'] - p[:, 1]))
+    k = np.full(streets['cols'] * (r.max() + 1), -1); q = np.array(streets['at']); q = q[q < len(k)]; k[q] = np.arange(len(q)); k = k[r * streets['cols'] + c]; on = k >= 0; k, r, c, e, n = k[on], r[on], c[on], *p[on].T; step = streets['size'] / streets['px']
+    x, y = (e - streets['x0'] - c * streets['size']) / step + streets['rim'] - .5, (streets['n1'] - n - r * streets['size']) / step + streets['rim'] - .5; i, j = np.floor(x).astype(int), np.floor(y).astype(int); u, v = x - i, y - j
+    one = lambda a, b: im[k // streets['across'] * full + j + b, k % streets['across'] * full + i + a].astype(float); deep = ((one(0, 0) * (1 - u) + one(1, 0) * u) * (1 - v) + (one(0, 1) * (1 - u) + one(1, 1) * u) * v) / 255 - .5
+    out = np.zeros(len(p), bool); out[on] = deep * 2 * xb['range'] > np.where(high[on], -.52, -.82); print('too close to a street', int(out.sum())); return out
 def grown(T, p, H_, w, onto=H, low=hmin): T = T.copy(); T['y'] = np.round((T['y'] / 100 + w['hmin'] - at(H_, p) + at(onto, p) - low) * 100).clip(0, 65535); return T
-T = np.r_[grown(Tb[fromb], pb[fromb], Hb, wb), grown(Ta[froma], pa[froma], Ha, wa)]; T = T[by_square(T['e'], T['n'])]; T.tofile(NEW + 'trees.bin'); print('trees', len(T), 'its own', int(froma.sum()), 'left out', int((~fromb).sum()))
+T = np.r_[grown(Tb[fromb], pb[fromb], Hb, wb), grown(Ta[froma], pa[froma], Ha, wa)]; T = T[~on_street(where(T), T['w'] > 0)]; T = T[by_square(T['e'], T['n'])]; T.tofile(NEW + 'trees.bin'); print('trees', len(T), 'its own', int(froma.sum()), 'left out', int((~fromb).sum()))
 def views(folder):
     v, o, out = np.fromfile(folder + 'views.bin', '<u2'), 0, []
     while o < len(v): out.append(v[o + 1:o + 1 + int(v[o])]); o += int(v[o]) + 1
