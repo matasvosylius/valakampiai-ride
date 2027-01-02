@@ -67,8 +67,8 @@ export interface RideState {
   other: OtherRoad | null;
 }
 
-/** `metres`: to where the roads part. `picked`: they take it. `instead`: and not the rest of the one they are on. `ends`: theirs is at its end there. */
-export interface OtherRoad { name: string; metres: number; picked: boolean; instead: boolean; ends: boolean }
+/** `metres`: to where the roads part. `picked`: they take it. `instead`: and not the rest of the one they are on. `ends`: theirs is at its end there. `meets`: they come to it over a road that only theirs has. `late`: they are so close to it that nothing can be chosen any more. */
+export interface OtherRoad { name: string; metres: number; picked: boolean; instead: boolean; ends: boolean; meets: boolean; late: boolean }
 
 /** What the display of a ride takes along to another map: the watts of the last seconds with it. */
 export interface Shown { keyboard: boolean; folded: boolean; heart: string | null; watts: [ago: number, watts: number][] }

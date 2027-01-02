@@ -1125,10 +1125,10 @@ export class Ui implements UiApi {
     box.classList.toggle('over', !!o?.picked);
     box.classList.toggle('instead', !!o?.instead);
     // Close to the fork there are two big buttons for it.
-    otherRoad.hidden = !o || !this.hud.fork.hidden;
+    otherRoad.hidden = !o || o.late || !this.hud.fork.hidden;
     if (!o) return;
     put(otherWhat, !o.picked ? `Switch to ${o.name}` : o.ends ? 'Finish there instead' : `Stay on ${MAP.name}`);
-    put(otherWhere, `${o.picked ? 'You switch' : o.ends ? 'Your road ends' : 'The roads part'} in ${o.metres >= 1000 ? `${(o.metres / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(o.metres / 10) * 10)} m`}`);
+    put(otherWhere, `${o.picked ? 'You switch' : o.ends ? 'Your road ends' : o.meets ? 'The roads meet' : 'The roads part'} in ${o.metres >= 1000 ? `${(o.metres / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(o.metres / 10) * 10)} m`}`);
   }
 
   private place(s: number, onMap: Marker, onProfile: Marker): number {

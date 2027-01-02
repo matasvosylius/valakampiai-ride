@@ -17,9 +17,9 @@ interface Fork {
 /** tests/forks.test.ts holds these, and what is below, against the roads themselves. */
 export const FORKS: readonly Fork[] = [
   // Antanavo g. and Kazlų Rūdos g.: left on the short loop, straight on for Antanavas on the long one.
-  { shared: 33, long: 22_066, after: false, roads: { ruda: { at: 21_182, bearing: 103 }, 'ruda-plus': { at: 21_182, bearing: 214 } } },
+  { shared: 33, long: 22_066, after: false, roads: { ruda: { at: 21_182, bearing: 103, bends: 16 }, 'ruda-plus': { at: 21_182, bearing: 214, bends: 16 } } },
   // The same two on the other side, for those who ride the other way round.
-  { shared: 74, long: 22_066, after: true, roads: { ruda: { at: 30_918.7, bearing: 254 }, 'ruda-plus': { at: 48_475, bearing: 139 } } },
+  { shared: 74, long: 22_066, after: true, roads: { ruda: { at: 30_918.7, bearing: 254, bends: 16 }, 'ruda-plus': { at: 48_475, bearing: 139, bends: 16 } } },
   // In Bezdonys: the loop turns right towards Ąžuolinė, straight on it goes to Nemenčinė and Verkiai.
   { shared: 145, long: 11_880, after: true, roads: { bezdonys: { at: 9_349.85, bearing: 233, bends: 24 }, treniruociu: { at: 32_064, bearing: 40, bends: 40 } } },
   // Treniruočių ratas ends at the start line of the loop round Bezdonys. Whoever has seen their time there can ride on into a lap of that one.
@@ -45,8 +45,8 @@ export interface Choice {
   shared: number;
 }
 
-/** Whoever comes over a road that only one map has can go on over the other one's as long as it leads nearly straight on. */
-const STRAIGHT = 30;
+/** Up to so many degrees it is straight on. Whoever comes over a road that only one map has can go on over the other one's if that turns off no more sharply than CORNER: a corner to ride round, not the way back. */
+const STRAIGHT = 30, CORNER = 80;
 const round = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
 
 /** The next fork ahead of somebody at `s`, as the map counts it, or null if the map has none. `length`: of its lap. `back`: they ride the other way round. */
@@ -61,7 +61,7 @@ export function nextFork(map: MapId, s: number, back: boolean, length: number): 
     const heading = (both ? shared : own.bearing) + 180;
     for (const [id, arm] of Object.entries(roads) as [MapId, Arm][]) {
       const turn = round(arm.bearing - heading);
-      if (id === map || (!both && Math.abs(turn) > STRAIGHT)) continue;
+      if (id === map || (!both && Math.abs(turn) > CORNER)) continue;
       next = { metres, stay: { map, turn: round((both ? own.bearing : shared) - heading), bends: own.bends ?? 0, ...(ends && { ends: true }) }, other: { map: id, turn, at: arm.at, bends: arm.bends ?? 0, back: after }, shared: both ? long : 0 };
     }
   }

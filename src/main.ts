@@ -49,7 +49,7 @@ import { nameClear } from './ui/friends';
 import { Ui } from './ui/ui';
 import { parseWorkout, type Workout } from './workouts/parse';
 import { MAPS, isMap, MAP, type MapId, mapFile, mapGone, outside } from './maps';
-import { across, type Across, Crossing, runAlong, type Here, landed, STRAIGHTENS } from './over/crossing';
+import { across, type Across, Crossing, runAlong, SIGHT, type Here, landed, STRAIGHTENS } from './over/crossing';
 import { INSIDE } from './over/inside';
 import { able, Link, type Handover, type Place as Spot, type Word } from './over/link';
 import { buildBuildings, seeded } from './world/buildings';
@@ -584,7 +584,7 @@ async function main() {
   const otherRoad = (at: number): RideState['other'] => {
     if (!parts || link.state !== 'ready') return null;
     const { other, stay, shared, metres } = parts, own = ownOf(MAP.id, route), picked = crossing.asked, ends = !!stay.ends;
-    return { name: MAPS[other.map].name, metres, picked, ends, instead: picked && shared > 0 && !ends && !(own && at > own[0] && at < own[1]) };
+    return { name: MAPS[other.map].name, metres, picked, ends, meets: !shared, late: metres < SIGHT && !crossing.choice, instead: picked && shared > 0 && !ends && !(own && at > own[0] && at < own[1]) };
   };
   /** Looks for forks ahead, and goes over to the other map where the rider wants to. With friends everybody stays on their loop. */
   const lookAhead = () => {
