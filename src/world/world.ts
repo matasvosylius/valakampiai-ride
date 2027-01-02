@@ -8,7 +8,7 @@ import { RoadIndex, Surface, buildGround } from './ground';
 import { buildPlants } from './plants';
 import { buildRoad } from './road';
 import { buildStreets } from './streets';
-import { STEPS, budget, down, firstStep, type Level, type Quality } from './pace';
+import { STEPS, budget, down, firstStep, type Level, type Quality, timeOf } from './pace';
 import { finished, lean, setAnisotropy, small, texture, usePictures } from './textures';
 import { breathe, clearUp, forgetPictures, handOver, pause } from './thrift';
 import { pixels } from './tiles';
@@ -170,14 +170,15 @@ export class World {
     this.resize();
   }
 
-  /** Milliseconds it takes to draw what is in view just now, from the first order until the graphics chip is done: the best of a few, as chips wake up slowly. */
-  time(focus: THREE.Vector3, most = 700): number {
-    const gl = this.renderer.getContext(), px = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), from = performance.now();
-    let best = Infinity;
-    this.render(focus, 0);
-    done();
-    for (let i = 0; i < 12 && (i < 2 || performance.now() - from < most); i++) { const t = performance.now(); this.render(focus, 0); done(); best = Math.min(best, performance.now() - t); }
-    return best;
+  /** Milliseconds it takes to draw what is in view just now, see `timeOf`. */
+  time(focus: THREE.Vector3, most: number, enough = 0): number {
+    const gl = this.renderer.getContext(), px = new Uint8Array(4);
+    return timeOf((n) => {
+      const from = performance.now();
+      for (let i = 0; i < n; i++) this.render(focus, 0);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return performance.now() - from;
+    }, most, enough);
   }
 
   /** Finds the step at which this computer draws fast enough, before anybody rides. */
@@ -191,7 +192,7 @@ export class World {
       await breathe();
     }
     for (let tries = 0; tries < 4; tries++) {
-      const steps = down(this.time(focus, 350), budget(this.step));
+      const enough = budget(this.step), steps = down(this.time(focus, tries ? 350 : 2000, enough), enough);
       if (!steps || this.step === STEPS.length - 1) return;
       this.go(this.step + steps);
       await pause();
