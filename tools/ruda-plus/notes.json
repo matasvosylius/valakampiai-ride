@@ -982,7 +982,7 @@
   {"at": [7065.1, -3895.8], "seen": "partly", "roof": "gable", "cover": "slate", "roofColour": "#8a867f"},
   {"at": [7078.9, -3879.3], "seen": "partly", "roof": "gable", "cover": "slate", "roofColour": "#8d8d8a", "attic": true},
   {"at": [7067.9, -3884.7], "seen": "partly", "roof": "gable", "cover": "slate", "roofColour": "#85868a", "attic": true},
-  {"at": [7029.7, -3889.3], "seen": "clear", "look": "shed", "storeys": 1, "storeyHeight": 2.9, "roof": "gable", "pitch": 38, "cover": "slate", "roofColour": "#57565a", "wall": "timber", "colour": "#4d4b4b", "attic": false, "blind": [70, 160, 250, 340], "fence": "none"},
+  {"at": [7029.7, -3889.3], "seen": "clear", "look": "shed", "storeys": 1, "storeyHeight": 2.9, "roof": "gable", "pitch": 38, "cover": "slate", "roofColour": "#57565a", "wall": "timber", "colour": "#4d4b4b", "attic": false, "blind": [70, 160, 250, 340], "door": false, "fence": "none"},
   {"at": [7026.8, -3823.3], "seen": "partly", "look": "villa", "storeys": 2, "attic": true, "roof": "gable", "cover": "slate", "roofColour": "#8a5a48", "wall": "plaster", "colour": "#e4e0d8"},
   {"at": [6993.8, -3839.0], "roof": "gable", "cover": "slate", "roofColour": "#8a867f", "seen": "partly", "look": "shed", "storeys": 1, "wall": "timber", "colour": "#a05a35"},
   {"at": [6950.2, -3867.1], "roof": "hip", "cover": "slate", "roofColour": "#4b342b", "seen": "partly", "look": "cottage", "storeys": 1, "wall": "plaster", "colour": "#d6d3ca"},

@@ -737,7 +737,7 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
       for (const q of road) { const d = (q[0] - R.cx) ** 2 + (q[1] - R.cy) ** 2; if (d < best) { best = d; to = q; } }
       const l = Math.hypot(to[0] - R.cx, to[1] - R.cy), tx = (to[0] - R.cx) / l, ty = (to[1] - R.cy) / l;
       let score = -Infinity, drive = 2.6;
-      const wantGarage = fact?.extras?.includes('garage') || (!fact && area > 105 && look !== 'cottage' && !grand(look) && rnd() < 0.6) || (look === 'shed' && roof !== 'arch' && area > 15);
+      const wantGarage = fact?.door !== false && (fact?.extras?.includes('garage') || (!fact && area > 105 && look !== 'cottage' && !grand(look) && rnd() < 0.6) || (look === 'shed' && roof !== 'arch' && area > 15));
       const spots = p.map((a, i) => {
         const b = p[(i + 1) % p.length]!, L = Math.hypot(b[0] - a[0], b[1] - a[1]), oe = (b[1] - a[1]) / L, on = -(b[0] - a[0]) / L;
         return { a, b, L, oe, on, i, u: (x: number): P2 => [a[0] + ((b[0] - a[0]) * x) / L, a[1] + ((b[1] - a[1]) * x) / L] };
