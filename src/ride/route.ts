@@ -159,6 +159,12 @@ export class Route {
     return best * this.ds;
   }
 
+  /** Where a place lies on this map, metres east and north. */
+  placeOf([lat, lon]: readonly [lat: number, lon: number]): [x: number, n: number] {
+    const [la0, lo0] = this.data.origin;
+    return [(lon - lo0) * 111320 * Math.cos((la0 * Math.PI) / 180), (lat - la0) * KY];
+  }
+
   /** Latitude and longitude, for the recorded file. */
   latLon(s: number): [number, number] {
     const [la0, lo0] = this.data.origin;

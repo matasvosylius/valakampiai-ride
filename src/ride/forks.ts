@@ -27,6 +27,8 @@ export const FORKS: readonly Fork[] = [
 ];
 /** From where to where a map has a road of its own, metres along it. A way with two ends begins on it. */
 export const OWN: Partial<Record<MapId, readonly [from: number | null, to: number]>> = { ruda: [21_182, 30_918.7], 'ruda-plus': [21_182, 48_475], bezdonys: [930, 9_349.85], treniruociu: [null, 32_064] };
+/** From where to where that is on a route: a way with two ends has it from its beginning. */
+export const ownOf = (map: MapId, route: { from: number }): [from: number, to: number] | null => { const own = OWN[map]; return own ? [own[0] ?? route.from, own[1]] : null; };
 /** Where the lap of this map begins on the other one of the two, metres along that. The others begin at the same place. */
 const BEGINS: Partial<Record<MapId, number>> = { bezdonys: 43_026.29 };
 

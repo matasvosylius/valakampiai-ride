@@ -36,7 +36,8 @@ export class LoopDrawing {
   private minZ = Infinity; private spanZ = 1;
   private readonly pad = 110;
 
-  constructor(readonly route: Route, streets: [number, string][]) {
+  /** `beside`: the road of another map that the drawing has to have room for, metres east and north. */
+  constructor(readonly route: Route, streets: [number, string][], private readonly beside: [x: number, n: number][] = []) {
     const { x, n, z } = route.data;
     let maxX = -Infinity, minN = Infinity, maxZ = -Infinity;
     for (let i = this.first; i < this.last; i++) {
@@ -44,6 +45,7 @@ export class LoopDrawing {
       minN = Math.min(minN, n[i]!); this.maxN = Math.max(this.maxN, n[i]!);
       this.minZ = Math.min(this.minZ, z[i]!); maxZ = Math.max(maxZ, z[i]!);
     }
+    for (const [e, o] of beside) { this.minX = Math.min(this.minX, e); maxX = Math.max(maxX, e); minN = Math.min(minN, o); this.maxN = Math.max(this.maxN, o); }
     this.w = maxX - this.minX + 2 * this.pad;
     this.h = this.maxN - minN + 2 * this.pad;
     this.spanZ = maxZ - this.minZ || 1;
@@ -113,9 +115,10 @@ export class LoopDrawing {
     return { here, set: (street: string) => here.setAttribute('d', parts.get(street) ?? '') };
   }
 
-  /** `start`: where laps begin. */
-  map(start: number) {
-    const { from, to, open } = this.route, full = `${this.mapPath(from, to)}${open ? '' : 'Z'}`;
+  /** `start`: where laps begin. `own`: from where to where the road is not the same as that of the map beside. */
+  map(start: number, own: [from: number, to: number] | null = null) {
+    const { from, to, open } = this.route, full = own ? `${own[0] > from ? this.mapPath(from, own[0]) : ''}${this.mapPath(own[1], to)}` : `${this.mapPath(from, to)}${open ? '' : 'Z'}`;
+    const other = this.beside.map(([x, n], i) => `${i ? 'L' : 'M'}${(this.mapX(x) * 1000).toFixed(1)} ${(this.mapY(n) * 1000).toFixed(1)}`).join('');
     const { here, set } = this.highlight('way', (a, b) => this.mapPath(a, b));
     /** The start line, drawn across the road. The drawing is stretched, so directions are stretched with it. */
     const across = (s: number) => {
@@ -125,7 +128,7 @@ export class LoopDrawing {
     };
     const line = svg('path', { class: 'line', d: (open ?? [start]).map(across).join('') });
     const el = svg('svg', { viewBox: '0 0 1000 1000', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-      svg('path', { class: 'way', d: full }), here, line);
+      ...(own ? [svg('path', { class: 'way other', d: other }), svg('path', { class: 'way own', d: this.mapPath(...own) })] : []), svg('path', { class: 'way', d: full }), here, line);
     const box = h('div', { className: 'map' });
     box.style.aspectRatio = `${this.w} / ${this.h}`;
     box.append(el);

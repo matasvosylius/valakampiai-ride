@@ -299,6 +299,40 @@ describe('choosing', () => {
     expect(x.step(at(270), true, here())).toBe(false);
     expect(x.now()).toBeNull();
   });
+  it('keeps in mind what they have asked for long before the fork, until they change their mind', () => {
+    const x = new Crossing();
+    x.step(at(12_000), true, here());
+    x.ask(true);
+    expect([x.asked, x.wants, x.now()]).toEqual([true, false, null]);
+    x.step(at(SIGHT + 50), true, here(0, 60));
+    expect(x.prepare(here(0, 60))).toBeNull(); // too early to get anything ready
+    x.step(at(1900), true, here(0, 80));
+    expect([x.wants, x.now()?.right.picked]).toEqual([true, true]);
+    expect(x.prepare(here(0, 80))).toBe(15);
+    x.ready();
+    expect(x.step(at(1890), true, here(10, 80.5))).toBe(false); // it has to stand a moment, like any other choice
+    expect(x.step(at(1880), true, here(20, 82))).toBe(true);
+    x.reset();
+    expect(x.asked).toBe(false);
+
+    const y = new Crossing();
+    y.step(at(12_000), true, here());
+    y.ask(true); y.ask(false);
+    y.step(at(1900), true, here());
+    expect(y.wants).toBe(false);
+    // The arrows at the fork say the same.
+    y.take('right');
+    expect(y.asked).toBe(true);
+    y.take('left');
+    expect([y.asked, y.wants]).toEqual([false, false]);
+  });
+  it('forgets it where the other map isn’t ready in time', () => {
+    const x = new Crossing();
+    x.step(at(12_000), true, here());
+    x.ask(true);
+    for (const m of [1900, 1000, 300, 20, 10]) expect(x.step(at(m), true, here(0, 2000 - m))).toBe(false);
+    expect([x.asked, x.wants]).toEqual([false, false]);
+  });
   it('goes over long before the fork, once the other page is ready for that place and nobody can see it', () => {
     const x = new Crossing();
     x.step(at(1500), true, here(0, 10));

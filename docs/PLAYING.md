@@ -31,7 +31,9 @@ Behind another rider you save up to about a third of the air resistance, and clo
 
 ## Choosing your road
 
-Where the roads of two loops part, you can go over to the other one without stopping. From 2 km before such a place the display shows both roads: press **←** or **→**, or click one. Do nothing and you stay on your own. It works at these places:
+Where the roads of two loops part, you can go over to the other one without stopping. From 2 km before such a place the display shows both roads: press **←** or **→**, or click one. Do nothing and you stay on your own.
+
+You can also choose long before that. The small map shows both loops, the one you ride bright and the other one dim. Click the map, or the line below it, and the two change places: from the junction on you ride the bright one. Click again to stay on your own. It works at these places:
 
 - **Kazlųrūdietiškas and Kazlųrūdietiškas+** share 22 km. You choose in Bartininkai, or in Kazlų Rūda if you ride the other way round.
 - **Bezdonių - Tapelių ratas and Treniruočių ratas** share the 12 km from Bezdonys through Ąžuolinė and Tapeliai. In Bezdonys they part: from the loop you can ride on to Nemenčinė and Verkiai, and from there you can go on over the loop, whichever way round you ride.

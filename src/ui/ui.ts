@@ -57,6 +57,8 @@ const cell = (className: string, value: Readout, label: Child) => h('div', { cla
 export class Ui implements UiApi {
   private readonly settings: Settings;
   private readonly loop: LoopDrawing;
+  /** The same for the small map of a ride, which can have the road of another map on it. */
+  private small: LoopDrawing;
   private screen: Screen = 'start';
 
   private trainer: { state: TrainerState; name: string; note: string } = { state: 'idle', name: '', note: '' };
@@ -126,12 +128,12 @@ export class Ui implements UiApi {
   private lastState: RideState | null = null;
 
   constructor(
-    root: HTMLElement, private readonly route: Route, streets: [number, string][],
+    root: HTMLElement, private readonly route: Route, private readonly streets: [number, string][],
     private readonly actions: UiActions, settings: Settings, places: MapPlace[] = [],
   ) {
     this.settings = { ...settings };
     if (this.settings.ghostLap !== null && route.data.ghost.length && !route.data.ghost[this.settings.ghostLap]) this.settings.ghostLap = null;
-    this.loop = new LoopDrawing(route, streets);
+    this.loop = this.small = new LoopDrawing(route, streets);
     this.pins = new Pins(route, [...places.map((p): Place => ({ name: p.name, e: p.at[0], n: p.at[1], kind: p.kind })), ...(places.some((p) => p.kind === 'village') ? [] : this.streetPlaces())], (s) => this.setStart(s)); // where whole villages have room, streets would only crowd them
     this.start = this.buildStart();
     this.look = this.buildLook();
@@ -802,9 +804,12 @@ export class Ui implements UiApi {
     const doneLap = h('span'), doneTime = h('b', { className: 'v-mid' }), doneWatts = h('span'), note = h('p', { className: 'note-of' }), done = h('div', { className: 'lap-done', hidden: true, attrs: { role: 'status' } }, h('p', {}, doneLap, doneTime, doneWatts), note);
     const caption = h('p', { className: 'near-what' }), near = h('ol', { className: 'near' }), around = h('div', { className: 'around', hidden: true }, caption, near);
     const lapLine = h('p', { className: 'lap-line', hidden: true, attrs: { role: 'status' } });
+    const swap = () => { const o = this.lastState?.other; if (o) this.actions.askRoad(!o.picked); };
+    const otherWhat = h('b'), otherWhere = h('span'), otherRoad = h('button', { type: 'button', className: 'other-road', hidden: true, onclick: pressed(swap) }, otherWhat, otherWhere);
+    map.box.addEventListener('click', swap);
     const place = h('section', { className: 'plate place', attrs: { 'aria-label': 'Map and lap' } }, map.box,
       h('div', { className: 'laps-now' }, cell('', r.lapTime, r.lap.el), gapCell, h('div', { className: 'far' }, cell('total', r.riding, 'total'), cell('', r.distance, 'km'), repCell),
-        TOUCH ? h('button', { type: 'button', className: 'hold', title: 'Pause', attrs: { 'aria-label': 'Pause the ride' }, onclick: () => this.setPaused(true) }) : ''), lapLine, done, rival, around);
+        TOUCH ? h('button', { type: 'button', className: 'hold', title: 'Pause', attrs: { 'aria-label': 'Pause the ride' }, onclick: () => this.setPaused(true) }) : ''), otherRoad, lapLine, done, rival, around);
 
     // ---- bottom right: the road
     const street = h('p', { className: 'street' });
@@ -856,7 +861,7 @@ export class Ui implements UiApi {
     const notice = h('p', { className: 'notice', hidden: true, attrs: { role: 'alert' } });
     const el = h('div', { className: 'hud', hidden: true }, effort, h('div', { className: 'middle' }, notice, fork, training, stop, offer), place, road, TOUCH ? how : keys);
 
-    return { el, place, lapLine, r, map, profile, dots, zones, way, wind, rival, rivalPlace, rivalText, done, doneLap, doneTime, doneWatts, note, around, caption, near, gapCell, gapLabel, heartCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
+    return { el, place, lapLine, otherRoad, otherWhat, otherWhere, r, map, profile, dots, zones, way, wind, rival, rivalPlace, rivalText, done, doneLap, doneTime, doneWatts, note, around, caption, near, gapCell, gapLabel, heartCell, repCell, street, strip, chartSlot, targetLabel, free, leftCell, next, progress, notice,
       fork, forkState, roads, training, task, state, hint, plan, bunched, offer, offerWho, offerWhat, offerWhere, join, joinText, stop, stopHead, stopState, rows, pull, pullText, alone, power, erg, ergWhose, ergKey, ergText, keys, how, chart: null as ReturnType<typeof workoutChart> | null };
   }
 
@@ -898,6 +903,7 @@ export class Ui implements UiApi {
       r.grade.set(Math.round(state.grade * 1000) || 0);
       this.updateCompany(state, watts, now);
       this.updateFork(state.fork);
+      this.updateOther(state.other);
       this.updateRival(state);
     }
 
@@ -1102,10 +1108,33 @@ export class Ui implements UiApi {
     if (q) this.actions.pickTeam(q.asked ? null : i);
   }
 
+  /** The small map shows the road of the other map as well, which the rider can choose. `own`: where the one of this map is a road of its own. */
+  showOther(beside: [x: number, n: number][], own: [from: number, to: number]) {
+    const { map } = this.hud, loop = this.small = new LoopDrawing(this.route, this.streets, beside), { box, setStreet } = loop.map(MAP.line, own);
+    map.box.style.aspectRatio = box.style.aspectRatio;
+    map.box.firstElementChild!.replaceWith(box.firstElementChild!);
+    map.setStreet = setStreet;
+    setStreet(this.street);
+    this.riderKey = this.ghostKey = NaN;
+  }
+
+  /** The road that parts from theirs somewhere ahead: bright on the small map if they take it, else dim. */
+  private updateOther(o: RideState['other']) {
+    const { map: { box }, otherRoad, otherWhat, otherWhere } = this.hud, put = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
+    box.classList.toggle('two', !!o);
+    box.classList.toggle('over', !!o?.picked);
+    box.classList.toggle('instead', !!o?.instead);
+    // Close to the fork there are two big buttons for it.
+    otherRoad.hidden = !o || !this.hud.fork.hidden;
+    if (!o) return;
+    put(otherWhat, !o.picked ? `Switch to ${o.name}` : o.ends ? 'Finish there instead' : `Stay on ${MAP.name}`);
+    put(otherWhere, `${o.picked ? 'You switch' : o.ends ? 'Your road ends' : 'The roads part'} in ${o.metres >= 1000 ? `${(o.metres / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(o.metres / 10) * 10)} m`}`);
+  }
+
   private place(s: number, onMap: Marker, onProfile: Marker): number {
     const p = this.route.at(s);
     const along = clamp(this.loop.share(this.route.wrap(s)), 0, 1);
-    onMap.move(this.loop.mapX(p.x), this.loop.mapY(p.n));
+    onMap.move(this.small.mapX(p.x), this.small.mapY(p.n));
     onProfile.move(along, this.loop.profileY(p.z));
     return along;
   }
