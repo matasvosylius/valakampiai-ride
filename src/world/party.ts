@@ -20,14 +20,14 @@ const JOINTS: readonly (readonly [Joint, Joint | '', number, number, number])[] 
   ['hips', '', 0, 0.97, 0], ['belly', 'hips', 0, 1.08, 0], ['chest', 'belly', 0, 1.24, 0], ['neck', 'chest', -0.01, 1.5, 0], ['head', 'neck', 0.004, 1.6, 0],
   ...(['R', 'L'] as const).flatMap((k) => RIGHT.map(([name, parent, f, y, x]) => [`${name}${k}`, (/hips|chest/.test(parent) ? parent : parent + k), f, y, k === 'R' ? x : -x] as [Joint, Joint, number, number, number])),
 ];
-const NAMES = JOINTS.map((j) => j[0]), joint = Object.fromEntries(JOINTS.map(([n, , f, y, x]) => [n, F(f, y, x)])) as Record<Joint, V3>;
+export const NAMES = JOINTS.map((j) => j[0]), joint = Object.fromEntries(JOINTS.map(([n, , f, y, x]) => [n, F(f, y, x)])) as Record<Joint, V3>;
 /** Which skin each bone moves: a line from the joint to here, and how thick the flesh is around it. */
 const REACH: Record<string, [V3, number]> = {
   hips: [F(0, 0.9), 0.13], belly: [F(0, 1.17), 0.115], chest: [F(0, 1.42), 0.14], neck: [F(0.002, 1.58), 0.055], head: [F(0.01, 1.78), 0.08],
   arm: [F(-0.022, 1.255, 0.385), 0.045], fore: [F(-0.002, 1.075, 0.565), 0.034], hand: [F(0.01, 0.99, 0.65), 0.03], thigh: [F(0.006, 0.52, 0.104), 0.075], shank: [F(-0.02, 0.11, 0.112), 0.045], foot: [F(0.12, 0.03, 0.12), 0.04],
 };
 
-interface Looks {
+export interface Looks {
   /** 0 to 1: how heavy his muscles are. */
   muscle: number;
   skin: string; hair: string; beard: number;
@@ -35,6 +35,8 @@ interface Looks {
   crop: number;
   wears: 'shorts' | 'sweats'; cloth: string; stripe: string; shoes: string; glasses: string;
   size: number;
+  /** The colour of a tight vest without sleeves, for whoever wears one, and whether he has a moustache. */
+  vest?: string; moustache?: boolean;
 }
 export const LADS: readonly [Looks, Looks] = [
   { muscle: 1, skin: '#c69170', hair: '#2a1e15', beard: 1, crop: 0.007, wears: 'shorts', cloth: '#1f8a8c', stripe: '#eef0ec', shoes: '#e9e9e4', glasses: '#16181c', size: 1.01 },
@@ -98,6 +100,18 @@ function worn({ wears }: Looks): Field {
     return smax(smax(smin(seat(x, y, z), leg(x, y, z), 0.04) + fold * smooth(0.165, 0.19, y) + cuff, y - WAIST, 0.01), 0.112 - y, 0.01);
   };
 }
+/** A vest without sleeves that hangs over the waistband: straps over the shoulders, deep armholes, a round neck. */
+function vest(lad: Looks): Field {
+  // It spans what lies under it, and somebody who likes his supper fills it.
+  const body = bare(lad), below = worn(lad), belly = ellipsoid(F(0.026, 1.115), 0.148, 0.2, 0.128), ribs = ellipsoid(F(0.02, 1.27), 0.15, 0.16, 0.117), skin: Field = (x, y, z) => smin(body(x, y, z), smin(belly(x, y, z), ribs(x, y, z), 0.05), 0.025);
+  return (x, y, z) => {
+    const wide = lerp(0.066, 0.1, smooth(1.475, 1.55, y)), neck = y > 1.52 ? 0 : (y - 1.52) / (z < 0 ? 0.125 : 0.07), fold = 0.0028 * Math.sin(y * 62 + z * 30 + 14 * x) * Math.sin(z * 41 - y * 17) * smooth(1.24, 1.05, y);
+    const cloth = (y < 1.1 ? smin(skin(x, y, z), below(x, y, z), 0.04) : skin(x, y, z)) - 0.0065 - 0.012 * smooth(1.13, 0.94, y) - fold;
+    return smax(smax(smax(cloth, wide * (1 - Math.hypot(x / wide, neck)), 0.004), x - lerp(0.178, 0.119, smooth(1.26, 1.4, y)), 0.005), 0.892 + 0.006 * Math.sin(z * 24) - y, 0.005);
+  };
+}
+/** What can be seen of him, for whatever lies on it: a chain, a strap. */
+export const surface = (lad: Looks): Field => both(lad.vest ? ((a, b): Field => (x, y, z) => Math.min(a(x, y, z), b(x, y, z)))(bare(lad), vest(lad)) : bare(lad), 0.004);
 const SHOE: Field = (() => { const toe = ellipsoid(F(0.075, 0.032, 0.122), 0.05, 0.047, 0.1), heel = ellipsoid(F(-0.035, 0.045, 0.113), 0.042, 0.05, 0.062), tongue = cone(F(-0.02, 0.06, 0.113), F(-0.018, 0.112, 0.112), 0.045, 0.042); return (x, y, z) => Math.max(smin(smin(toe(x, y, z), heel(x, y, z), 0.05), tongue(x, y, z), 0.03), -y, y - 0.118); })();
 
 const WRIST = joint.handR, ALONG = WRIST.clone().sub(joint.foreR).normalize(), PALM = V(-0.7, -0.71, 0).addScaledVector(ALONG, -V(-0.7, -0.71, 0).dot(ALONG)).normalize(), THUMB = F(1, 0).addScaledVector(ALONG, -F(1, 0).dot(ALONG)).normalize();
@@ -117,10 +131,11 @@ const FIST: Field = (() => {
 /** How high the hair begins at `f` metres forward. */
 const hairline = (f: number) => (f > 0.03 ? lerp(1.735, 1.772, smooth(0.03, 0.085, f)) : lerp(1.63, 1.735, smooth(-0.075, 0.03, f)));
 const beardAt = (x: number, y: number, f: number) => smooth(1.672, 1.642, y + 0.012 * smooth(0.03, 0.05, Math.abs(x)) - 0.03 * smooth(0.055, 0.07, Math.abs(x))) * smooth(-0.005, 0.015, f) * smooth(1.565, 1.585, y) * (1 - smooth(1.612, 1.617, y) * smooth(1.636, 1.631, y) * smooth(0.03, 0.022, Math.abs(x)));
-function head({ beard, crop, muscle }: Looks): Field {
+function head({ beard, crop, muscle, moustache }: Looks): Field {
   const e = (f: number, y: number, x: number, along: number, up: number, wide: number) => ellipsoid(F(f, y, x), wide, up, along);
   const skull = join([e(-0.008, 1.712, 0, 0.097, 0.098, 0.0755), e(0.03, 1.664, 0, 0.058, 0.075, 0.059), cone(F(0.016, 1.625, 0.036), F(0.06, 1.602, 0.012), 0.027, 0.02), e(0.074, 1.6, 0, 0.018, 0.016, 0.02)], 0.03);
   const cheek = e(0.056, 1.67, 0.038, 0.022, 0.018, 0.022), brow = e(0.078, 1.714, 0.026, 0.012, 0.0085, 0.026), nose = join([cone(F(0.086, 1.7), F(0.112, 1.661), 0.0085, 0.0125), e(0.097, 1.656, 0.0115, 0.012, 0.0075, 0.0085)], 0.008), socket = e(0.106, 1.692, 0.032, 0.02, 0.012, 0.017);
+  const brush = e(0.0905, 1.6425, 0, 0.0135, 0.0088, 0.036);
   const lips = join([e(0.0865, 1.6285, 0, 0.0085, 0.0052, 0.023), e(0.085, 1.6185, 0, 0.0085, 0.0056, 0.019)], 0.0025), ear = e(-0.01, 1.674, 0.0785, 0.019, 0.031, 0.0085), neck = nape(muscle), down = slope(muscle);
   return (x, y, z) => {
     const f = -z;
@@ -128,6 +143,7 @@ function head({ beard, crop, muscle }: Looks): Field {
     d = smax(d, -socket(x, y, z), 0.012);
     d = smin(d, nose(x, y, z), 0.01);
     d = smin(d, lips(x, y + 1.3 * x * x - 0.0008, z), 0.005);
+    if (moustache) d = smin(d, brush(x, y + 7 * x * x, z), 0.003);
     d = smin(d, ear(x, y, z), 0.006);
     d = smin(d, smin(neck(x, y, z), down(x, y, z), 0.04), 0.03);
     d -= crop * smooth(-0.004, 0.012 + crop, y - hairline(f)) * (crop > 0.01 ? 0.62 + 0.38 * smooth(1.72, 1.78, y) + 0.05 * Math.sin(x * 150 + 90 * z + 60 * y) * Math.sin(z * 170 - 60 * x + 35 * y) : 1);
@@ -139,13 +155,13 @@ const wave = (x: number, y: number, z: number) => Math.sin(x * 61 + 1.3) * Math.
 const beside = (p: V3, a: V3, b: V3) => { const ab = b.clone().sub(a), t = clamp(p.clone().sub(a).dot(ab) / ab.lengthSq(), 0, 1); return p.distanceTo(ab.multiplyScalar(t).add(a)); };
 const ENDS = NAMES.map((name) => { const limb = name.replace(/[RL]$/, ''), [to, r] = REACH[limb]!; return { from: joint[name], to: name.endsWith('L') ? to.clone().setX(-to.x) : to, r, side: name.endsWith('R') ? 1 : name.endsWith('L') ? -1 : 0, leg: /thigh|shank|foot/.test(name) }; });
 /** By how much every bone moves a point, the four strongest. Arms leave the ribs alone, and legs each other. */
-const pulled = (p: V3) => {
+export const pulled = (p: V3) => {
   const near = ENDS.map((e, k) => ({ k, w: (e.side && p.x * e.side < (e.leg ? 0 : 0.125)) || (e.leg && p.y > 1) || (!e.leg && p.y < 0.72) ? 0 : Math.pow(Math.max(0.006, beside(p, e.from, e.to) - e.r + 0.02), -3.4) })).sort((a, b) => b.w - a.w).slice(0, 4), sum = near.reduce((a, q) => a + q.w, 0);
   return near.map((q) => ({ k: q.k, w: q.w / sum }));
 };
 
 /** Where the skin of the trunk meets the head's, both follow the neck alone, so that they never part. */
-const collar = (p: V3) => {
+export const collar = (p: V3) => {
   const t = smooth(1.5, 1.532, p.y), over = smooth(1.565, 1.62, p.y), neck = NAMES.indexOf('neck');
   if (t >= 1) return [{ k: neck, w: 1 - over }, { k: NAMES.indexOf('head'), w: over }];
   return [...pulled(p).slice(0, 3).map((q, _, all) => ({ k: q.k, w: ((1 - t) * q.w) / all.reduce((a, b) => a + b.w, 0) })), { k: neck, w: t }];
@@ -174,6 +190,7 @@ export function figure(lad: Looks, h = 0.0125): THREE.BufferGeometry {
     if (f > 0.07 && x < 0.024) { const y = p.y + 1.3 * x * x; out.lerp(lip, 0.6 * smooth(1.611, 1.615, y) * smooth(1.635, 1.631, y)); out.lerp(dark, 0.65 * smooth(0.0022, 0.0008, Math.abs(y - 1.6235))); }
     if (f > 0.06) out.lerp(hair, 0.85 * smooth(0.0065, 0.004, Math.abs(p.y - 1.7185 + 9 * (x - 0.03) ** 2)) * smooth(0.048, 0.043, x) * smooth(0.009, 0.013, x));
     out.lerp(hair, (0.7 + 0.1 * wave(p.x * 9, p.y * 8, p.z * 9)) * lad.beard * beardAt(p.x, p.y, f));
+    if (lad.moustache && f > 0.075) out.lerp(hair, 0.95 * smooth(1.632, 1.6345, p.y + 7 * x * x) * smooth(1.6535, 1.651, p.y + 7 * x * x) * smooth(0.038, 0.034, x));
     // Without a beard there is still a shadow of one.
     out.lerp(color('#6f6a66'), 0.16 * (1 - lad.beard) * beardAt(p.x, p.y, f));
     // Cropped hair gets thicker towards the top.
@@ -197,6 +214,11 @@ export function figure(lad: Looks, h = 0.0125): THREE.BufferGeometry {
       out.lerp(stripe, Math.max(smooth(0.03, 0.02, Math.abs(p.z)) * smooth(0.15, 0.17, x), smooth(0.628, 0.612, p.y)));
       return out.multiplyScalar(0.93 + 0.1 * w).lerp(dark, 0.85 * smooth(-0.6, -0.95, n.y) * smooth(0.62, 0.605, p.y));
     } },
+    ...(lad.vest ? [((f): Part => ({ mesh: skinOf(f, V(-0.23, 0.87, -0.2), V(0.23, 1.58, 0.2), h * 0.8, true), of: f, bones: (p) => (p.y > 1.5 && Math.abs(p.x) < 0.1 ? collar(p) : pulled(p)), tint: (p, n) => {
+      // Ribbed cotton, with a seam along every edge.
+      const x = Math.abs(p.x), out = color(lad.vest!).multiplyScalar(0.965 + 0.035 * Math.sin(Math.atan2(p.x, -p.z) * 150)), seam = Math.max(smooth(0.9, 0.896, p.y), smooth(0.006, 0.003, Math.abs(p.y - 0.912)) * 0.5, p.y > 1.28 ? smooth(0.007, 0.004, lerp(0.178, 0.119, smooth(1.26, 1.4, p.y)) - x) : 0);
+      return out.multiplyScalar(1 - 0.12 * seam).lerp(dark, 0.3 * smooth(0.05, 0.55, crease(f, p, n, 0.022)));
+    } }))(both(vest(lad), 0.004))] : []),
     { mesh: skinOf(skull, V(-0.115, 1.53, -0.14), V(0.115, 1.85, 0.135), h * 0.46, true), of: skull, bones: collar, tint: face },
     ...([1, -1] as const).flatMap((k): Part[] => {
       const at = (f: Field): Field => (k > 0 ? f : (x, y, z) => f(-x, y, z)), box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): [V3, V3] => (k > 0 ? [V(x0, y0, z0), V(x1, y1, z1)] : [V(-x1, y0, z0), V(-x0, y1, z1)]), S = k > 0 ? 'R' : 'L', fist = at(FIST), own = at(SHOE);
@@ -210,7 +232,7 @@ export function figure(lad: Looks, h = 0.0125): THREE.BufferGeometry {
 }
 
 /** Puts parts together into one shape that the bones can move. */
-function sewn(parts: { mesh: Mesh; bones: (p: V3) => { k: number; w: number }[]; tint: (p: V3, n: V3) => THREE.Color }[]): THREE.BufferGeometry {
+export function sewn(parts: { mesh: Mesh; bones: (p: V3) => { k: number; w: number }[]; tint: (p: V3, n: V3) => THREE.Color }[]): THREE.BufferGeometry {
   const many = parts.reduce((a, q) => a + q.mesh.p.length / 3, 0), spots = new Float32Array(many * 3), n = new Float32Array(many * 3), tints = new Float32Array(many * 3), index = new Uint16Array(many * 4), weight = new Float32Array(many * 4), faces: number[] = [], at = V(0, 0, 0), up = V(0, 0, 0);
   let i = 0;
   for (const part of parts) {
@@ -387,13 +409,15 @@ export class Figure {
   readonly bones = {} as Record<Joint, THREE.Bone>;
   /** What hangs at the right hip: the speaker, and the ends of its strap. */
   readonly bag = new THREE.Bone();
+  /** Puts something more on him that moves with his skin, made by `sewn`. */
+  readonly dress: (g: THREE.BufferGeometry, mat: THREE.Material) => void;
   constructor(readonly lad: Looks, h: number, skin: THREE.Material, gloss: THREE.Material, strapped: THREE.Material | null) {
     const rest = new THREE.Group(), all: THREE.Bone[] = [];
     for (const [name, parent, f, y, x] of JOINTS) { const b = new THREE.Bone(); b.position.copy(F(f, y, x)); if (parent) { b.position.sub(joint[parent]); this.bones[parent].add(b); } else rest.add(b); this.bones[name] = b; all.push(b); }
     this.bag.position.copy(HANGS).sub(joint.hips); this.bones.hips.add(this.bag); all.push(this.bag);
     rest.updateMatrixWorld(true);
     const bones = new THREE.Skeleton(all), wear = (g: THREE.BufferGeometry, mat: THREE.Material) => { const s = new THREE.SkinnedMesh(g, mat); s.bind(bones, new THREE.Matrix4()); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; rest.add(s); };
-    wear(figure(lad, h), skin);
+    this.dress = wear; wear(figure(lad, h), skin);
     if (strapped) wear(strap(lad), strapped);
     // Sunglasses: two lenses, a bridge and what goes back to the ears.
     const lens = (k: number) => new THREE.SphereGeometry(1, 16, 10).applyMatrix4(m.compose(F(0.103, 1.692, 0.032 * k), q1.setFromEuler(new THREE.Euler(0.05, -0.24 * k, 0)), V(0.0275, 0.0205, 0.0075))), bar = (k: number) => { const a = F(0.09, 1.7, 0.06 * k), b = F(-0.012, 1.692, 0.0805 * k), g = new THREE.BoxGeometry(0.0035, 0.007, a.distanceTo(b)); return g.applyMatrix4(m.compose(a.clone().add(b).multiplyScalar(0.5), q1.setFromUnitVectors(V(0, 0, 1), b.clone().sub(a).normalize()), V(1, 1, 1))); };
@@ -423,7 +447,7 @@ export class Figure {
 }
 
 /** A small speaker to carry around, a lying barrel as long as a forearm: cloth grille, dull ends that move with the bass, a ring of light around each, a handle. It lies along z, its front looks to +x. */
-function speaker(ctx: WorldContext) {
+export function speaker(ctx: WorldContext, glow = '#28b6ff') {
   const paint = (g: THREE.BufferGeometry, c: string) => { const col = new THREE.Color(c), flat = g.index ? g.toNonIndexed() : g, many = flat.getAttribute('position').count; flat.deleteAttribute('uv'); flat.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: many * 3 }, (_, i) => [col.r, col.g, col.b][i % 3]!), 3)); return flat; };
   const R = 0.084, H = 0.155, barrel = new THREE.LatheGeometry([[0.07, -H], [0.078, -H + 0.003], [R, -H + 0.016], [R, -H + 0.03], [R - 0.0025, -H + 0.032], [R - 0.0025, H - 0.032], [R, H - 0.03], [R, H - 0.016], [0.078, H - 0.003], [0.07, H]].map(([r, y]) => new THREE.Vector2(r, y)), 40).rotateX(PI / 2);
   const list = [paint(barrel, '#1d1f23')], rings: THREE.BufferGeometry[] = [];
@@ -435,7 +459,7 @@ function speaker(ctx: WorldContext) {
     list.push(paint(new THREE.TorusGeometry(0.011, 0.0028, 6, 14).translate(-0.012, R + 0.006, RING * k), '#8b9096'));
     rings.push(new THREE.TorusGeometry(0.072, 0.0042, 8, 40).translate(0, 0, (H + 0.001) * k));
   }
-  const light = new THREE.MeshStandardMaterial({ color: '#06090c', emissive: '#28b6ff', emissiveIntensity: 1, roughness: 0.4 }), object = new THREE.Group(), shell = ctx.patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), { key: 'speaker' });
+  const light = new THREE.MeshStandardMaterial({ color: '#06090c', emissive: glow, emissiveIntensity: 1, roughness: 0.4 }), object = new THREE.Group(), shell = ctx.patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), { key: 'speaker' });
   for (const [g, mat] of [[mergeGeometries(list), shell], [mergeGeometries(rings), ctx.patch(light, { key: 'speaker light' })]] as const) { const o = new THREE.Mesh(g, mat); o.castShadow = o.receiveShadow = true; object.add(o); }
   // The ends are free to shake.
   const ends = [-1, 1].map((k) => { const o = new THREE.Mesh(paint(new THREE.LatheGeometry([[0.071, -0.003], [0.05, 0.003], [0.038, 0], [0.03, 0.005], [0, 0.006]].map(([r, y]) => new THREE.Vector2(r, y)), 28).rotateX((PI / 2) * k), '#3b3e44'), shell); o.position.z = H * k; object.add(o); return { o, k, z: H * k }; });

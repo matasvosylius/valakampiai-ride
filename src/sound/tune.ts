@@ -6,16 +6,16 @@ export const BPM = 142, BEATS = 64;
 /** Seconds until it starts again. */
 export const LONG = (BEATS * 60) / BPM;
 
-const hz = (note: number) => 440 * 2 ** ((note - 69) / 12), BEAT = 60 / BPM;
+export const hz = (note: number) => 440 * 2 ** ((note - 69) / 12), BEAT = 60 / BPM;
 /** For each of eight bars: the root of the bass, the chord above, and the lead on the 1st, 4th, 7th, 9th, 12th and 15th of sixteen steps. */
 const BARS: readonly (readonly [number, readonly number[], readonly number[]])[] = [
   [33, [57, 60, 64], [76, 76, 74, 72, 74, 76]], [33, [57, 60, 64], [72, 72, 71, 69, 71, 72]], [29, [57, 60, 65], [77, 77, 76, 72, 74, 76]], [31, [55, 59, 62], [74, 74, 72, 71, 72, 74]],
   [33, [57, 60, 64], [76, 76, 79, 76, 74, 72]], [28, [55, 59, 64], [71, 71, 74, 71, 69, 67]], [29, [57, 60, 65], [69, 72, 77, 76, 72, 69]], [31, [55, 59, 62], [71, 74, 79, 77, 74, 71]],
 ];
 const STEPS = [0, 3, 6, 8, 11, 14, 16], DETUNE = [0.9905, 0.9955, 1, 1.0048, 1.0098];
-const hash = (i: number) => { let a = Math.imul(i ^ 0x5bd1e995, 0x27d4eb2d); a = Math.imul(a ^ (a >>> 15), 0x85ebca6b); return ((a ^ (a >>> 13)) >>> 0) / 2147483648 - 1; };
+export const hash = (i: number) => { let a = Math.imul(i ^ 0x5bd1e995, 0x27d4eb2d); a = Math.imul(a ^ (a >>> 15), 0x85ebca6b); return ((a ^ (a >>> 13)) >>> 0) / 2147483648 - 1; };
 /** A saw without the harsh whistling of a jump between two samples. `f` in hertz, `t` in seconds. */
-const saw = (f: number, t: number, rate: number, from = 0) => {
+export const saw = (f: number, t: number, rate: number, from = 0) => {
   const d = f / rate; let p = f * t + from; p -= Math.floor(p);
   let v = 2 * p - 1;
   if (p < d) { const x = p / d; v -= x + x - x * x - 1; } else if (p > 1 - d) { const x = (p - 1) / d; v -= x * x + x + x + 1; }

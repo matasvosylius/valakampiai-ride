@@ -52,6 +52,12 @@ export function motor(kind: 'car' | 'bus' | 'truck', v: number, pulls: number) {
   };
 }
 
+/** An electric scooter: the song of the magnets that pass by in its hub, fifteen pairs of them in a wheel of 127 mm, and its small hard tyres. */
+export function whine(v: number) {
+  const k = Math.max(0, v);
+  return { motor: { hz: Math.max(30, (k / (2 * Math.PI * 0.127)) * 15), gain: 0.05 * Math.min(1.2, k / 13) }, road: { hz: 620 + 30 * k, gain: 0.16 * Math.min(1.5, Math.pow(k / 13, 1.3)) } };
+}
+
 /** The notes of a truck's air horn, which rub against each other, and what its driver plays on it, [start, length] in seconds: a few angry jabs, then leaning on it. */
 export const HORN = { hz: [233, 277, 330], calls: [[[0, 0.13], [0.23, 0.13], [0.46, 0.13], [0.69, 1.9]], [[0, 2.6]], [[0, 0.85], [0.97, 1.75]], [[0, 0.16], [0.27, 0.16], [0.54, 2.1]]] } as const;
 /** The old diesel in the black BMW: a deep growl, the knocking of its six cylinders, and a turbo that whistles when the driver floors it. `pulls`: how it picks up speed, m/s². */
