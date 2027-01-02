@@ -205,7 +205,7 @@ for h in [h for h in told if 'parts' in h]:  # a house of several wings that the
     for corners, fact_ in h['parts']:
         built.append({**{k: None for k in built[0]}, 'g': Polygon(corners)}); wing = {**{k: v for k, v in h.items() if k not in ('parts', 'gone')}, **fact_, 'at': np.mean(corners, 0).tolist()}; told.append(wing)
         if 'faces' in wing: wing['faces'] = [f for f in wing['faces'] if Polygon(corners).exterior.distance(Point(f['at'])) < 1]  # each wing has its own walls
-toldtree = cKDTree([h['at'] for h in told] or [[1e9, 1e9]])
+toldtree = cKDTree([h['at'] for h in told] or [[1e9, 1e9]]); number = 0  # what nobody noted of a house is made up from its number
 for b in built:
     g = b['g'].buffer(0); q = max(parts(g), key=lambda p: p.area) if parts(g) else None; d = b['g'].distance(line)
     if q is None or q.area < 9 or d > 450 or (d > 210 and q.area < 220) or b['class'] in ('roof', 'storage_tank') or d < 3.6: continue
@@ -216,10 +216,12 @@ for b in built:
     if kind in ('church', 'greenhouse', 'industrial', 'school', 'apartments', 'commercial', 'agricultural'): o['use'] = kind
     mean = np.mean(c, 0); far_, at_h = toldtree.query(mean)
     if far_ < 1.5:
+        if told[at_h].get('gone') == 'later': number += 1  # its number stays empty, so that all others go on looking as they did
         if told[at_h].get('gone'): continue
         o['fact'] = fact_of(p, told[at_h])
         if told[at_h].get('storeys'): o['h'] = round(told[at_h]['storeys'] * told[at_h].get('storeyHeight', 2.9) + .4, 1)
-    B.append(o); shapes.append(p)
+    if number != len(B): o['i'] = number
+    number += 1; B.append(o); shapes.append(p)
 homes = unary_union([p.buffer(1.6) for p in shapes]); log('houses', len(B), 'within 60 m', sum(q['d'] < 60 for q in B))
 
 # ---------- what covers the land, coarsely and everywhere

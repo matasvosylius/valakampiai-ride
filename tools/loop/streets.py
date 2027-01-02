@@ -143,6 +143,8 @@ made = crossroads.build(JUNCTIONS, asphalt, noted, paths_.intersection(town).dif
 for q, g in LANES:
     for a, b, *dash in q['marks']:
         a, b = a - q['at'][0][0], min(g.length, b - q['at'][0][0]); made['paint'].dashes(g, a, b, *dash, q.get('w', .12)) if dash else made['paint'].run([np.array(p) for p in shapely.segmentize(shapely.ops.substring(g, a, b).simplify(.01), 8).coords], q.get('w', .12))
+for s0, s1, k, *_ in MORE('lines'):  # dashes as long as the gaps between them are single pieces of paint, like those of a plan
+    if k == 'even': made['paint'].dashes(LineString(R[[at(s) for s in MORE.span(s0, s1 + 2 * ds, ds)]]), 0, s1 - s0, 1, 1, .12)
 for q in BESIDE:  # painted like the road that the loop comes from
     g = LineString(q['way']); clear = 14  # not where it still is the loop's own
     for a, b, centre, edges in q['painted']:
@@ -214,14 +216,17 @@ def widen(m, by): k = int(by / ds); c = np.cumsum(np.r_[0, np.tile(m, 3).astype(
 closed = ~widen(~widen(closed, 60), 60 - 25); mode = np.where(closed, 2, np.where(widen(closed, 75), 1, 0))
 for q in BESIDE: mode[np.arange(q['from'], q['from'] + len(q['way'])) % n_] = 3  # a path has none, unless one was seen
 for a, b, k in NOTES['centre']: mode[at(a):at(b)] = k
-for s0, s1, k, *_ in MORE('lines'): mode[[at(s) for s in MORE.span(s0, s1, ds)]] = {'none': 3, 'long': 0, 'short': 1, 'solid': 2}[k]
+for s0, s1, k, *_ in MORE('lines'): mode[[at(s) for s in MORE.span(s0, s1, ds)]] = {'none': 3, 'long': 0, 'short': 1, 'solid': 2, 'even': 3}[k]
 # At a corner the line of the ride ends at the mouth of the street, and there are none along the edges either: what is painted on the road that goes on, its plan says.
 TURNS = crossroads.turns(R, D, L, near, JUNCTIONS, BESIDE)
 for a, b, own, _ in TURNS:
     if not own: mode[np.arange(at(a), at(a) + round((b - a) % L / ds) + 1) % n_] = 3
 for q, _ in LANES:
     if q.get('centre'): mode[at(q['at'][0][0]):at(q['at'][-1][0])] = 3
+even = np.zeros(n_, bool)
+for s0, s1, k, *_ in MORE('lines'): even[[at(s) for s in MORE.span(s0, s1, ds)]] |= k == 'even'
 for i in range(1, n_):  # no line is painted for less than 7 m
+    if even[i]: continue
     if mode[i] != mode[i - 1] and (e := next((k for k in range(i, min(n_, i + round(7 / ds))) if mode[k] != mode[i]), None)): mode[i:e] = 3 if 3 in (mode[i - 1], mode[e]) and mode[i - 1] != mode[e] else mode[i - 1]
 centre = [[round(i * ds), int(mode[i])] for i in range(n_) if i == 0 or mode[i] != mode[i - 1]]
 edges_ = [e for e in NOTES['edges'] if not MORE.covers((e[0] + e[1]) / 2)] + [[a, b, side, 1 if k == 'solid' else 2] for s0, s1, _, *both in MORE('lines') for side, k in zip((1, -1), both) if k != 'none' for a, b in ([(s0, s1)] if s1 > s0 else [(s0, L), (0, s1)])] + [[q[0] - 26, q[0] + 26, q[1], 2] for q in NOTES['bays'] if len(q) == 2]
