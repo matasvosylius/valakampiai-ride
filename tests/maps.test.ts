@@ -138,7 +138,7 @@ describe.each(['ruda', 'bezdonys', 'ruda-plus', 'treniruociu'] as const)('the lo
     const gap = (p: [number, number], line: [number, number][]) => Math.min(...line.slice(1).map((b, i) => { const a = line[i]!, u = [b[0] - a[0], b[1] - a[1]] as const, t = Math.min(1, Math.max(0, ((p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]) / (u[0] ** 2 + u[1] ** 2 || 1))); return Math.hypot(a[0] + u[0] * t - p[0], a[1] + u[1] * t - p[1]); }));
     const steps = (line: [number, number][]) => line.slice(1).flatMap((b, i) => { const a = line[i]!, n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)); return Array.from({ length: n }, (_, k): [number, number] => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
     rails.forEach((a, i) => { for (const b of rails.slice(i + 1)) { const side = steps(a).filter((p) => gap(p, b) < 2.5).length; if (side > 5) bad.push(`${side * 2} m at ${a[0]},${a[1]}`); } });
-    expect(bad.length, bad.join('; ')).toBe(loop === 'ruda' ? 0 : 2);
+    expect(bad.length, bad.join('; ')).toBe(loop.startsWith('ruda') ? 0 : 2);
   });
   it('leaves the road clear of the fences, hedges and gardens noted beside it', () => {
     const near = (e: number, n: number) => { let best = Infinity, at = 0; for (let i = 0; i < route.count; i++) { const d = (data.x[i]! - e) ** 2 + (data.n[i]! - n) ** 2; if (d < best) { best = d; at = i; } } return Math.sqrt(best) - Math.min(world.roadLeft[at]!, world.roadRight[at]!); };

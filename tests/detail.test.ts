@@ -28,7 +28,7 @@ test('poppies and cornflowers stand by the grain, lupins in the shade', () => {
 const ALL = ['bale', 'cow', 'crow', 'fence', 'film', 'lying cow', 'red cow', 'stones', 'stork', 'tower', 'tractor', 'trough'];
 test.each(['ruda', 'bezdonys', 'ruda-plus', 'treniruociu'])('animals and bales stand in the fields, never on the road: %s', (map) => {
   const life: Living[] = read(map, 'streets').life, route = read(map, 'route'), { roadHalf } = read(map, 'world'), kinds = new Set(life.map((q) => q[3]));
-  expect([...kinds].filter((k) => !ALL.includes(k))).toEqual([]); expect(kinds.size).toBeGreaterThan(map === 'bezdonys' ? 4 : 8); // beside the third loop no bales or tractors were seen
+  expect([...kinds].filter((k) => !ALL.includes(k))).toEqual([]); expect(kinds.size).toBeGreaterThan(map.startsWith('ruda') ? 8 : 4); // beside the other two no bales or tractors were seen
   if (map === 'ruda') expect(kinds).toEqual(new Set(ALL));
   for (const [e, n, way, what] of life) {
     let gap = Infinity;
