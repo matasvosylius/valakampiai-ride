@@ -50,5 +50,13 @@ describe('the signal', () => {
     expect(cut.filter((q) => q.metres < 14).every((q) => Math.abs(q.arm) < 1e-9)).toBe(true);
     const arms = cut.map((q) => q.arm); for (let i = 1; i < arms.length; i++) expect(Math.abs(arms[i]! - arms[i - 1]!)).toBeLessThan(0.04);
   });
+  it('is over before the corner, too, when they get faster or the picture stands still for a moment', () => {
+    const s = new Signal(); let v = 7, late = 0, out = 0;
+    for (let m = 60; m > -20; m -= v / 60) { v += 3 / 60; s.step(1 / 60, { metres: m, side: 1 }, v, true); out = Math.max(out, s.arm); if (m < v * 0.25) late = Math.max(late, s.arm); }
+    expect(out).toBe(1); expect(late).toBeLessThan(1e-9);
+    const t = new Signal(); for (let m = 40; m > 12; m -= 0.15) t.step(1 / 60, { metres: m, side: 1 }, 9, true);
+    expect(t.arm).toBe(1); for (let k = 0; k < 36; k++) t.step(1 / 60, { metres: 180, side: -1 }, 9, true);
+    expect(t.arm).toBe(0);
+  });
   it('is not shown by those who hardly move', () => { expect(ride(1.5).every((q) => !q.arm)).toBe(true); });
 });

@@ -32,6 +32,8 @@ export function corners(route: Pick<Route, 'at' | 'length' | 'open' | 'from' | '
 
 /** Seconds before the corner when the arm goes out, and when it is no longer worth it. Seconds it stays out, and what it takes to get there and back. */
 const AHEAD = 3.5, TOO_LATE = 1.9, HOLDS = 2.45, OUT = 0.5, BACK = 0.55;
+/** So many seconds before the corner the hand goes back at the latest, should they come to it faster than it looked. */
+const LATEST = 0.95;
 /** Slower than this, m/s, they keep both hands on the bars. */
 const SLOW = 2;
 
@@ -45,6 +47,8 @@ export class Signal {
   left = 0;
   /** It has been shown for the corner ahead. */
   private shown = false;
+  /** Metres to it a moment ago. */
+  private last = Infinity;
 
   get busy() { return this.up > 0.05; }
   /** How far the arm is out, and which: to the left below 0, to the right above. */
@@ -58,13 +62,15 @@ export class Signal {
       this.shown = true;
       if (this.up === 0) { this.side = next.side; this.left = HOLDS; }
     }
-    this.left = free ? Math.max(0, this.left - dt) : 0;
+    const there = !!next && (time < LATEST || next.metres > this.last + 5);
+    if (next) this.last = next.metres;
+    this.left = free && !there ? Math.max(0, this.left - dt) : 0;
     this.up = Math.min(1, Math.max(0, this.up + (this.left > 0 ? dt / OUT : -dt / BACK)));
     if (this.up === 0 && this.left === 0) this.side = 0;
   }
   /** That hand is needed for something else. */
   drop() { this.left = 0; }
-  reset() { this.side = 0; this.up = this.left = 0; this.shown = false; }
+  reset() { this.side = 0; this.up = this.left = 0; this.shown = false; this.last = Infinity; }
 }
 
 /** The next corner ahead of somebody at `s`, metres along the lap. `back`: they ride the other way round. */
