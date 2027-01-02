@@ -8,6 +8,7 @@ import { CARRIED, kerbed, openGlsl, planked, wearGlsl } from './asphalt';
 import { curved, mitred, rowsOf } from './bend';
 import { NOISE } from './noise.glsl';
 import { streetMap } from './ground';
+import { CREPT, NARROW, pathGlsl, strewnGlsl } from './paths';
 import { Pieces, enough, only } from './pieces';
 import { small, texture } from './textures';
 import type { WorldPart } from './types';
@@ -55,6 +56,8 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
   tracks.needsUpdate = true;
   const ages = new THREE.DataTexture(state, 2048, Math.max(1, down), THREE.RGBAFormat, THREE.UnsignedByteType);
   ages.needsUpdate = true;
+  // Does the loop use a path for bikes anywhere?
+  const path = aged && Array.from({ length: long }, (_, k) => data.roadHalfAt(k * EVERY)).some((w) => w < NARROW);
   const streets = streetMap(data), humps = info.humps.length ? info.humps : [[-1e6, 0] as (typeof info.humps)[number]]; // a list in a shader can't be empty
   const decks = info.decks ?? [], tint = (c: string) => { const { r, g, b } = new THREE.Color(c); return `vec3(${[r, g, b].map((v) => v.toFixed(3)).join()})`; };
   Object.assign(u, streets.uniforms, { uCentre: { value: centre }, uHump: { value: humps.map(([s, h, bands = 0]) => new THREE.Vector3(s, h, bands)) }, ...(aged && { uAges: { value: ages }, uTracks: { value: tracks } }) });
@@ -68,7 +71,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}
         uniform sampler2D tA, tN, tLitter; uniform vec2 uCross[${count}]; uniform sampler2D uCentre; ${streets.glsl}${aged ? openGlsl(info.tiles!) : ''} uniform vec3 uHump[${humps.length}]; varying vec3 vRoad; vec2 rBump; float rRough;${aged ? `
         uniform sampler2D uAges, uTracks; vec4 along8(sampler2D t, float s) { float k = s / ${EVERY}.0, i = floor(k); vec4 a = texelFetch(t, ivec2(int(mod(i, 2048.0)), int(i / 2048.0)), 0), b = texelFetch(t, ivec2(int(mod(i + 1.0, 2048.0)), int((i + 1.0) / 2048.0)), 0); return mix(a, b, k - i); }` : ''}
-        float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }`)
+        float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }${path ? strewnGlsl : ''}`)
         .replace('#include <map_fragment>', /* glsl */ `
           float x = vRoad.x, s0 = vRoad.y, hw = vRoad.z; // metres right of centre, metres along, metres from the centre to the edge on this side
           float s = s0${seam < route.length ? ` > ${seam.toFixed(1)} ? s0 - ${route.length.toFixed(2)} : s0` : ''}; // for whatever is made up from the metres, see seamOf
@@ -113,6 +116,7 @@ ${aged ? /* glsl */ `${wearGlsl()}
           float often = ${aged ? 'mix(0.03, 0.80, wear / 3.0)' : '0.36'}, patched = (1.0 - smoothstep(-paa, paa, pin)) * step(h1, often);
           c = mix(c, a * vec3(0.80, 0.80, 0.81), patched * 0.8);
           c *= 1.0 - 0.25 * band(abs(pin), 0.02, paa) * step(h1, often);
+${path ? pathGlsl : ''}
 ${aged ? `          if (open_ > 0.0) { c = mix(c, openAsphalt(p, a, fwidth(p.x) + fwidth(p.y) + 0.012, n3), open_); rRough = mix(rRough, 0.88, open_); patched *= 1.0 - open_; filled *= 1.0 - open_; gone_ *= 1.0 - open_; }
 ` : ''}          // Centre line: 2 m dash and 6 m gap in the open, 3 and 1 before junctions, solid before a crossing.
           float aax = fwidth(x) + 0.003, aas = fwidth(s0) + 0.004;
@@ -150,7 +154,8 @@ ${aged ? '' : `          // Open mouths of side streets are swept clean by turni
           float mouth = smoothstep(0.25, 0.8, (street(p).r - 0.5) * ${(2 * info.range).toFixed(1)} - ed);
 `}          float litter = (1.0 - ${aged ? 'max(mouth, joins.b)' : 'mouth'}) * smoothstep(0.34${aged ? ' + 0.22 * min(shoulder, 1.5)' : ''}, 0.0, ed + (n1 - 0.5) * 0.5 + (n3 - 0.5) * 0.2);
           vec3 lc = texture2D(tLitter, p / 1.7).rgb; lc = dot(lc, vec3(0.33)) * ${aged ? 'mix(vec3(0.62, 0.53, 0.40), vec3(1.28, 1.10, 0.84), min(shoulder, 1.0))' : 'vec3(0.62, 0.53, 0.40)'};
-          c = mix(c, lc, litter * 0.7);
+          c = mix(c, lc, litter * ${path ? `(hw < ${NARROW.toFixed(1)} ? 0.25 : 0.7)` : '0.7'});${path ? `
+          float keep_ = 1.0 - max(mouth, joins.b);${CREPT}` : ''}
 ${aged ? `          float dirt = (x < 0.0 ? joins.r : joins.g) * (1.0 - open_);
 ${CARRIED}` : ''}
           diffuseColor.rgb = c;

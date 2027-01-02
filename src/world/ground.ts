@@ -32,15 +32,15 @@ function coverMap(squares: boolean) {
   return cover;
 }
 
-let streetPlaces: THREE.DataTexture | undefined;
+let streetPlaces: THREE.DataTexture | undefined, streetSheet: THREE.Texture | undefined;
 /** The picture of the streets as shaders see it: GLSL for `vec4 street(vec2 p)`, three distances from 0 to 1 and whether the picture knows this place, and what it needs. */
 export function streetMap(data: WorldData): { glsl: string; uniforms: Record<string, THREE.IUniform> } {
-  const { info, image } = data.paving, t = new THREE.Texture(image);
+  const { info, image } = data.paving, t = (streetSheet ??= new THREE.Texture(image)); // one for all who ask, or the card would keep this large picture many times
   t.flipY = false;
   t.colorSpace = THREE.NoColorSpace;
   t.needsUpdate = true;
   if (!info.tiles) {
-    t.anisotropy = 8; // for all who ask, or the card would keep this large picture twice
+    t.anisotropy = 8;
     return {
       uniforms: { uStreets: { value: t }, uBox: { value: new THREE.Vector4(info.x0, info.n1, 1 / (info.w * info.step), 1 / (info.h * info.step)) } },
       glsl: /* glsl */ `uniform sampler2D uStreets; uniform vec4 uBox;

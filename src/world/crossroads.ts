@@ -4,10 +4,11 @@ import { Buf, canvas, canvasTexture, seeded, type RGB } from './buildings';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
 import { KERB_H } from './footing';
-import type { Surface } from './ground';
+import { streetMap, type Surface } from './ground';
+import { laidGlsl, strewnGlsl, tarredGlsl } from './paths';
 import { NOISE } from './noise.glsl';
 import { resample, slabTexture } from './streets';
-import { texture } from './textures';
+import { small, texture } from './textures';
 
 type P2 = [number, number]; // east, north
 type V3 = [number, number, number];
@@ -125,31 +126,36 @@ export function crossroads(env: Environment, data: WorldData, surface: Surface, 
 
   const { long } = data;
   /** Worn paths, dust and damp, so that no two square metres look the same. */
-  const worn = (key: string, look: THREE.MeshStandardMaterialParameters, dirt: number) => env.patch(new THREE.MeshStandardMaterial({ roughness: 0.93, vertexColors: true, ...look }), {
+  const streets = long && !small() ? streetMap(data) : null, slabs = streets ? laidGlsl(4, 4, info.range) : '', stones_ = streets ? laidGlsl(10, 20, info.range) : '', square_ = streets ? laidGlsl(20, 20, info.range) : '', tarred_ = streets ? tarredGlsl(info.range) : '';
+  const worn = (key: string, look: THREE.MeshStandardMaterialParameters, dirt: number, laid = '') => env.patch(new THREE.MeshStandardMaterial({ roughness: 0.93, vertexColors: true, ...look }), {
     key: `crossroads ${key}`,
     extend: (s) => {
+      if (laid) {
+        Object.assign(s.uniforms, streets!.uniforms);
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${streets!.glsl} vec2 leans_ = vec2(0.0);${laid === tarred_ ? strewnGlsl : ''}`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(leans_.x, 0.0, leans_.y, 0.0)).xyz);');
+      }
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}`).replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
         { vec2 p = vWorld.xz; float a = fbm(p * 0.33), b = fbm(p * 2.1 + 7.0);
           diffuseColor.rgb *= mix(1.0, 0.72 + 0.5 * a + 0.14 * b, ${dirt.toFixed(2)});
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19, 0.165, 0.12), ${dirt.toFixed(2)} * 0.3 * smoothstep(0.52, 0.78, b)); }`);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19, 0.165, 0.12), ${dirt.toFixed(2)} * 0.3 * smoothstep(0.52, 0.78, b)); }${laid}`);
     },
   });
   const heap = chips(), feel = tactile(), stones = setts(), tar = texture('/assets/tex/asphalt_clean_diffuse.jpg', 'color'), bumps = texture('/assets/tex/asphalt_clean_nor_gl.jpg', 'data');
   const looks: [string, THREE.Material, number][] = [
-    ['pavers', worn('pavers', { map: pavers(), ...(long && { color: new THREE.Color(1.24, 1.21, 1.14) }) }, 1), 420],
-    ['old slabs', worn('slabs', { map: slabTexture(), color: long ? 0xe6e1d6 : 0xffffff }, 0.8), 420],
-    ['paths of asphalt', worn('tar', { map: tar, normalMap: bumps, color: new THREE.Color(1.95, 1.87, 1.76) }, 0.7), 600],
+    ['pavers', worn('pavers', { map: pavers(), ...(long && { color: new THREE.Color(1.24, 1.21, 1.14) }) }, 1, stones_), 420],
+    ['old slabs', worn('slabs', { map: slabTexture(), color: long ? 0xe6e1d6 : 0xffffff }, 0.8, slabs), 420],
+    ['paths of asphalt', worn('tar', { map: tar, normalMap: bumps, color: new THREE.Color(1.95, 1.87, 1.76) }, 0.7, tarred_), 600],
     ['setts', worn('setts', { map: stones, bumpMap: stones, bumpScale: 2.2 }, 0.7), 300],
     ['yellow tactile paving', worn('yellow', { map: feel, bumpMap: feel, bumpScale: 1.6, color: 0xd2bd84 }, 0.75), 260],
     ['red tactile paving', worn('red', { map: feel, bumpMap: feel, bumpScale: 1.6, color: 0xa06a58 }, 0.75), 260],
     ['red rubber', worn('rubber', { map: crumbs(), color: 0xa8523f }, 0.45), 600],
     ['artificial turf', worn('turf', { map: blades(), roughness: 1 }, 0.2), 600],
     ['crushed stone', worn('chips', { map: heap, roughness: 1 }, 0.6), 500],
-    ['red asphalt', worn('red tar', { map: tar, normalMap: bumps, color: new THREE.Color(1.75, 0.82, 0.66) }, 0.6), 600],
-    ['pale setts', worn('pale setts', { map: pavers(true), color: new THREE.Color(1.36, 1.41, 1.45) }, 0.45), 300],
-    ['new asphalt', worn('new tar', { map: tar, normalMap: bumps, color: new THREE.Color(1.12, 1.12, 1.13) }, 0.6), 600],
+    ['red asphalt', worn('red tar', { map: tar, normalMap: bumps, color: new THREE.Color(1.75, 0.82, 0.66) }, 0.6, tarred_), 600],
+    ['pale setts', worn('pale setts', { map: pavers(true), color: new THREE.Color(1.36, 1.41, 1.45) }, 0.45, square_), 300],
+    ['new asphalt', worn('new tar', { map: tar, normalMap: bumps, color: new THREE.Color(1.12, 1.12, 1.13) }, 0.6, tarred_), 600],
     ['crushed limestone', worn('white stone', { map: heap, roughness: 1, color: new THREE.Color(1.75, 1.74, 1.7) }, 0.45), 500],
-    ['red pavers', worn('red pavers', { map: pavers(), color: new THREE.Color(1.0, 0.53, 0.43) }, 0.8), 420],
+    ['red pavers', worn('red pavers', { map: pavers(), color: new THREE.Color(1.0, 0.53, 0.43) }, 0.8, stones_), 420],
   ];
   const lid = new THREE.MeshStandardMaterial({ map: castIron(), roughness: 0.62, metalness: 0.35, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   return [...looks.map(([name, look, reach], k): Layer => [layers[k]!, look, name, reach]), [dust, grit, 'dust', 200], [border, worn('border', { color: 0xa19c91 }, 0.6), 'borders', 160], [iron, env.patch(lid, { key: 'iron' }), 'manholes', 140],
