@@ -59,8 +59,9 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
   // Does the loop use a path for bikes anywhere?
   const path = aged && Array.from({ length: long }, (_, k) => data.roadHalfAt(k * EVERY)).some((w) => w < NARROW);
   const streets = streetMap(data), humps = info.humps.length ? info.humps : [[-1e6, 0] as (typeof info.humps)[number]]; // a list in a shader can't be empty
+  const red = humps.some((q) => q[2] === 2); // worn red paint between the white squares
   const decks = info.decks ?? [], tint = (c: string) => { const { r, g, b } = new THREE.Color(c); return `vec3(${[r, g, b].map((v) => v.toFixed(3)).join()})`; };
-  Object.assign(u, streets.uniforms, { uCentre: { value: centre }, uHump: { value: humps.map(([s, h, bands = 0]) => new THREE.Vector3(s, h, bands)) }, ...(aged && { uAges: { value: ages }, uTracks: { value: tracks } }) });
+  Object.assign(u, streets.uniforms, { uCentre: { value: centre }, uHump: { value: humps.map(([s, h, bands]) => new THREE.Vector3(s, h, bands === 1 ? 1 : 0)) }, ...(red && { uRed: { value: humps.map((q) => (q[2] === 2 ? 1 : 0)) } }), ...(aged && { uAges: { value: ages }, uTracks: { value: tracks } }) });
   const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
   env.patch(m, {
     key: 'road',
@@ -69,7 +70,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}
-        uniform sampler2D tA, tN, tLitter; uniform vec2 uCross[${count}]; uniform sampler2D uCentre; ${streets.glsl}${aged ? openGlsl(info.tiles!) : ''} uniform vec3 uHump[${humps.length}]; varying vec3 vRoad; vec2 rBump; float rRough;${aged ? `
+        uniform sampler2D tA, tN, tLitter; uniform vec2 uCross[${count}]; uniform sampler2D uCentre; ${streets.glsl}${aged ? openGlsl(info.tiles!) : ''} uniform vec3 uHump[${humps.length}];${red ? ` uniform float uRed[${humps.length}];` : ''} varying vec3 vRoad; vec2 rBump; float rRough;${aged ? `
         uniform sampler2D uAges, uTracks; vec4 along8(sampler2D t, float s) { float k = s / ${EVERY}.0, i = floor(k); vec4 a = texelFetch(t, ivec2(int(mod(i, 2048.0)), int(i / 2048.0)), 0), b = texelFetch(t, ivec2(int(mod(i + 1.0, 2048.0)), int((i + 1.0) / 2048.0)), 0); return mix(a, b, k - i); }` : ''}
         float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }${path ? strewnGlsl : ''}`)
         .replace('#include <map_fragment>', /* glsl */ `
@@ -134,19 +135,19 @@ ${aged ? `          if (open_ > 0.0) { c = mix(c, openAsphalt(p, a, fwidth(p.x) 
             }
           }
           // Checkered paint on the ramps of a speed hump.
-          for (int i = 0; i < ${humps.length}; i++) {
+${red ? '          float reds = 0.0;\n' : ''}          for (int i = 0; i < ${humps.length}; i++) {
             float hd = abs(s0 - uHump[i].x) - uHump[i].y, row = floor((hd - 0.25 * uHump[i].z) / 0.5);
             float on = step(0.0, hd) * step(hd, 1.5) * (uHump[i].z > 0.5 ? step(0.0, (s0 - uHump[i].x) * x) * step(0.25, hd) * step(hd, 1.25) : 1.0) * step(0.5, fract((floor((x + 20.0) / 0.5) + row) * 0.5 + 0.25));
             cross_ = max(cross_, on * band(abs(x), hw - 0.15, aax));
             clear_ *= smoothstep(1.7, 2.2, hd);
-          }
+${red ? '            reds = max(reds, uRed[i] * step(hd, 0.0) * band(abs(x), hw - 0.15, aax));\n' : ''}          }
           float line = band(abs(x), 0.06, aax) * dash * clear_;
           ${lined ? /* glsl */ `
           float mine = x < 0.0 ? mod(marks, 4.0) : floor(marks / 4.0);
           line = max(line, mine < 0.5 ? 0.0 : mine < 1.5 ? band(abs(hw - abs(x) - 0.3), 0.06, aax) : band(abs(hw - abs(x) - 0.14), 0.12, aax) * band(abs(mod(s, 2.0) - 1.0), 0.5, aas));` : ''}
           float worn = 0.62 + 0.38 * smoothstep(0.25, 0.6, n3 * 0.6 + n1 * 0.5);${aged ? '\n          worn *= 1.0 - (0.25 + 0.5 * old) * smoothstep(1.25, 0.70, grain + 0.5 * (vnoise(p * 2.3) - 0.4)); // paint goes first from the stones that stand out\n          worn *= 1.0 - gone_;' : ''}
           float mark = max(line, cross_) * worn * (1.0 - patched * step(0.3, abs(x)) * 0.6);${aged ? '\n          mark *= 1.0 - 0.75 * filled;' : ''}
-          c = mix(c, vec3(0.60, 0.59, 0.55) * (0.75 + 1.6 * a.r), mark);
+${red ? '          c = mix(c, vec3(0.30, 0.10, 0.075) * (0.6 + 2.2 * a.r), reds * (0.2 + 0.65 * smoothstep(0.35, 0.65, n3 * 0.6 + n1 * 0.5))); // worn red paint on top of a hump\n' : ''}          c = mix(c, vec3(0.60, 0.59, 0.55) * (0.75 + 1.6 * a.r), mark);
           rRough = mix(rRough, 0.62, mark);
           // Needles and dust gather at the edges.
 ${aged ? '' : '          float ed = hw - abs(x);'}

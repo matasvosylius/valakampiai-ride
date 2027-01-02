@@ -13,15 +13,15 @@ import { DIESEL, sizeOf, Traffic, type Bike, type RoadFacts } from '../src/ride/
 import type { StreetData } from '../src/world/paving';
 
 const read = <T>(f: string) => JSON.parse(readFileSync(new URL(`../public/data/${f}`, import.meta.url), 'utf8')) as T;
-interface Edges { roadLeft: number[]; roadRight: number[]; crossings: number[]; limits?: [number, number][] }
+interface Edges { roadLeft: number[]; roadRight: number[]; crossings: number[]; islands?: [number, number, number, number][]; limits?: [number, number][] }
 export let route: Route, streets: StreetData, facts: RoadFacts;
 let world: Edges, junctions: [number, number][], L: number;
 /** Every test file starts in Valakampiai; those about another loop go there first. */
-export function goTo(folder: '' | 'ruda/' | 'bezdonys/' | 'ruda-plus/') {
+export function goTo(folder: '' | 'ruda/' | 'bezdonys/' | 'ruda-plus/' | 'treniruociu/') {
   const map = (folder.slice(0, -1) || 'valakampiai') as MapId;
   route = new Route(read<RouteData>(`${folder}route.json`)); streets = read<StreetData>(`${folder}streets.json`); world = read<Edges>(`${folder}world.json`); L = route.length;
-  const { oneWay } = MAPS[map];
-  facts = { humps: streets.humps.map((h) => h[0]), centre: streets.centre, crossings: world.crossings, left: world.roadLeft, right: world.roadRight, ...(folder ? { limits: world.limits!, yards: yardsOn(map, L)!, buses: false, ...(oneWay && { oneWay }), ...(route.data.beside && { paths: pathsOf(route), road: roadOf(route) }) } : {}) };
+  const { oneWay, roundabouts } = MAPS[map];
+  facts = { humps: streets.humps.map((h) => h[0]), centre: streets.centre, crossings: world.crossings, left: world.roadLeft, right: world.roadRight, ...(world.islands && { islands: world.islands }), ...(folder ? { limits: world.limits!, yards: yardsOn(map, L)!, buses: false, ...(oneWay && { oneWay }), ...(roundabouts && { roundabouts }), ...(route.data.beside && { paths: pathsOf(route), road: roadOf(route) }) } : {}) };
   // Lakštingalų g., the bridge, and the other places where the centre line announces a junction.
   junctions = streets.centre.flatMap(([a, kind], i): [number, number][] => (kind === 1 ? [[a, streets.centre[i + 1]?.[0] ?? route.length]] : []));
 }
@@ -41,6 +41,8 @@ export function dice(seed: number) { let a = seed >>> 0; return () => { a = (a +
 /** Says yes to whoever is near, and at the bus stop to the first, second or third of the teams. */
 export function join(t: Traffic, seed: number) { const o = t.offer; if (!o || o.asked) return; if (o.waits) t.choose(seed % t.meeting!.teams.length); else t.accept(); }
 
+/** Half of a road on which two cars can just pass each other. */
+const NARROW = 2.25;
 type Being = Vehicle | Cyclist;
 /** Metres right of the centre line to the edge of the asphalt, the bay at the teams' stop included. */
 const kerb = (i: number, car = false) => { if (car && onPath(i * route.ds)) return halfAt(facts.paths![0]!, i * route.ds); const s = i * route.ds, bay = facts.yards?.[0].bay, k = bay ? bay.findIndex(([to]) => to > s) : 0; if (!bay || k < 1) return world.roadRight[i]!; const [a, from] = bay[k - 1]!, [b, to] = bay[k]!; return from + ((to - from) * (s - a)) / (b - a); };
@@ -100,7 +102,8 @@ export function ride(seed: number, minutes: number, pace: (t: number, s: number)
       }
       out.fastest = Math.max(out.fastest, c.v);
       // The crew waits on the pavement and rolls down from it where the road is widest.
-      const edge = Math.min(kerb(i, isVehicle(c)) - (c.x + half), (isVehicle(c) && onPath(i * route.ds) ? halfAt(facts.paths![0]!, i * route.ds) : world.roadLeft[i]!) + (c.x - half));
+      // Where the asphalt is too narrow for two cars, their outer wheels may run along its very edge.
+      const edge = Math.min(Math.max(NARROW, kerb(i, isVehicle(c))) - (c.x + half), Math.max(NARROW, isVehicle(c) && onPath(i * route.ds) ? halfAt(facts.paths![0]!, i * route.ds) : world.roadLeft[i]!) + (c.x - half));
       if (!isVehicle(c) && c.x >= 3.4) down.add(c); else if (c.x + half + 0.1 <= world.roadRight[i]!) down.delete(c);
       // Whoever is just coming down over the bay of the bus has to be on the asphalt, and keeps clear of its edge once they are on the road itself.
       if (isVehicle(c) || c.x < 3.4) note('edge', down.has(c) ? edge + 0.1 : edge);

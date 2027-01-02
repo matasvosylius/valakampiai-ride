@@ -8,14 +8,14 @@ import { bmw, dice, facts, goTo, ride, route, safe } from './traffic-ride';
 
 bmw(true);
 
-describe.each([['Valakampiai', ''], ['Kazlų Rūda', 'ruda/'], ['Bezdonys', 'bezdonys/']] as const)('the black BMW on the loop of %s', (_, folder) => {
+describe.each([['Valakampiai', ''], ['Kazlų Rūda', 'ruda/'], ['Bezdonys', 'bezdonys/'], ['Verkiai', 'treniruociu/']] as const)('the black BMW on the loop of %s', (_, folder) => {
   it('floors it past the rider and still leaves room', () => {
     goTo(folder);
     let met = 0, hardest = 0, others = 0;
     for (const seed of [2, 3, 5, 7]) {
       const was = new Map<object, number>();
       let near = Infinity;
-      safe(ride(seed, 25, () => 8.6, null, (2000 + seed * 5000) % route.length, undefined, (what, _gap, _t, tr) => {
+      safe(ride(seed, 25, () => 8.6, null, (2000 + seed * 5000) % (route.open ? route.open[1] - 13_000 : route.length), undefined, (what, _gap, _t, tr) => {
         if (what !== 'edge') return;
         for (const c of tr.cars) {
           const pull = (c.v - (was.get(c) ?? c.v)) * 30, off = c.s - tr.at;

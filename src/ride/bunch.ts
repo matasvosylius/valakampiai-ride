@@ -208,7 +208,7 @@ export class Bunch {
       if (hurry > v) v = hurry;
       r.v = Math.max(0, r.v + clamp(v - r.v, -3.2 * dt, (hurry ? 2.6 : 0.9) * dt));
       r.s += d * r.v * dt;
-      const slide = clamp((Math.min(LINE, ...[0, 1, 2, 3, 4].map((t) => this.packs.keep(r.s + d * r.v * t, d))) * d - r.x) * 1.1, -0.95, 0.95) * clamp(r.v / 4, 0, 1);
+      const slide = clamp((this.line(r.s, r.v, d) * d - r.x) * 1.1, -0.95, 0.95) * clamp(r.v / 4, 0, 1);
       r.drift = slide;
       r.x += slide * dt;
       effort(r, this.route.grade(r.s) * d, v, dt);
@@ -221,7 +221,8 @@ export class Bunch {
     this.packs.come(dt, me, speed, vehicles, viewers, quiet);
     for (let i = this.loners.length; i--;) {
       const r = this.loners[i]!;
-      if (!r.from && viewers.every((at) => { const off = r.s - at; return Math.abs(off) > 1500 || ((off * r.dir > 0 || r.dir > 0) && Math.abs(off) > 100); }) && (viewers.every((at) => Math.abs(r.s - at) > 1500) || this.unseen(r.s))) this.loners.splice(i, 1);
+      if (!r.from && !this.route.has(r.s)) this.loners.splice(i, 1);
+      else if (!r.from && viewers.every((at) => { const off = r.s - at; return Math.abs(off) > 1500 || ((off * r.dir > 0 || r.dir > 0) && Math.abs(off) > 100); }) && (viewers.every((at) => Math.abs(r.s - at) > 1500) || this.unseen(r.s))) this.loners.splice(i, 1);
     }
     this.nextTowards -= (Math.max(speed, 3) + 8) * dt;
     if (this.nextTowards > 0 || quiet) return;
@@ -229,15 +230,20 @@ export class Bunch {
     this.nextTowards = there < LONERS && this.join(me, 6.6 + this.random() * 3, vehicles, bikes, pair) ? 1200 + this.random() * 1700 : 50;
   }
 
+  /** Where a single rider keeps, metres to their right of the centre line: at the edge, and in good time nearer to the middle where the road becomes narrow. */
+  /** How far from the middle an island keeps them. */
+  least: (s: number, dir: number) => number = () => -Infinity;
+  private line(s: number, v: number, dir: number) { return Math.max(this.least(s, dir), Math.min(LINE, ...[0, 1, 2, 3, 4].map((t) => this.packs.keep(s + dir * v * t, dir)))); }
+
   private join(me: number, pace: number, vehicles: readonly Vehicle[], bikes: readonly Seen[], pair: boolean): boolean {
     const taken = this.riders.map((r) => r.slot), free = Array.from({ length: CYCLISTS }, (_, i) => i).filter((i) => !taken.includes(i));
     if (free.length < (pair ? 2 : 1)) return false;
     for (let k = 0; k < 8; k++) {
       const s = me + 90 + this.random() * 700;
-      if (!this.unseen(s) || vehicles.some((c) => Math.abs(c.s - s) < 60) || bikes.some((b) => Math.abs(b.s - s) < 45) || this.loners.some((r) => Math.abs(r.s - s) < 30)) continue;
+      if (!this.route.has(s) || !this.unseen(s) || vehicles.some((c) => Math.abs(c.s - s) < 60) || bikes.some((b) => Math.abs(b.s - s) < 45) || this.loners.some((r) => Math.abs(r.s - s) < 30)) continue;
       // Now and then a triathlete on a time trial bike, or two from one of the teams.
       const luck = this.random(), solo = !pair && luck < 0.16 ? 'tri' : null, team = luck > 0.62 ? TEAMS[Math.floor(this.random() * TEAMS.length)]! : null, friendly = this.random() < (solo ? 0.3 : 0.55);
-      for (let i = 0; i < (pair ? 2 : 1); i++) this.loners.push(Object.assign(newcomer(free[i]!, -1, s + (i ? 2.7 : 0), -Math.min(LINE, this.packs.keep(s, -1)), solo ? Math.max(pace, 9.8) : pace, this.random), { friendly, solo, team }));
+      for (let i = 0; i < (pair ? 2 : 1); i++) this.loners.push(Object.assign(newcomer(free[i]!, -1, s + (i ? 2.7 : 0), -this.line(s, pace, -1), solo ? Math.max(pace, 9.8) : pace, this.random), { friendly, solo, team }));
       return true;
     }
     return false;

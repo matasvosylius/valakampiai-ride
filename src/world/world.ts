@@ -11,7 +11,7 @@ import { buildStreets } from './streets';
 import { STEPS, budget, down, firstStep, type Level, type Quality } from './pace';
 import { finished, lean, setAnisotropy, small, texture, usePictures } from './textures';
 import { hurry } from './haste';
-import { breathe, forgetPictures, handOver, pause } from './thrift';
+import { breathe, clearUp, forgetPictures, handOver, pause } from './thrift';
 import { pixels } from './tiles';
 import type { WorldContext, WorldPart } from './types';
 import { lawnMask, yardMask } from './yards';
@@ -89,7 +89,7 @@ export class World {
     world.add(buildGround(env, data, surface));
     await pause();
     world.add(await buildStreets(env, data, surface));
-    await pause();
+    await clearUp(!!data.meta.near);
     world.add(buildRoad(env, data));
     await pause();
     for (const p of [forest, plants, ...(scatter ? [scatter] : []), ...(life ? [life] : [])]) { world.parts.push(p); scene.add(p.object); }

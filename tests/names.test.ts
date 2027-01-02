@@ -88,9 +88,9 @@ describe('the furniture works, poles and fences', () => {
   it.each(WORKS)('builds: %s', (what) => { const b = { tall: new Buf(), walls: new Buf(), paint: new Buf() }; expect(plant(b, here(), what)).toBe(true); expect(sound(Object.values(b), 60)).toBeGreaterThan(100); });
   it('leaves other things to the others', () => expect(plant({ tall: new Buf(), walls: new Buf(), paint: new Buf() }, here(), 'bench')).toBe(false));
   it.each([[{ stub: true }, 2], [{ stub: false }, 4], [{ stub: true, legs: 2 as const, lamp: 1.2 }, 4], [{ stub: false, strut: [103, 0, -50] as [number, number, number] }, 1]] as const)('sets up a wooden pole %j', (o, count) => { const b = new Buf(), ends = woodenPole(b, here(), { high: 8.5, seed: 3, count, ...o }); expect(ends).toHaveLength(count); expect(sound([b], 8)).toBeGreaterThan(40); });
-  it.each(FENCES)('puts up a fence: %s', (kind) => {
+  it.each([...FENCES.map((kind) => [kind, '#c8a355'] as const), ['wall', 'field stone'], ['churchyard', 'field stone']] as const)('puts up a fence: %s, %s', (kind, second) => {
     const pots = new Map<string, Buf>(), buf = (k: string) => { if (!pots.has(k)) pots.set(k, new Buf()); return pots.get(k)!; };
-    for (const i of frontItems({ fences: [[kind, 1.4, '#6f5442', 3, [[96, 50], [104, 50]], '#c8a355']], gates: [], hedges: [], drives: [], plants: [] } as never)) i.make(buf, flat);
+    for (const i of frontItems({ fences: [[kind, 1.4, '#6f5442', 3, [[96, 50], [104, 50]], second]], gates: [], hedges: [], drives: [], plants: [] } as never)) i.make(buf, flat);
     expect(sound([...pots.values()], 12)).toBeGreaterThan(8);
   });
 });

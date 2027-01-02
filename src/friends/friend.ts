@@ -12,8 +12,8 @@ const JUMP = 30;
 /** How fast small differences go away, a second. */
 const PULL = 4, EVEN = 10;
 
-/** The way from `a` to `b` round the loop, the shorter one. */
-export const apart = (a: number, b: number, length: number) => ((((b - a) % length) + length * 1.5) % length) - length / 2;
+/** The way from `a` to `b` round the loop, the shorter one. On an `open` way there is only one. */
+export const apart = (a: number, b: number, length: number, open = false) => (open ? b - a : ((((b - a) % length) + length * 1.5) % length) - length / 2);
 
 export class Friend {
   name = '';
@@ -24,7 +24,7 @@ export class Friend {
   /** The moment the last news is about, in seconds of this computer's clock. */
   private at = -Infinity;
 
-  constructor(readonly id: string, private readonly length: number) {}
+  constructor(readonly id: string, private readonly length: number, private readonly open = false) {}
 
   /** `age`: seconds since they sent it. `now` in seconds. Older news than what is known already is left out: it took a longer way. */
   hear(news: News, age: number, now: number) {
@@ -32,7 +32,7 @@ export class Friend {
     if (at < this.at - 0.25) return;
     const was = this.news, comes = !was?.riding || now - this.at > SILENT;
     this.news = news; this.at = at; this.name = news.name;
-    if (comes || Math.abs(apart(this.s, this.expected(now), this.length)) > JUMP) { this.s = this.expected(now); this.v = news.v; }
+    if (comes || Math.abs(apart(this.s, this.expected(now), this.length, this.open)) > JUMP) { this.s = this.expected(now); this.v = news.v; }
   }
 
   /** Are they on the road, as far as anybody knows? */
@@ -47,14 +47,14 @@ export class Friend {
     const n = this.news!, t = Math.min(Math.max(0, now - this.at), 5);
     return this.wrap(n.s + n.dir * n.v * t);
   }
-  private wrap(s: number) { return ((s % this.length) + this.length) % this.length; }
+  private wrap(s: number) { return this.open ? Math.min(this.length, Math.max(0, s)) : ((s % this.length) + this.length) % this.length; }
 
   step(dt: number, now: number) {
     const n = this.news;
     if (!n?.riding || dt <= 0) return;
     this.v += (n.v - this.v) * (1 - Math.exp(-dt * EVEN));
     const s = this.s + n.dir * this.v * dt;
-    this.s = this.wrap(s + apart(s, this.expected(now), this.length) * (1 - Math.exp(-dt * PULL)));
+    this.s = this.wrap(s + apart(s, this.expected(now), this.length, this.open) * (1 - Math.exp(-dt * PULL)));
   }
 }
 

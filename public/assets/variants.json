@@ -307,5 +307,53 @@
  "/assets/overview/ruda-plus/far.webp": {
   "of": "c975e67b2c",
   "low": "/assets/low/overview/ruda-plus/far.webp"
+ },
+ "/data/treniruociu/streets.png": {
+  "of": "32f5678e0a",
+  "high": "/assets/high/data/treniruociu/streets.webp",
+  "medium": "/assets/medium/data/treniruociu/streets.webp",
+  "low": "/assets/low/data/treniruociu/streets.webp"
+ },
+ "/data/treniruociu/ground.png": {
+  "of": "0db09bcda6",
+  "high": "/assets/high/data/treniruociu/ground.webp",
+  "medium": "/assets/medium/data/treniruociu/ground.webp",
+  "low": "/assets/low/data/treniruociu/ground.webp",
+  "phone": "/assets/phone/data/treniruociu/ground.webp"
+ },
+ "/data/treniruociu/land.png": {
+  "of": "c124889d73",
+  "high": "/assets/high/data/treniruociu/land.webp",
+  "medium": "/assets/medium/data/treniruociu/land.webp",
+  "low": "/assets/low/data/treniruociu/land.webp",
+  "phone": "/assets/phone/data/treniruociu/land.webp"
+ },
+ "/data/treniruociu/sun.png": {
+  "of": "9918d67392",
+  "high": "/assets/high/data/treniruociu/sun.webp",
+  "medium": "/assets/medium/data/treniruociu/sun.webp",
+  "low": "/assets/low/data/treniruociu/sun.webp",
+  "phone": "/assets/phone/data/treniruociu/sun.webp"
+ },
+ "/data/treniruociu/wood.png": {
+  "of": "6c28172a7d",
+  "high": "/assets/high/data/treniruociu/wood.webp",
+  "medium": "/assets/medium/data/treniruociu/wood.webp",
+  "low": "/assets/low/data/treniruociu/wood.webp"
+ },
+ "/data/treniruociu/wide.png": {
+  "of": "4b689fb34d",
+  "high": "/assets/high/data/treniruociu/wide.webp",
+  "medium": "/assets/medium/data/treniruociu/wide.webp",
+  "low": "/assets/low/data/treniruociu/wide.webp",
+  "phone": "/assets/phone/data/treniruociu/wide.webp"
+ },
+ "/assets/overview/treniruociu/ground.webp": {
+  "of": "2d6f5c5654",
+  "low": "/assets/low/overview/treniruociu/ground.webp"
+ },
+ "/assets/overview/treniruociu/far.webp": {
+  "of": "73c87562e8",
+  "low": "/assets/low/overview/treniruociu/far.webp"
  }
 }

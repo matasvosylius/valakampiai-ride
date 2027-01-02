@@ -47,6 +47,8 @@ export class Friends {
   private shared: Shared | null = null;
   private told = -Infinity;
 
+  /** The way they ride has two ends and is no loop. */
+  open = false;
   /** `self`: where the rider here is just now. `length`: metres round the loop. */
   constructor(readonly ride: string, key: string, private readonly name: string, private readonly length: number, private readonly self: () => Place, private readonly world: World = browser, studio: Studio = browserStudio) {
     this.voice = new Voice(studio);
@@ -92,7 +94,7 @@ export class Friends {
     let f = this.all.get(id);
     const before = f?.news, now = this.now;
     if (!f) {
-      this.all.set(id, (f = new Friend(id, this.length)));
+      this.all.set(id, (f = new Friend(id, this.length, this.open)));
       const free = this.slots.indexOf(null);
       if (free < 0) this.slots.push(id); else this.slots[free] = id;
     }
@@ -112,7 +114,7 @@ export class Friends {
   private tellRoad(news: News, now: number) {
     const { shared, says } = this;
     if (!shared || !says || !news.riding || !this.direct) return;
-    const near = [...this.all.values()].some((f) => f.rides(now) && Math.abs(apart(news.s, f.s, this.length)) < SEES);
+    const near = [...this.all.values()].some((f) => f.rides(now) && Math.abs(apart(news.s, f.s, this.length, this.open)) < SEES);
     if (!near && !shared.urgent && now - this.told < SELDOM) return;
     this.told = now;
     this.meeting.tellRoad(says());
@@ -145,7 +147,7 @@ export class Friends {
     const now = this.now, rows = [...this.all.values()].map((f): FriendRow => {
       const n = f.news!, rides = f.rides(now), way = me?.back ? -1 : 1;
       return {
-        id: f.id, name: f.name, power: n.power, gap: me && rides ? apart(me.s, f.s, this.length) * way : null,
+        id: f.id, name: f.name, power: n.power, gap: me && rides ? apart(me.s, f.s, this.length, this.open) * way : null,
         state: f.elsewhere ? 'elsewhere' : !n.riding ? 'waits' : !rides ? 'silent' : n.rests ? 'rests' : 'rides', towards: rides && n.dir !== way, s: rides ? f.s : null,
         talks: this.voice.talks(f.id), voice: this.meeting.voice(f.id),
       };
@@ -171,8 +173,8 @@ export class Friends {
     const now = this.now, there = [...this.all.values()].filter((f) => f.rides(now) && f.news!.dir > 0);
     if (!there.length) return null;
     // With most of them, if they are apart.
-    const near = (f: Friend) => there.filter((o) => Math.abs(apart(f.s, o.s, this.length)) < 60), best = there.reduce((a, b) => (near(b).length > near(a).length ? b : a));
-    const off = best.v > 2 ? best.v * (later + LEAD) : Math.min(...near(best).map((o) => apart(best.s, o.s, this.length))) - 3.5;
-    return { s: (((best.s + off) % this.length) + this.length) % this.length, name: best.name };
+    const near = (f: Friend) => there.filter((o) => Math.abs(apart(f.s, o.s, this.length, this.open)) < 60), best = there.reduce((a, b) => (near(b).length > near(a).length ? b : a));
+    const off = best.v > 2 ? best.v * (later + LEAD) : Math.min(...near(best).map((o) => apart(best.s, o.s, this.length, this.open))) - 3.5;
+    return { s: this.open ? Math.max(0, best.s + off) : (((best.s + off) % this.length) + this.length) % this.length, name: best.name };
   }
 }

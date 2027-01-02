@@ -5,7 +5,7 @@ import { against, keepBest, ownBest, type Done } from '../board/own-best';
 import { ridden, SHORTEST, type Ridden } from '../board/ridden';
 import { counts, rides, type Ride } from '../board/rides';
 import { keptName } from '../friends/invite';
-import { MAPS, isMap } from '../maps';
+import { MAP, MAPS, isMap } from '../maps';
 import { dayTime, h, message, minutes, nth, tenths } from './dom';
 import { NameCard } from './name';
 import type { Lap, RideState } from './types';
@@ -13,11 +13,13 @@ import type { Lap, RideState } from './types';
 type Timed = 'week' | 'all';
 type List = Timed | 'most';
 
+/** A way from one place to another, and no loop: there is a start and a finish instead of laps. */
+const OPEN = MAP.finish !== undefined;
 const NOTES = {
-  times: 'Your fastest full lap on a smart trainer goes on by itself, whichever way round. The clock stops while you pause. A name is up to you.',
+  times: `Your fastest ${OPEN ? 'ride from line to line on a smart trainer goes on by itself, whichever way' : 'full lap on a smart trainer goes on by itself, whichever way round'}. The clock stops while you pause. A name is up to you.`,
   most: 'Everything you ride on a smart trainer counts by itself, on every loop, parts of a lap too. A name is up to you.',
 };
-const SHORT = 'One full lap on a trainer, from the start line round to it again, gives you a time for the list.';
+const SHORT = OPEN ? 'The whole way on a trainer, from the start line to the finish, gives you a time for the list.' : 'One full lap on a trainer, from the start line round to it again, gives you a time for the list.';
 const SEEN = 'Everybody can see the time, the average watts and the kilometres you ride here, and the name if you give one.';
 /** 21.1 km, 4 km, 1,234 km */
 export const km = (n: number) => `${n.toLocaleString('en', { maximumFractionDigits: n < 100 ? 1 : 0 })} km`;
@@ -143,13 +145,13 @@ export class FastestLaps {
     if (q && q.lap === lap - 1 && lapTime < RESULT) {
       const { text, better } = against(q.done.seconds, q.before), place = q.lines.find((l) => l.who === 'you')?.place;
       return {
-        done: { lap: `Lap ${q.lap}`, time: tenths(q.done.seconds), watts: `${Math.round(q.done.watts)} W` }, note: text, better,
-        place: place ? nth(place) : '', text: place ? q.when : '', caption: q.counted ? `Fastest laps ${q.when}` : 'With the keyboard it doesn’t count',
+        done: { lap: OPEN ? 'Finished' : `Lap ${q.lap}`, time: tenths(q.done.seconds), watts: `${Math.round(q.done.watts)} W` }, note: text, better,
+        place: place ? nth(place) : '', text: place ? q.when : '', caption: q.counted ? `Fastest ${OPEN ? 'times' : 'laps'} ${q.when}` : 'With the keyboard it doesn’t count',
         lines: q.lines.map((l) => ({ ...l, what: tenths(l.at) })),
       };
     }
     // Right after the line nobody is ahead of anybody, and on the way back to it nobody rides along.
-    if (race.returns || race.metres < 150) return null;
+    if (race.returns || race.untimed || race.metres < 150) return null;
     const { rows, mine, others, full, when } = this.rivals(), turn = (parts: readonly number[]) => (race.back ? [...parts].reverse() : parts), soFar = (parts: readonly number[]) => timeOver(turn(parts), length, race.from, race.metres);
     const timed = others.flatMap((r) => (r.parts?.length === PARTS ? [{ name: r.name, at: soFar(r.parts) }] : [])), best = this.bestOf(!keyboard), mineNow = best?.parts.length === PARTS ? soFar(best.parts) : null;
     if (!timed.length && mineNow === null) return null;
@@ -158,7 +160,7 @@ export class FastestLaps {
     // One line where there is only room for one, or nobody else on the list.
     const s = standing(race.back ? rows.map(turned) : rows, mine, length, race.from, race.metres, lapTime), gap = timed.length ? s!.gap : mineNow! - lapTime, who = timed.length ? s!.rival : 'your best';
     return {
-      done: null, note: '', better: false, caption: `This lap among the fastest ${when}`,
+      done: null, note: '', better: false, caption: `This ${OPEN ? 'ride' : 'lap'} among the fastest ${when}`,
       place: timed.length && s!.place ? nth(s!.place) : '', text: level(gap) ? `level with ${who}` : gap > 0 ? `${by(gap)} ahead of ${who}` : `${by(gap)} behind ${who}`,
       lines: timed.length ? near(timed, lapTime, 1, full, mineNow).map((l) => ({ ...l, what: l.who === 'you' ? '' : far(l.at) })) : [],
     };
@@ -171,7 +173,7 @@ export class FastestLaps {
     this.table.replaceChildren(...rows);
     this.table.hidden = !rows.length;
     this.rules.textContent = this.list === 'most' ? NOTES.most : NOTES.times;
-    this.say.textContent = rows.length ? '' : this.list === 'week' ? 'No laps yet this week. Yours could be the first.' : 'No laps yet. Yours could be the first.';
+    this.say.textContent = rows.length ? '' : this.list === 'week' ? `No ${OPEN ? 'times' : 'laps'} yet this week. Yours could be the first.` : `No ${OPEN ? 'times' : 'laps'} yet. Yours could be the first.`;
     this.off.textContent = isOff() ? 'Put me on the list again' : mine ? 'Remove me' : 'Keep me off the list';
     this.lists.hidden = this.rules.hidden = !this.on;
     this.drawOwn();
