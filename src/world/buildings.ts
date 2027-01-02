@@ -514,9 +514,10 @@ type Zone = { u0: number; u1: number; y0: number; y1: number; wall: Wall; colour
 
 /** Everything decided about one house before any geometry is made; yards.ts lays out its plot from the same plan. */
 export interface HousePlan {
+  /** Its place in the list of this map. Never make up looks from it, that is what `own` is for. */
   index: number;
-  /** What is made up about it comes from this number, which it keeps when another house is taken off the map. */
-  seed: number;
+  /** The number its looks are made up from: a house that two maps have looks the same on both. */
+  own: number;
   p: P2[];
   R: Rect;
   area: number;
@@ -664,12 +665,10 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
   if (known) return known;
   const { meta, route, heightAt, paving } = ctx, plans: HousePlan[] = [];
   const road = Array.from({ length: Math.floor(route.count / 4) }, (_, i): P2 => [route.data.x[i * 4]!, route.data.n[i * 4]!]);
-  let next = 0;
   meta.buildings.forEach((src, index) => {
-    const seed = src.n ?? next; next = seed + 1;
     const p = clean(src.p);
     if (p.length < 3) return;
-    const rnd = seeded(seed + 1), R = minRect(p, src.fact?.turn), area = Math.abs(area2(p)) / 2, boxy = area / Math.max(1, 4 * R.la * R.lb), fact = factFor(src.p, src.use, area, src.fact);
+    const own = src.i ?? index, rnd = seeded(own + 1), R = minRect(p, src.fact?.turn), area = Math.abs(area2(p)) / 2, boxy = area / Math.max(1, 4 * R.la * R.lb), fact = factFor(src.p, src.use, area, src.fact);
     const mapped = Math.max(1, Math.round((src.h - 0.4) / 2.9)), roll = rnd(), near = src.d <= NEAR;
     const look: Look = fact?.look ?? (mapped === 1 && area < 60 ? 'shed' : mapped >= 5 ? 'block' : mapped >= 4 || area >= 380 ? 'institution'
       : mapped === 1 ? (roll < 0.6 ? 'cottage' : 'eighties')
@@ -730,7 +729,7 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
     const floor = fact?.over !== undefined ? low + fact.over : look === 'shed' ? high + 0.08 : low + { villa: 0.42, eighties: 0.7, modern: 0.22, cottage: 0.45, shed: 0, institution: 0.55, block: 0.8 }[look] + (high - low) * 0.75;
     const top = floor + storeys * sh + (attic && roof !== 'mansard' ? 0.45 : roof === 'hip' ? 0.12 : 0);
     const h: HousePlan = {
-      index, seed, p, R, area, d: src.d, near, look, storeys, sh, attic, roof, parts, gables, cover, skin, roofCol, pitch, over: look === 'shed' ? 0.25 : roof === 'hip' ? (look === 'villa' ? 0.62 : 0.45) : 0.42,
+      index, own, p, R, area, d: src.d, near, look, storeys, sh, attic, roof, parts, gables, cover, skin, roofCol, pitch, over: look === 'shed' ? 0.25 : roof === 'hip' ? (look === 'villa' ? 0.62 : 0.45) : 0.42,
       parapet: fact?.parapet ?? (look === 'shed' ? 0.14 : 0.38), wall, wallCol, level: fact?.level ?? (look === 'cottage' ? rnd() < 0.7 : rnd() < 0.35), frame, trim, winW, winH, sill, spacing,
       wide: fact?.windows === 'wide' ? 0.75 : look === 'modern' ? 0.5 : look === 'villa' ? 0.24 : 0, ground: { low, high }, floor, top, ...(fact ? { fact } : {}), ...(accent ? { accent } : {}),
     };
@@ -863,7 +862,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
   /** Drawn with frames, gutters and all that. A phone does so only for houses beside the road. */
   const fine = (h: HousePlan) => h.near && (!onPhone() || h.d < 50);
   const raise = (h: HousePlan, slot: number) => {
-    const { p, floor, top, sh, storeys, look, fact, pitch, wallCol, trim, frame: frameCol } = h, R: Rect = h.gables[0] ?? h.R, near = fine(h), rnd = seeded(h.seed + 7001), A = h.area;
+    const { p, floor, top, sh, storeys, look, fact, pitch, wallCol, trim, frame: frameCol } = h, R: Rect = h.gables[0] ?? h.R, near = fine(h), rnd = seeded(h.own + 7001), A = h.area;
     const buf = bufAt(near), shed = look === 'shed', big = grand(look), modern = look === 'modern', extra = (k: NonNullable<HouseFact['extras']>[number]) => fact?.extras?.includes(k) ?? false;
     const told = pick(rnd(), [CONCRETE, hex('#77736c'), hex('#5e5a55'), hex('#8d8172')]), plinthCol = fact?.plinth ? hex(fact.plinth) : told, gutterCol = modern ? GRAPHITE : pick(rnd(), [ZINC, trim, hex('#4a2f22'), hex('#2f3134')]);
     const uvOff = Math.floor(rnd() * 3), surround = look === 'cottage' ? PALE : look === 'villa' && !fact && rnd() < 0.3 ? hex('#e4dfd2') : undefined;
@@ -972,7 +971,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
           if (blind && (arch || faces.length || !(s > 0 && k === 0 && L < 13))) continue;
           if (near && boxed(k, s) && clear(uc)) continue;
           if (garage && s <= 0 && Math.abs(uc - garage.u) < garage.w / 2 + 0.3 + w / 2) continue;
-          if (shed && (garage || (i + h.seed) % 2)) continue;
+          if (shed && (garage || (i + h.own) % 2)) continue;
           if (!clear(uc) || w < 0.45) continue;
           if (k === stair) { // stairwell: one tall strip of glass
             if (s === (door ? 1 : 0)) open.push({ u0: uc - 0.75, u1: uc + 0.75, y0: y + (door ? 0.5 : 1.5), y1: top - 0.75, kind: 'window', cell: 0, level: s });
@@ -1189,7 +1188,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       bar(u1 - fw, u1, y0 + fw, y1 - fw, 'rtd');
       const n = W > 2 ? Math.round(W / (modern ? 1.25 : 0.85)) : W > 1.05 ? 2 : 1;
       const uprights = n === 2 && (modern || big) ? [u0 + W * (big ? 0.36 : 0.62)] : Array.from({ length: n - 1 }, (_, k) => u0 + (W * (k + 1)) / n);
-      const levels = H > 2.6 ? Array.from({ length: Math.round(H / 1.5) - 1 }, (_, k) => y0 + (H * (k + 1)) / Math.round(H / 1.5)) : (look === 'cottage' || (look === 'eighties' && h.seed % 3 === 0)) && o.kind === 'window' && H > 1.1 ? [y1 - H * 0.3] : [];
+      const levels = H > 2.6 ? Array.from({ length: Math.round(H / 1.5) - 1 }, (_, k) => y0 + (H * (k + 1)) / Math.round(H / 1.5)) : (look === 'cottage' || (look === 'eighties' && h.own % 3 === 0)) && o.kind === 'window' && H > 1.1 ? [y1 - H * 0.3] : [];
       for (const m of uprights) bar(m - 0.045, m + 0.045, y0 + fw, y1 - fw, 'td');
       const us = [u0 + fw, ...uprights.flatMap((m) => [m - 0.045, m + 0.045]), u1 - fw], vs = [y0 + fw, ...levels.flatMap((m) => [m - 0.035, m + 0.035]), y1 - fw];
       for (let k = 0; k < us.length; k += 2) {
@@ -1566,7 +1565,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         if (near) {
           for (const s of [-1, 1]) box(plain, f, s * hw * 0.7 - 0.02, s * hw * 0.7 + 0.02, y1 + 0.07, y1 + 0.24, -0.02, 0.02, DARK, 'td');
           box(plain, f, -hw, hw, y1 + 0.24, y1 + 0.27, -hd, hd, hex('#4b4d4f'));
-          if (own_ && !k && !modern && h.seed % 5 < 2) trifles?.aerial(plain, f.at(hw + 0.03, 0, 0), y1, h.seed);
+          if (own_ && !k && !modern && h.own % 5 < 2) trifles?.aerial(plain, f.at(hw + 0.03, 0, 0), y1, h.own);
         }
       }
     }
