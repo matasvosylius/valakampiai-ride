@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { spare, unfinished } from './haste';
 import { skyAt, type SkyLight } from './sky';
+import { gablesOf, mainGable, onWall, roofOver, type Gable, type OnWall } from './gables';
 import { factFor, type HouseFact, type Look, type RoofKind } from './house-facts';
 import { Pieces } from './pieces';
 import { onPhone } from './device';
@@ -532,6 +533,8 @@ export interface HousePlan {
   roof: RoofKind;
   /** Rectangles that together make up the outline, biggest first, for hipped roofs. */
   parts: Rect[];
+  /** The same for gables, if there is more than one. */
+  gables: Gable[];
   cover: 'clay' | 'slate' | 'sheet' | 'thatch';
   skin: Skin | 'plain';
   roofCol: RGB;
@@ -682,17 +685,22 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
     // ---- roof
     let roof: RoofKind = fact?.roof ?? (look === 'villa' ? 'hip' : look === 'eighties' ? (r2 < 0.5 ? 'gable' : r2 < 0.82 ? 'halfhip' : attic ? 'mansard' : 'hip') : look === 'modern' ? (boxy > 0.88 && r2 < 0.3 ? 'gable' : r2 < 0.78 ? 'flat' : 'slab')
       : look === 'cottage' ? (r2 < 0.8 ? 'gable' : 'halfhip') : look === 'shed' ? (r2 < 0.8 ? 'gable' : 'flat') : look === 'institution' ? (r2 < 0.3 && storeys < 4 ? 'hip' : 'flat') : 'flat');
-    if ((roof === 'gable' || roof === 'halfhip') && boxy < 0.82) roof = 'hip';
+    // Somebody saw this roof: then the main part and each wing have a gable, and nothing else is put in its place.
+    const winged = (roof === 'gable' || roof === 'halfhip') && boxy < 0.82 && fact?.roof ? wings(p, R, true) : [], main = winged.length ? mainGable(winged, R, fact?.turn) : R;
+    if ((roof === 'gable' || roof === 'halfhip') && boxy < 0.82 && !fact?.roof) roof = 'hip';
     const parts = roof === 'hip' || (roof === 'mansard' && boxy < 0.93) ? wings(p, R, src.d < 160) : [];
+    if (!parts.length && fact?.roof && (roof === 'hip' || roof === 'mansard' && boxy < 0.93)) parts.push(R); // one over all of it, as it was seen
     if (roof === 'mansard' && boxy < 0.93 && !parts.length) roof = 'slab';
     if (roof === 'hip' && !parts.length) roof = look === 'modern' ? 'flat' : 'slab';
     if (roof === 'flat' || roof === 'slab') attic = false;
-    const half = parts.length ? Math.max(...parts.map((q) => q.lb)) : R.lb;
+    const half = parts.length ? Math.max(...parts.map((q) => q.lb)) : main.lb;
     const cover = fact?.cover ?? (look === 'modern' ? 'sheet' : look === 'shed' ? (r3 < 0.55 ? 'sheet' : 'slate') : look === 'institution' ? (r3 < 0.7 ? 'sheet' : 'slate') : look === 'villa' ? (r3 < 0.6 ? 'slate' : 'clay') : r3 < 0.5 ? 'clay' : r3 < 0.75 ? 'slate' : 'sheet');
     const skin = skinOf(cover, fact?.roofColour ?? (look === 'villa' ? '#505052' : undefined));
     const roofCol = fact?.roofColour ? tint(fact.roofColour, skin) : skin === 'waves' ? pick(r4, WAVES) : look === 'villa' ? (cover === 'slate' ? pick(r4, SLATE.slice(0, 2)) : pick(r4, CLAY.slice(1, 5))) : look === 'modern' ? SHEET[1]! : pick(r4, cover === 'clay' ? CLAY : cover === 'slate' ? SLATE : SHEET);
     const degrees = fact?.pitch ?? { villa: 22 + r5 * 7, eighties: attic ? 41 + r5 * 7 : 30 + r5 * 8, modern: 38 + r5 * 6, cottage: attic ? 40 + r5 * 8 : 28 + r5 * 8, shed: 18 + r5 * 12, institution: 14 + r5 * 8, block: 15 }[look];
     const pitch = Math.min(Math.tan(THREE.MathUtils.degToRad(degrees)), (degrees > 60 ? 9.5 : attic ? 5.6 : 4.4) / half); // steeper ones are all roof
+
+    const gables = winged.length ? gablesOf(main, winged.slice(1), pitch, attic && !!fact?.extras?.includes('dormers'), (e, n) => inside(p, e, n)) : [];
 
     // ---- walls
     const wall: Wall = fact?.wall ?? (look === 'villa' ? (r6 < 0.8 ? 'plaster' : 'brick') : look === 'eighties' ? (r6 < 0.48 ? 'brick' : r6 < 0.92 ? 'plaster' : 'timber') : look === 'modern' ? (r6 < 0.72 ? 'plaster' : r6 < 0.86 ? 'brick' : 'timber')
@@ -722,7 +730,7 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
     const floor = fact?.over !== undefined ? low + fact.over : look === 'shed' ? high + 0.08 : low + { villa: 0.42, eighties: 0.7, modern: 0.22, cottage: 0.45, shed: 0, institution: 0.55, block: 0.8 }[look] + (high - low) * 0.75;
     const top = floor + storeys * sh + (attic && roof !== 'mansard' ? 0.45 : roof === 'hip' ? 0.12 : 0);
     const h: HousePlan = {
-      index, own, p, R, area, d: src.d, near, look, storeys, sh, attic, roof, parts, cover, skin, roofCol, pitch, over: look === 'shed' ? 0.25 : roof === 'hip' ? (look === 'villa' ? 0.62 : 0.45) : 0.42,
+      index, own, p, R, area, d: src.d, near, look, storeys, sh, attic, roof, parts, gables, cover, skin, roofCol, pitch, over: look === 'shed' ? 0.25 : roof === 'hip' ? (look === 'villa' ? 0.62 : 0.45) : 0.42,
       parapet: fact?.parapet ?? (look === 'shed' ? 0.14 : 0.38), wall, wallCol, level: fact?.level ?? (look === 'cottage' ? rnd() < 0.7 : rnd() < 0.35), frame, trim, winW, winH, sill, spacing,
       wide: fact?.windows === 'wide' ? 0.75 : look === 'modern' ? 0.5 : look === 'villa' ? 0.24 : 0, ground: { low, high }, floor, top, ...(fact ? { fact } : {}), ...(accent ? { accent } : {}),
     };
@@ -733,7 +741,7 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
       for (const q of road) { const d = (q[0] - R.cx) ** 2 + (q[1] - R.cy) ** 2; if (d < best) { best = d; to = q; } }
       const l = Math.hypot(to[0] - R.cx, to[1] - R.cy), tx = (to[0] - R.cx) / l, ty = (to[1] - R.cy) / l;
       let score = -Infinity, drive = 2.6;
-      const wantGarage = fact?.extras?.includes('garage') || (!fact && area > 105 && look !== 'cottage' && !grand(look) && rnd() < 0.6) || (look === 'shed' && roof !== 'arch' && area > 15);
+      const wantGarage = fact?.door !== false && (fact?.extras?.includes('garage') || (!fact && area > 105 && look !== 'cottage' && !grand(look) && rnd() < 0.6) || (look === 'shed' && roof !== 'arch' && area > 15));
       const spots = p.map((a, i) => {
         const b = p[(i + 1) % p.length]!, L = Math.hypot(b[0] - a[0], b[1] - a[1]), oe = (b[1] - a[1]) / L, on = -(b[0] - a[0]) / L;
         return { a, b, L, oe, on, i, u: (x: number): P2 => [a[0] + ((b[0] - a[0]) * x) / L, a[1] + ((b[1] - a[1]) * x) / L] };
@@ -788,7 +796,7 @@ function tint(c: string, skin: Skin | 'plain'): RGB {
   return [t[0] / b[0], t[1] / b[1], t[2] / b[2]].map((v) => 0.35 + v * 0.45) as RGB;
 }
 
-interface Opening { u0: number; u1: number; y0: number; y1: number; kind: 'window' | 'french' | 'door' | 'garage'; cell: number; level: number; bay?: boolean }
+interface Opening { u0: number; u1: number; y0: number; y1: number; kind: 'window' | 'french' | 'door' | 'garage'; cell: number; level: number; bay?: boolean; /** Ends in half a circle above `y1`. */ round?: boolean }
 
 // ---------------------------------------------------------------- the builder
 
@@ -855,7 +863,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
   /** Drawn with frames, gutters and all that. A phone does so only for houses beside the road. */
   const fine = (h: HousePlan) => h.near && (!onPhone() || h.d < 50);
   const raise = (h: HousePlan, slot: number) => {
-    const { p, R, floor, top, sh, storeys, look, fact, pitch, wallCol, trim, frame: frameCol } = h, near = fine(h), rnd = seeded(h.own + 7001), A = h.area;
+    const { p, floor, top, sh, storeys, look, fact, pitch, wallCol, trim, frame: frameCol } = h, R: Rect = h.gables[0] ?? h.R, near = fine(h), rnd = seeded(h.own + 7001), A = h.area;
     const buf = bufAt(near), shed = look === 'shed', big = grand(look), modern = look === 'modern', extra = (k: NonNullable<HouseFact['extras']>[number]) => fact?.extras?.includes(k) ?? false;
     const told = pick(rnd(), [CONCRETE, hex('#77736c'), hex('#5e5a55'), hex('#8d8172')]), plinthCol = fact?.plinth ? hex(fact.plinth) : told, gutterCol = modern ? GRAPHITE : pick(rnd(), [ZINC, trim, hex('#4a2f22'), hex('#2f3134')]);
     const uvOff = Math.floor(rnd() * 3), surround = look === 'cottage' ? PALE : look === 'villa' && !fact && rnd() < 0.3 ? hex('#e4dfd2') : undefined;
@@ -889,6 +897,9 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     const local = (u: number, v: number, y: number, Q: Rect = R): V3 => [Q.cx + Q.ax * u - Q.ay * v, y, -(Q.cy + Q.ay * u + Q.ax * v)];
 
     const edges = p.map((a, i) => { const b = p[(i + 1) % p.length]!; return { a, b, L: Math.hypot(b[0] - a[0], b[1] - a[1]) }; });
+    const ending = edges.map((q) => (h.gables.length && q.L > 0.05 ? onWall(h.gables, q.a, q.b) : []));
+    /** How high a gable makes its end wall, `v` metres beside the ridge. */
+    const gableTop = (o: OnWall, v: number) => top + o.g.lift + (o.side ? 0 : Math.min(o.main ? clip : 1e9, Math.max(0, o.g.lb - Math.abs(v)) * o.g.pitch));
     const longest = edges.reduce((m, e, i) => (e.L > edges[m]!.L ? i : m), 0);
     const barRail = modern ? rnd() < 0.5 : rnd() < 0.7, railCol = barRail ? DARK : pick(rnd(), [mul(wallCol, 0.95), hex('#b9b6ae'), hex('#7d5b41')]);
     // One balcony per house, two or three on bigger blocks.
@@ -902,11 +913,14 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       const dx = (b[0] - a[0]) / L, dn = (b[1] - a[1]) / L;
       const f = new Frame([a[0], 0, -a[1]], [dx, 0, -dn], [0, 1, 0]);
       const at = (u: number): P2 => [a[0] + dx * u, a[1] + dn * u];
-      const vA = across(a[0], a[1]), vB = across(b[0], b[1]);
-      const topAt = gabled ? (u: number) => under(vA + ((vB - vA) * u) / L) : () => wallTop;
+      const vA = across(a[0], a[1]), vB = across(b[0], b[1]), winged = h.gables.length > 0, here = ending[i]!;
+      const topAt = winged ? (u: number) => here.reduce((m, o) => Math.max(m, gableTop(o, o.from + ((o.to - o.from) * u) / L)), top) : gabled ? (u: number) => under(vA + ((vB - vA) * u) / L) : () => wallTop;
       const cuts: number[] = [];
-      if (gabled) for (const v of bent ? ARCH.map((q) => q[0]) : [0, R.lb, -R.lb, R.lb - clip / pitch, clip / pitch - R.lb]) if ((vA - v) * (vB - v) < -1e-6) cuts.push(((v - vA) / (vB - vA)) * L);
-      const ridge = gabled && vA * vB < 0 ? (-vA / (vB - vA)) * L : -1;
+      for (const o of here) if (!o.side) for (const v of [0, o.g.lb, -o.g.lb, ...(o.main ? [o.g.lb - clip / pitch, clip / pitch - o.g.lb] : [])]) if ((o.from - v) * (o.to - v) < -1e-6) cuts.push(((v - o.from) / (o.to - o.from)) * L);
+      if (gabled && !winged) for (const v of bent ? ARCH.map((q) => q[0]) : [0, R.lb, -R.lb, R.lb - clip / pitch, clip / pitch - R.lb]) if ((vA - v) * (vB - v) < -1e-6) cuts.push(((v - vA) / (vB - vA)) * L);
+      // The highest gable over this wall, and where its ridge meets it.
+      const over = here.filter((o) => !o.side && o.from * o.to < 0).sort((m, o) => gableTop(o, 0) - gableTop(m, 0))[0];
+      const ridge = winged ? (over ? (-over.from / (over.to - over.from)) * L : -1) : gabled && vA * vB < 0 ? (-vA / (vB - vA)) * L : -1;
 
       // ---- openings
       const open: Opening[] = [], zones: Zone[] = [], g = grid(h, L);
@@ -988,10 +1002,14 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       }
       // rooms under the roof look out of the gable
       if (ridge > 1 && ridge < L - 1 && !shed && clear(ridge)) {
-        const sillY = h.attic ? top + 0.4 : top + Math.min(0.7, rise * 0.25), hh = h.attic ? 1.35 : 0.8, reach = gambrel ? R.lb - step - 0.25 : R.lb - (sillY + hh + 0.3 - top) / pitch;
-        if (sillY + hh + 0.3 < top + clip) {
-          const two = h.attic && reach > 2.3, w = two ? Math.min(1.3, reach * 0.5) : h.attic ? Math.min(1.5, reach * 1.6) : 0.8, balcony = h.attic && !two && look === 'eighties' && rnd() < 0.6;
-          for (const o of two ? [-reach * 0.48, reach * 0.48] : [0]) if (w > 0.55 && reach > 0.45) open.push({ u0: ridge + o - w / 2, u1: ridge + o + w / 2, y0: balcony ? top - 0.4 : sillY, y1: sillY + hh, kind: balcony ? 'french' : 'window', cell: cell(), level: storeys });
+        const sillY = h.attic ? top + 0.4 : top + Math.min(0.7, rise * 0.25), hh = h.attic ? 1.35 : 0.8, reach = gambrel ? R.lb - step - 0.25 : over ? over.g.lb - (sillY + hh + 0.3 - top - over.g.lift) / over.g.pitch : R.lb - (sillY + hh + 0.3 - top) / pitch;
+        if (extra('arched') && over && !over.main) open.push({ u0: ridge - 0.45, u1: ridge + 0.45, y0: top + 0.1, y1: top + 0.7, kind: 'window', cell: cell(), level: storeys, round: true });
+        else if (sillY + hh + 0.3 < (over ? gableTop(over, 0) : top + clip)) {
+          const out = ctx.route.at(ctx.route.nearest(R.cx, R.cy)), wide = !!over && !over.main && h.attic && storeys === 1 && extra('balcony') && (out.x - R.cx) * dn - (out.n - R.cy) * dx > 0;
+          const two = h.attic && reach > 2.3 && !wide, w = two ? Math.min(1.3, reach * 0.5) : h.attic ? Math.min(1.5, reach * 1.6) : 0.8, balcony = wide || h.attic && !two && look === 'eighties' && rnd() < 0.6;
+          // Another wing may stand in front.
+          const free = (u: number) => !over || [-0.5, 0, 0.5].every((k) => { const q = at(u + k * w); return roofOver(h.gables.filter((m) => m !== over.g), q[0] + dn * 0.5, q[1] - dx * 0.5) < (balcony ? top - 0.4 : sillY) - top + 0.1; });
+          for (const o of two ? [-reach * 0.48, reach * 0.48] : [0]) if (w > 0.55 && reach > 0.45 && free(ridge + o)) open.push({ u0: ridge + o - w / 2, u1: ridge + o + w / 2, y0: balcony ? top - 0.4 : sillY, y1: sillY + hh, kind: balcony ? 'french' : 'window', cell: cell(), level: storeys });
         }
       }
 
@@ -1132,7 +1150,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
           if (flat) box(buf('plain'), f, u - 0.13, u + 0.13, y - 0.05, y + 0.2, 0, 0.22, gutterCol, 'b');
         }
       }
-      if (fact?.extras?.includes('dormers') && (!gabled || gambrel && ridge < 0) && !flat && h.roof !== 'slab' && L > 5 && (h.roof === 'mansard' || L > 8)) {
+      if (fact?.extras?.includes('dormers') && (!gabled || (gambrel || winged && !h.gables.some((q) => q.lift)) && ridge < 0) && !flat && h.roof !== 'slab' && L > 5 && (h.roof === 'mansard' || L > 8)) {
         const n = h.roof === 'mansard' ? Math.max(1, Math.floor(L / 3.4)) : big ? Math.floor(L / 9) : i === longest || i === h.door?.edge ? 1 : 0;
         for (let k = 0; k < n; k++) dormer(f.at(((k + 0.5) / n) * L, top, 0), h.roof === 'mansard' ? 2.6 : pitch);
       }
@@ -1231,6 +1249,13 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       }
       if (o.kind === 'window' || o.kind === 'french') {
         glazing(f, o, dep);
+        if (o.round) {
+          const um = (u0 + u1) / 2, half = (r: number, w: number, m: Mat, c: RGB) => {
+            const q = Array.from({ length: 13 }, (_, k): P2 => [um + r * Math.cos((k * Math.PI) / 12), y1 + r * Math.sin((k * Math.PI) / 12)]);
+            buf(m).poly(q.map(([u, y]) => f.p(u, y, w)), f.w, q.map(([u, y]): P2 => [0.81 + (u - um) * 0.1, 0.55 + (y - y1) * 0.4]), c);
+          };
+          half((u1 - u0) / 2 + 0.05, 0.012, 'plain', frameCol); half((u1 - u0) / 2 - 0.05, 0.018, 'glass', [1, 1, 1]);
+        }
         if (o.kind === 'window') box(plain, f, u0 - 0.05, u1 + 0.05, y0 - 0.035, y0 + 0.004, -dep + 0.02, 0.07, modern ? frameCol : ZINC, 'b');
       } else if (o.kind === 'garage') {
         const c = modern ? pick(rnd(), [hex('#4a4d50'), hex('#7a5a3e')]) : pick(rnd(), [hex('#c9c7c1'), hex('#5a3b28'), hex('#4a4d50'), hex('#7d7f80')]), rows = 5, hh = (y1 - y0) / rows;
@@ -1409,44 +1434,67 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         }
       });
     } else if (gabled) {
-      const eave = h.over + (shed ? 0 : 0.04), verge = shed ? 0.2 : modern ? 0.12 : 0.38, th = (shed ? 0.1 : 0.2) * Math.hypot(1, pitch), la = R.la + verge, run = R.lb + eave, low = top - eave * pitch, high = top + rise, cs = 1 / Math.hypot(1, pitch);
-      const cv = R.lb - clip / pitch, back = h.roof === 'halfhip' ? Math.min(R.la * 0.7, (high - top - clip) / 1.5) : 0;
-      peak = high;
-      for (const s of [1, -1]) {
-        // corners along the slope: eave, (clipped corner), ridge
-        const pts: P2[] = back ? [[-la, run], [la, run], [la, cv], [la - back, 0], [back - la, 0], [-la, cv]] : [[-la, run], [la, run], [la, 0], [-la, 0]], y = (v: number) => low + (run - v) * pitch;
-        const lower = pts.map(([u, v]) => local(u, v * s, y(v))), upper = lower.map((q): V3 => [q[0], q[1] + th, q[2]]), n: V3 = [bx * s * pitch * cs, cs, -by * s * pitch * cs];
-        facet(roofBuf, upper, n, pts.map(([u, v]): P2 => [u + uvOff, (run - v) / cs]), h.roofCol);
-        facet(plain, lower, neg(n), pts.map((): P2 => [0, 0]), mul(trim, 0.8));
-        const rims = back ? [0, 1, 5] : [0, 1, 3];
-        for (const k of rims) {
-          const m = (k + 1) % pts.length, mid: V3 = k === 0 ? [bx * s, 0, -by * s] : [R.ax * Math.sign(pts[k]![0]), 0, -R.ay * Math.sign(pts[k]![0])];
-          facet(plain, [lower[k]!, lower[m]!, upper[m]!, upper[k]!], mid, [[0, 0], [1, 0], [1, 1], [0, 1]], trim);
+      const verge = shed ? 0.2 : modern ? 0.12 : 0.38;
+      /** Two slopes that meet in a ridge over the rectangle `Q`. That of a wing reaches into the main roof, so its length already counts what hangs over at the free end. */
+      const saddle = (Q: Rect, pitch: number, top: number, rise: number, clip: number, wing: boolean) => {
+        const bx = -Q.ay, by = Q.ax, R = Q, local = (u: number, v: number, y: number) => localIn(u, v, y, Q);
+        const eave = h.over + (shed ? 0 : 0.04), th = (shed ? 0.1 : 0.2) * Math.hypot(1, pitch), la = Q.la + (wing ? 0 : verge), run = R.lb + eave, low = top - eave * pitch, high = top + rise, cs = 1 / Math.hypot(1, pitch);
+        const cv = R.lb - clip / pitch, back = h.roof === 'halfhip' && !wing ? Math.min(R.la * 0.7, (high - top - clip) / 1.5) : 0;
+        peak = Math.max(peak, high);
+        for (const s of [1, -1]) {
+          // corners along the slope: eave, (clipped corner), ridge
+          const pts: P2[] = back ? [[-la, run], [la, run], [la, cv], [la - back, 0], [back - la, 0], [-la, cv]] : [[-la, run], [la, run], [la, 0], [-la, 0]], y = (v: number) => low + (run - v) * pitch;
+          const lower = pts.map(([u, v]) => local(u, v * s, y(v))), upper = lower.map((q): V3 => [q[0], q[1] + th, q[2]]), n: V3 = [bx * s * pitch * cs, cs, -by * s * pitch * cs];
+          facet(roofBuf, upper, n, pts.map(([u, v]): P2 => [u + uvOff, (run - v) / cs]), h.roofCol);
+          facet(plain, lower, neg(n), pts.map((): P2 => [0, 0]), mul(trim, 0.8));
+          const rims = back ? [0, 1, 5] : [0, 1, 3];
+          for (const k of rims) {
+            const m = (k + 1) % pts.length, mid: V3 = k === 0 ? [bx * s, 0, -by * s] : [R.ax * Math.sign(pts[k]![0]), 0, -R.ay * Math.sign(pts[k]![0])];
+            facet(plain, [lower[k]!, lower[m]!, upper[m]!, upper[k]!], mid, [[0, 0], [1, 0], [1, 1], [0, 1]], trim);
+          }
+          // Frame lying in the slope, origin at the left end of the eave as seen from outside.
+          const o = local(-la * s * -1, run * s, low + th), wall = new Frame(o, [-R.ax * s, 0, R.ay * s], [0, 1, 0]), f = new Frame(o, wall.u, [-wall.w[0] * cs, pitch * cs, -wall.w[2] * cs]), len = run / cs;
+          seams(f, 2 * la, (u) => { const e = Math.min(u, 2 * la - u); return back && e < back ? (run - cv * (1 - e / back)) / cs : len; });
+          if (!near || shed) continue;
+          gutter(wall.at(0, -th * 0.45, 0.005), 2 * la);
+          if (wing) continue;
+          if (own_ && !back) trifles?.roofThings(plain, f, 2 * la, len, h, s);
+          const lights = extra('rooflights') ? 3 : !modern && !fact && A > 75 && h.attic && rnd() < 0.6 ? 1 + Math.floor(rnd() * 2.4) : 0;
+          const spare = Math.max(1, la - 1.2 - back);
+          for (let k = 0; k < lights; k++) {
+            const u = la + ((k + 0.5) / lights - 0.5) * 2 * spare, v = len * 0.52;
+            box(plain, f, u - 0.44, u + 0.44, v - 0.66, v + 0.66, -0.02, 0.07, hex('#3a3b3d'), 'b');
+            rect(buf('glass'), f, u - 0.36, u + 0.36, v - 0.57, v + 0.57, 0.075, [1, 1, 1], WEATHERED ? [0.76, 0.52, 0.865, 0.8] : [0.01, 0.52, 0.115, 0.98]);
+          }
         }
-        // Frame lying in the slope, origin at the left end of the eave as seen from outside.
-        const o = local(-la * s * -1, run * s, low + th), wall = new Frame(o, [-R.ax * s, 0, R.ay * s], [0, 1, 0]), f = new Frame(o, wall.u, [-wall.w[0] * cs, pitch * cs, -wall.w[2] * cs]), len = run / cs;
-        seams(f, 2 * la, (u) => { const e = Math.min(u, 2 * la - u); return back && e < back ? (run - cv * (1 - e / back)) / cs : len; });
-        if (!near || shed) continue;
-        gutter(wall.at(0, -th * 0.45, 0.005), 2 * la);
-        if (own_ && !back) trifles?.roofThings(plain, f, 2 * la, len, h, s);
-        const lights = extra('rooflights') ? 3 : !modern && !fact && A > 75 && h.attic && rnd() < 0.6 ? 1 + Math.floor(rnd() * 2.4) : 0;
-        const spare = Math.max(1, la - 1.2 - back);
-        for (let k = 0; k < lights; k++) {
-          const u = la + ((k + 0.5) / lights - 0.5) * 2 * spare, v = len * 0.52;
-          box(plain, f, u - 0.44, u + 0.44, v - 0.66, v + 0.66, -0.02, 0.07, hex('#3a3b3d'), 'b');
-          rect(buf('glass'), f, u - 0.36, u + 0.36, v - 0.57, v + 0.57, 0.075, [1, 1, 1], WEATHERED ? [0.76, 0.52, 0.865, 0.8] : [0.01, 0.52, 0.115, 0.98]);
+        if (back) for (const s of [1, -1]) { // the clipped ends
+          const pts: V3[] = [local(la * s, cv, top + clip), local(la * s, -cv, top + clip), local((la - back) * s, 0, high)], up = pts.map((q): V3 => [q[0], q[1] + th, q[2]]), hint: V3 = [R.ax * s, 0.7, -R.ay * s], len = Math.hypot(back, high - top - clip);
+          facet(roofBuf, up, hint, [[0, 0], [2 * cv, 0], [cv, len]], h.roofCol);
+          facet(plain, pts, neg(hint), [[0, 0], [0, 0], [0, 0]], mul(trim, 0.8));
+          facet(plain, [pts[0]!, pts[1]!, up[1]!, up[0]!], [R.ax * s, 0, -R.ay * s], [[0, 0], [1, 0], [1, 1], [0, 1]], trim);
+          if (near) for (const k of [0, 1]) tube(ridges, [up[k]!, up[2]!], 0.085, 5, cap);
+        }
+        if (near) tube(ridges, [local(back - la, 0, high + th), local(la - back, 0, high + th)], shed ? 0.06 : h.cover === 'sheet' ? 0.06 : 0.11, 6, cap);
+      };
+      saddle(R, pitch, top, rise, clip, false);
+      for (const [i, g] of h.gables.entries()) {
+        const at3 = (u: number, v: number, y: number) => localIn(u, v, y, g), high = g.lb * g.pitch, raised = top + g.lift, gx = -g.ay, gy = g.ax, attic = h.accent?.on === 'attic' ? h.accent : undefined;
+        const m = attic?.wall ?? h.wall, c = attic?.colour ?? wallCol, wallAt = (q: P2[], on: (a: number, y: number) => V3, n: V3) => facet(buf(m), q.map(([a, y]) => on(a, y)), n, q.map(([a, y]): P2 => (m === 'timber' && h.level ? [y - floor, a + uvOff] : [a + uvOff, y - floor])), c);
+        if (i) {
+          const [e0, e1] = g.ends.map((open) => (open ? verge : 0)) as P2, d = (e1 - e0) / 2;
+          saddle({ ...g, cx: g.cx + g.ax * d, cy: g.cy + g.ay * d, la: g.la + (e0 + e1) / 2 }, g.pitch, raised - 0.012 * i, high, high, true); // a little lower, or two slopes in one plane would flicker
+        }
+        for (const end of [0, 1] as const) if (g.ends[end]) {
+          // Where another wing stands before a gable the outline has no wall, but one shows over its roof.
+          const s = end ? 1 : -1, seen = ending.flat().reduce((sum, o) => sum + (o.g === g && !o.side && o.end === end ? Math.min(g.lb, Math.max(o.from, o.to)) - Math.max(-g.lb, Math.min(o.from, o.to)) : 0), 0), most = i ? high : clip, flatTop = g.lb - most / g.pitch;
+          if (seen < 2 * g.lb - 0.4) wallAt([[-g.lb, top - 0.05], [g.lb, top - 0.05], [g.lb, raised], [flatTop, raised + most], [-flatTop, raised + most], [-g.lb, raised]], (v, y) => at3(s * (g.la - 0.2), v, y), [g.ax * s, 0, -g.ay * s]);
+          // The sides of a dormer as wide as a wing, from the front of the house back into the main roof.
+          if (g.lift) for (const k of [1, -1]) { const u1 = g.la - g.out[end] + 0.1, u0 = u1 - g.lift / pitch - 0.5; wallAt([[u0, top - 0.05], [u1, top - 0.05], [u1, raised + 0.02], [u0, raised + 0.02]], (u, y) => at3(s * u, k * g.lb, y), [gx * k, 0, -gy * k]); }
         }
       }
-      if (back) for (const s of [1, -1]) { // the clipped ends
-        const pts: V3[] = [local(la * s, cv, top + clip), local(la * s, -cv, top + clip), local((la - back) * s, 0, high)], up = pts.map((q): V3 => [q[0], q[1] + th, q[2]]), hint: V3 = [R.ax * s, 0.7, -R.ay * s], len = Math.hypot(back, high - top - clip);
-        facet(roofBuf, up, hint, [[0, 0], [2 * cv, 0], [cv, len]], h.roofCol);
-        facet(plain, pts, neg(hint), [[0, 0], [0, 0], [0, 0]], mul(trim, 0.8));
-        facet(plain, [pts[0]!, pts[1]!, up[1]!, up[0]!], [R.ax * s, 0, -R.ay * s], [[0, 0], [1, 0], [1, 1], [0, 1]], trim);
-        if (near) for (const k of [0, 1]) tube(ridges, [up[k]!, up[2]!], 0.085, 5, cap);
-      }
-      if (near) tube(ridges, [local(back - la, 0, high + th), local(la - back, 0, high + th)], shed ? 0.06 : h.cover === 'sheet' ? 0.06 : 0.11, 6, cap);
+      if (h.gables.length > 1) lid(top + 0.04);
       // Where the outline has a bite out of a corner the roof carries on over it: a porch, held up by a post.
-      if (near && !shed) for (const k of [1, -1]) for (const s of [1, -1]) {
+      if (near && !shed && !h.gables.length) for (const k of [1, -1]) for (const s of [1, -1]) {
         const e = R.cx + R.ax * k * (R.la - 0.15) + bx * s * (R.lb - 0.15), n = R.cy + R.ay * k * (R.la - 0.15) + by * s * (R.lb - 0.15);
         if (inside(p, e, n) || p.some((q) => Math.hypot(q[0] - e, q[1] - n) < 0.8) || blockedAt(e, n)) continue;
         const f = Frame.facing(e, n, 0, bx * s, by * s);

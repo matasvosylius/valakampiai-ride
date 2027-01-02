@@ -108,6 +108,8 @@ What could not be seen is a guess:
 - where each single tree of a wood stands, as on the loop round Bezdonys;
 - the small things on homes near Kazlų Rūda: which curtains and flowerpots stand behind the glass, which house has a lamp by the door, a meter, an aerial or a ladder on the roof, and which pole its cable comes from;
 - where moss grows between slabs, and where a path is cracked or mended;
+- how high the bank before the barn at 44.79 km is, and how its yard joins the track beside it;
+- the exact place of the noise walls and the pole at the level crossing at 48.10 km: they were seen about 3.5 m from the first track, and stand as far from where the open map has that track;
 - the feet of the poles right of the long straight, which were hidden in the crops: up to 15 m off along the road;
 - the summer, where the pictures were taken in spring or autumn.
 
@@ -262,7 +264,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 
 | List | One entry |
 |---|---|
-| `houses` | by its middle: walls, roof, colours, storeys, windows and extras, in the words of `src/world/house-facts.ts`. `faces` are single walls that differ from the rest, also with `loggias`. `parts` splits a house that the map draws as one into its wings, each with its corners and what differs there; `gone` takes a house away. Windows called `church` stand in one high row, those of a tower at its top, and only the part with a `porch` has a door. The extra `cross` puts a cross on the ridge, `end` names the end with the tower. The tools stop at a word that the game cannot draw. |
+| `houses` | by its middle: walls, roof, colours, storeys, windows and extras, in the words of `src/world/house-facts.ts`. `faces` are single walls that differ from the rest, also with `loggias`. `parts` splits a house that the map draws as one into its wings, each with its corners and what differs there; `gone` takes a house away. Windows called `church` stand in one high row, those of a tower at its top, and only the part with a `porch` has a door. The extra `cross` puts a cross on the ridge, `end` names the end with the tower. A noted roof stays as it is: a `gable` on a house of several wings has one over each of them, a narrow wing with `dormers` becomes a wide dormer, and `arched` puts an arched window into the gable of a wing. The tools stop at a word that the game cannot draw. |
 | `fences`, `hedges` | from, to, side, distance, kind, height, colour or width. Where the distance changes: `[[place, distance], …]` |
 | kinds of `hedges` | `green wall` is clipped and closed, `thuja` is cones side by side; `bushes`, `lilac` and `thicket` (willow, hazel and young birches along ditches, 3 to 6 m high) grow as they like |
 | `drives` | place, side, width, surface, length, gate |
@@ -293,7 +295,7 @@ In `notes.json` a place is given as metres along the loop, the side (`1` is left
 | `paved roads` | the number in the open map of a side road that is of asphalt after all, though the map calls it gravel |
 | `bridges` | what a long bridge looks like, by its name in the open map: `wide`, colour of the `rail`, `bars` for upright ones, `guard` for a guard rail on both sides, `piers` or rows of `columns` in metres along it, and a `truss` between road and footway, whose `spans` are a number or, where they were measured, `[from, to]` in metres along the bridge (`src/world/types.ts`) |
 | `no roads` | the number in the open map of a road that is not there |
-| `tracks` | place, and how far round it: a level crossing. The tracks of the open map are laid there with rails, sleepers and stones, and where the road goes over them with plates of black rubber between and beside the rails (`src/world/railway.ts`) |
+| `tracks` | place, and how far round it: a level crossing. The tracks of the open map are laid there with rails, sleepers and stones, and where the road goes over them with flat plates of dark grey rubber between and beside the rails (`src/world/railway.ts`) |
 | `no street signs` | place of a street sign that is not there |
 | `sculptures` | place, side, distance, a sentence that says what it is, height, colour, which way it looks. `src/world/sculptures.ts` picks the shape from the words and reads details from them (hat, sun, stones, plate, fence) |
 | `mounds` | place, side, distance of the middle, length, width, height, kind (`earth`, `sand`, `chips`, `gravel`, `manure`, `rubble`, or `lawn`: made and mown, with a flat top), colour. `grass` is part of the land |

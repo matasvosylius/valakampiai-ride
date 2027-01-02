@@ -28,7 +28,8 @@ ease = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(v, fl
 # ---------- the road: metre by metre the other loop's as far as both have it, then this one's
 gap = cKDTree(A[:, :2]).query(B[:, :2])[0]; tight = np.hypot(*(np.roll(A[:, :2], -1, 0) - A[:, :2]).T).max() / 2 + .06
 turns_ = np.flatnonzero(np.diff(np.r_[False, gap >= tight, False].astype(int))).reshape(-1, 2); first, last = turns_[np.diff(turns_)[:, 0].argmax()].tolist(); assert first > 100 and len(B) - last > 100, 'the two loops have to share their start'
-beside_ = shapely.distance(shapely.LineString(np.vstack([A[:, :2], A[:1, :2]])), shapely.points(np.vstack([B[:first, :2], B[last:, :2]]))).max(); assert beside_ < .8, f'the road that both have lies {beside_:.1f} m beside itself'
+beside_ = shapely.distance(shapely.LineString(np.vstack([A[:, :2], A[:1, :2]])), shapely.points(np.vstack([B[:first - 9, :2], B[last + 9:, :2]]))).max()  # but for the corners themselves, where they begin to part
+assert beside_ < .8, f'the road that both have lies {beside_:.1f} m beside itself'
 near = lambda p: int(np.hypot(*(A[:, :2] - p[:2]).T).argmin())
 i0, i1 = near(B[first - 1]), near(B[last]); own = np.arange(i0 + 1, i1); long = np.r_[0, np.cumsum(np.hypot(*np.diff(np.vstack([B[first - 1, :2], A[own, :2], B[last, :2]]), axis=0).T))]
 many = round(long[-1] / ds) - 1; along = np.linspace(0, long[-1], many + 2)[1:-1]; line_ = np.vstack([B[first - 1], A[own], B[last]]); ARM = np.c_[[np.interp(along, long, line_[:, k]) for k in range(3)]].T

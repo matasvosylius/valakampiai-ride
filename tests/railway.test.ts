@@ -1,9 +1,15 @@
 /** The level crossings of Kazlųrūdietiškas+. */
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import type * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
 import { Route, type RouteData } from '../src/ride/route';
+import type { WorldData } from '../src/world/data';
+import type { Environment } from '../src/world/environment';
+import type { Surface } from '../src/world/ground';
 import type { StreetData } from '../src/world/paving';
-import { pointsOf } from '../src/world/railway';
+import { pointsOf, railway } from '../src/world/railway';
+
+vi.mock('../src/world/crossroads', () => ({ chips: () => null })); // the picture of the stones is drawn on a canvas
 
 const read = <T>(name: string) => JSON.parse(readFileSync(new URL(`../public/data/ruda-plus/${name}`, import.meta.url), 'utf8')) as T;
 
@@ -31,6 +37,19 @@ describe('the railway', () => {
       if (Math.abs(q.e) < 3.5) { expect(q.free).toBe(0); expect(q.ground).toBe(50); }
       if (Math.abs(q.e) > 8) { expect(q.free).toBe(1); expect(Math.abs(q.ground - 50)).toBeLessThan(0.15); }
       expect(Math.hypot(q.x, q.y)).toBeCloseTo(1);
+    }
+  });
+  it('shows its upper sides to the sky, or the sun would light the plates and sleepers from below', () => {
+    const data = { paving: { info: { tracks: [[[-40, 2], [40, -3]]] }, asphaltGap: (e: number) => Math.abs(e) - 3.5 } } as unknown as WorldData;
+    const layers = railway({ patch: (m: THREE.Material) => m } as unknown as Environment, data, { at: () => 50 } as unknown as Surface);
+    for (const [shape, , name] of layers) {
+      const idx = shape.idx.all, pos = shape.pos.all, nor = shape.nor.all;
+      expect(shape.idx.length, name).toBeGreaterThan(0);
+      for (let i = 0; i < shape.idx.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => [...pos.slice(idx[i + k]! * 3, idx[i + k]! * 3 + 3)]) as [number[], number[], number[]], up = nor[idx[i]! * 3 + 1]!;
+        const y = (b[2]! - a[2]!) * (c[0]! - a[0]!) - (b[0]! - a[0]!) * (c[2]! - a[2]!);
+        if (up > 0.5) expect(y, name).toBeGreaterThan(-1e-6);
+      }
     }
   });
 });
