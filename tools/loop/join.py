@@ -211,7 +211,7 @@ tree_ = cKDTree([k for k in before]) if before else None; numbers = list(before.
 def number(q, i):
     if tree_ is None: return i
     d, k = tree_.query(mid(q['p'])); return numbers[k] if d < 3 else i
-houses = [{**q, 'i': i} for i, q in enumerate(wb['buildings']) if not is_mine(mid(q['p']))] + [{**q, 'i': number(q, i)} for i, q in enumerate(wa['buildings']) if is_mine(mid(q['p']))]
+houses = [{**q, 'i': q.get('i', i)} for i, q in enumerate(wb['buildings']) if not is_mine(mid(q['p']))] + [{**q, 'i': number(q, i)} for i, q in enumerate(wa['buildings']) if is_mine(mid(q['p']))]
 reach = max(q['d'] for q in wa['buildings'])
 for q in houses:
     d = float(reach_.query(np.asarray(q['p'], float))[0].min())
