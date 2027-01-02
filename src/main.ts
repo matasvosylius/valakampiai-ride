@@ -31,6 +31,7 @@ import { Rep, type RepChange } from './ride/rep';
 import { Session } from './ride/session';
 import { GHOST_LINE, LINE } from './ride/passing';
 import { Nose } from './ride/nose';
+import { type Ahead, corners, nextCorner, Signal } from './ride/signal';
 import { PullIn } from './ride/pull-in';
 import { Saddle, SPRINT } from './ride/saddle';
 import { Stop } from './ride/stop';
@@ -154,6 +155,8 @@ async function main() {
   /** Out of the saddle, by the rider's own watts. */
   const saddle = new Saddle();
   const nose = new Nose();
+  /** The arm held out before a corner, and where on the lap the way turns into another street. */
+  const signal = new Signal(), turns = corners(route, meta.streets);
   const album = new Album(compress);
   let verges: Verges | null = null, parked = 0;
   let land: Land | null = null;
@@ -272,6 +275,7 @@ async function main() {
     legsRest(false);
     saddle.reset();
     nose.reset();
+    signal.reset();
     album.reset(s.here.length);
     standing.ghost = 1;
     mode = 'ride';
@@ -424,7 +428,7 @@ async function main() {
     nextCamera() { cameras?.next(); },
     greet() { greet(null); },
     // It takes a hand, so not while they wave.
-    blow() { if (mode === 'ride' && session && !session.paused && !halt.away && palm.up < 0.05) nose.blow(); },
+    blow() { if (mode === 'ride' && session && !session.paused && !halt.away && palm.up < 0.05 && !signal.busy) nose.blow(); },
     joinGroup() {
       if (mode !== 'ride' || !ways || !session || session.paused || ways.turn.phase !== 'off' || ways.pull.busy) return;
       ways.traffic.accept();
@@ -600,7 +604,7 @@ async function main() {
       trainer: trainer instanceof SimulatedTrainer ? trainer.watts : { name: trainer?.name ?? '', protocol: trainer?.protocol ?? '', state: trainer?.state ?? 'idle' },
       moment: {
         sent: performance.timeOrigin + performance.now(), air: world!.air, legs: rider?.moves ?? null, lean, drift: traffic.rider.drift,
-        palm: { ...palm }, saddle: { ...saddle }, nose: { ...nose }, camera: cameras!.settled,
+        palm: { ...palm }, saddle: { ...saddle }, nose: { ...nose }, signal: { ...signal }, camera: cameras!.settled,
       },
       muted: sound.muted, pictures: album.handed(), shown: ui.handed(), step: world!.step,
     } });
@@ -687,6 +691,7 @@ async function main() {
     Object.assign(palm, m.palm);
     Object.assign(saddle, m.saddle);
     Object.assign(nose, m.nose);
+    Object.assign(signal, m.signal);
     // On the other page they have ridden on meanwhile. The first pictures here catch up with that, however long they take.
     clock = last = THREE.MathUtils.clamp(m.sent - performance.timeOrigin, performance.now() - 2000, performance.now());
     longest = 2;
@@ -1032,15 +1037,25 @@ async function main() {
     scored(rep.wave(saw));
     const at = session.at, near = [...traffic.company.riders, ...traffic.cyclists].filter((c) => c.s - at > -4 && c.s - at < 70).sort((a, b) => Math.abs(a.s - at) - Math.abs(b.s - at));
     palm.left = 1.7;
+    signal.drop();
     palm.to = slot ?? near[0]?.slot ?? null;
   };
   /** Moves the rider's arm and head. */
   const movePalm = (s: number, dt: number) => {
-    palm.left = Math.max(0, palm.left - dt);
-    palm.up = THREE.MathUtils.clamp(palm.up + (palm.left > 0 ? dt / 0.45 : -dt / 0.55), 0, 1);
+    // Never both hands off the bars.
+    if (!signal.busy) palm.left = Math.max(0, palm.left - dt);
+    palm.up = THREE.MathUtils.clamp(palm.up + (palm.left > 0 && !signal.busy ? dt / 0.45 : -dt / 0.55), 0, 1);
     const c = palm.left > 0 ? [...ways!.traffic.company.riders, ...ways!.traffic.cyclists].find((q) => q.slot === palm.to) : undefined, off = c ? c.s - s : 0;
     const want = c && off > -6 ? THREE.MathUtils.clamp(Math.atan2(c.x - line, Math.max(off, 0.3)) / 0.9, -0.8, 0.8) : 0;
     palm.gaze += THREE.MathUtils.clamp(want - palm.gaze, -2 * dt, 2 * dt);
+  };
+  /** The corner they come to next, on whichever road they have chosen. */
+  const cornerAhead = (s: number): Ahead | null => {
+    // Over the junction from the other map: that corner was shown over there.
+    if (!ways || (bent && bent.until !== Infinity)) return null;
+    const next = nextCorner(turns, onMap(s), ways.back, route), c = crossing.wants ? crossing.choice : null;
+    if (!c || c.metres > 150 || (next && next.metres < c.metres - 40)) return next;
+    return Math.abs(c.other.turn) < 38 ? null : { metres: c.metres - 10, side: c.other.turn < 0 ? -1 : 1 };
   };
   let lastGhost: number | null = null, ghostSpeed = 0, line = LINE;
   const focus = new THREE.Vector3();
@@ -1093,8 +1108,8 @@ async function main() {
         lean += (THREE.MathUtils.clamp((v * v * (bend || road)) / 9.81, -0.5, 0.5) - lean) * (1 - Math.exp(-dt * 4));
         rider.object.visible = true;
         rider.setFirstPerson(cameras.view === 'eyes' && !halt.away);
-        if (!session.paused) { movePalm(s, dt); saddle.step(dt, session.power / settings.ftp, session.legs, session.grade, v, palm.up < 0.05 && !nose.busy && !ways?.traffic.cue.cue && halt.foot < 0.02 && !halt.away && !turn && !ways?.pull.busy); }
-        rider.update({ speed: v, cadence: session.legs, power: session.power, grade: session.grade, lean, wave: palm.up, blow: nose.at, up: saddle.up, low: saddle.low, gaze: palm.gaze, rest: halt.foot, way: halt.way, away: halt.away, ground, ...(ways && cueShape(ways.traffic.cue)) }, session.paused ? 0 : dt);
+        if (!session.paused) { movePalm(s, dt); signal.step(dt, cornerAhead(s), v, palm.up < 0.05 && !palm.left && !nose.busy && !ways?.traffic.cue.cue && !halt.asked && halt.foot < 0.02 && !halt.away && !ways?.turn.busy && !ways?.pull.busy); saddle.step(dt, session.power / settings.ftp, session.legs, session.grade, v, palm.up < 0.05 && !signal.busy && !nose.busy && !ways?.traffic.cue.cue && halt.foot < 0.02 && !halt.away && !turn && !ways?.pull.busy); }
+        rider.update({ speed: v, cadence: session.legs, power: session.power, grade: session.grade, lean, wave: palm.up, arm: signal.arm, blow: nose.at, up: saddle.up, low: saddle.low, gaze: palm.gaze + 0.3 * signal.arm, rest: halt.foot, way: halt.way, away: halt.away, ground, ...(ways && cueShape(ways.traffic.cue)) }, session.paused ? 0 : dt);
         rider.object.updateMatrixWorld(true);
         if (!session.paused) { stream?.step(dt, halt.away, ground); if (nose.step(dt)) others?.puff(rider.object, v); }
       }
@@ -1251,7 +1266,7 @@ async function main() {
     setTimeout(foresee, 2500);
   }
   if (import.meta.env.DEV) {
-    Object.assign(window, { game: { world, cameras, overview, actions, ways, get traffic() { return ways!.traffic; }, others, greet, halt, verges, sound, listen, get session() { return session; }, get trainer() { return trainer; }, get dog() { return dog; }, get party() { return party; }, get friends() { return friends; }, draw,
+    Object.assign(window, { game: { signal, world, cameras, overview, actions, ways, get traffic() { return ways!.traffic; }, others, greet, halt, verges, sound, listen, get session() { return session; }, get trainer() { return trainer; }, get dog() { return dog; }, get party() { return party; }, get friends() { return friends; }, draw,
       /** Test helper: ride on by this many seconds at once. */
       skip(sec: number, watts: number, step = 1) {
         for (let t = 0; t < sec - 1e-6; t += step) { rideClock += step; owed += step; session!.reading({ power: watts, cadence: watts ? 88 : 0 }); rest(step); session!.advance(step, rideClock); }

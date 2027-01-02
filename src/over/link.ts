@@ -12,6 +12,7 @@ import type { Given } from '../record/keeper';
 import type { Handed, Lapping, Session } from '../ride/session';
 import type { Passed } from '../ride/traffic';
 import type { Nose } from '../ride/nose';
+import type { Signal } from '../ride/signal';
 import type { Saddle } from '../ride/saddle';
 import type { Settled } from '../cameras';
 import type { Reading, SimSettings } from '../trainer/codec';
@@ -38,6 +39,7 @@ export interface Moment {
   palm: { left: number; up: number; to: number | null; gaze: number };
   saddle: Partial<Saddle>;
   nose: Partial<Nose>;
+  signal: Partial<Signal>;
   camera: Settled;
 }
 /** A ride on its way to the other map, with everything that belongs to it. */

@@ -148,6 +148,8 @@ The line of keys at the bottom folds away after a few seconds. **H** brings it b
 | **Space** | Pause | Pauses the ride |
 | **H** | Keys | Shows or hides the line of keys |
 
+**Turning off:** about three seconds before the road turns into another street, you hold out your arm to that side, and have both hands back on the bars for the corner. It happens by itself, also for the road you choose where two loops part.
+
 **Rep points:** 5 for everybody you greet. Ride past three in a row without a wave and you lose 5, and 5 more for each one after that. The points stay from ride to ride.
 
 **Stopping:** when you stop pedalling and come to a stand, your rider puts a foot down. After a few seconds they lay the bike in the grass, walk to the trees for a pee, come back and wait beside the road. Pedal and they hurry back to the bike and ride on. Without a trainer your watts drop to zero for the break, and **↑** starts the pedalling again. On a trainer, if your pedals never stopped, they finish and ride on by themselves. It doesn't happen again until you have ridden for a few minutes, unless you press **B**.
