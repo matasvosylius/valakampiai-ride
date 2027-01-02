@@ -4,7 +4,7 @@ import { Buf, Frame, inside, planHouses, procedural, type P2 } from './buildings
 import { grain } from './carve';
 import { cutEnds, grit, mound, stack } from './heaps';
 import { build, type Skin as Surface } from './made';
-import { nameSign, picture } from './names';
+import { nameSign, picture, type Behind, type NameSign } from './names';
 import { sculpture } from './sculptures';
 import { small } from './textures';
 import { pause } from './thrift';
@@ -13,8 +13,14 @@ import { plant } from './works';
 
 type Skin = [Buf, THREE.MeshStandardMaterialParameters, name: string, cast: boolean, reach: number];
 
+/** The notice boards among what was noted at the roadside. What hangs on one goes by its place, so that two maps with the same road show the same; no two near each other are alike. */
+export const noticeBoards = (things: readonly (readonly [number, number, number, string, number?, string?])[]): NameSign[] => things.filter((t) => t[3] === 'board').map(([e, n, face, , , bg], i, all) => {
+  const own = (k: number) => Math.round(Math.abs(all[k]![0]) / 8 + Math.abs(all[k]![1]) / 8), before = all.findIndex((q, k) => k < i && Math.hypot(q[0] - e, q[1] - n) < 90);
+  const sort = (before < 0 ? own(i) : own(before) + 1) % 4, wide = [1.35, 1.6, 1.5, 1.25][sort]!; return [e, n, 0.85, wide, [1, 1.1, 1.05, 1.15][sort]!, face, 5, { kind: 'notice', sort, ...(bg ? { bg } : {}) }];
+});
+
 export function extras(ctx: WorldContext) {
-  const { heightAt, paving: { info } } = ctx, half = small(), rough = half ? 1.6 : 1, carved = new Buf(), boards = new Buf(), letters = new Buf(), heap = new Buf(), logs = new Buf(), bricks = new Buf(), signs = info.names ?? [], art = signs.length ? picture(signs, half) : null;
+  const { heightAt, paving: { info } } = ctx, half = small(), rough = half ? 1.6 : 1, carved = new Buf(), boards = new Buf(), letters = new Buf(), heap = new Buf(), logs = new Buf(), bricks = new Buf(), signs = [...info.names ?? [], ...noticeBoards(info.things)], art = signs.length ? picture(signs, half) : null;
   return {
     plant: (f: Frame, what: string, colour: string | undefined, b: { paint: Buf; tall: Buf; walls: Buf }) => plant(b, f, what, colour, rough),
     async raise({ paint, metal, walls, wood, glass, mesh }: { paint: Buf; metal: Buf; walls: Buf; wood: Buf; glass: Buf; mesh: Buf }): Promise<void> {
@@ -26,7 +32,7 @@ export function extras(ctx: WorldContext) {
       const kit: Record<Surface, Buf> = { paint, metal, wood, plain: walls, brick: bricks, glass, mesh };
       for (const [e, n, face, parts] of info.made ?? []) { const a = (face * Math.PI) / 180; build(kit, Frame.facing(e, n, heightAt(e, n), Math.sin(a), Math.cos(a)), parts, rough); }
       if (!art) return;
-      const homes = planHouses(ctx), over = (e: number, n: number): number | null => { const h = homes.find((q) => Math.hypot(q.p[0]![0] - e, q.p[0]![1] - n) < 220 && inside(q.p as P2[], e, n)); return h ? h.top + (h.roof === 'flat' ? h.parapet : 0) : null; };
+      const homes = planHouses(ctx), over: Behind = (e, n) => { const h = homes.find((q) => Math.hypot(q.p[0]![0] - e, q.p[0]![1] - n) < 220 && inside(q.p as P2[], e, n)); return h ? { top: h.top + (h.roof === 'flat' ? h.parapet : 0), slab: h.roof === 'slab' } : null; };
       signs.forEach((s, i) => nameSign({ boards, letters, paint, metal }, s, art.uv(i), heightAt, over));
     },
     skins: (): Skin[] => {

@@ -10,7 +10,7 @@ const q = new URLSearchParams(location.search);
 const t0 = performance.now();
 const world = await World.create(document.getElementById('game')!, (q.get('q') as Quality) ?? 'high', () => {});
 let cars: CarsPart | null = null;
-if (q.has('town')) { world.add(await buildBuildings(world.ctx)); world.add(await buildProps(world.ctx)); world.add(await buildYards(world.ctx)); cars = await buildCars(world.ctx, parked(world.data), 6); world.add(cars); }
+if (q.has('town')) { world.add(await buildBuildings(world.ctx)); world.add(await buildProps(world.ctx)); world.add(await buildYards(world.ctx)); cars = await buildCars(world.ctx, parked(world.data), 6); world.add(cars); const { graves } = world.ctx.paving.info; if (graves) world.add((await import('../src/world/graves')).buildGraves(world.ctx, graves)); }
 const focus = new THREE.Vector3();
 let s = Number(q.get('s') ?? 300), speed = Number(q.get('v') ?? 0), up = 2.0, side = 0, turn = 0, tilt = -0.05;
 function place() {

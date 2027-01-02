@@ -139,11 +139,13 @@ Object.assign(window, {
     const plants = world.parts[world.parts.indexOf(world.forest) + 1]!.object, bushes = world.forest.object.children[0]!;
     const list: [string, THREE.InstancedMesh][] = [];
     plants.children.forEach((c, i) => list.push([`grass${i}`, c as THREE.InstancedMesh]));
+    const loose = world.parts.find((q) => q.object.name === 'scatter');
+    loose?.object.children.forEach((c, i) => { if (i > 1) list.push([`scatter${i}`, c as THREE.InstancedMesh]); }); // all but the stones
     bushes.children.forEach((c, i) => { if ((c as THREE.InstancedMesh).isInstancedMesh && (c as THREE.InstancedMesh).instanceColor) list.push([`bush${i % 10}`, c as THREE.InstancedMesh]); });
     world.forest.object.children.forEach((c) => { if ((c as THREE.InstancedMesh).isInstancedMesh && (c as THREE.InstancedMesh).instanceColor) list.push([`tree ${(c as THREE.InstancedMesh).geometry.getAttribute('position').count} ${((c as THREE.InstancedMesh).material as THREE.MeshStandardMaterial).alphaTest ? 'leaves' : 'wood'}`, c as THREE.InstancedMesh]); });
     for (let s = from; s < to; s += step) for (const turn of [0, 180]) {
       at = { ...at, s, turn }; place(); world.camera.updateMatrixWorld();
-      for (const p of world.parts) if (p.object === plants || p === world.forest) p.update?.(world.camera, 0, 0);
+      for (const p of world.parts) if (p.object === plants || p === loose || p === world.forest) p.update?.(world.camera, 0, 0);
       for (const [name, mesh] of list) for (let i = 0; i < mesh.count; i++) {
         mesh.getMatrixAt(i, m);
         const x = m.elements[12]!, z = m.elements[14]!, key = `${mesh.geometry.id} ${x.toFixed(2)} ${z.toFixed(2)}`;

@@ -22,12 +22,13 @@ export function places(t: Tiles): Int32Array {
   return out;
 }
 
-/** The same for the graphics card: the place plus one in two bytes, 0 for none. The highest bit is set for the `marked` places. */
-export function placesTexture(t: Tiles, marked: number[] = []): THREE.DataTexture {
-  const px = new Uint8Array(t.cols * t.cols * 2);
-  t.at.forEach((square, i) => { px[square * 2] = (i + 1) & 255; px[square * 2 + 1] = (i + 1) >> 8; });
-  for (const i of marked) px[t.at[i]! * 2 + 1]! |= 128;
-  const out = new THREE.DataTexture(px, t.cols, t.cols, THREE.RGFormat, THREE.UnsignedByteType);
+/** The same for the graphics card: the place plus one in two bytes, 0 for none. The highest bit is set for the `marked` places. `more`: two bytes more for every square of the map, in blue and alpha. */
+export function placesTexture(t: Tiles, marked: number[] = [], more?: Uint8Array): THREE.DataTexture {
+  const many = more ? 4 : 2, px = new Uint8Array(t.cols * t.cols * many);
+  t.at.forEach((square, i) => { px[square * many] = (i + 1) & 255; px[square * many + 1] = (i + 1) >> 8; });
+  for (const i of marked) px[t.at[i]! * many + 1]! |= 128;
+  if (more) for (let i = 0; i < more.length; i += 2) { px[i * 2 + 2] = more[i]!; px[i * 2 + 3] = more[i + 1]!; }
+  const out = new THREE.DataTexture(px, t.cols, t.cols, more ? THREE.RGBAFormat : THREE.RGFormat, THREE.UnsignedByteType);
   out.unpackAlignment = 1;
   out.needsUpdate = true;
   return out;

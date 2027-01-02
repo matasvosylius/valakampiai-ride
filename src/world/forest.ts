@@ -237,23 +237,24 @@ export class Forest implements WorldPart {
       const road = land.road(e, n), low = y - river < 5, town = data.long && (type === 7 || type === 12 || type === 13), sy = h / TREE_H;
       // Somebody saw this very tree and wrote down how wide its crown is: it is what it was seen to be, and it stays. Others of the same type are only what a wood is known to be made of.
       const seen = data.long && crown > 0.5, stays = !!MAP.wild && seen, asked = data.long && type === 3 && !seen, known = asked ? undefined : type === 0 && stays ? KNOWN[2] : KNOWN[Math.round(type)];
+      const keeps = stays || !!MAP.keeps && seen;
       let clear = 99, lane = 99; // metres to the nearest asphalt or footway, and to the road one rides on
       if (road < 400) {
         clear = data.paving.gap(e, n);
-        if (clear < (town ? 0.1 : stays ? 0.25 : 0.5)) continue;
+        if (clear < (town || keeps && !stays ? 0.1 : stays ? 0.25 : 0.5)) continue;
         if (clear > 3.9) clear = 99;
       }
       if (road < 26) {
         // The map's tree heights know nothing about where the road widens.
         const near = roads.nearest(e, n), d = near && !inSightOfFork(MAP.id, near.i * data.route.ds) ? data.roadGap(e, n, near) : 99;
-        if (d < (stays ? 0.6 : 1.3)) continue;
+        if (d < (keeps ? 0.6 : 1.3)) continue;
         lane = d;
         clear = Math.min(clear, d);
       }
       // Spruces like company and shade: they stand in groups, more of them deep in the wood.
       const dark = noise(e / 55 + 11, n / 55), inside = road >= 400 || land.forest(e, n) > 0.5, depth = road < 400 ? land.depth(e, n) : 30, edge = depth < 9;
       const yard = road < 400 && land.garden(e, n, 0.6), house = road < 400 && (yard || land.toHouse(e, n) < 16) ? wall(e, n) : null;
-      if (house && house.d < (stays ? 0.8 : known && !yard ? 1.5 : 2.5) || yard && clear < (stays ? 0.25 : 0.6)) continue;
+      if (house && house.d < (keeps ? 0.8 : known && !yard ? 1.5 : 2.5) || yard && clear < (keeps ? 0.25 : 0.6)) continue;
       let kind: number, leafy = type === 1;
       const parked = !known && !(data.long && inside) && road < 300 && bays.some((b) => Math.abs(b[0] - e) < 32 && Math.abs(b[1] - n) < 32);
       const conifer = () => {
@@ -318,7 +319,7 @@ export class Forest implements WorldPart {
             if (broad && h > 7) { kind = trimmed(); sx = asSeen(); }
             else if (h > 9) kind = leafy ? BIRCH : kind >= FIELD_SPRUCE || data.long && kind >= SPRUCE && kind <= HIGH_SPRUCE ? HIGH_SPRUCE : 1;
             low_ = under(kind, sy); slim = low_ > 0 && !(broad && h > 7) ? (clear - 0.12) / low_ : sx;
-            if (slim < sy * 0.25) { if (!stays) continue; slim = sy * 0.25; }
+            if (slim < sy * 0.25) { if (!keeps) continue; slim = sy * 0.25; }
           }
           // Along the open road the edge of the wood is seen from far away: nothing there is squeezed, a birch or a pine takes its place.
           if (data.long && !known && slim < sx * 0.8) {
@@ -346,9 +347,9 @@ export class Forest implements WorldPart {
           const seenWide = sx;
           if (house.d < 12 && reach * sx > house.d - 0.4) sx = (house.d - 0.4) / reach;
           if (stays && kind >= FIELD_SPRUCE) sx = Math.max(sx, seenWide * 0.7); // its boughs lie against the wall
-          if (sx < sy * (known ? 0.3 : 0.45)) { if (!stays) continue; sx = sy * 0.3; }
+          if (sx < sy * (known ? 0.3 : 0.45)) { if (!keeps) continue; sx = sy * 0.3; }
         }
-        if (!yard && !stays) {
+        if (!yard && !keeps) {
           // Beside a garden, a slimmer tree whose low branches stay on this side of the fence, or none.
           const reach = under(kind, sy) * sx * 1.05, slim = reach < 0.1 ? 1 : [1, 0.75, 0.55].find((k) => !land.garden(e, n, reach * k));
           if (!slim) continue;

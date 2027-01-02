@@ -1143,6 +1143,7 @@ async function main() {
     world.place(ghost.object);
     stream = new Stream(world.ctx);
     world.add(lapLine = new LapLine(ctx));
+    if (ctx.paving.info.graves) world.add((await import('./world/graves')).buildGraves(ctx, ctx.paving.info.graves));
     if (MAP.dog) { dog = { is: new Dog(route.length), figure: new DogFigure(ctx, !pocket) }; world.place(dog.figure.object); }
     if (MAP.party) { const are = new Lads(route.length); party = { are, figures: new Party(ctx, are, !pocket) }; world.place(party.figures.object); }
     // Somebody may have come back to their friends before all this was there.

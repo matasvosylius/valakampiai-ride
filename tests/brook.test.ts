@@ -63,7 +63,7 @@ describe('rivers and brooks', () => {
     const data = { route: way, meta: { ...world, half: 0, grid: 1, relief: undefined }, heights: flat, heightAt: flat.over, roadHalfAt: half, paving: { gap: () => 4, dirtGap: () => 4 } } as unknown as WorldData;
     const surface = new Surface(data, new RoadIndex(data));
     for (const [s] of notes.brooks) {
-      const start = Math.floor(s / ds / 100) * 100, beyond = surface.beyond(start);
+      const start = Math.floor(s / ds / 100) * 100, beyond = surface.beyond(start, 1);
       for (const side of [1, -1]) {
         const long = new Set([0, 1, 50, 99, 100].map((r) => surface.row(way.wrapIndex(start + r), side, surface.fine(start, side), beyond).y.filter(Number.isFinite).length));
         expect(long.size, `${s}`).toBe(1); expect([...long][0]).toBe(22);

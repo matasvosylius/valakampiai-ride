@@ -1,6 +1,7 @@
 /** What stands beside the loop from Kazlų Rūda: writing, carved figures, heaps, stacks of wood, the furniture works. */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Buf, Frame } from '../src/world/buildings';
+import { noticeBoards } from '../src/world/extras';
 import { frontItems, KINDS as FENCES } from '../src/world/front';
 import { ENDS, heapHeight, LOOSE, mound, stack, STACKED, type Loose, type Stacked } from '../src/world/heaps';
 import { EMBLEMS, nameSign, paint, picture, room, type Look, type NameSign } from '../src/world/names';
@@ -20,6 +21,15 @@ function sound(bufs: Buf[], reach = 40): number {
   for (const b of bufs) { const p = b.pos.all, i = b.idx.all, many = b.pos.length / 3; for (let k = 0; k < b.pos.length; k += 3) if (!(Math.abs(p[k]! - 100) < reach && Math.abs(p[k + 1]!) < 45 && Math.abs(p[k + 2]! + 50) < reach)) throw new Error(`a corner at ${p[k]}, ${p[k + 1]}, ${p[k + 2]}`); for (let k = 0; k < b.idx.length; k++) if (i[k]! >= many) throw new Error('a corner that is not there'); n += b.triangles; }
   return n;
 }
+
+describe('notice boards', () => {
+  const at = (e: number, n: number) => [e, n, 0, 'board'] as const, sorts = (list: ReturnType<typeof at>[]) => new Map(noticeBoards(list).map((b) => [`${b[0]} ${b[1]}`, b[7].sort]));
+  it('show the same wherever they come in the list, so that two maps with the same road look alike', () => {
+    const all = [at(4607, 3045), at(-483, -6874), at(6511, -4699), at(485, 7075), at(5047, -156), at(5017, 501)], some = sorts(all.filter((_, i) => i !== 1 && i !== 2));
+    expect(some.size).toBe(4); for (const [place, sort] of some) expect(sorts(all).get(place)).toBe(sort);
+  });
+  it('are not alike where two stand side by side', () => { const [a, b] = [...sorts([at(-4481, 1256), at(-4487, 1254)]).values()]; expect(a).not.toBe(b); });
+});
 
 describe('names', () => {
   const LOOKS: Look['kind'][] = ['letters', 'board', 'totem', 'post', 'banner'];
@@ -42,6 +52,10 @@ describe('names', () => {
       for (const b of cells.slice(i + 1)) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
     });
     expect(Math.max(...cells.map((c, i) => c.w / signs[i]![0]))).toBeGreaterThan(crisp);
+  });
+  it('hangs under the slab of a flat roof instead of going through it', () => {
+    const top = (up: number, slab: boolean) => { const letters = new Buf(); nameSign({ boards: new Buf(), letters, paint: new Buf(), metal: new Buf() }, [100, 50, up, 3, 0.8, 180, 10, { kind: 'letters', lines: [['A', '#d8262c']], wall: 1 }], [0, 0, 1, 1], flat, () => ({ top: 3.1, slab })); let y = -Infinity; for (let k = 1; k < letters.pos.length; k += 3) y = Math.max(y, letters.pos.all[k]!); return y; };
+    expect(top(2.6, true)).toBeCloseTo(2.98, 5); expect(top(1.9, true)).toBeCloseTo(2.7, 5); expect(top(3.2, true)).toBeCloseTo(4, 5); expect(top(2.6, false)).toBeCloseTo(3.4, 5);
   });
   it('gives each its own piece of the picture', () => {
     const signs = Array.from({ length: 20 }, (_, k): NameSign => [k, 0, 2, 3, 1, 0, 8, { kind: 'board', lines: [[`Nr. ${k}`, '#000000']] }]), art = picture(signs, true);

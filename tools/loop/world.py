@@ -4,7 +4,7 @@ The loop is long, so the ground is kept only near the road, as squares side by s
 Inputs : data/raw/<loop> (fetch.py), public/data/<loop>/route.json, tools/<loop>/seen.json and the other notes taken by eye
 Outputs: public/data/<loop>/world.json, height.bin (of a large map also near.bin), trees.bin, views.bin and the pictures ground, sun, land, wood and wide
 """
-import ctypes, json, math, os, subprocess, tempfile, time
+import ctypes, json, math, os, re, subprocess, tempfile, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import crossroads
 from common import *
@@ -67,11 +67,14 @@ f = np.clip((dist - 9) / (40 - 12 * sharp), 0, 1); f = f * f * (3 - 2 * f)
 level = np.full(X.shape, 5.)  # metres from the middle of the road where the ditch begins: farther out where a path runs along
 for s0, s1, side, i_, o_ in NOTES['paths']: q = idx * ds; level[(q > s0) & (q < s1) & (((X - R[idx, 0]) * LEFT[idx, 0] + (N - R[idx, 1]) * LEFT[idx, 1]) * side > 0)] = 4 + o_
 BESIDE = roads_beside(route)
+def within_road(q, s, side):
+    """Whether the road beside a path runs on this side of the loop there."""
+    i_ = int(round(s / ds)) - q['from']; return 0 <= i_ < len(q['way']) and ((q['way'][i_] - R[(i_ + q['from']) % len(R)]) @ LEFT[(i_ + q['from']) % len(R)]) * side > 0
 H = Z[idx] * (1 - f) + H * f - .35 * np.clip((dist - level) / 5, 0, 1) * np.clip((60 - dist) / 40, 0, 1)
-# The cars' road beside a path: level across, and even along. It begins and ends as high as the loop, which it leaves there.
+# The cars' road beside a path: level across, and even along, as high as it was seen to lie (route.py). It begins and ends as high as the loop, which it leaves there.
 for q in BESIDE:
-    p = shapely.get_coordinates(shapely.segmentize(LineString(q['way']), 2)); z_ = gaussian_filter1d(map_coordinates(H, [(HALF - p[:, 1]) / STEP, (p[:, 0] + HALF) / STEP], order=1), 8, mode='nearest'); by, near_ = cKDTree(p).query(np.c_[X.ravel(), N.ravel()], distance_upper_bound=16)
-    on = np.isfinite(by); v_, u_ = np.divmod(np.nonzero(on)[0], n_); by = by[on]; t = np.clip((by - q['half'] - 1.5) / 7, 0, 1); much = (1 - t * t * (3 - 2 * t)) * np.clip((dist[v_, u_] - 2.5) / 5, 0, 1); H[v_, u_] += (z_[near_[on]] - H[v_, u_]) * much
+    p, z_ = q['way'], q['z']; by, near_ = cKDTree(p).query(np.c_[X.ravel(), N.ravel()], distance_upper_bound=17)
+    on = np.isfinite(by); v_, u_ = np.divmod(np.nonzero(on)[0], n_); by = by[on]; t = np.clip((by - q['half'] - 3) / 9, 0, 1); much = (1 - t * t * (3 - 2 * t)) * np.clip((dist[v_, u_] - 2.5) / 5, 0, 1); H[v_, u_] += (z_[near_[on]] - H[v_, u_]) * much
 # So is a railway, up to where the road goes over it.
 for p in tracks_across(route):
     p = shapely.get_coordinates(shapely.segmentize(LineString(p), 2)); z_ = gaussian_filter1d(map_coordinates(H, [(HALF - p[:, 1]) / STEP, (p[:, 0] + HALF) / STEP], order=1), 14, mode='nearest'); by, near_ = cKDTree(p).query(np.c_[X.ravel(), N.ravel()], distance_upper_bound=12)
@@ -118,6 +121,7 @@ for s, side, d, long_, wide_, high, kind, *_ in MORE('mounds'):
     r_ = np.clip(np.hypot(u / max(9, long_ / 2), v / max(9, wide_ / 2)), 0, 1); H += high * (1 - r_ * r_) ** 2 * (1 + .5 * r_ * r_)
 for s0, s1, side, _, wide_, deep in MORE('verge'):  # the ditch runs where the verge ends towards the field, as far as it is near
     s1 += L * (s1 < s0)
+    if any(within_road(q, (s0 + s1) / 2, side) for q in BESIDE): continue  # there the strip is shaped as one with that road
     if deep >= .15: half_ = round(.8 + 1.1 * min(deep, 1.2), 2); relief['ditches'].append([s0, s1, side, round(max(half_ + .5, min(wide_ * .55, 4.6)), 2), half_, deep])
 log('slopes', {k_: len(v) for k_, v in relief.items()})
 ponds = []
@@ -176,6 +180,12 @@ log('heights', H.shape, H.min().round(1), H.max().round(1), 'ponds', len(ponds))
 
 # ---------- houses
 B, shapes = [], []; told = MORE('houses'); toldtree = cKDTree([h['at'] for h in told] or [[1e9, 1e9]])
+number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+IS = {**{k: number for k in ('storeys', 'storeyHeight', 'pitch', 'parapet', 'over')}, **{k: lambda v: bool(re.fullmatch('#[0-9a-fA-F]{6}', str(v))) for k in ('roofColour', 'colour', 'frames', 'plinth')},
+      'door': lambda v: v is False or isinstance(v, list) and len(v) == 2 and all(map(number, v)), 'level': lambda v: isinstance(v, bool), 'attic': lambda v: isinstance(v, bool)}
+for h in told:  # a word where a number belongs would make the walls vanish from the game without a word: it is named here, and left out
+    for q in [h] + [q for _, q in h.get('parts', [])]:
+        for k in [k for k in q if k in IS and not IS[k](q[k])]: print('houses: cannot read', k, repr(q[k]), 'of the house at', h['at']); del q[k]
 def fact_of(p, h):
     """What was noted about a house, in the words of house-facts.ts."""
     f = {k: v for k, v in h.items() if k in ('seen', 'look', 'storeys', 'attic', 'storeyHeight', 'roof', 'pitch', 'cover', 'roofColour', 'wall', 'colour', 'level', 'frames', 'accent', 'plinth', 'rails', 'windows', 'panels', 'parapet', 'boxes', 'faces', 'fence', 'over', 'door')}
@@ -193,7 +203,8 @@ for s, side, off, wide_, deep_, fact_ in NOTES['homes']:  # built since the map 
 for h in [h for h in told if 'parts' in h]:  # a house of several wings that the map draws as one
     h['gone'] = True
     for corners, fact_ in h['parts']:
-        built.append({**{k: None for k in built[0]}, 'g': Polygon(corners)}); told.append({**{k: v for k, v in h.items() if k not in ('parts', 'gone')}, **fact_, 'at': np.mean(corners, 0).tolist()})
+        built.append({**{k: None for k in built[0]}, 'g': Polygon(corners)}); wing = {**{k: v for k, v in h.items() if k not in ('parts', 'gone')}, **fact_, 'at': np.mean(corners, 0).tolist()}; told.append(wing)
+        if 'faces' in wing: wing['faces'] = [f for f in wing['faces'] if Polygon(corners).exterior.distance(Point(f['at'])) < 1]  # each wing has its own walls
 toldtree = cKDTree([h['at'] for h in told] or [[1e9, 1e9]])
 for b in built:
     g = b['g'].buffer(0); q = max(parts(g), key=lambda p: p.area) if parts(g) else None; d = b['g'].distance(line)
@@ -269,7 +280,7 @@ for s in squares: w = np.flatnonzero(s); out += [len(w), *w]
 grid_n = 2 * HALF // SIZE; at = [(r_, c_) for r_ in range(grid_n) for c_ in range(grid_n) if box(c_ * SIZE - HALF, HALF - (r_ + 1) * SIZE, (c_ + 1) * SIZE - HALF, HALF - r_ * SIZE).distance(line) < NEAR]
 PX = SIZE // CELL; FULL = PX + 2 * RIM; ACROSS = max(2048 // FULL, math.ceil(len(at) / (4096 // FULL))); M = 32  # points around a square that are worked out too, for what reaches in from outside
 near_ = lambda items, b: [(g, v) for g, v in items if g.intersects(b)]
-UNSOWN = [(patch(s0, s1, side, 0, width), 255) for s0, s1, side, kind, width, _ in MORE('verge') if width > 5 and kind in ('lawn', 'meadow')] + [(j.zone, 255) for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R))]  # grass, where the open map has a field
+UNSOWN = [(patch(s0, s1, side, 0, width), 255) for s0, s1, side, kind, width, _ in MORE('verge') if width > 5 and kind in ('lawn', 'meadow')] + [(patch(*q[:5]), 255) for q in MORE('parks')] + [(j.zone, 255) for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R))]  # grass, where the open map has a field
 OPEN_ = [(patch(s0, s1, side, d0, d1), 255) for s0, s1, side, d0, d1 in CLEARED] + [(patch(s0, s1, side, 0, d - .8), 255) for s0, s1, side, d, *_ in MORE('woods') if d > 2]
 MOSSY = [(patch(s0, s1, side, .5, width), 255) for s0, s1, side, kind, width, _ in MORE('verge') if kind == 'moss']  # moss and needles from the trunks to the edge of the road
 def square(rc):
@@ -368,7 +379,7 @@ for s0, s1, side, off, step, kind, tall in NOTES['rows']:
         T_.append([*p, tall * rng.uniform(.85, 1.12), kind])
 T_ = [[*t, 0] for t in T_ if not MORE.covers(int(rtree.query(t[:2])[1]) * ds)]
 for s0, s1, side, off, step, kind, tall in MORE('rows'):
-    if kind in ('thuja', 'apple') or bushy(kind, tall): continue  # these stand in the gardens, see roadside.py
+    if kind in GARDEN or bushy(kind, tall): continue  # these stand in the gardens, see roadside.py
     long = (s1 - s0) % L
     if FIELD_PINES and (kind == 'dense pine' or kind == 'pine' and tall <= 9): ALONE[kind] = 15
     elif FIELD_PINES and kind == 'pine' and tall <= 13: ALONE[kind] = 9  # not yet bare to the crown
@@ -379,8 +390,8 @@ for s0, s1, side, off, step, kind, tall in MORE('rows'):
 for s, side, off, kind, tall, wide in MORE('trees'):
     if FIELD_PINES and (kind == 'dense pine' or kind == 'pine' and tall <= 9): T_.append([*beside(s % L, side, off), max(tall, 1.5), 9 if kind == 'pine' and tall >= 5.5 else 15, wide]); continue  # a bare foot from 5.5 m on, unless it was seen dense
     if FIELD_PINES and kind.endswith('spruce') and tall >= 3.5: T_.append([*beside(s % L, side, off), tall, 16 if kind == 'dense spruce' or tall < 14 else 14, wide]); continue  # green down to the grass
-    if kind not in ('thuja', 'apple', 'dead', 'ball') and not bushy(kind, tall) and tall >= (4.5 if kind in ('pine', 'spruce') else 2.5): T_.append([*beside(s % L, side, off), tall, ALONE[kind], wide])
-for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R)): T_ += [[*j.xy((x, y)), tall, ALONE[kind], wide] for x, y, kind, tall, wide in j.q.get('trees', [])]
+    if kind not in (*GARDEN, 'dead') and not bushy(kind, tall) and tall >= (4.5 if kind in ('pine', 'spruce') else 2.5): T_.append([*beside(s % L, side, off), tall, ALONE[kind], wide])
+for j in crossroads.load(R, D, lambda s: int(round(s / ds)) % len(R)): T_ += [[*j.xy((x, y)), tall, ALONE[kind], wide] for x, y, kind, tall, wide in j.q.get('trees', []) if kind not in GARDEN]
 if FIELD_PINES:  # a low wood of them is no row of thin trees: they stand so close that one sees nothing between them
     ALONE['pine'] = CODE['pine']
     for s0, s1, side, off, kinds, tall, thick in MORE('woods'):

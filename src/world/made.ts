@@ -3,6 +3,7 @@
  * pillars. In every part x goes to the right, y up and z towards whoever stands in front, in metres from the middle of the thing on the ground.
  */
 import { Frame, box, hex, mul, tube, type Buf, type P2, type RGB } from './buildings';
+import { FIELD, priceRow } from './prices';
 
 type V3 = [number, number, number];
 export type Skin = 'paint' | 'metal' | 'wood' | 'plain' | 'brick' | 'glass' | 'mesh';
@@ -55,6 +56,9 @@ function ring(b: Buf, f: Frame, r: number, wall: number, deep: number, c: RGB, r
 }
 
 export function build(bufs: Record<Skin, Buf>, f: Frame, parts: Part[], rough = 1): void {
+  // Three or more dark fields one above the other are those of a price pylon: fuel and price light up in them.
+  const fields = parts.filter((p) => p[0] === 'box' && p[2] === FIELD && p[6] > 0.7 && (p[8] ?? 1) <= 0.03), rows = [...new Set(fields.map((p) => p[4] as number))].sort((a, b) => b - a);
+  if (rows.length > 2) for (const p of fields) { const [, , , x, y, z, w, h, d] = p as [string, string, string, number, number, number, number, number, number]; priceRow(bufs.paint, at(f, x, y, z, z < 0 ? 180 : 0), rows.indexOf(y), -w / 2, 0, w, h, d / 2 + 0.002); }
   for (const p of parts) {
     const b = bufs[p[1]], c = hex(p[2], p[1] === 'wood' ? 1.7 : p[1] === 'brick' ? 1.35 : 1);
     switch (p[0]) {

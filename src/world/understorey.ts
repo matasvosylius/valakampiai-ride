@@ -448,6 +448,20 @@ export interface Plant { e: number; n: number; stem: number; spread: number }
 /** Everything of one kind that stands in one square of ground, ready to copy into a mesh. */
 export interface Patch { x: number; z: number; pos: Float32Array; kind: Uint8Array; front: Uint8Array; mat: Float32Array; col: Float32Array }
 
+/** Tells whether a place lies in one of these outlines. */
+export function within(outlines: [number, number][][]): (e: number, n: number) => boolean {
+  const all = outlines.map((p) => ({ p, x0: Math.min(...p.map((q) => q[0])), x1: Math.max(...p.map((q) => q[0])), n0: Math.min(...p.map((q) => q[1])), n1: Math.max(...p.map((q) => q[1])) }));
+  return (e, n) => all.some(({ p, x0, x1, n0, n1 }) => {
+    if (e < x0 || e > x1 || n < n0 || n > n1) return false;
+    let hit = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const a = p[i]!, b = p[j]!;
+      if (a[1] > n !== b[1] > n && e < ((b[0] - a[0]) * (n - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit;
+    }
+    return hit;
+  });
+}
+
 export class Patches {
   private cells = new Map<number, Patch>();
   constructor(readonly size: number) {}
@@ -671,7 +685,7 @@ export class Understorey {
   /** The hedges in a square. Beside paving there is room only for smaller bushes. */
   private sow(square: number, stands: Stand[], items: Parameters<Patches['add']>[0]) {
     const { data, radius } = this;
-    for (const { e: east, n: north, kind: what, wide, high, pick, far } of this.sown.get(square) ?? []) {
+    for (const { e: east, n: north, kind: what, wide, high, pick, far, tone } of this.sown.get(square) ?? []) {
       let e = east, n = north, room = data.paving.gap(e, n) - 0.1;
       if (LONG && room < wide / 2) { // it steps back from the footpath rather than growing as thin as a pole
         const back = Math.min(wide / 2 - room, 1.2);
@@ -680,6 +694,7 @@ export class Understorey {
       const kind = KINDS.findIndex((k) => k.kind === what), b = BUSHES[what], half = Math.min(wide / 2, room), y = data.heightAt(e, n) - 0.05;
       if (half < 0.25) continue;
       const s = half / radius[kind]!, sh = high / b.H, turn = pick * 40, l = lerp(0.88, 1.2, (pick * 7.3) % 1), hue = (((pick * 31) % 1) - 0.5) * 0.2, c = new THREE.Color(l * (1 + hue) * 0.93, l, l * (1 - hue) * 0.62);
+      if (tone) c.setRGB(l * tone[0], l * tone[1], l * tone[2]);
       items.push({ x: e, y, z: -n, kind, front: true, m: new THREE.Matrix4().compose(new THREE.Vector3(e, y, -n), new THREE.Quaternion().setFromAxisAngle(UP, turn), new THREE.Vector3(s, sh, s)), c });
       stands.push({ x: e, y, z: -n, w: 2 * half, h: b.H * 1.08 * sh, cell: kind, tint: c, flip: pick > 0.5, far });
     }

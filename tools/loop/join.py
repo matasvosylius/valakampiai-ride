@@ -37,11 +37,13 @@ def mine(p):
     """How far a place is this loop's own, 0 to 1."""
     p = np.asarray(p, float).reshape(-1, 2); s, a = shared.query(p)[0], arm.query(p)[0]; return ease(s, 150, 230) * ease(s - a, -40, 40)
 is_mine = lambda p: bool(mine([p])[0] > .5)
-CORE = 120
-def painted_(p):
-    """The same for what is painted on the ground: this loop's own also round the places where the two part, and all along its own road from there."""
-    p = np.asarray(p, float).reshape(-1, 2); a = arm.query(p)[0]; return (mine(p) > .5) | (np.min([np.hypot(*(p - e).T) for e in ends], 0) < CORE) | (a < 30) & (a < shared.query(p)[0])
-is_mine_painted = lambda p: bool(painted_([p])[0])
+CORE = 120; long_arm = cKDTree(B[first:last, :2])
+def painted_(p, lines=False):
+    """The same for what is painted on the ground: this loop's own also round the places where the two part, and all along its own road from there.
+    Lines lead a long way towards such a place, so they are its own for longer. All the rest beside the shared road is the other loop's again as soon as the corner is past, and so is the street the other loop rides on."""
+    p = np.asarray(p, float).reshape(-1, 2); s, a, l = (t.query(p)[0] for t in (shared, arm, long_arm)); d = np.min([np.hypot(*(p - e).T) for e in ends], 0)
+    return (mine(p) > .5) | (d < CORE) & ~((l < np.minimum(s, a)) & (d > 60)) & (lines | ~((s < 25) & (s < a) & (d > 35))) | (a < 30) & (a < s)
+is_mine_painted = lambda p, lines=False: bool(painted_([p], lines)[0])
 
 # ---------- heights
 wa, wb = read(OUT, 'world.json'), read(OLD, 'world.json'); assert (wa['half'], wa['grid'], wa.get('per')) == (wb['half'], wb['grid'], wb.get('per'))
@@ -147,8 +149,8 @@ np.array(seen).astype('<u2').tofile(NEW + 'views.bin')
 
 # ---------- everything that is told in words and numbers
 mid = lambda pts: tuple(np.asarray(pts, float).reshape(-1, 2).mean(0))
-def places(a, b, spot, paint=False):
-    test = is_mine_painted if paint else is_mine
+def places(a, b, spot, paint=''):
+    test = {'': is_mine, 'paint': is_mine_painted, 'lines': lambda p: is_mine_painted(p, True)}[paint]
     return [q for q in b if not test(spot(q)) and all_.query(spot(q))[0] < 1500] + [q for q in a if test(spot(q))]
 first_ = lambda q: (q[0], q[1]); PER_ROAD = lambda a, b, key: np.r_[np.array(b[key])[:first], np.interp(sa, np.arange(len(A)) * da, a[key]), np.array(b[key])[last:]].round(2).tolist()
 def lays(a, b):
@@ -186,16 +188,29 @@ bare = {sta['at'][i] for i in xa['trodden']} if isinstance(xa.get('trodden'), li
 centre_ = lambda q: (lambda r, c: ((c + .5) * stb['size'] + stb['x0'], stb['n1'] - (r + .5) * stb['size']))(*divmod(q, stb['cols']))
 out['trodden'] = [i for i, q in enumerate(streets['at']) if q in (bare if is_mine_painted(centre_(q)) else bare_b)]
 if not out['trodden']: out.pop('trodden')
-PAINTED = {'kerbs': line_mid, 'lines': lambda q: ((q[0] + q[2]) / 2, (q[1] + q[3]) / 2), 'teeth': first_, 'paved': lambda q: tuple(q['o']), 'edging': line_mid, 'drops': first_, 'covers': first_, 'drains': first_, 'bays': first_}
-PLACED = {'lawns': line_mid, 'signs': first_, 'things': first_, 'courts': lambda q: ((q[0] + q[2]) / 2, (q[1] + q[3]) / 2), 'tracks': line_mid, 'corners': first_, 'made': first_, 'rails': line_mid, 'barriers': line_mid, 'lamps': first_, 'masts': first_, 'names': first_,
-          'sculptures': first_, 'mounds': first_, 'stacks': lambda q: mid(q[3]), 'life': first_}
-for k, spot in PAINTED.items(): out[k] = places(xa.get(k, []), xb.get(k, []), spot, True)
+PAINTED = {'kerbs': line_mid, 'lines': lambda q: ((q[0] + q[2]) / 2, (q[1] + q[3]) / 2), 'teeth': first_, 'edging': line_mid, 'drops': first_, 'covers': first_, 'drains': first_}
+PLACED = {'bays': first_, 'lawns': line_mid, 'signs': first_, 'things': first_, 'courts': lambda q: ((q[0] + q[2]) / 2, (q[1] + q[3]) / 2), 'tracks': line_mid, 'corners': first_, 'made': first_, 'rails': line_mid, 'barriers': line_mid, 'lamps': first_, 'masts': first_, 'names': first_,
+          'sculptures': first_, 'graves': first_, 'mounds': first_, 'stacks': lambda q: mid(q[3]), 'life': first_}
+for k, spot in PAINTED.items(): out[k] = places(xa.get(k, []), xb.get(k, []), spot, 'lines' if k in ('lines', 'teeth') else 'paint')
 for k, spot in PLACED.items(): out[k] = places(xa.get(k, []), xb.get(k, []), spot)
+def laid(a, b):
+    """Paving comes in groups of one pattern and one direction, and a group has pieces all along a loop. So it is taken over piece by piece."""
+    out = []
+    for groups, own in ((b, False), (a, True)):
+        for q in groups:
+            m = np.array([np.reshape(p_, (-1, 2)).mean(0) for p_ in q['p']]) / 100 + q['o']; take = (painted_(m) == own) & (all_.query(m)[0] < 1500)
+            if take.any(): out.append({**q, 'p': [p_ for p_, yes in zip(q['p'], take) if yes]})
+    return out
+out['paved'] = laid(xa.get('paved', []), xb.get('paved', []))
+# The last ones of the lawns are parks and cemeteries, `tidy` says how many. They stay the last.
+cared = [q['lawns'][len(q['lawns']) - q.get('tidy', 0):] for q in (xa, xb)]; kept_ = places(*cared, line_mid); out['lawns'] = places(*(q['lawns'][:len(q['lawns']) - q.get('tidy', 0)] for q in (xa, xb)), line_mid) + kept_; out['tidy'] = len(kept_)
 out['life'] = [q for q in out['life'] if all_.query(q[:2])[0] < 140]  # those farther off stand by the other loop's own road
 for k in ('pavements', 'edges', 'mown', 'decks'): out[k] = spans(xa.get(k, []), xb.get(k, []))
 for k in ('centre', 'asphalt'): out[k] = steps(xa[k], xb[k])
 out['humps'] = spots(xa['humps'], xb['humps'])
-for k in ('tracks', 'decks', 'masts'):
+# Where the ride turns from one road into another. One of these may lie across the start line.
+over = [q for q in xb.get('turns', []) if q[1] < q[0]]; out['turns'] = spans(xa.get('turns', []), [q for q in xb.get('turns', []) if q not in over]) + [[tidy(from_b(q[0])), *q[1:]] for q in over]
+for k in ('tracks', 'decks', 'masts', 'graves', 'turns', 'tidy'):
     if not out[k]: out.pop(k)
 # Poles by their numbers, as the wires tell between which two they hang. A wire of the other loop goes on to the nearest pole of this one.
 kept = {}; out['poles'], out['wires'] = [], []
@@ -213,6 +228,6 @@ for name, q in (('b', xb), ('a', xa)):
         if [one, two, *more] not in out['wires']: out['wires'].append([one, two, *more])
 out['pylons'] = xb['pylons'] + [q for q in xa['pylons'] if is_mine(mid(q[2])) and not any(min(math.dist(u_, v_) for u_ in q[2] for v_ in w_[2]) < 30 for w_ in xb['pylons'])]
 SPOT = {'fences': lambda q: mid(q[4]), 'gates': lambda q: mid(q[3:5]), 'hedges': lambda q: mid(q[3]), 'drives': lambda q: mid(q[1:3]), 'plants': first_}; out['front'] = {k: (places(xa['front'].get(k, []), v, SPOT[k]) if k in SPOT else v) for k, v in xb['front'].items()}
-odd = set(out['front']) - set(SPOT); print('taken over as it is:', {k: (len(v) if hasattr(v, '__len__') else v) for k, v in out['front'].items() if k in odd}, [k for k in xb if k not in {*PAINTED, *PLACED, 'pavements', 'edges', 'mown', 'decks', 'centre', 'asphalt', 'humps', 'poles', 'wires', 'pylons', 'front', 'trodden', 'tiles', 'w', 'h'} and xb[k] not in ([], xa.get(k))])
+odd = set(out['front']) - set(SPOT); print('taken over as it is:', {k: (len(v) if hasattr(v, '__len__') else v) for k, v in out['front'].items() if k in odd}, [k for k in xb if k not in {*PAINTED, *PLACED, 'paved', 'pavements', 'edges', 'mown', 'decks', 'centre', 'asphalt', 'humps', 'poles', 'wires', 'pylons', 'front', 'trodden', 'tidy', 'turns', 'tiles', 'w', 'h'} and xb[k] not in ([], xa.get(k))])
 json.dump(out, open(NEW + 'streets.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 print({q: os.path.getsize(NEW + q) // 1000 for q in sorted(os.listdir(NEW))})

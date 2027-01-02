@@ -648,6 +648,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
       post(2.3, 0.04, 0.04, GALV, metal);
       tube(paint, [f.p(0, 2.6, 0.05), f.p(0, 2.6, 0.1)], [0.42, 0.42], 20, hex('#d8471f', 1.2), true);
       tube(metal, [f.p(0, 2.6, 0.1), f.p(0, 2.6, 0.115)], [0.36, 0.34], 20, hex('#aebfc8'), true);
+    } else if (what === 'board' && made) { // the notice boards of the long loops are in extras.ts
     } else if (what === 'board') {
       for (const u of [-0.62, 0.62]) box(wood, f, u - 0.05, u + 0.05, -0.3, 2.15, -0.05, 0.05, WOOD, 'd');
       box(paint, f, -0.57, 0.57, 0.85, 1.9, -0.02, 0.02, hex('#d9d8d0'));

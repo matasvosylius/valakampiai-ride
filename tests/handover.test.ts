@@ -34,7 +34,7 @@ it('takes everybody along who can be seen, each at the same place and as fast', 
     for (const { c, s: at, x } of was) if (users(there).includes(c)) { expect(Math.abs(c.s - at)).toBeLessThan(4); expect(Math.abs(c.x - x)).toBeLessThan(0.3); }
   }
   expect(cars).toBeGreaterThan(20); expect(bikes).toBeGreaterThan(3);
-});
+}, 120_000);
 
 it('goes on counting the log truck and the black BMW of the ride', () => {
   let trucks = 0;

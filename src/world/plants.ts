@@ -10,7 +10,7 @@ import { texture } from './textures';
 import { rng } from './treegen';
 import type { WorldPart } from './types';
 import { NOISE } from './noise.glsl';
-import { Batch, Land, Patches, leafLight, noise, time, type Garden } from './understorey';
+import { Batch, Land, Patches, leafLight, noise, time, within, type Garden } from './understorey';
 import { MAP } from '../maps';
 
 /** Metres from a house up to where the grass is mown, and from where it stands high. */
@@ -178,16 +178,7 @@ export async function buildPlants(env: Environment, data: WorldData, roads: Road
   // How far from the asphalt the verge is kept short, by point of the loop and side.
   const { route } = data, cut = [new Float32Array(route.count), new Float32Array(route.count)] as const;
   for (const [s0, s1, side, w] of data.paving.info.mown ?? []) for (let s = s0; s < s1; s += route.ds) cut[side > 0 ? 0 : 1][route.wrapIndex(Math.round(s / route.ds))] = w;
-  const lawns = data.paving.info.lawns.map((p) => ({ p, x0: Math.min(...p.map((q) => q[0])), x1: Math.max(...p.map((q) => q[0])), n0: Math.min(...p.map((q) => q[1])), n1: Math.max(...p.map((q) => q[1])) }));
-  const onLawn = (e: number, n: number) => lawns.some(({ p, x0, x1, n0, n1 }) => {
-    if (e < x0 || e > x1 || n < n0 || n > n1) return false;
-    let hit = false;
-    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-      const a = p[i]!, b = p[j]!;
-      if (a[1] > n !== b[1] > n && e < ((b[0] - a[0]) * (n - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit;
-    }
-    return hit;
-  });
+  const onLawn = within(data.paving.info.lawns);
   const shortHere = (near: { i: number; d: number } | null, e: number, n: number) => {
     if (onLawn(e, n)) return 1e3;
     if (!near) return 0;

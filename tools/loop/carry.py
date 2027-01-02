@@ -4,6 +4,7 @@
 
 "shared" in loop.json says which: [[the other loop, from, to], ...], in metres along that one, in the direction it is ridden (across its start too). Run after route.py.
 Both roads come from the same open map, so every place is found again on the road itself, metre by metre, and nothing is moved by hand.
+A loop that join.py puts together no longer runs along the very line its notes were taken along: that line is in way.json beside them.
 
 Outputs, in the folder of this loop: shared.json, the notes, plans of junctions and long stretches of the other loop, in this one's metres.
 common.py puts them together with this loop's own files each time a tool reads them, so what is changed there is changed for both after running this again.
@@ -17,16 +18,21 @@ from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point
 
 here = json.load(open(OUT + 'route.json')); R = np.c_[here['x'], here['n']]; L = here['length']; ds = L / len(R); tree = cKDTree(R)
-SPAN = 'fences hedges rows woods open fields verge walks road lines rails posts banks stacks shores parks decks'.split() + ['lamp rows', 'no fences']  # from, to, ...
+SPAN = 'fences hedges rows woods open fields verge walks road lines rails posts banks stacks shores parks decks cars'.split() + ['lamp rows', 'no fences']  # from, to, ...
 SPOT = 'drives trees humps lamps signs shelters things names sculptures mounds made ponds hills'.split() + ['no street signs', 'crossings']  # place, ...
 SEEN_SPAN, SEEN_SPOT = 'lit pavements paths edges centre solid rows clearings chevrons posts rails poles mown'.split(), 'crossings humps homes bays towns turns signs things'.split()
 out = {'notes': {}, 'junctions': [], 'seen': {}, 'names': []}
 
 
+def way_of(loop):
+    """The line along which the metres in the notes of another loop count."""
+    kept = f'tools/{loop}/way.json'; return json.load(open(kept if os.path.exists(kept) else f'public/data/{loop}/route.json'))
+
+
 class Shared:
     """One stretch of another loop."""
     def __init__(self, loop, a, b):
-        about = json.load(open(f'tools/{loop}/loop.json')); there = json.load(open(f'public/data/{loop}/route.json')); la0, lo0 = about['middle']; kx = 111320 * math.cos(math.radians(la0))
+        about = json.load(open(f'tools/{loop}/loop.json')); there = way_of(loop); la0, lo0 = about['middle']; kx = 111320 * math.cos(math.radians(la0))
         self.move = lambda p: to_xy(la0 + np.asarray(p, float)[..., 1] / KY, lo0 + np.asarray(p, float)[..., 0] / kx)
         self.old = np.column_stack(self.move(np.c_[there['x'], there['n']])); self.a, self.L0 = a, there['length']; self.b = b + self.L0 * (b < a); self.d0 = self.L0 / len(self.old)
         s = np.arange(math.ceil(a / self.d0), math.floor(self.b / self.d0) + 1); p = self.old[s % len(self.old)]; gap, i = tree.query(p); assert gap.max() < 4, f'{loop} and this loop part by {gap.max():.1f} m near {s[gap.argmax()] * self.d0:.0f} m'
@@ -117,7 +123,7 @@ for loop, a, b in ABOUT['shared']:
         out['junctions'].append({**j, 's': s, **({'along': [[q[0], sh.to(q[1]), sh.to(q[2]), *q[3:]] for q in j['along']]} if 'along' in j else {})})
 def turned(about):
     """A junction that both loops pass, but each its own way: the plan of the other one, seen from this one."""
-    loop, s0 = about['loop'], about['s']; facts_ = json.load(open(f'tools/{loop}/loop.json')); there = json.load(open(f'public/data/{loop}/route.json')); la0, lo0 = facts_['middle']; kx = 111320 * math.cos(math.radians(la0))
+    loop, s0 = about['loop'], about['s']; facts_ = json.load(open(f'tools/{loop}/loop.json')); there = way_of(loop); la0, lo0 = facts_['middle']; kx = 111320 * math.cos(math.radians(la0))
     j = next(q for q in json.load(open(f'tools/{loop}/junctions.json')) if q['s'] == s0); old = np.column_stack(to_xy(la0 + np.array(there['n']) / KY, lo0 + np.array(there['x']) / kx)); d0 = there['length'] / len(old); n_ = len(old)
     way = lambda P: (lambda d: d / np.hypot(*d.T)[:, None])(np.roll(P, -1, 0) - np.roll(P, 1, 0)); Do, Dn = way(old), way(R); i0 = int(round(s0 / d0)) % n_; o, h = old[i0], Do[i0]; r = np.array([h[1], -h[0]])
     i1 = int(tree.query(o)[1]); O, H = R[i1], Dn[i1]; Q = np.array([H[1], -H[0]]); spin = math.degrees(math.atan2(*h) - math.atan2(*H))  # what is added to every direction

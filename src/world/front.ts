@@ -5,13 +5,13 @@
 import { MAP } from '../maps';
 import { Frame, box, hex, seeded, tube, type Buf, type P2, type RGB } from './buildings';
 import { CONC, GRAPHITE, broadThuja, card, clipped, cone, fruitTree, lath, mul, oldThuja, panel, shrub, type Look, type Mat, type V3 } from './fences';
-import { isWild, runs } from './hedges';
+import { isSeedling, isWild, runs } from './hedges';
 
 /** chain: soft netting on posts. mesh: stiff panels on a low base. sheet: ribbed steel. concrete: cast slabs between posts. rail: a pole or two. churchyard: pickets between white pillars. pillar boards: upright boards between masonry pillars. gabion: stones in cages of wire. noise wall: ribbed panels in bands of green and white on a concrete foot, or boards and clear panes if its colour is no green. blinds: upright slats against the glare of headlights, on the rail between two carriageways. */
 export const KINDS = ['mesh', 'chain', 'pickets', 'boards', 'slats', 'pillars', 'iron', 'sheet', 'concrete', 'wall', 'rail', 'churchyard', 'pillar boards', 'gabion', 'noise wall', 'blinds', 'bridge'] as const;
 export type Kind = (typeof KINDS)[number];
 /** Trees too small for the wood, planted one by one in understorey.ts. */
-export type Seedling = 'pine' | 'spruce' | 'young';
+export type Seedling = 'pine' | 'spruce' | 'young' | 'gold bush' | 'red bush';
 /** Positions are [east, north]. Lines are cut into short pieces that follow the road; `ends` tells which of theirs are open: 1 the first, 2 the last, 3 both. `second` is the colour of the pillars. */
 export interface Front {
   fences: [kind: Kind, high: number, colour: string, ends: number, line: P2[], second?: string][];
@@ -20,7 +20,7 @@ export interface Front {
   hedges: [kind: 'thuja' | 'green wall' | 'bushes' | 'lilac' | 'thicket', high: number, wide: number, line: P2[]][];
   drives: [half: number, from: P2, to: P2][];
   /** [east, north, what, height, width] */
-  plants: [number, number, 'thuja' | 'apple' | 'bush' | Seedling, number, number][];
+  plants: [number, number, 'thuja' | 'column' | 'apple' | 'bush' | Seedling, number, number][];
 }
 type Bufs = (m: Mat) => Buf;
 type Height = (e: number, n: number) => number;
@@ -116,7 +116,7 @@ function length(buf: Bufs, f: Frame, len: number, kind: Kind, high: number, colo
     for (const v of [0.3, high - 0.3]) box(buf('timber'), f, 0, len, v, v + 0.07, -0.04, 0, mul(t, 0.8), 'lr');
     for (let k = 0; k < n; k++) { const u = 0.2 + ((k + 0.5) / n) * (len - 0.4), dip = 0.1 * Math.sin(((k + 0.5) / n) * Math.PI); both(buf('timber'), f, u - 0.04, u + 0.04, 0.1, high - 0.02 - dip, 0, 0.022, mul(t, shade())); }
     for (const u of ends) { box(buf('stone'), f, u - 0.2, u + 0.2, -0.45, high + 0.18, -0.2, 0.2, white, 'd'); box(plain, f, u - 0.24, u + 0.24, high + 0.18, high + 0.25, -0.24, 0.24, mul(white, 0.85)); }
-  } else if (kind === 'iron' && noted) {
+  } else if (kind === 'iron' && noted && noted !== 'low wall') {
     // Between pillars of masonry, on a low foot of the same.
     const stone = hex(noted), n = Math.round((len - 0.4) / 0.125), top = high + 0.1;
     box(buf('stone'), f, 0, len, -0.45, 0.18, -0.1, 0.1, mul(stone, 0.8), 'dlr');
@@ -124,10 +124,11 @@ function length(buf: Bufs, f: Frame, len: number, kind: Kind, high: number, colo
     for (const v of [0.3, high - 0.14]) box(plain, f, 0.19, len - 0.19, v, v + 0.035, -0.02, 0.02, c, 'lr');
     for (let k = 0; k < n; k++) { const u = 0.2 + ((k + 0.5) / n) * (len - 0.4); both(plain, f, u - 0.009, u + 0.009, 0.22, high, 0, 0.018, c); }
   } else if (kind === 'iron') {
+    if (noted === 'low wall') { box(buf('stone'), f, 0, len, -0.45, 0.32, -0.11, 0.11, mul(CONC, 1.02), `d${first ? '' : 'l'}${last ? '' : 'r'}`); box(plain, f, 0, len, 0.32, 0.37, -0.14, 0.14, mul(CONC, 0.86), `${first ? '' : 'l'}${last ? '' : 'r'}`); }
     for (const u of ends) box(plain, f, u - 0.03, u + 0.03, -0.4, high + 0.04, -0.03, 0.03, c, 'd');
-    for (const v of [0.18, high - 0.14]) box(plain, f, 0, len, v, v + 0.035, -0.02, 0.02, c, 'lr');
+    for (const v of [noted ? 0.46 : 0.18, high - 0.14]) box(plain, f, 0, len, v, v + 0.035, -0.02, 0.02, c, 'lr');
     const n = Math.round(len / 0.125);
-    for (let k = 0; k < n; k++) { const u = ((k + 0.5) / n) * len; both(plain, f, u - 0.009, u + 0.009, 0.08, high, 0, 0.018, c); }
+    for (let k = 0; k < n; k++) { const u = ((k + 0.5) / n) * len; both(plain, f, u - 0.009, u + 0.009, noted ? 0.42 : 0.08, high, 0, 0.018, c); }
   } else if (kind === 'bridge') {
     // The edge of a small bridge: a band of concrete, grey posts with two thin bars, and a round rail on top in the noted colour.
     const grey = hex('#8f9496'), pale = hex(noted ?? '#b9b6ac');
@@ -202,11 +203,11 @@ export function frontItems(front: Front, bare?: (e: number, n: number) => boolea
     const on = (t: number, u: number): V3 => { const e = a[0] + de * t - dn * u, q = a[1] + dn * t + de * u; return [e, heightAt(e, q) + 0.07 - (t < 0.1 ? 0.045 : 0), -q]; };
     for (let k = 0; k < n; k++) for (const [u0, u1] of [[-half, 0], [0, half]] as const) { const t0 = (k / n) * len, t1 = ((k + 1) / n) * len; buf('pavers').poly([on(t0, u1), on(t0, u0), on(t1, u0), on(t1, u1)], [0, 1, 0], [[u1, t0], [u0, t0], [u0, t1], [u1, t1]], mul(tone, 0.92 + rnd() * 0.12)); }
   } });
-  for (const [e, n, what, high, wide] of front.plants) if (what !== 'pine' && what !== 'spruce' && what !== 'young') out.push({ at: [e, n], make: (buf, heightAt) => {
+  for (const [e, n, what, high, wide] of front.plants) if (!isSeedling(what)) out.push({ at: [e, n], make: (buf, heightAt) => {
     const rnd = dice([e, n]), o: V3 = [e, heightAt(e, n), -n];
     if (what === 'thuja' && high > 5.5 && !MAP.wild) oldThuja(buf, o, high, wide, rnd);
     else if (what === 'thuja' && high > 5.5 && wide > high * 0.4) broadThuja(buf, o, high, wide, rnd);
-    else if (what === 'thuja') cone(buf, o, high, wide / 2, 0.64 + rnd() * 0.24, Math.min(0.7, 9 / (high * wide)), true, rnd);
+    else if (what === 'thuja' || what === 'column') cone(buf, o, high, wide / 2, 0.64 + rnd() * 0.24, Math.min(0.7, 9 / (high * wide)), true, rnd);
     else if (what === 'bush') shrub(buf, o, 0, wide / 2, high, 2, [0.85, 0.96, 0.62], 90 * wide * 0.5 * high, rnd);
     else fruitTree(buf, [e, n], o, heightAt, Math.min(1.9, high * 0.36), Math.min(2.6, wide / 2), FRUIT, rnd);
   } });

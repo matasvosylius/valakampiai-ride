@@ -2,6 +2,7 @@
 import { MAP } from '../maps';
 import { Frame, box, hex, seeded, tube, type Buf, type RGB } from './buildings';
 import { mul, type V3 } from './fences';
+import { FIELD, priceRow } from './prices';
 
 export interface Pots { paint: Buf; wood: Buf; metal: Buf; glass: Buf; walls: Buf; tall: Buf }
 
@@ -202,7 +203,7 @@ export function farmThing({ paint, wood, metal, glass, walls, tall }: Pots, f: F
       tube(wood, [f.p(0, 0.9, 0.24), f.p(0, 1.6, 0.32), f.p(0.02, 2.1, 0.3), f.p(0.05, 2.25, 0.4), f.p(0.05, 2.45, 0.38)], [0.24, 0.2, 0.14, 0.1, 0.06], 8, mul(t, 0.75), true);
       return true;
     }
-    case 'price tower': box(paint, f, -0.85, 0.85, -0.2, 5, -0.15, 0.15, c('#1f4f9a')); for (let k = 0; k < 4; k++) for (const w of [0.151, -0.153]) box(paint, f, -0.7, 0.7, 1.2 + k * 0.62, 1.7 + k * 0.62, w, w + 0.002, WHITE); for (const w of [0.151, -0.19]) tube(paint, [f.p(0, 4.35, w), f.p(0, 4.35, w + 0.04)], 0.42, 20, WHITE, true); return true;
+    case 'price tower': box(paint, f, -0.85, 0.85, -0.2, 5, -0.15, 0.15, c('#1f4f9a')); for (const g of [f, new Frame(f.o, [-f.u[0], -f.u[1], -f.u[2]], f.v)]) for (let k = 0; k < 4; k++) { const v = 3.06 - k * 0.62; box(paint, g, -0.7, 0.7, v, v + 0.5, 0.15, 0.153, hex(FIELD), 'b'); priceRow(paint, g, k, -0.7, v, 1.4, 0.5, 0.155); } for (const w of [0.151, -0.19]) tube(paint, [f.p(0, 4.35, w), f.p(0, 4.35, w + 0.04)], 0.42, 20, WHITE, true); return true;
     case 'pumps': { // a flat roof on two posts over a pair of pumps
       const t = c('#1f4f9a'); for (const u of [-2.6, 2.6]) { box(paint, f, u - 0.14, u + 0.14, -0.3, 4.6, -0.14, 0.14, WHITE, 'td'); box(paint, f, u - 1.1, u + 1.1, -0.1, 0.14, -0.55, 0.55, CONCRETE); box(paint, f, u + 0.3, u + 1, 0.14, 1.95, -0.25, 0.25, WHITE); box(paint, f, u + 0.34, u + 0.96, 1.3, 1.8, 0.25, 0.26, BLACK, 'b'); box(paint, f, u + 0.3, u + 1, 1.95, 2.1, -0.27, 0.27, t); }
       box(paint, f, -6, 6, 4.6, 5.3, -3.2, 3.2, WHITE); box(paint, f, -6.03, 6.03, 4.75, 5.1, -3.23, 3.23, t); return true;
