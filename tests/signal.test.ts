@@ -58,5 +58,10 @@ describe('the signal', () => {
     expect(t.arm).toBe(1); for (let k = 0; k < 36; k++) t.step(1 / 60, { metres: 180, side: -1 }, 9, true);
     expect(t.arm).toBe(0);
   });
+  it('comes for each of two corners close to each other', () => {
+    const s = new Signal(), sides: number[] = [];
+    for (let m = 90; m > -60; m -= 9 / 60) { s.step(1 / 60, m > 0 ? { metres: m, side: -1 } : { metres: m + 75, side: 1 }, 9, true); if (Math.abs(s.arm) === 1 && sides.at(-1) !== s.side) sides.push(s.side); }
+    expect(sides).toEqual([-1, 1]);
+  });
   it('is not shown by those who hardly move', () => { expect(ride(1.5).every((q) => !q.arm)).toBe(true); });
 });

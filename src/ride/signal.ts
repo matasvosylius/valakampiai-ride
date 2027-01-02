@@ -57,14 +57,15 @@ export class Signal {
   /** `free`: both hands are on the bars, or this is what one of them is doing. */
   step(dt: number, next: Ahead | null, speed: number, free: boolean) {
     const time = next ? next.metres / Math.max(speed, 0.1) : Infinity;
-    if (!next || next.metres > 150 || next.metres <= 0) this.shown = false;
+    // The next one is farther away than the last one was a moment ago: they have ridden round that.
+    const passed = !!next && next.metres > this.last + 5;
+    if (next) this.last = next.metres;
+    if (!next || passed || next.metres > 150 || next.metres <= 0) this.shown = false;
     if (next?.side && next.metres > 0 && !this.shown && free && speed > SLOW && time < AHEAD && time > TOO_LATE) {
       this.shown = true;
       if (this.up === 0) { this.side = next.side; this.left = HOLDS; }
     }
-    const there = !!next && (time < LATEST || next.metres > this.last + 5);
-    if (next) this.last = next.metres;
-    this.left = free && !there ? Math.max(0, this.left - dt) : 0;
+    this.left = free && !passed && time >= LATEST ? Math.max(0, this.left - dt) : 0;
     this.up = Math.min(1, Math.max(0, this.up + (this.left > 0 ? dt / OUT : -dt / BACK)));
     if (this.up === 0 && this.left === 0) this.side = 0;
   }
