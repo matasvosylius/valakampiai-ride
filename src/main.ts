@@ -274,8 +274,8 @@ async function main() {
     stood = false;
     legsRest(false);
     saddle.reset();
-    nose.reset();
     signal.reset();
+    nose.reset();
     album.reset(s.here.length);
     standing.ghost = 1;
     mode = 'ride';
@@ -1266,7 +1266,8 @@ async function main() {
     setTimeout(foresee, 2500);
   }
   if (import.meta.env.DEV) {
-    Object.assign(window, { game: { signal, world, cameras, overview, actions, ways, get traffic() { return ways!.traffic; }, others, greet, halt, verges, sound, listen, get session() { return session; }, get trainer() { return trainer; }, get dog() { return dog; }, get party() { return party; }, get friends() { return friends; }, draw,
+    Object.assign(window, { game: { world, cameras, overview, actions, ways, get traffic() { return ways!.traffic; }, others, greet, halt, verges, sound, listen, get session() { return session; }, get trainer() { return trainer; }, get dog() { return dog; }, get party() { return party; }, get friends() { return friends; }, draw,
+      signal,
       /** Test helper: ride on by this many seconds at once. */
       skip(sec: number, watts: number, step = 1) {
         for (let t = 0; t < sec - 1e-6; t += step) { rideClock += step; owed += step; session!.reading({ power: watts, cadence: watts ? 88 : 0 }); rest(step); session!.advance(step, rideClock); }
