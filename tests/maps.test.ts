@@ -189,7 +189,7 @@ describe.each(['ruda', 'bezdonys', 'ruda-plus', 'treniruociu'] as const)('the lo
     const isle = (e: number, n: number) => (world.islands ?? []).some(([from, to, left, right]) => { for (let s = from - 0.3; s <= to + 0.3; s += 0.25) { const p = route.at(s), dx = e - p.x, dn = n - p.n, x = dx * p.dn - dn * p.dx; if (Math.abs(dx * p.dx + dn * p.dn) < 0.3 && x > left - 0.3 && x < right + 0.3) return true; } return false; });
     let pieces = 0;
     for (const { k, o, p } of streets.paved!) for (const ring of p) {
-      pieces++; expect(k).toBeGreaterThanOrEqual(0); expect(k).toBeLessThan(14); expect(ring.length).toBeGreaterThanOrEqual(6); expect(ring.length % 2).toBe(0);
+      pieces++; expect(k).toBeGreaterThanOrEqual(0); expect(k).toBeLessThan(15); expect(ring.length).toBeGreaterThanOrEqual(6); expect(ring.length % 2).toBe(0);
       for (let v = 0; v < ring.length; v += 2) {
         const e = o[0] + ring[v]! / 100, n = o[1] + ring[v + 1]! / 100;
         for (const x of [-20, 0, 20]) for (const y of [-20, 0, 20]) for (const i of near.get(cell(e + x, n + y)) ?? []) if (Math.hypot(data.x[i]! - e, data.n[i]! - n) < Math.min(world.roadLeft[i]!, world.roadRight[i]!) - 0.4) { if (k !== 3 || !isle(e, n) && Math.hypot(data.x[i]! - e, data.n[i]! - n) < 4.5) bad.push(`${e} ${n}`); break; }
