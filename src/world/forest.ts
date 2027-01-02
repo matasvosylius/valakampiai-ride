@@ -1,9 +1,11 @@
 /** The trees: full models close by, lighter ones farther out, flat pictures of the same trees beyond. */
 import * as THREE from 'three';
 import { MAP, inValakampiai } from '../maps';
+import { inSightOfFork } from '../ride/forks';
 import type { WorldData } from './data';
 import { onPhone } from './device';
 import { SHADOW_RADIUS, type Environment } from './environment';
+import { spare, unfinished } from './haste';
 import { NOISE } from './noise.glsl';
 import type { Seen } from './seen';
 import { PLOT } from './stock';
@@ -205,7 +207,8 @@ export class Forest implements WorldPart {
       this.queue = ready.filter((q) => !this.planted.has(q)).reverse();
     }
     if (!this.queue.length) return false;
-    const next = stock.corner(this.queue[this.queue.length - 1]!), jumped = Math.hypot(next.x + PLOT / 2 - c.x, next.z + PLOT / 2 - c.z) < PLOT * 2, until = performance.now() + 1.2;
+    unfinished();
+    const next = stock.corner(this.queue[this.queue.length - 1]!), jumped = Math.hypot(next.x + PLOT / 2 - c.x, next.z + PLOT / 2 - c.z) < PLOT * 2, until = spare(1.2);
     let close = false;
     for (let i = 0; this.queue.length && (jumped || i < 1 || performance.now() < until); i++) {
       const q = this.queue.pop()!, { x, z } = stock.corner(q), { items, stands } = this.read(stock.trees(q), rng(q + 99));
@@ -243,7 +246,7 @@ export class Forest implements WorldPart {
       }
       if (road < 26) {
         // The map's tree heights know nothing about where the road widens.
-        const near = roads.nearest(e, n), d = near ? data.roadGap(e, n, near) : 99;
+        const near = roads.nearest(e, n), d = near && !inSightOfFork(MAP.id, near.i * data.route.ds) ? data.roadGap(e, n, near) : 99;
         if (d < (keeps ? 0.6 : 1.3)) continue;
         lane = d;
         clear = Math.min(clear, d);

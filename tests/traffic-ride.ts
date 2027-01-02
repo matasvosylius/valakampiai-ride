@@ -66,7 +66,7 @@ export function ride(seed: number, minutes: number, pace: (t: number, s: number)
   const gap = { rider: Infinity, ghost: Infinity, cyclist: Infinity, bumper: Infinity, meeting: Infinity, elbow: Infinity, wheel: Infinity, edge: Infinity, squeeze: Infinity, pop: Infinity, joint: Infinity };
   const out = { gap, met: 0, overtaken: 0, most: 0, jolt: 0, fastest: 0, junction: 0, cyclistsMet: 0, along: 0, company: 0, buses: 0, halts: 0, skipped: 0, crew: 0, draft: 0, teams: new Set<string>(), blows: 0, tris: 0, passed: 0, waited: 0, mostCyclists: 0 };
   let s = start, g = start + (ghost ?? 0), v = 0, before = new Map<Being, { off: number; v: number; doors: number; stop: number; open: boolean }>();
-  const dt = 1 / 30;
+  const dt = 1 / 30, down = new Set<Being>();
   /** How far off something in plain sight is; endless if hidden. A little generous, because a car goes at the very moment it is hidden. */
   const away = (off: number) => (t.hidden(s, s + off, 12.5) ? Infinity : Math.abs(off));
   for (let k = 0; k < minutes * 60 / dt; k++) {
@@ -103,7 +103,10 @@ export function ride(seed: number, minutes: number, pace: (t: number, s: number)
       out.fastest = Math.max(out.fastest, c.v);
       // The crew waits on the pavement and rolls down from it where the road is widest.
       // Where the asphalt is too narrow for two cars, their outer wheels may run along its very edge.
-      if (isVehicle(c) || c.x < 3.4) note('edge', Math.min(Math.max(NARROW, kerb(i, isVehicle(c))) - (c.x + half), Math.max(NARROW, isVehicle(c) && onPath(i * route.ds) ? halfAt(facts.paths![0]!, i * route.ds) : world.roadLeft[i]!) + (c.x - half)));
+      const edge = Math.min(Math.max(NARROW, kerb(i, isVehicle(c))) - (c.x + half), Math.max(NARROW, isVehicle(c) && onPath(i * route.ds) ? halfAt(facts.paths![0]!, i * route.ds) : world.roadLeft[i]!) + (c.x - half));
+      if (!isVehicle(c) && c.x >= 3.4) down.add(c); else if (c.x + half + 0.1 <= world.roadRight[i]!) down.delete(c);
+      // Whoever is just coming down over the bay of the bus has to be on the asphalt, and keeps clear of its edge once they are on the road itself.
+      if (isVehicle(c) || c.x < 3.4) note('edge', down.has(c) ? edge + 0.1 : edge);
       if (isVehicle(c)) {
         // A bike is 1.8 m long; beside it only the gap to the side counts.
         const { len, wide } = sizeOf(c), side = (b: { s: number; x: number }) => (Math.abs(apart(c.s, b.s)) < len / 2 + 0.9 ? Math.abs(c.x - b.x) - wide / 2 : Infinity);

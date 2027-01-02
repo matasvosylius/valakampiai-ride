@@ -26,7 +26,8 @@ export class Scooter {
   /** In a ride with friends: where on the path he comes for the one with this name, 0 to 1, so that it is the same place on every computer. Otherwise it is left to chance. */
   dice: ((id: string) => number) | null = null;
   private place: number | null = null;
-  private done = false;
+  /** He has come in this ride. */
+  done = false;
   private since = 0;
   private after = '';
   /** Where the rider was last. */

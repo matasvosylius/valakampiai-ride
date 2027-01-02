@@ -299,6 +299,13 @@ export class Rider {
   /** Picks the shape that suits the distance to the camera. */
   look: (camera: THREE.PerspectiveCamera) => void = () => {};
 
+  /** Where legs, wheels and breath are just now, for the same rider on another page. */
+  get moves(): number[] { return [this.crank, this.turning, this.effort, this.coasting, this.time, this.drive.wheel]; }
+  set moves(m: readonly number[]) {
+    [this.crank = this.crank, this.turning = 0, this.effort = 0, this.coasting = 0, this.time = 0, this.drive.wheel = 0] = m;
+    if (this.screen) this.screen.next = 0;
+  }
+
   setFirstPerson(on: boolean) {
     // The hidden parts still cast their shadow on the road.
     for (const s of this.swaps) s.mesh.material = on ? this.hidden : s.shown;

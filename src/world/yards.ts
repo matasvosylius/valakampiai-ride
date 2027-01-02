@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Buf, Frame, box, canvas, canvasTexture, hex, inside, planHouses, procedural, rect, seeded, tube, type HousePlan, type P2, type RGB } from './buildings';
 import { BROWN, CONC, GALV, GRAPHITE, GREEN, GROWN, clipped, cone, fruitTree, gate, hedge, hull, mul, panel, shrub, type Look, type Mat, type V3 } from './fences';
 import type { Item } from './front';
+import { spare, unfinished } from './haste';
 import { mapped } from './hedges';
 import type { FenceKind } from './house-facts';
 import { mappedTrees } from './data';
@@ -106,7 +107,7 @@ export function layPlots(ctx: WorldContext): Plot[] {
   const mains = planHouses(ctx).filter((h) => h.d <= REACH && h.look !== 'shed' && h.look !== 'block' && h.area >= 45);
   const along = Array.from({ length: Math.ceil(route.length / 4) }, (_, i) => route.at(i * 4)); // the same places for every house
   for (const h of mains) {
-    const { R } = h, rnd = seeded(h.index + 40011), big = h.look === 'institution', noted = ctx.meta.buildings[h.index]!.yard;
+    const { R } = h, rnd = seeded(h.own + 40011), big = h.look === 'institution', noted = ctx.meta.buildings[h.index]!.yard;
     let near = 0, least = Infinity;
     for (let i = 0; i < along.length; i++) { const q = along[i]!, d = (q.x - R.cx) ** 2 + (q.n - R.cy) ** 2; if (d < least) { least = d; near = i; } }
     const s0 = near * 4, best = Math.sqrt(least), q0 = route.at(s0), tx = (q0.x - R.cx) / best, tn = (q0.n - R.cy) / best;
@@ -223,7 +224,7 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
 
   /** Everything that belongs to one plot. It stops for breath between its parts, as on a long loop this is done while riding. */
   const furnish = function* (plot: Plot): Generator<undefined> {
-    const { house: h, poly, edges, ways } = plot, { R } = h, rnd = seeded(h.index + 90001), buf = bufs(R.cx, R.cy), big = h.look === 'institution';
+    const { house: h, poly, edges, ways } = plot, { R } = h, rnd = seeded(h.own + 90001), buf = bufs(R.cx, R.cy), big = h.look === 'institution';
     const near: P2[] = [];
     for (let s = 0; s < route.length; s += 4) { const q = route.at(s); if (Math.hypot(q.x - R.cx, q.n - R.cy) < 110) near.push([q.x, q.n]); }
     const offRoad = (e: number, n: number) => loopGap(e, n, near) - 3.4;
@@ -500,7 +501,8 @@ export async function buildYards(ctx: WorldContext): Promise<WorldPart> {
       if (busy && (busy.g.box.distanceToPoint(camera.position) > behind)) { busy = null; lawns.clear(); chunks.clear(); }
       if (!busy && next) busy = { g: next, work: all(next) };
       if (!busy) return;
-      const till = performance.now() + (least < 30 ? 1e4 : least < 130 ? 12 : 1.5);
+      unfinished();
+      const till = spare(least < 30 ? 1e4 : least < 130 ? 12 : 1.5);
       while (busy && performance.now() < till) step();
     },
   };

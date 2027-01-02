@@ -19,7 +19,8 @@ from shapely.geometry import LineString, box
 
 T0 = time.time()
 def log(*a): print(f'[{time.time() - T0:5.1f}s]', *a, flush=True)
-TO = f'public/assets/overview/{LOOP}/'; os.makedirs(TO, exist_ok=True)
+if 'join' in ABOUT: OUT = f"public/data/{ABOUT['join']['into']}/"  # the finished loop, as join.py has put it together
+TO = f"public/assets/overview/{ABOUT.get('join', {}).get('into', LOOP)}/"; os.makedirs(TO, exist_ok=True)
 world = json.load(open(OUT + 'world.json')); route = json.load(open(OUT + 'route.json')); HALF, STEP, GRID, L = world['half'], world['step'], world['grid'], route['length']
 VIEW, SIZE, CUT = ABOUT['picture'], 4096, 512      # the finer picture: half its width in metres, its points, and the pieces it is painted in. It may reach beyond the mapped square, as Kazlų Rūda lies at the edge of that
 WIDER = max(1, VIEW / 6600)              # a loop that needs a wider picture than Kazlų Rūda is looked at from as much farther away, so there has to be as much more land behind it

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Dog, GATE, TOP, YARD, type Runner } from '../src/ride/dog';
 import { seeded } from '../src/world/buildings';
 
-const L = 31788.5;
+const L = 31802.55;
 /** Somebody rides past the farm at a steady speed. What the dog did, picture by picture. */
 function pass(kmh: number, dir: 1 | -1 = 1, o: { from?: number; seconds?: number; cars?: (t: number) => Runner[]; speed?: (t: number) => number } = {}) {
   const dog = new Dog(L, seeded(5)), v = kmh / 3.6, r: Runner = { s: YARD.s - dir * (o.from ?? 90), x: dir * 1.5, v, dir }, log: { t: number; gap: number; side: number; v: number; mood: string; s: number; x: number; barks: number; ahead: number; heading: number }[] = [];

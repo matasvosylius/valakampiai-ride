@@ -181,14 +181,14 @@ export function lapNews(lap: number, seconds: number, metres: number, length: nu
 
 /**
  * The same for a way with two ends. `metres`: from its first line, `length`: from line to line, `left`: to where the ride ends by itself. `untimed`: no clock runs, because they
- * have set off in the middle or are through.
+ * have set off in the middle or are through. `on`: they have chosen to ride on over another road where this one ends.
  */
-export function wayNews(seconds: number, metres: number, length: number, left: number, { returns = false, untimed = false, ahead = 0 } = {}, keys = true): string {
+export function wayNews(seconds: number, metres: number, length: number, left: number, { returns = false, untimed = false, ahead = 0, on = false } = {}, keys = true): string {
   const tens = (m: number) => Math.max(10, Math.ceil(m / 10) * 10);
   if (ahead > 0) return `The start line is in ${ahead > 990 ? `${(ahead / 1000).toFixed(1)} km` : `${tens(ahead)} m`}`;
   if (returns) return metres <= NEAR ? `Back at the start line in ${tens(metres)} m` : '';
   if (!untimed && seconds < FRESH && metres < length / 2) return 'The clock is running';
-  if (metres >= length) return left > 0 ? `The ride ends in ${tens(left)} m${keys ? '. T turns round.' : ''}` : '';
+  if (metres >= length) return left > 0 && !on ? `The ride ends in ${tens(left)} m${keys ? '. T turns round.' : ''}` : '';
   return length - metres <= NEAR ? `Finish in ${tens(length - metres)} m` : '';
 }
 

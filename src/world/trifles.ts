@@ -12,7 +12,7 @@ export const homely = (h: HousePlan) => h.d < 62 && h.look !== 'shed' && h.look 
 
 /** On one wall: air holes in the foundation, beside the front door a lamp and the box with the meter, high up a dish that looks to the south. `free` tells whether anything stands before a place. */
 export function wallThings(buf: Draw, f: Frame, L: number, h: HousePlan, edge: number, foot: number, open: readonly Hole[], ground: (u: number) => number, free: (u: number) => boolean): void {
-  const r = seeded(h.index * 13 + edge + 4001), plain = buf('plain'), bare = (u: number, w: number, y0: number, y1: number) => u - w > 0.15 && u + w < L - 0.15 && free(u) && !open.some((o) => o.u0 < u + w && o.u1 > u - w && o.y0 < y1 && o.y1 > y0);
+  const r = seeded(h.own * 13 + edge + 4001), plain = buf('plain'), bare = (u: number, w: number, y0: number, y1: number) => u - w > 0.15 && u + w < L - 0.15 && free(u) && !open.some((o) => o.u0 < u + w && o.u1 > u - w && o.y0 < y1 && o.y1 > y0);
   if (L > 4) for (let u = 1.1 + r() * 0.8; u < L - 0.8; u += 2.9) if (foot - ground(u) > 0.34 && bare(u, 0.12, foot - 0.3, foot - 0.1)) {
     rect(plain, f, u - 0.1, u + 0.1, foot - 0.25, foot - 0.12, 0.054, DARK);
     for (let k = 0; k < 3; k++) rect(plain, f, u - 0.1, u + 0.1, foot - 0.235 + k * 0.042, foot - 0.22 + k * 0.042, 0.06, GREY);
@@ -50,7 +50,7 @@ function dish(b: Buf, f: Frame, u: number, y: number, R: number): void {
 
 /** On one slope of a roof, `f` lying in it with its origin at the left end of the eave: a ladder up to the chimney, bars that hold back the snow. */
 export function roofThings(b: Buf, f: Frame, wide: number, long: number, h: HousePlan, slope: number): void {
-  const r = seeded(h.index * 17 + slope + 6007), lift = 0.09, roll = r(), at = wide * (0.32 + 0.36 * r());
+  const r = seeded(h.own * 17 + slope + 6007), lift = 0.09, roll = r(), at = wide * (0.32 + 0.36 * r());
   if (roll < 0.4 && long > 2.2) {
     const c: RGB = r() < 0.5 ? RUST : mul(h.roofCol, 0.45);
     for (const s of [-0.19, 0.19]) box(b, f, at + s - 0.018, at + s + 0.018, 0.12, long - 0.12, lift - 0.02, lift + 0.03, c, 'b');

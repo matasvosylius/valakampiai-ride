@@ -58,6 +58,10 @@ describe('the man on the electric scooter', () => {
     const m = new Scooter(LOOP, PATH), a: Runner = { id: 'b', s: 43_000, x: 0, v: 9, dir: 1 }, b: Runner = { ...a, id: 'a', s: 42_990 };
     expect(m.pick([a, b])).toBe(b); expect(m.pick([b, a])).toBe(b); expect(m.pick([{ ...b, s: 20_000 }, a])).toBe(a); expect(m.pick([])).toBeNull();
   });
+
+  it('stays away once he has come in this ride, also on the other map after a change of road', () => {
+    const { man } = ride({}); expect(man.done).toBe(true); man.reset(); man.done = true; expect(ride({ man }).times).toBe(0);
+  });
 });
 
 describe('his music', () => {

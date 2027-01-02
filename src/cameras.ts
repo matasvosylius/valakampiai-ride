@@ -8,6 +8,9 @@ export const VIEWS = ['chase', 'eyes', 'side', 'front'] as const;
 export type View = (typeof VIEWS)[number];
 
 const UP = new THREE.Vector3(0, 1, 0);
+type Three = [number, number, number];
+/** How the camera has settled, for one on another page that goes on from there. East, up and south are the same on every map. */
+export interface Settled { view: View; aim: Three; slip: Three; turn: [number, number, number, number]; fov: number; eased: [away: number, aside: number, over: number, ahead: number] }
 
 export class CameraMan {
   view: View = 'chase';
@@ -37,6 +40,17 @@ export class CameraMan {
     return this.view;
   }
   jump() { this.cut = true; }
+  get settled(): Settled {
+    const { view, aim, slip, camera, away, aside, over, ahead } = this;
+    return { view, aim: aim.toArray(), slip: slip.toArray(), turn: camera.quaternion.toArray() as Settled['turn'], fov: camera.fov, eased: [away, aside, over, ahead] };
+  }
+  set settled({ view, aim, slip, turn, fov, eased }: Settled) {
+    this.view = view;
+    this.aim.fromArray(aim); this.slip.fromArray(slip); this.camera.quaternion.fromArray(turn);
+    this.camera.fov = fov; this.camera.updateProjectionMatrix();
+    [this.away, this.aside, this.over, this.ahead] = eased;
+    this.cut = this.soft = false;
+  }
   /** The way round has changed under the camera: glide from the old place to the new one. */
   turned(way: Route) { this.way = way; this.soft = true; }
 
