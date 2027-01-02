@@ -54,7 +54,7 @@ export class Overview {
     this.controls.target.copy(this.middle);
     this.controls.addEventListener('change', () => { this.dirty = true; });
     this.controls.addEventListener('start', () => { this.untouched = false; this.move = null; });
-    for (let s = 0; s < route.length; s += 8 * Math.sqrt(reach)) this.points.push({ s, at: new THREE.Vector3() });
+    for (let s = route.from; s < route.to; s += 8 * Math.sqrt(reach)) this.points.push({ s, at: new THREE.Vector3() });
     this.placePoints();
     this.listen(el);
   }

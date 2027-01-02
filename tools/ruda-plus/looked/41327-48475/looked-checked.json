@@ -1,0 +1,1177 @@
+{
+ "looked": 24,
+ "places": [
+  {
+   "s": 41327,
+   "at": [
+    54.69795,
+    23.51791
+   ],
+   "way": 26,
+   "what": "filling station, left",
+   "asked": "Name, roof, pumps, two ways in, paving, flags.",
+   "dates": "2024-05",
+   "cameras": [
+    "41292",
+    "41331",
+    "41408"
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left"
+   ],
+   "arms in the map": [
+    [
+     41293,
+     [
+      "no name (service, paved)"
+     ]
+    ],
+    [
+     41386,
+     [
+      "no name (service, paved)"
+     ]
+    ]
+   ],
+   "seen from": "the road from both sides; the yard from the road",
+   "found": [
+    "VIADA, left: flat canopy about 25 to 30 m from the road, white edge with a red stripe, red letters VIADA at its N end, white kiosk behind, at least four pump places, white gas tank on the S side, red price pylon at the N mouth (41384), 5 or 6 pale lamp posts",
+    "two open tar mouths without a kerb: S up to 41308, N 41378 to 41398; grass island between them, 9 to 13 m deep",
+    "road 230 has three lanes here: one coming, two for us that join at 41399 to 41408 (arrows)",
+    "41410 to 41465 the coming side has an extra lane into the station"
+   ],
+   "builder wrong": [
+    "two lanes only",
+    "no arrows and no joining of lanes"
+   ],
+   "not seen": [
+    "the S end of the S mouth (behind the first camera)",
+    "flags: one white mast without a flag"
+   ]
+  },
+  {
+   "s": 41468,
+   "at": [
+    54.69909,
+    23.51887
+   ],
+   "way": 26,
+   "what": "Ąžuolų Būda, village sign",
+   "asked": "Signs, both ways.",
+   "dates": "2024-05",
+   "cameras": [
+    "41438"
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead"
+   ],
+   "arms in the map": [],
+   "seen from": "both ways along the road",
+   "found": [
+    "white village sign ĄŽUOLŲ BŪDA on two posts right at 41467, about 5 m off the edge; the back of the like sign left at 41471",
+    "solid middle line, thin solid edge lines on both sides",
+    "a thin white wavy line across the whole road at about 41473"
+   ],
+   "builder wrong": [],
+   "not seen": [
+    "what the other sign says on its far side"
+   ]
+  },
+  {
+   "s": 41510,
+   "at": [
+    54.69943,
+    23.51915
+   ],
+   "way": 26,
+   "what": "Ąžuolų Būda, corner of Marijampolės g., Vilties g. and Lauko g.",
+   "asked": "From all arms: how the road runs, islands, signs, paint. Workshop on the right at 41523.",
+   "dates": "2024-05; Vilties g. from its own arm only 2022-08; Lauko g. 2022-08 and 2024-05",
+   "cameras": [
+    "41487",
+    "41506, 42 m right",
+    "41508, 65 m left",
+    "41509",
+    "41529",
+    "41549"
+   ],
+   "views": 11,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     41503,
+     [
+      "Marijampolės g. (primary, paved)",
+      "Vilties g. (living_street, surface not known)"
+     ]
+    ],
+    [
+     41516,
+     [
+      "Lauko g. (residential, surface not known)",
+      "Marijampolės g. (primary, paved)"
+     ]
+    ],
+    [
+     41532,
+     [
+      "no name (service, surface not known)"
+     ]
+    ]
+   ],
+   "seen from": "the road from both sides, Lauko g. from 42 m right, Vilties g. from 65 m left",
+   "found": [
+    "Marijampolės g. runs straight through; no bend, no island, no zebra, no pavement",
+    "left Vilties g.: pale gravel 5 to 6 m wide, mouth about 14 m, give-way sign for those coming out, living-street sign",
+    "right Lauko g.: rough tar about 4.5 m wide (gravel in 2022-08), mouth 9 to 10 m, give-way sign, \"10t / 300m / LAUKO g.\"",
+    "yellow diamond for the main road right at 41492; solid middle and edge lines, the left one broken over the mouth"
+   ],
+   "builder wrong": [
+    "Lauko g. is tar, Vilties g. is gravel"
+   ],
+   "not seen": [
+    "the workshop at 41523: nothing with a name or a hall was recognised",
+    "how Vilties g. looks in 2024"
+   ]
+  },
+  {
+   "s": 42049,
+   "at": [
+    54.70379,
+    23.52281
+   ],
+   "way": 28,
+   "what": "zebra on a raised table by the community centre",
+   "asked": "Table: length, colour. Shop Aibė 29 m left at 42089, centre 36 m right: colour, name, yard.",
+   "dates": "2024-05",
+   "cameras": [
+    "42004",
+    "42053",
+    "42088",
+    "42120"
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     42066,
+     [
+      "no name (service, surface not known)"
+     ]
+    ],
+    [
+     42071,
+     [
+      "Ąžuolų g. (living_street, paved)"
+     ]
+    ],
+    [
+     42086,
+     [
+      "no name (service, surface not known)"
+     ]
+    ]
+   ],
+   "seen from": "both ways along the road, left and right at the zebra",
+   "found": [
+    "zebra 42045.5 to 42051.5: two rows of bars set off against each other, worn; signs on yellow ground",
+    "no raised table to be seen: no ramp marks, no kink; the tar changes its tone at 42051.5",
+    "no pavement: gravel edge, trodden path to a gate in the green mesh fence",
+    "right the centre about 22 m off the edge: light grey brick, dark grey hipped roofs, two storeys in the middle",
+    "left shop Aibė, 42086 to 42098, about 13.5 m off the edge: dark grey flat box, wood-coloured strip with coloured letters; open sand and gravel yard without a kerb"
+   ],
+   "builder wrong": [
+    "a hump at 42047: none was visible",
+    "the shop stands nearer: about 13.5 m off the edge"
+   ],
+   "not seen": [
+    "the name of the centre",
+    "whether the zebra lies a few centimetres higher"
+   ]
+  },
+  {
+   "s": 42231,
+   "at": [
+    54.70479,
+    23.52499
+   ],
+   "way": 62,
+   "what": "Ąžuolų Būda stop, left; right one with shelter behind the corner at 42347",
+   "asked": "Bench, shelter, bay.",
+   "dates": "2024-05",
+   "cameras": [
+    "42228"
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left"
+   ],
+   "arms in the map": [
+    [
+     42211,
+     [
+      "Jaunimo g. (residential, surface not known)"
+     ]
+    ]
+   ],
+   "seen from": "ahead, back and left",
+   "found": [
+    "left stop 42232 to 42245: GLASS shelter with a grey frame and a brown bench on a kerbed platform about 4 m off the lane; open bay with a broken line",
+    "right 42230 direction board: ↑ 230 KAUNAS, ← 183 KAZLŲ RŪDA",
+    "the other stop is on road 183: right 42432 to 42470, bay with a big white A, dark brown shelter at 42451 behind the path",
+    "a third stop on the arm to Kaunas, S side, ochre shelter, 34 to 50 m right of the ride"
+   ],
+   "builder wrong": [],
+   "not seen": [
+    "a shelter \"behind the corner\" other than these"
+   ]
+  },
+  {
+   "s": 42270,
+   "at": [
+    54.70494,
+    23.52554
+   ],
+   "way": 66,
+   "what": "zebra",
+   "asked": "Signs, islands, kerbs, pavements.",
+   "dates": "2024-05",
+   "cameras": [
+    "42271"
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead",
+    "back"
+   ],
+   "arms in the map": [],
+   "seen from": "ahead and back",
+   "found": [
+    "NO zebra on the ride's road here, no island, no pavement; gravel and grass on both sides"
+   ],
+   "builder wrong": [
+    "the zebra at 42269 is not there; the only zebra here lies over the arm to Kaunas at 42347"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 42296,
+   "at": [
+    54.70504,
+    23.52591
+   ],
+   "way": 67,
+   "what": "bridge over the Vabalkšnė and the pond",
+   "asked": "Railings, footway, guard rail on the right 42359 to 42583.",
+   "dates": "2024-05",
+   "cameras": [
+    "42271",
+    "42323"
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "back"
+   ],
+   "arms in the map": [],
+   "seen from": "ahead from 42271, back from 42323",
+   "found": [
+    "concrete kerbs; on both sides a tube railing about 1.1 m high, top rail red-brown, lower rails yellowish white, 42276 to 42303",
+    "black and white striped boards at the near ends; blue river sign right at 42273",
+    "no footway; middle and edge lines solid",
+    "the pond with alders lies left BEFORE the bridge"
+   ],
+   "builder wrong": [],
+   "not seen": [
+    "the bridge from the side",
+    "the water under it"
+   ]
+  },
+  {
+   "s": 42347,
+   "at": [
+    54.70524,
+    23.52662
+   ],
+   "way": 9,
+   "what": "Ąžuolų Būda, corner with Kazlų g. (road 183)",
+   "asked": "From all arms: islands, paint, signs, direction boards.",
+   "dates": "2024-05",
+   "cameras": [
+    "42323",
+    "42343",
+    "42346, 24 m left",
+    "42346, 43 m right",
+    "42396",
+    "42428"
+   ],
+   "views": 14,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     42346,
+     [
+      "Marijampolės g. (primary, paved)"
+     ]
+    ],
+    [
+     42391,
+     [
+      "no name (service, unpaved)"
+     ]
+    ]
+   ],
+   "seen from": "all three arms",
+   "found": [
+    "road 230 runs straight on to Kaunas and is the main road; the ride turns left into road 183, which GIVES WAY",
+    "raised junction: white checker strips over all three arms and a hump warning sign for those coming from Kazlų Rūda",
+    "zebra only over the arm to Kaunas, worn",
+    "no island, no stop line, no arrow",
+    "NE corner with a kerb and grey pavers; from there a tar path runs behind the guard rail of road 183",
+    "boards: Kaunas 36 left, Marijampolė 35 and Pilviškiai 22 right; \"Kazlų Rūda 7\" on the arm to Kaunas"
+   ],
+   "builder wrong": [
+    "zebra 42269 instead of the one on the E arm",
+    "no raised table noted here"
+   ],
+   "not seen": [
+    "how high the table is",
+    "\"36\" for Kaunas is not read surely"
+   ]
+  },
+  {
+   "s": 42577,
+   "at": [
+    54.70685,
+    23.52439
+   ],
+   "way": 349,
+   "what": "where the bike path begins",
+   "asked": "**Important.** How one gets from the road onto the path. Exactly on which side of the road it runs, how far from it, how wide, asphalt or pavers, colour, signs, posts, paint.",
+   "dates": "2024-05",
+   "cameras": [
+    "42543",
+    "42573",
+    "42604",
+    "42645",
+    "42688"
+   ],
+   "views": 10,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     42533,
+     [
+      "no name (service, surface not known)"
+     ]
+    ],
+    [
+     42577,
+     [
+      "no name (service, surface not known)"
+     ]
+    ],
+    [
+     42581,
+     [
+      "no name (service, surface not known)",
+      "no name (service, unpaved)"
+     ]
+    ]
+   ],
+   "seen from": "ahead, back, left and right; the end of the rail zoomed",
+   "found": [
+    "the tar path begins already at the corner (42357), on the RIGHT, right behind the steel guard rail; 2 to 2.5 m wide, same grey tar as the road, no kerb, one thin solid white line on its road side",
+    "the rail is open from 42570 to 42583: here one rides level from the road onto the path; three low red-brown posts with white bands",
+    "then the rail goes on to about 42674; there the path bends away and runs 4.5 to 6 m right of the road, without any paint",
+    "board at the end of the rail: 70 / Kazlų Rūda 7 / end of Ąžuolų Būda; opposite, for those coming: hump warning and Ąžuolų Būda",
+    "edge lines of road 183 are BROKEN here, middle dashes 2 to 3 m with gaps of about 6 m"
+   ],
+   "builder wrong": [
+    "the path does not begin here but at 42357",
+    "edge lines solid up to 42570"
+   ],
+   "not seen": [
+    "a blue cycle sign near the rail was seen only from afar"
+   ]
+  },
+  {
+   "s": 43059,
+   "at": [
+    54.71038,
+    23.52009
+   ],
+   "way": 332,
+   "what": "path: a road crosses it",
+   "asked": "Paint, signs, who gives way.",
+   "dates": "2024-05",
+   "cameras": [
+    "43004, 10 m left",
+    "43060, 13 m left",
+    "43092, 12 m left"
+   ],
+   "views": 3,
+   "ways looked": [
+    "ahead",
+    "back",
+    "right"
+   ],
+   "arms in the map": [],
+   "seen from": "from the car road ahead, right and back",
+   "found": [
+    "a forest road of pale gravel and sand comes from the car road and crosses the path at 43055 to 43064",
+    "no sign, no paint, no teeth: nobody is told to give way",
+    "bench of two concrete blocks and a plank right of the path at 43074",
+    "path 5.5 m right of the car road, grass and a shallow ditch between, no trees between"
+   ],
+   "builder wrong": [],
+   "not seen": [
+    "the forest road from its far end"
+   ]
+  },
+  {
+   "s": 43500,
+   "at": [
+    54.71394,
+    23.51714
+   ],
+   "way": 317,
+   "what": "path in the wood",
+   "asked": "Trees between path and road, ditch, verge, lamps, benches, kilometre stones.",
+   "dates": "2024-05",
+   "cameras": [
+    "43459",
+    "43514, 10 m left"
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead",
+    "right"
+   ],
+   "arms in the map": [],
+   "seen from": "ahead from 43459, right from 43514",
+   "found": [
+    "path 4.5 to 5 m right of the car road: gravel, grass, shallow ditch; no trees between them",
+    "wood with thick undergrowth from about 2.5 m right of the path: aspen, birch, spruce, pine",
+    "no lamps, no benches, no kilometre stones",
+    "red-white chevron board at 43517 and a marker post at the road; edge lines of the road solid"
+   ],
+   "builder wrong": [],
+   "not seen": [
+    "the path itself from close by: the camera drives on the car road"
+   ]
+  },
+  {
+   "s": 43903,
+   "at": [
+    54.71618,
+    23.51221
+   ],
+   "way": 305,
+   "what": "Pagirys stop, left at 43859 (shelter across the car road) and 43947; one between path and road at 43951",
+   "asked": "Which shelter stands where, open to which side.",
+   "dates": "2024-05",
+   "cameras": [
+    "43836, 11 m left",
+    "43866, 10 m left",
+    "43900, 18 m left",
+    "43956"
+   ],
+   "views": 5,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     43915,
+     [
+      "no name (path, surface not known)"
+     ]
+    ]
+   ],
+   "seen from": "ahead, back, left and right from the car road",
+   "found": [
+    "BOTH stops have a yellow-orange shelter with a bench",
+    "left one 43853 to 43859 on the far side of the car road, open to the road",
+    "right one 43949 to 43954 BETWEEN car road and path, open to the car road, its back to the path, on a platform of grey pavers that reaches to the path",
+    "car road three lanes wide with a left-turn lane; long narrow island of red-brown pavers 43908 to beyond 43956",
+    "side road left 43893 to 43905; big dark wooden cross beyond it"
+   ],
+   "builder wrong": [
+    "stop 43947 left is the same as the one at 43951: strike it out",
+    "the paver island is missing"
+   ],
+   "not seen": [
+    "where the island ends in the N (hatching 43985 to 44035)"
+   ]
+  },
+  {
+   "s": 44092,
+   "at": [
+    54.7173,
+    23.51008
+   ],
+   "way": 334,
+   "what": "path and road over the Pilvė",
+   "asked": "Bridge of the path: railing, planks or asphalt. Bridge of the road beside it.",
+   "dates": "2024-05",
+   "cameras": [
+    "43988",
+    "44060, 8 m left",
+    "44102, 8 m left",
+    "44133, 9 m left"
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "back",
+    "right"
+   ],
+   "arms in the map": [],
+   "seen from": "ahead, back and right from the car road",
+   "found": [
+    "from 43985 the path runs close to the car road behind a steel guard rail",
+    "low railing of bent grey tubes about 1 m high on the right from 43989, on both sides from 44062",
+    "own footbridge about 44074 to 44090, a little to the right of the road bridge: dark red-brown beam, railing of grey posts with dark brown boards, 1.2 m",
+    "car road bridge beside it: grey double-tube railing between steel guard rails",
+    "path level with the road, no dip"
+   ],
+   "builder wrong": [],
+   "not seen": [
+    "the deck of the footbridge (planks or tar)"
+   ]
+  },
+  {
+   "s": 45000,
+   "at": [
+    54.72431,
+    23.50323
+   ],
+   "way": 330,
+   "what": "path, halfway",
+   "asked": "As at 43500. Does it run right beside the road or behind trees?",
+   "dates": "2024-05",
+   "cameras": [
+    "44965, 10 m left",
+    "45006, 10 m left"
+   ],
+   "views": 2,
+   "ways looked": [
+    "ahead",
+    "right"
+   ],
+   "arms in the map": [],
+   "seen from": "ahead and right",
+   "found": [
+    "the path runs beside the road, not behind trees: 5 to 6 m right of it, gravel, grass and a shallow ditch between",
+    "then 3 to 4 m of grass and heath, then high pine and spruce wood",
+    "no lamps, benches, signs or paint"
+   ],
+   "builder wrong": [],
+   "not seen": [
+    "back view not taken"
+   ]
+  },
+  {
+   "s": 46500,
+   "at": [
+    54.73641,
+    23.49736
+   ],
+   "way": 323,
+   "what": "path before the town",
+   "asked": "Town sign Kazlų Rūda, lamps, crossings.",
+   "dates": "2024-05",
+   "cameras": [
+    "46449, 9 m left",
+    "46520, 8 m left",
+    "46560, 9 m left",
+    "46640, 10 m left"
+   ],
+   "views": 6,
+   "ways looked": [
+    "ahead",
+    "back",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     46583,
+     [
+      "no name (service, paved)"
+     ]
+    ]
+   ],
+   "seen from": "ahead, back and right",
+   "found": [
+    "town sign KAZLŲ RŪDA right of the car road at 46472, between road and path, white with black letters",
+    "right behind it a small island in the car road, 46544 to 46551, with white hatching 46505 to 46558 and blue arrow signs",
+    "path 4 m right of the car road, plain, no lamps, no crossing 46449 to 46698; pine wood 3 to 4 m behind it"
+   ],
+   "builder wrong": [
+    "the town begins at 46472, not at 46835",
+    "the island is missing"
+   ],
+   "not seen": []
+  },
+  {
+   "s": 46825,
+   "at": [
+    54.73908,
+    23.49564
+   ],
+   "way": 316,
+   "what": "where the bike path ends",
+   "asked": "**Important.** How one gets back onto the road; Miško g. and the big corner, from all arms, both ways.",
+   "dates": "2024-05",
+   "cameras": [
+    "46742, 8 m left",
+    "46792",
+    "46803",
+    "46826",
+    "46837",
+    "46858",
+    "46879",
+    "46900"
+   ],
+   "views": 10,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     46713,
+     [
+      "no name (path, surface not known)"
+     ]
+    ],
+    [
+     46819,
+     [
+      "no name (path, surface not known)"
+     ]
+    ],
+    [
+     46825,
+     [
+      "no name (service, surface not known)"
+     ]
+    ],
+    [
+     46832,
+     [
+      "Miško g. (residential, surface not known)",
+      "no name (secondary, paved)"
+     ]
+    ],
+    [
+     46838,
+     [
+      "no name (service, paved)"
+     ]
+    ],
+    [
+     46857,
+     [
+      "no name (service, paved)"
+     ]
+    ],
+    [
+     46895,
+     [
+      "no name (service, paved)"
+     ]
+    ],
+    [
+     46920,
+     [
+      "no name (service, paved)"
+     ]
+    ],
+    [
+     46929,
+     [
+      "no name (service, surface not known)"
+     ]
+    ]
+   ],
+   "seen from": "path side, road ahead and back, Miško g. from the junction, mouth of the filling station from the junction",
+   "found": [
+    "the path ends level on the open tar of the mouth of filling station REGUSA (46815 to 46845); no kerb, no sign, no line; one rides over that tar onto the road",
+    "faded red paint patches at both ends of the mouth",
+    "zebra over Miško g. only, 10 to 14 m left",
+    "N of the mouth kerbs, red paver pavement right, slab pavement left; no edge lines from about 46740 on",
+    "left S of Miško g. white-grey shop house with bays before it",
+    "SECOND ROUND (46662, 46694, 46710, 46731): a raised junction at Daumanto g. (left), 46698 to 46718: white squares over the car road at both feet, a zebra of seven bars at 46713 to 46715 and a tar link from it to the path"
+   ],
+   "builder wrong": [
+    "edge lines 46840 to 47600: there are none",
+    "road between the kerbs is 11 to 12 m wide, not 7.4",
+    "pavements are missing",
+    "the raised junction with zebra at Daumanto g., 46698 to 46718, is missing"
+   ],
+   "not seen": [
+    "how high the table at Daumanto g. is",
+    "a give-way sign for Miško g.",
+    "Miško g. from its own far end"
+   ]
+  },
+  {
+   "s": 47050,
+   "at": [
+    54.7411,
+    23.49557
+   ],
+   "way": 360,
+   "what": "Kazlų Rūda: culture house right at 47097, sports centre left",
+   "asked": "Buildings, names, zebras at 47009 and 47053, pavements, lamps.",
+   "dates": "2024-05",
+   "cameras": [
+    "46998",
+    "47019",
+    "47050",
+    "47091"
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "left",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     47030,
+     [
+      "no name (service, surface not known)"
+     ]
+    ],
+    [
+     47046,
+     [
+      "no name (service, surface not known)"
+     ]
+    ],
+    [
+     47113,
+     [
+      "no name (service, surface not known)"
+     ]
+    ]
+   ],
+   "seen from": "ahead, left and right",
+   "found": [
+    "right the culture centre: long low glass front with warm brown boards, black higher block behind, about 28 m off the kerb; S of it a pale pink-white block of four storeys",
+    "left a block of flats with five storeys, yellow and cream, 46990 to 47031, about 24 m off the kerb; pines and birches; low brown building at 47103 to 47125",
+    "ONE zebra, 47050.5 to 47054.5",
+    "right strip of grass and red paver path, left grass and slab pavement; tall grey lamps right about every 40 m, none left"
+   ],
+   "builder wrong": [
+    "no zebra at 47009",
+    "pavements are missing"
+   ],
+   "not seen": [
+    "the name of the culture centre and of the sports centre"
+   ]
+  },
+  {
+   "s": 47219,
+   "at": [
+    54.74262,
+    23.49551
+   ],
+   "way": 351,
+   "what": "IKI shop, right; zebra with an island at 47217",
+   "asked": "Building, sign, parking, K. Donelaičio g. at 47234.",
+   "dates": "2024-05",
+   "cameras": [
+    "47157",
+    "47188, 16 m right",
+    "47224, 9 m right",
+    "47226, 44 m right",
+    "47242, 38 m left",
+    "47269"
+   ],
+   "views": 9,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     47185,
+     [
+      "no name (service, surface not known)"
+     ]
+    ],
+    [
+     47234,
+     [
+      "K. Donelaičio g. (residential, paved)"
+     ]
+    ]
+   ],
+   "seen from": "both ways along the road, K. Donelaičio g. from 43 m right and 38 m left",
+   "found": [
+    "IKI right: one storey, dark grey metal, yellow-orange wood at the entrance, white cube \"iki\" on the roof; open tar before it, row of low red-white posts",
+    "zebra 47217 to 47222 on a raised table: white checkers on its S side",
+    "NO island",
+    "zebras also over both arms of K. Donelaičio g.; the right arm gives way",
+    "right N of the corner: three flagpoles and a brown notice board, park of pines, red path"
+   ],
+   "builder wrong": [
+    "the island at the zebra is not there",
+    "the two zebras of K. Donelaičio g. are missing"
+   ],
+   "not seen": [
+    "what the left arm of K. Donelaičio g. is shown (sign seen only from one side)"
+   ]
+  },
+  {
+   "s": 47497,
+   "at": [
+    54.74509,
+    23.49499
+   ],
+   "way": 313,
+   "what": "corner of S. Daukanto g., the ride turns",
+   "asked": "From all arms: islands, yellow strips, signs, paint.",
+   "dates": "2024-05; the camera in the corner itself 2022-08",
+   "cameras": [
+    "47458",
+    "47477",
+    "47497",
+    "47500, 32 m right",
+    "47500, 62 m right",
+    "47539"
+   ],
+   "views": 11,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     47497,
+     [
+      "S. Daukanto g. (tertiary, paved)"
+     ]
+    ]
+   ],
+   "seen from": "S arm, N arm (32 m and 62 m), W street; corner itself",
+   "found": [
+    "the main road bends LEFT with the ride: dashed middle line round the bend",
+    "the N arm of S. Daukanto g. gives way",
+    "zebra over the N arm, a second one over the ride at 47506 to 47510",
+    "no islands, no yellow strips, no edge lines; kerbs and slab pavements",
+    "boards: Višakio Rūda 12, Bagotoji 13, Jūrė, all left"
+   ],
+   "builder wrong": [
+    "no islands and no yellow strips",
+    "the zebra on the N arm is missing"
+   ],
+   "not seen": [
+    "\"5\" for Jūrė is not read surely"
+   ]
+  },
+  {
+   "s": 47811,
+   "at": [
+    54.74501,
+    23.49012
+   ],
+   "way": 303,
+   "what": "corner of Žemaitės g.",
+   "asked": "From all arms, zebras 47801 to 47813.",
+   "dates": "2024-05",
+   "cameras": [
+    "47777",
+    "47805",
+    "47806, 22 m left",
+    "47811, 19 m left",
+    "47837"
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     47811,
+     [
+      "Marijampolės g. (residential, paved)",
+      "Žemaitės g. (residential, paved)"
+     ]
+    ]
+   ],
+   "seen from": "all four arms",
+   "found": [
+    "a cross of FOUR arms: the main road comes from the E and turns right into the N arm, as the ride does",
+    "the S arm and the W arm give way",
+    "zebras: over the ride before the corner at 47796 (hardly to be seen any more), over the S arm and over the W arm",
+    "yellow warning triangle painted on the W arm; red tactile strips at the S arm",
+    "no islands"
+   ],
+   "builder wrong": [
+    "the zebra of the ride is at 47796, not 47801",
+    "zebras of the S and W arm are missing"
+   ],
+   "not seen": [
+    "a zebra over the N arm: none was seen"
+   ]
+  },
+  {
+   "s": 48104,
+   "at": [
+    54.74758,
+    23.48914
+   ],
+   "way": 349,
+   "what": "level crossing in Kazlų Rūda (4 tracks)",
+   "asked": "As at 21885, also the station side, fences, sound walls.",
+   "dates": "2024-05",
+   "cameras": [
+    "48025",
+    "48058",
+    "48106",
+    "48148"
+   ],
+   "views": 11,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     48021,
+     [
+      "no name (service, surface not known)"
+     ]
+    ],
+    [
+     48071,
+     [
+      "S. Nėries g. (residential, unpaved)",
+      "no name (service, surface not known)"
+     ]
+    ]
+   ],
+   "seen from": "both ways from three cameras, on the tracks left, right and straight down",
+   "found": [
+    "four tracks at 48095, 48105, 48110.5 and 48115, each in black rubber plates",
+    "barriers and a STOP sign on both sides (right at 48080, left at 48123)",
+    "noise walls along the S track on both sides of the road: dark red and glass, about 3.2 m",
+    "steel guard rails before and behind; white cabinet house with blue doors right; old grey wooden house and a cream bungalow right N of the tracks",
+    "middle line DASHED up to the tracks, solid only 48125 to 48150"
+   ],
+   "builder wrong": [
+    "solid middle line 48060 to 48150: only 48125 to 48150 is solid",
+    "noise walls, barriers and STOP signs if they are missing"
+   ],
+   "not seen": [
+    "the station itself is only a far shape right"
+   ]
+  },
+  {
+   "s": 48170,
+   "at": [
+    54.74816,
+    23.48894
+   ],
+   "way": 349,
+   "what": "IKEA Industry, left (48163 to 48383); corner of V. Borisevičiaus g.",
+   "asked": "Halls: colour, height, fence, gate. Little train right at 48179, wooden cross-roof pole right at 48191.",
+   "dates": "2024-05",
+   "cameras": [
+    "48148",
+    "48176"
+   ],
+   "views": 4,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     48161,
+     [
+      "no name (service, paved)"
+     ]
+    ],
+    [
+     48166,
+     [
+      "V. Borisevičiaus g. (secondary, paved)"
+     ]
+    ]
+   ],
+   "seen from": "V. Borisevičiaus g. and the left side from 48176, ahead from 48148; the works from the side road at 48291, 62 m left",
+   "found": [
+    "zebra over V. Borisevičiaus g. only, 16 to 23 m right",
+    "left open parking mouth 48150 to 48165, yellow tube barrier, painted hatching 48171 to 48183",
+    "works: long white office of two storeys, flat roof, about 67 to 72 m left, 48120 to 48295; gate at 48296 to 48304; behind it a dark grey metal hall of 2 to 3 storeys",
+    "from the ride trees hide nearly all of it",
+    "dark carved wooden pole right at 48191, 26 m off"
+   ],
+   "builder wrong": [],
+   "not seen": [
+    "the little train at 48179",
+    "the name IKEA on any sign",
+    "a sign for those coming out of V. Borisevičiaus g."
+   ]
+  },
+  {
+   "s": 48241,
+   "at": [
+    54.74879,
+    23.48874
+   ],
+   "way": 349,
+   "what": "church, right, 59 m; zebra on a table at 48251",
+   "asked": "Church: colour, towers, roof. Fence. The house with the restaurant left.",
+   "dates": "2024-05",
+   "cameras": [
+    "48220",
+    "48276, 63 m left",
+    "48286, 62 m left",
+    "48292"
+   ],
+   "views": 17,
+   "ways looked": [
+    "ahead",
+    "back",
+    "left",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     48240,
+     [
+      "no name (service, surface not known)"
+     ]
+    ],
+    [
+     48291,
+     [
+      "no name (service, paved)"
+     ]
+    ],
+    [
+     48319,
+     [
+      "no name (service, surface not known)"
+     ]
+    ]
+   ],
+   "seen from": "ahead, left and right from 48219; from the mouth of the side road four ways, and from 62 m left",
+   "found": [
+    "church right, 45 to 75 m off, wooden: pale cream-yellow boards, dark brown trim, silver-grey tin gable roof, small square tower with a pointed grey spire at the far end",
+    "dark iron fence; big parking lot before it 48212 to 48262",
+    "zebra at about 48249 (two measures differ by 3 m); a raised table is NOT to be seen; entry of the parking lot 48235 to 48241",
+    "side road left at 48291 with a drop-shaped island of red-brown pavers, gives way, own zebra 22 m left; second zebra over the ride 48306 to 48312"
+   ],
+   "builder wrong": [
+    "the hump at 48251 is not visible",
+    "side road 48291: island, teeth and zebra"
+   ],
+   "not seen": [
+    "the restaurant left: the house at 48222 to 48240 is \"Viskas automobiliui\""
+   ]
+  },
+  {
+   "s": 48475,
+   "at": [
+    54.75053,
+    23.48689
+   ],
+   "way": 32,
+   "what": "corner where the old loop is met again (M. Valančiaus g. and Gedimino g.)",
+   "asked": "From all arms, above all from the south, where we now come from: islands, zebras, signs.",
+   "dates": "2024-05",
+   "cameras": [
+    "48326",
+    "48419",
+    "48450",
+    "48474, 36 m left",
+    "48474, 36 m right"
+   ],
+   "views": 7,
+   "ways looked": [
+    "ahead",
+    "back",
+    "right"
+   ],
+   "arms in the map": [
+    [
+     48392,
+     [
+      "no name (service, paved)"
+     ]
+    ],
+    [
+     48474,
+     [
+      "Gedimino g. (residential, paved)",
+      "M. Valančiaus g. (secondary, paved)"
+     ]
+    ]
+   ],
+   "seen from": "all four arms",
+   "found": [
+    "the main road runs from the S arm (where we come from) LEFT into the W arm",
+    "the ride leaves it to the RIGHT into M. Valančiaus g.",
+    "STOP for those coming out of M. Valančiaus g., give way for Gedimino g.; nothing against the ride",
+    "zebras only over the W arm and over Gedimino g., none on our arm or the E arm; no island",
+    "S arm: kerbs, pavements both sides, cemetery with a black iron fence left, lawn right"
+   ],
+   "builder wrong": [
+    "main road and who gives way, if the old loop has them otherwise"
+   ],
+   "not seen": [
+    "a stop line at the STOP sign: none seen"
+   ]
+  }
+ ]
+}

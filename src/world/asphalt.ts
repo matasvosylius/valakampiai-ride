@@ -5,6 +5,7 @@
 import type { StreetData } from './paving';
 import type { Route } from '../ride/route';
 import { onPhone } from './device';
+import type { Tiles } from './tiles';
 
 /** For every `every` metres of the loop, whether a kerb holds the edges of the asphalt there: 1 with kerbs, else 0. Without them the edge crumbles. */
 export function kerbed(route: Route, kerbs: StreetData['kerbs'], half: (s: number) => number, every: number): Uint8Array {
@@ -89,6 +90,57 @@ export const wearGlsl = () => /* glsl */ `
           c *= 1.0 - 0.45 * band(rim, 0.009, fine + 0.005) * loose * smoothstep(0.5, 1.2, wear) * smoothstep(0.40, 0.55, vnoise(vec2(s * 0.08, 110.0 + side * 9.0)));
           }`;
 
+/**
+ * How the asphalt of side streets, yards and junctions looks, for every square of the map: beside the loop as old and as worn as the loop's own there, farther
+ * off of an age of its own. Two bytes for a square, as `placesTexture` takes them. Where the loop follows a path for bikes, its own asphalt tells
+ * nothing of the streets; there they look like the road before and behind.
+ */
+export function around(route: Route, info: Pick<StreetData, 'asphalt'>, t: Tiles): Uint8Array {
+  const out = new Uint8Array(t.cols * t.cols * 2), near = new Float32Array(t.cols * t.cols).fill(1e9), told = info.asphalt!, REACH = 3, EVERY = 4, own = new Map<number, [number, number]>();
+  const paths = (route.data.beside ?? []).map((q) => [q.from * route.ds, (q.from + q.x.length) * route.ds] as const);
+  const state = (s: number): [number, number] => { const q = told.filter((v) => v[0] <= s).at(-1) ?? told.at(-1)!; return [q[1], q[2]]; };
+  const at = (s: number): [number, number] => {
+    const path = paths.find(([a, b]) => s >= a && s < b);
+    if (!path) return state(s);
+    const [a, b] = [state(path[0] - 12), state(route.wrap(path[1] + 12))], f = (s - path[0]) / (path[1] - path[0]);
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  };
+  for (let c = 0; c < near.length; c++) {
+    const e = c % t.cols, n = Math.floor(c / t.cols), age = Math.abs(Math.sin(Math.floor(e / 4) * 12.9898 + Math.floor(n / 4) * 78.233) * 43758.5453) % 1;
+    out[c * 2] = 255 * (0.48 + 0.30 * age); out[c * 2 + 1] = 85 * (1.2 + 0.9 * age);
+  }
+  for (let i = 0; i < route.count; i += EVERY) {
+    const u = (route.data.x[i]! - t.x0) / t.size, v = (t.n1 - route.data.n[i]!) / t.size, a = Math.floor(u), b = Math.floor(v), [tone, wear] = at(i * route.ds);
+    for (let r = Math.max(0, b - REACH); r <= Math.min(t.cols - 1, b + REACH); r++) for (let c = Math.max(0, a - REACH); c <= Math.min(t.cols - 1, a + REACH); c++) {
+      const k = r * t.cols + c, d = Math.hypot(c + 0.5 - u, r + 0.5 - v) * t.size;
+      if (d >= near[k]!) continue;
+      if (near[k]! > 1e8) { own.set(k, [out[k * 2]!, out[k * 2 + 1]!]); }
+      near[k] = d;
+      const f = Math.min(1, Math.max(0, (d - 36) / 50)), [a0, a1] = own.get(k)!;
+      out[k * 2] = tone * 255 + (a0 - tone * 255) * f; out[k * 2 + 1] = wear * 85 + (a1 - wear * 85) * f;
+    }
+  }
+  return out;
+}
+
+const f1 = (v: number) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
+/** GLSL: `vec3 openAsphalt(vec2 p, vec3 at, float aa, float n3)`, asphalt that lies beside or between the lanes of the loop; `at` is the picture of the stones there. Goes after `streetMap(…).glsl`. */
+export const openGlsl = (t: Tiles) => /* glsl */ `
+        vec2 stateAt(vec2 p) {
+          vec2 g = (p + vec2(${f1(-t.x0)}, ${f1(t.n1)})) / ${f1(t.size)} - 0.5, i = floor(g), k = g - i; ivec2 o = ivec2(clamp(i, vec2(0.0), vec2(${t.cols - 2}.0)));
+          return mix(mix(texelFetch(uStreetPlaces, o, 0).ba, texelFetch(uStreetPlaces, o + ivec2(1, 0), 0).ba, k.x), mix(texelFetch(uStreetPlaces, o + ivec2(0, 1), 0).ba, texelFetch(uStreetPlaces, o + ivec2(1, 1), 0).ba, k.x), k.y) * vec2(1.0, 3.0);
+        }
+        vec3 openAsphalt(vec2 p, vec3 at, float aa, float n3) {
+          vec2 state = stateAt(p); float old = smoothstep(0.3, 1.8, state.y), grain = dot(at, vec3(0.3333)) / ${MEAN};
+          vec3 as = at * mix(vec3(0.80, 0.81, 0.83), vec3(2.70, 2.62, 2.48), state.x) * (0.86 + 0.3 * fbm(p * 0.05)) * mix(1.0, clamp(0.30 + 0.72 * grain, 0.45, 2.1), 0.35 + 0.50 * old);
+          float ca = aa * 0.6; if (ca < 0.12) as *= 1.0 - 0.62 * old * (1.0 - smoothstep(0.008 - ca, 0.024 + ca, cracks(p, 0.16 + 0.10 * state.y))) * (0.6 + 0.4 * n3) * min(1.0, 0.045 / (0.016 + ca));
+          vec2 pc = floor(p / 13.0), pf = p - pc * 13.0; float h1 = hash12(pc), h2 = hash12(pc + 7.0), h3 = hash12(pc + 13.0);
+          vec2 pd = abs(mat2(cos(h3), sin(h3), -sin(h3), cos(h3)) * (pf - 6.5)) - vec2(0.7 + 1.6 * h2, 0.5 + 1.1 * h3); float pin = max(pd.x, pd.y) + (n3 - 0.5) * 0.08;
+          as = mix(as, as * 0.62, (1.0 - smoothstep(-aa - 0.01, aa + 0.01, pin)) * step(h1, 0.03 + 0.22 * old) * 0.75);
+          float stain = vnoise(p * 0.9 + 90.0) * 0.6 + vnoise(p * 2.7 + 40.0) * 0.4;
+          return as * (1.0 - (0.10 + 0.14 * old) * smoothstep(0.56, 0.74, stain) + 0.10 * old * smoothstep(0.40, 0.24, stain));
+        }`;
+
 /** Goes after the paint and the litter along the edges. `dirt`: 1 where an unpaved track joins on this side, else 0. */
 export const CARRIED = /* glsl */ `
           // Tractors and cars bring sand and stones along from the tracks, in a fan that thins out toward the middle.
@@ -104,3 +156,16 @@ export const CARRIED = /* glsl */ `
           }
           c = mix(c, mix(lc * 0.9, vec3(0.27, 0.235, 0.18) * (0.3 + 0.75 * grain), 0.6), gone_ * 0.92);
           rRough = mix(rRough, 0.95, max(gone_, fan * 0.8));`;
+
+/** The deck of a bridge for bikes, over all that was painted before: planks across the way, grey and split by the weather, with a gap between any two. Each deck: from, to, colour. */
+export const planked = (decks: [number, number, string][]) => decks.map(([from, to, colour]) => /* glsl */ `
+          if (s > ${from.toFixed(1)} && s < ${to.toFixed(1)}) {
+            float across_ = s / 0.145, plank = floor(across_), off_ = abs(across_ - plank - 0.5) * 0.145, fade = 1.0 - smoothstep(0.04, 0.12, aas);
+            float gap = mix(0.10, smoothstep(0.0665 - aas, 0.0665 + aas, off_), fade), own = hash12(vec2(plank, 9.0));
+            float grain_ = fbm(vec2(x * 1.6 + own * 40.0, s * 34.0)), split = smoothstep(0.62, 0.72, vnoise(vec2(x * 2.2 + own * 17.0, s * 60.0))) * fade;
+            float nail = band(length(vec2(abs(abs(x) - hw * 0.72), off_ - 0.035)), 0.006, aas) * fade;
+            c = ${colour} * (0.72 + 0.42 * own) * (0.70 + 0.62 * grain_) * (1.0 - 0.35 * split) * (1.0 - 0.55 * nail);
+            c *= 1.0 - 0.12 * smoothstep(0.5, 0.0, abs(x)) * (0.5 + n1); // worn where everybody rides
+            c *= 1.0 - 0.82 * gap;
+            diffuseColor.rgb = c; rRough = 0.86; rBump = vec2((grain_ - 0.5) * 0.35, (own - 0.5) * 0.16) * fade;
+          }`).join('');

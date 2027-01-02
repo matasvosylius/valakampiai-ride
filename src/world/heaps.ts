@@ -2,7 +2,6 @@
  * Loose stuff in heaps and long stacks of wood beside the country loop. A heap lies at the angle at which its stuff comes to rest, with an uneven ridge,
  * rills and lumps. A stack is a face with a picture of cut ends in it, real logs along its ragged top and some that stick out.
  */
-import { MAP } from '../maps';
 import type * as THREE from 'three';
 import { Frame, box, canvas, canvasTexture, hex, normalFrom, seeded, tube, type Buf, type P2, type RGB } from './buildings';
 import { lumps } from './carve';
@@ -13,7 +12,7 @@ interface Skin { map: THREE.Texture; normalMap: THREE.Texture }
 
 // ---------------------------------------------------------------- heaps
 
-export const LOOSE = { chips: { rest: 0.8, colour: '#b98a54', grit: 2.4, rough: 0.05 }, earth: { rest: 0.72, colour: '#5b4432', grit: 1.7, rough: 0.09 }, sand: { rest: 0.64, colour: '#cdb583', grit: 0.8, rough: 0.03 }, gravel: { rest: 0.7, colour: '#9b958a', grit: 1.9, rough: 0.05 }, manure: { rest: 0.95, colour: '#4a3a28', grit: 2.6, rough: 0.12 }, rubble: { rest: 0.85, colour: '#9a9187', grit: 3.6, rough: 0.16 } } as const;
+export const LOOSE = { chips: { rest: 0.8, colour: '#b98a54', grit: 2.4, rough: 0.05 }, earth: { rest: 0.72, colour: '#5b4432', grit: 1.7, rough: 0.09 }, sand: { rest: 0.64, colour: '#cdb583', grit: 0.8, rough: 0.03 }, gravel: { rest: 0.7, colour: '#9b958a', grit: 1.9, rough: 0.05 }, manure: { rest: 0.95, colour: '#4a3a28', grit: 2.6, rough: 0.12 }, rubble: { rest: 0.85, colour: '#9a9187', grit: 3.6, rough: 0.16 }, lawn: { rest: 0.45, colour: '#6d8a3c', grit: 1.2, rough: 0.02 } } as const;
 export type Loose = keyof typeof LOOSE;
 /** Its middle [east, north], compass heading of its long side, length, width, height, what it is made of, colour if noted. */
 export type Mound = [e: number, n: number, turn: number, long: number, wide: number, high: number, kind: Loose, colour?: string | null];
@@ -21,6 +20,8 @@ export type Mound = [e: number, n: number, turn: number, long: number, wide: num
 /** How high a heap is at `u` along and `w` across it, below 0 outside. */
 export function heapHeight([e, n, , long, wide, high, kind]: Mound): (u: number, w: number) => number {
   const { rest, rough } = LOOSE[kind], a = Math.max(long, wide) / 2, b = Math.min(long, wide) / 2, turned = wide > long, slope = Math.max(rest, (high / b) * 1.12), slow = Math.min(0.6, 1.5 / b), x0 = e * 0.37 + 5, z0 = n * 0.31;
+  // A mound that was made and is mown: an even slope all round and a flat top.
+  if (kind === 'lawn') return (p, q) => { const d = (1 - ((Math.abs(p) / (long / 2)) ** 4 + (Math.abs(q) / (wide / 2)) ** 4) ** (1 / 4)) * b, up = d * Math.max(rest, high / b), k = 0.12, m = Math.max(0, k - Math.abs(up - high)) / k; return d <= 0 ? -0.2 + d * 0.2 : Math.max(0.01, Math.min(up, high) - m * m * k * 0.25 + rough * lumps(p * 1.3 + x0, 7, q * 1.3 + z0)); };
   return (p, q) => {
     const u = turned ? q : p, w = turned ? p : q, au = Math.max(0, Math.abs(u) - (a - b));
     // How far inside the foot, which wavers; loads tipped one beside the other make the ridge go up and down.
@@ -48,7 +49,7 @@ export function mound(heap: Buf, walls: Buf, m: Mound, heightAt: Height, rough =
     const bent = Math.max(0, Math.min(1, (at(i + 2, j) + at(i - 2, j) + at(i, j + 2) + at(i, j - 2) - 4 * h) / (high * 0.6))), t = (1 + 0.16 * lumps(u * 0.6 + e, 2, w * 0.6) + 0.1 * lumps(u * 2.2, 5, w * 2.2 + n) + 0.08 * Math.max(0, h) / high) * (1 - 0.35 * bent) * (h < 0.12 ? 0.82 : 1);
     id.push(heap.vert([E, heightAt(E, N) + (h > 0 ? h : Math.max(-0.15, h)), -N], [-(gu * ue + gw * un) / l, 1 / l, (gu * un - gw * ue) / l], u / grit, (w + h * 0.6) / grit, mul(c, t)));
   }
-  for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) { const o = j * (nu + 1) + i, q = [id[o]!, id[o + 1]!, id[o + nu + 2]!, id[o + nu + 1]!]; if (q.some((k) => k < 0) || Math.max(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)) <= 0) continue; for (const k of MAP.wild ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) heap.idx.push(q[k]!); } // with the first order one sees a heap from its inside, as still on the second loop
+  for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) { const o = j * (nu + 1) + i, q = [id[o]!, id[o + 1]!, id[o + nu + 2]!, id[o + nu + 1]!]; if (q.some((k) => k < 0) || Math.max(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)) <= 0) continue; for (const k of [0, 2, 1, 0, 3, 2]) heap.idx.push(q[k]!); } // with the first order one sees a heap from its inside, as still on the second loop
   if (kind !== 'rubble' && kind !== 'earth') return;
   const r = seeded(Math.round(e * 3 + n)), many = kind === 'rubble' ? Math.min(60, 8 + long * wide * 0.5) : 5;
   for (let k = 0; k < many; k++) {

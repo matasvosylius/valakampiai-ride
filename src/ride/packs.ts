@@ -166,8 +166,16 @@ export const girinaiciai = (L: number): [Yard, Yard] => [{
   stand: [L - 3493, 4.65], along: 4.82, narrows: L - 3472, end: L - 3462, bay: [[L - 3516, 3.35], [L - 3510, 4.3], [L - 3469, 4.3], [L - 3464, 3.35]],
   teams: [[[L - 3487, 5.7, 0.3, 2], [L - 3489.2, 5.5, -0.22, 0]], [[L - 3481, 5.55, -0.3, 0], [L - 3483.2, 5.75, 0.34, 1]], [[L - 3475.2, 5.7, 0.28, 1], [L - 3477.4, 5.5, -0.26, 2]]],
 }];
+/** On the way out of Verkiai: the two Staviškės stops on Ožkinių g., one on each side. The bays are the ones in tools/treniruociu/seen.json; only the stop on the left has a shelter, at the back of its platform. */
+export const staviskes = (L: number): [Yard, Yard] => {
+  const teams = (at: number, off: number): Yard['teams'] => [[[at, off + 0.2, 0.3, 2], [at - 2.2, off, -0.22, 0]], [[at + 6, off + 0.03, -0.3, 0], [at + 3.8, off + 0.24, 0.34, 1]], [[at + 11.8, off + 0.2, 0.28, 1], [at + 9.6, off, -0.26, 2]]];
+  return [
+    { stand: [4097, 7.9], along: 8.3, narrows: 4123, end: 4134, bay: [[4085.8, 3.8], [4093.8, 7.57], [4123.8, 7.82], [4133.8, 4.17]], teams: teams(4103, 9.1) },
+    { stand: [L - 4040, 6.83], along: 7.25, narrows: L - 4021, end: L - 3998, bay: [[L - 4045.7, 3.57], [L - 4041.7, 6.52], [L - 4017.7, 6.68], [L - 3997.7, 4.18]], teams: teams(L - 4034, 8) },
+  ];
+};
 /** Where the teams wait on each map, the usual way round and the other; the first map has them at `YARD`. */
-export const yardsOn = (map: MapId, L: number): [Yard, Yard] | undefined => (map === 'ruda' ? ligonine(L) : map === 'bezdonys' ? girinaiciai(L) : undefined);
+export const yardsOn = (map: MapId, L: number): [Yard, Yard] | undefined => (map === 'ruda' || map === 'ruda-plus' ? ligonine(L) : map === 'bezdonys' ? girinaiciai(L) : map === 'treniruociu' ? staviskes(L) : undefined);
 /** One of each for whoever comes by: something easy, something steady, something hard. */
 const MENU: Plan[][] = [[PLANS.zone2, PLANS.zone2, PLANS.recovery], [PLANS.tempo, PLANS.sweet], [PLANS.intervals, PLANS.sprints]];
 const PAST = 0.2;
@@ -180,6 +188,8 @@ export class Packs {
   edge: ((s: number) => number) | null = null;
   /** How far from the centre line there is room on a narrow road, for those who ride this way round (1) or the other (-1). */
   keep: (s: number, dir: number) => number = () => Infinity;
+  /** How far from the middle an island keeps whoever rides at `s`. */
+  least: (s: number) => number = () => -Infinity;
   /** The bus stop on this way round. */
   yard: Yard = YARD;
   /** The rider is on the way to the stop or stands there: whoever they picked waits for their sign. */
@@ -325,7 +335,7 @@ export class Packs {
   /** Somebody of them was greeted: the others at the stop take it for a sign too. */
   greeted(r: Other) { if (this.waiting.some((p) => p.mates.includes(r as Mate))) r.greeted = true; }
 
-  private close(v: number, to: number) { const L = this.route.length; return to + ((((v - to) % L) + L * 1.5) % L) - L / 2; }
+  private close(v: number, to: number) { return this.route.close(v, to); }
 
   /** Where the first and the last of the rider's own group are. */
   together(me: number): [number, number] {
@@ -358,7 +368,7 @@ export class Packs {
       if (lead.solo === 'rival' && (lead.age > 240 || speed < 2 || nearStop)) p.mode = 'leave';
       // Done with: those who said goodbye, those the rider has left behind, those who are long past, and whoever is far off or would be flown past.
       const off = lead.s - me, done = p.mode === 'leave' || Math.abs(off) > (p.over ? 260 : 750) || (p.mode === 'cruise' && speed > 12.5) || (off < 0 ? p.mode === 'cruise' : p.kind === 'train' && p.mode !== 'ease');
-      if (done && p.mates.every((m) => Math.abs(m.s - me) > 90 && this.unseen(m.s))) { this.packs.splice(i, 1); this.next = Math.max(this.next, 60 + this.random() * 90); }
+      if (p.mates.every((m) => !this.route.has(m.s) || (done && Math.abs(m.s - me) > 90 && this.unseen(m.s)))) { this.packs.splice(i, 1); this.next = Math.max(this.next, 60 + this.random() * 90); }
     }
     const waits = this.waiting.length > 0;
     if (this.edge && !quiet && ((this.crewDue && !waits) || (!waits && ahead > 150 && ahead < 720 && (viewers.every((at) => Math.abs(stop - at) > FAR) || [0, 12, 24].every((d) => this.unseen(stop + d)))))) this.meet(me);
@@ -417,7 +427,7 @@ export class Packs {
   private place(me: number, behind: boolean, vehicles: readonly Vehicle[]): number | null {
     for (let k = 0; k < 10; k++) {
       const s = me + (behind ? -1 : 1) * (110 + this.random() * 380);
-      if ([0, -12].every((d) => this.unseen(s + d)) && !vehicles.some((c) => Math.abs(c.s - s) < 70 || (c.dir > 0 && (behind ? c.s > s && c.s < me : c.kind === 'bus' && c.s > me && c.s < s + 200)))) return s;
+      if ([0, -12].every((d) => this.route.has(s + d) && this.unseen(s + d)) && !vehicles.some((c) => Math.abs(c.s - s) < 70 || (c.dir > 0 && (behind ? c.s > s && c.s < me : c.kind === 'bus' && c.s > me && c.s < s + 200)))) return s;
     }
     return null;
   }
@@ -432,7 +442,9 @@ export class Packs {
   private club(me: number, speed: number, vehicles: readonly Vehicle[]): boolean {
     const n = this.random() < 0.3 ? 1 : 2 + Math.floor(this.random() * 2), s = this.place(me, false, vehicles), slots = this.slots(n), team = n === 1 && this.random() < 0.4 ? null : this.team(), v = clamp(speed - 1.3 - this.random() * 0.8, 4.5, 9.6);
     if (s === null || slots.length < n) return false;
-    return this.pack('club', 'cruise', 0, v, this.pick(PLANS.zone2, PLANS.zone2, PLANS.recovery, PLANS.tempo, PLANS.sprints), slots.map((slot, i) => { const back = Math.floor(i / 2) * 2.75, lane = i === 1 ? RIGHT : LEFT; return Object.assign(this.mate(slot, s - back, n === 1 ? 1.7 : lane, v, team, (i + this.random()) / n), { back, lane: n === 1 ? 1.7 : lane }); }));
+    // On a path for bikes there is no room for two abreast: they come along one behind the other.
+    const abreast = Math.min(RIGHT, this.keep(s, 1)) - LEFT > 0.75;
+    return this.pack('club', 'cruise', 0, v, this.pick(PLANS.zone2, PLANS.zone2, PLANS.recovery, PLANS.tempo, PLANS.sprints), slots.map((slot, i) => { const back = Math.floor(i / 2) * 2.75, lane = i === 1 ? RIGHT : LEFT, at = i || n === 1 || !abreast ? lane : Math.min(lane, this.keep(s, 1) + LEFT - RIGHT); return Object.assign(this.mate(slot, s - (abreast ? back : i * 2.75), n === 1 ? 1.7 : at, v, team, (i + this.random()) / n), { back, lane: n === 1 ? 1.7 : lane }); }));
   }
 
   // ---- how they ride
@@ -732,7 +744,7 @@ export class Packs {
   /** Moves one of them, never into anybody. */
   private roll(m: Mate, goal: Goal, p: Pack, dt: number, rider: Seen | null, vehicles: readonly Vehicle[], sizes: Sizes, rush: ReadonlyMap<number, number>, all: readonly Other[], along: Passing | null) {
     let { v, x } = goal, most = Infinity, hurried = false;
-    const room = m.x < 2.6 ? Math.min(this.keep(m.s, 1), this.keep(m.s + m.v * 2, 1)) : Infinity; x = Math.min(x, room);
+    const room = m.x < 2.6 ? Math.min(this.keep(m.s, 1), this.keep(m.s + m.v * 2, 1)) : Infinity; x = Math.max(Math.min(x, room), this.least(m.s));
     const road = m.x < 4.2, follow = (gap: number, other: number, keep: number, hard = 3) => { most = Math.min(most, gap > keep ? Math.sqrt(other * other + hard * (gap - keep)) : other * clamp(gap / keep, 0, 1)); };
     if (p.mode === 'wait' || m.wait > 0) { m.v = 0; m.drift = 0; return; }
     for (const o of all) if (o !== m && Math.abs(o.x - m.x) < 0.74) {
@@ -742,6 +754,8 @@ export class Packs {
       // Far enough ahead to slow down gently: the rider close behind can't brake, and needs time to go round.
       if (gap > -HALF && gap < 60) follow(gap, o.v, 0.55);
     }
+    // On a road as narrow as this nobody goes out past the rider with a car coming: they wait behind until it is by.
+    if (rider && road && room < Infinity && p.mode !== 'with' && m.s < rider.s - 2 && x < rider.x - 0.6 && m.x > rider.x - 0.6 && vehicles.some((c) => c.dir < 0 && c.s > m.s && c.s - m.s < 200)) x = Math.max(rider.x - 0.3, Math.min(m.x, room));
     if (rider && (road || rider.x > 4.2)) {
       const gap = rider.s - m.s - 2 * HALF, beside = Math.abs(rider.x - m.x) < 0.78;
       if (beside && gap > -HALF && gap < 30 && (x > rider.x - 0.8 || gap < 0.4 + Math.max(0, m.v - rider.v) * (m.x - rider.x + 0.8) * 1.3)) follow(gap, rider.v, p.mode === 'with' ? 0.6 : 1.2);

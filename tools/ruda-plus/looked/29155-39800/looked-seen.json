@@ -1,0 +1,816 @@
+{
+ "half": [
+  [
+   28800,
+   3.1,
+   3.1
+  ],
+  [
+   29105,
+   3.2,
+   3.2
+  ],
+  [
+   29650,
+   3.15,
+   3.15
+  ],
+  [
+   31250,
+   3.15,
+   3.15
+  ],
+  [
+   32395,
+   3.1,
+   3.1
+  ],
+  [
+   33895,
+   3,
+   3
+  ],
+  [
+   34835,
+   3.2,
+   3.2
+  ],
+  [
+   34990,
+   3.3,
+   3.3
+  ],
+  [
+   35160,
+   3.2,
+   3.2
+  ],
+  [
+   36590,
+   3.25,
+   3.25
+  ],
+  [
+   36640,
+   3.6,
+   3.6
+  ],
+  [
+   37340,
+   3.55,
+   3.55
+  ],
+  [
+   38685,
+   3.5,
+   3.5
+  ],
+  [
+   39050,
+   3.4,
+   3.4
+  ],
+  [
+   39698,
+   3.45,
+   3.45
+  ]
+ ],
+ "lit": [],
+ "crossings": [
+  32702
+ ],
+ "pavements": [],
+ "paths": [],
+ "edges": [],
+ "centre": [],
+ "solid": [],
+ "humps": [],
+ "mown": [],
+ "homes": [
+  [
+   31561,
+   -1,
+   38.0,
+   48,
+   11,
+   {
+    "seen": "clear",
+    "look": "shed",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#5d6061",
+    "wall": "brick",
+    "colour": "#b5653f",
+    "cover": "slate"
+   }
+  ],
+  [
+   32760,
+   -1,
+   44.1,
+   20,
+   10,
+   {
+    "seen": "clear",
+    "look": "modern",
+    "storeys": 2,
+    "roof": "slab",
+    "roofColour": "#9a9a96",
+    "wall": "brick",
+    "colour": "#d9d6cc"
+   }
+  ],
+  [
+   32836,
+   -1,
+   24.2,
+   20,
+   10,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1.5,
+    "roof": "mansard",
+    "roofColour": "#9a3b30",
+    "wall": "brick",
+    "colour": "#d2cdc2",
+    "ridge": "across",
+    "cover": "sheet"
+   }
+  ],
+  [
+   32856,
+   -1,
+   24.2,
+   12,
+   9,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1.5,
+    "roof": "gable",
+    "roofColour": "#6f645a",
+    "wall": "plaster",
+    "colour": "#ddd6c6"
+   }
+  ],
+  [
+   32878.5,
+   -1,
+   25.2,
+   9,
+   8,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#6b5d52",
+    "wall": "plaster",
+    "colour": "#e8e6e0"
+   }
+  ],
+  [
+   32936.5,
+   -1,
+   19.4,
+   19,
+   9,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#a3a7a8",
+    "wall": "plaster",
+    "colour": "#eceae4",
+    "cover": "sheet"
+   }
+  ],
+  [
+   32981,
+   -1,
+   32.4,
+   8,
+   6,
+   {
+    "seen": "partly",
+    "look": "shed",
+    "storeys": 1,
+    "wall": "timber",
+    "colour": "#6b4a35"
+   }
+  ],
+  [
+   33016,
+   -1,
+   24.4,
+   10,
+   8,
+   {
+    "seen": "partly",
+    "look": "house",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#8f9290",
+    "wall": "brick",
+    "colour": "#9a5a48"
+   }
+  ],
+  [
+   33042,
+   -1,
+   14.9,
+   8,
+   11,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1.5,
+    "roof": "gable",
+    "ridge": "across",
+    "roofColour": "#7a332b",
+    "wall": "timber",
+    "colour": "#7a5a40"
+   }
+  ],
+  [
+   33066,
+   -1,
+   21.9,
+   6,
+   5,
+   {
+    "seen": "partly",
+    "look": "shed",
+    "storeys": 1,
+    "wall": "timber",
+    "colour": "#7d4637"
+   }
+  ],
+  [
+   33074,
+   -1,
+   16.4,
+   14,
+   8,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#4f7a55",
+    "wall": "plaster",
+    "colour": "#e8dfae",
+    "cover": "sheet"
+   }
+  ],
+  [
+   33432,
+   -1,
+   28.9,
+   8,
+   19,
+   {
+    "seen": "clear",
+    "look": "hall",
+    "storeys": 1,
+    "roof": "arch",
+    "roofColour": "#a5a9aa",
+    "wall": "sheet",
+    "colour": "#a5a9aa"
+   }
+  ],
+  [
+   33446,
+   -1,
+   14.9,
+   12,
+   12,
+   {
+    "seen": "partly",
+    "look": "hall",
+    "storeys": 1,
+    "roof": "slab",
+    "roofColour": "#9ca0a0",
+    "wall": "brick",
+    "colour": "#dcd9d0"
+   }
+  ],
+  [
+   33472,
+   -1,
+   25.2,
+   16,
+   20,
+   {
+    "seen": "clear",
+    "look": "hall",
+    "storeys": 1,
+    "roof": "slab",
+    "roofColour": "#8f8f8a",
+    "wall": "concrete",
+    "colour": "#a3a19a"
+   }
+  ],
+  [
+   33495,
+   -1,
+   57.2,
+   20,
+   12,
+   {
+    "seen": "clear",
+    "look": "hall",
+    "storeys": 1,
+    "roof": "gable",
+    "wall": "plaster",
+    "colour": "#cfcec6"
+   }
+  ],
+  [
+   33510,
+   -1,
+   38.2,
+   36,
+   12,
+   {
+    "seen": "partly",
+    "look": "house",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#7a6656"
+   }
+  ],
+  [
+   33560,
+   -1,
+   37.5,
+   12,
+   8,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#4a4340",
+    "wall": "timber",
+    "colour": "#a88a55"
+   }
+  ],
+  [
+   33570,
+   -1,
+   38.1,
+   10,
+   8,
+   {
+    "seen": "partly",
+    "look": "house",
+    "storeys": 1,
+    "roof": "none",
+    "wall": "concrete",
+    "colour": "#d8d6d0"
+   }
+  ],
+  [
+   34745.5,
+   -1,
+   27.2,
+   9,
+   13,
+   {
+    "seen": "clear",
+    "look": "shed",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#8f9290",
+    "wall": "timber",
+    "colour": "#8c8a84",
+    "cover": "slate"
+   }
+  ],
+  [
+   34882,
+   1,
+   32,
+   16,
+   9,
+   {
+    "seen": "clear",
+    "look": "station",
+    "storeys": 1,
+    "roof": "hip",
+    "roofColour": "#b5483a",
+    "wall": "brick",
+    "colour": "#a9552f",
+    "cover": "sheet"
+   }
+  ],
+  [
+   35086,
+   1,
+   18,
+   12,
+   9,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1.5,
+    "roof": "gable",
+    "roofColour": "#a5382e",
+    "wall": "plaster",
+    "colour": "#eeece6"
+   }
+  ],
+  [
+   35109,
+   -1,
+   21,
+   12,
+   9,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1.5,
+    "roof": "gable",
+    "roofColour": "#7a4336",
+    "wall": "timber",
+    "colour": "#eeece4"
+   }
+  ],
+  [
+   35113.5,
+   1,
+   18,
+   15,
+   8,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1,
+    "roof": "hip",
+    "roofColour": "#a5382e",
+    "wall": "timber",
+    "colour": "#d5cfc2",
+    "cover": "sheet"
+   }
+  ],
+  [
+   35172,
+   1,
+   40.8,
+   15,
+   8,
+   {
+    "seen": "partly",
+    "look": "shed",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#4b4a48",
+    "wall": "timber",
+    "colour": "#8c8a84"
+   }
+  ],
+  [
+   35490,
+   -1,
+   45,
+   50,
+   12,
+   {
+    "seen": "clear",
+    "look": "shed",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#8a5a44",
+    "wall": "brick",
+    "colour": "#8a4a38"
+   }
+  ],
+  [
+   35500,
+   -1,
+   50,
+   12,
+   10,
+   {
+    "seen": "partly",
+    "look": "house",
+    "storeys": 2,
+    "roof": "hip",
+    "roofColour": "#8d8f8e",
+    "wall": "plaster",
+    "colour": "#d8d2c4"
+   }
+  ],
+  [
+   35550,
+   1,
+   20.2,
+   10,
+   8,
+   {
+    "seen": "partly",
+    "look": "house",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#8f9290",
+    "wall": "timber",
+    "colour": "#7d7b76",
+    "cover": "slate"
+   }
+  ],
+  [
+   35636.5,
+   1,
+   30,
+   17,
+   9,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1.5,
+    "roof": "gable",
+    "roofColour": "#6a342b",
+    "wall": "timber",
+    "colour": "#e0d3ad"
+   }
+  ],
+  [
+   36011,
+   1,
+   43.5,
+   6,
+   18,
+   {
+    "seen": "partly",
+    "look": "shed",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#5d6061",
+    "wall": "timber",
+    "colour": "#b39a74"
+   }
+  ],
+  [
+   36378,
+   1,
+   34.0,
+   9,
+   9,
+   {
+    "seen": "partly",
+    "look": "house",
+    "storeys": 1.5,
+    "roof": "gable",
+    "roofColour": "#8f9290",
+    "wall": "brick",
+    "colour": "#d2c09a",
+    "cover": "slate"
+   }
+  ],
+  [
+   36412,
+   1,
+   12,
+   12,
+   8,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#8f9290",
+    "wall": "timber",
+    "colour": "#b0a070",
+    "cover": "slate"
+   }
+  ],
+  [
+   36438,
+   1,
+   26.4,
+   22,
+   14,
+   {
+    "seen": "clear",
+    "look": "hall",
+    "storeys": 1,
+    "roof": "slab",
+    "roofColour": "#8f9496",
+    "wall": "sheet",
+    "colour": "#d2d5d5"
+   }
+  ],
+  [
+   36655,
+   1,
+   37,
+   11,
+   9,
+   {
+    "seen": "partly",
+    "look": "house",
+    "storeys": 1.5,
+    "roof": "gable",
+    "roofColour": "#7f8a80",
+    "wall": "plaster",
+    "colour": "#ddd8cb"
+   }
+  ],
+  [
+   36663,
+   -1,
+   24,
+   17,
+   9,
+   {
+    "seen": "clear",
+    "look": "shed",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#6f6a64",
+    "wall": "timber",
+    "colour": "#8f8a80",
+    "cover": "slate"
+   }
+  ],
+  [
+   36665,
+   -1,
+   40,
+   18,
+   9,
+   {
+    "seen": "clear",
+    "look": "shed",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#6f6a64",
+    "wall": "timber",
+    "colour": "#7d776d",
+    "cover": "slate"
+   }
+  ],
+  [
+   36750,
+   1,
+   22,
+   10,
+   8,
+   {
+    "seen": "clear",
+    "look": "house",
+    "storeys": 1,
+    "roof": "gable",
+    "wall": "timber",
+    "colour": "#b06a3a"
+   }
+  ],
+  [
+   39763.5,
+   1,
+   32.7,
+   5,
+   3,
+   {
+    "seen": "clear",
+    "look": "hut",
+    "storeys": 1,
+    "roof": "slab",
+    "roofColour": "#9a9a96",
+    "wall": "plaster",
+    "colour": "#cfc8b8"
+   }
+  ],
+  [
+   39776,
+   1,
+   54.7,
+   11,
+   12,
+   {
+    "seen": "clear",
+    "look": "shed",
+    "storeys": 1,
+    "roof": "gable",
+    "roofColour": "#8a5a44",
+    "wall": "sheet",
+    "colour": "#a9adad"
+   }
+  ]
+ ],
+ "bays": [
+  [
+   29163,
+   1,
+   3.5,
+   62,
+   25,
+   25
+  ],
+  [
+   29276,
+   -1,
+   3.4,
+   55,
+   20,
+   20
+  ],
+  [
+   30857,
+   1,
+   4.6,
+   62,
+   22,
+   20
+  ],
+  [
+   30941,
+   -1,
+   4.1,
+   50,
+   15,
+   15
+  ],
+  [
+   32680,
+   1,
+   4.4,
+   42,
+   2,
+   18
+  ],
+  [
+   32806,
+   -1,
+   4,
+   32,
+   5,
+   12
+  ],
+  [
+   34860,
+   1,
+   4,
+   45,
+   15,
+   5
+  ],
+  [
+   35003,
+   -1,
+   4,
+   42,
+   15,
+   10
+  ],
+  [
+   36516,
+   1,
+   5,
+   36,
+   3,
+   14
+  ],
+  [
+   38884,
+   -1,
+   3.3,
+   70,
+   28,
+   22
+  ]
+ ],
+ "woods": [],
+ "rows": [],
+ "clearings": [],
+ "towns": [
+  [
+   32414,
+   "",
+   "Gavaltuva"
+  ],
+  [
+   33618,
+   "Gavaltuva",
+   ""
+  ],
+  [
+   36170,
+   "",
+   "Vinčai"
+  ]
+ ],
+ "turns": [
+  36614
+ ],
+ "chevrons": [],
+ "signs": [],
+ "things": [],
+ "posts": [],
+ "rails": [],
+ "poles": []
+}

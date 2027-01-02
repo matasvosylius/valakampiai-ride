@@ -1,4 +1,4 @@
-/** The loop drawn as a map and as a height profile, and workouts drawn as bars. */
+/** The loop, or the way from one place to another, drawn as a map and as a height profile, and workouts drawn as bars. */
 import type { Route } from '../ride/route';
 import type { Workout } from '../workouts/parse';
 import { h, minutes, svg } from './dom';
@@ -39,7 +39,7 @@ export class LoopDrawing {
   constructor(readonly route: Route, streets: [number, string][]) {
     const { x, n, z } = route.data;
     let maxX = -Infinity, minN = Infinity, maxZ = -Infinity;
-    for (let i = 0; i < route.count; i++) {
+    for (let i = this.first; i < this.last; i++) {
       this.minX = Math.min(this.minX, x[i]!); maxX = Math.max(maxX, x[i]!);
       minN = Math.min(minN, n[i]!); this.maxN = Math.max(this.maxN, n[i]!);
       this.minZ = Math.min(this.minZ, z[i]!); maxZ = Math.max(maxZ, z[i]!);
@@ -47,14 +47,21 @@ export class LoopDrawing {
     this.w = maxX - this.minX + 2 * this.pad;
     this.h = this.maxN - minN + 2 * this.pad;
     this.spanZ = maxZ - this.minZ || 1;
-    this.sections = streets.map(([from, name], i) => ({ name, from, to: streets[i + 1]?.[0] ?? route.length }));
+    this.sections = streets.map(([from, name], i) => ({ name, from: Math.max(from, route.from), to: Math.min(streets[i + 1]?.[0] ?? route.length, route.to) })).filter((s) => s.to > s.from);
   }
+
+  /** The points of the route from the first one that can be ridden to the last. */
+  private get first() { return Math.floor(this.route.from / this.route.ds); }
+  private get last() { return Math.min(this.route.count, Math.ceil(this.route.to / this.route.ds)); }
+  /** How far along the drawing a place is, 0 to 1, and back. */
+  share(s: number) { const { from, to } = this.route; return (s - from) / (to - from); }
+  placeAt(u: number) { const { from, to } = this.route; return from + u * (to - from); }
 
   /** Place on the loop nearest to a point of the map drawing, given as shares 0..1. */
   nearest(u: number, v: number): number {
     const { x, n } = this.route.data, e = u * this.w + this.minX - this.pad, q = this.maxN + this.pad - v * this.h;
     let best = Infinity, at = 0;
-    for (let i = 0; i < this.route.count; i++) { const d = (x[i]! - e) ** 2 + (n[i]! - q) ** 2; if (d < best) { best = d; at = i; } }
+    for (let i = this.first; i < this.last; i++) { const d = (x[i]! - e) ** 2 + (n[i]! - q) ** 2; if (d < best) { best = d; at = i; } }
     return at * this.route.ds;
   }
 
@@ -74,10 +81,8 @@ export class LoopDrawing {
   climb(): number {
     // Height is sampled every 20 m so that survey noise does not count as climbing.
     let up = 0;
-    const step = 20;
-    for (let s = 0; s < this.route.length; s += step) {
-      up += Math.max(0, this.route.elevation(Math.min(s + step, this.route.length)) - this.route.elevation(s));
-    }
+    const step = 20, { zero, lap } = this.route, end = zero + lap;
+    for (let s = zero; s < end; s += step) up += Math.max(0, this.route.elevation(Math.min(s + step, end)) - this.route.elevation(s));
     return up;
   }
 
@@ -92,7 +97,7 @@ export class LoopDrawing {
 
   /** The top edge only, or closed down to the bottom to be filled. */
   private profilePath(from: number, to: number, closed = true): string {
-    const x = (s: number) => ((s / this.route.length) * 1000).toFixed(1);
+    const x = (s: number) => (this.share(s) * 1000).toFixed(1);
     let d = closed ? `M${x(from)} 100` : '';
     for (let s = from; ; s = Math.min(s + 10, to)) {
       // elevation() wraps at the end of the lap, which is the same height as the start.
@@ -110,7 +115,7 @@ export class LoopDrawing {
 
   /** `start`: where laps begin. */
   map(start: number) {
-    const full = `${this.mapPath(0, this.route.length)}Z`;
+    const { from, to, open } = this.route, full = `${this.mapPath(from, to)}${open ? '' : 'Z'}`;
     const { here, set } = this.highlight('way', (a, b) => this.mapPath(a, b));
     /** The start line, drawn across the road. The drawing is stretched, so directions are stretched with it. */
     const across = (s: number) => {
@@ -118,7 +123,7 @@ export class LoopDrawing {
       const nx = (p.dn / this.w) * 1000 * 60, ny = (p.dx / this.h) * 1000 * 60;
       return `M${x - nx} ${y - ny}L${x + nx} ${y + ny}`;
     };
-    const line = svg('path', { class: 'line', d: across(start) });
+    const line = svg('path', { class: 'line', d: (open ?? [start]).map(across).join('') });
     const el = svg('svg', { viewBox: '0 0 1000 1000', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
       svg('path', { class: 'way', d: full }), here, line);
     const box = h('div', { className: 'map' });
@@ -130,11 +135,11 @@ export class LoopDrawing {
   profile() {
     const { here, set } = this.highlight('ground', (a, b) => this.profilePath(a, b));
     const ticks = this.sections.slice(1)
-      .map((s) => `M${((s.from / this.route.length) * 1000).toFixed(1)} 100V0`).join('');
+      .map((s) => `M${(this.share(s.from) * 1000).toFixed(1)} 100V0`).join('');
     const box = h('div', { className: 'profile' });
     box.append(svg('svg', { viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-      svg('path', { class: 'ground', d: this.profilePath(0, this.route.length) }), here,
-      svg('path', { class: 'ticks', d: ticks }), svg('path', { class: 'crest', d: this.profilePath(0, this.route.length, false) })));
+      svg('path', { class: 'ground', d: this.profilePath(this.route.from, this.route.to) }), here,
+      svg('path', { class: 'ticks', d: ticks }), svg('path', { class: 'crest', d: this.profilePath(this.route.from, this.route.to, false) })));
     return { box, setStreet: set };
   }
 
@@ -145,7 +150,7 @@ export class LoopDrawing {
   streetNames(): HTMLElement {
     const el = h('div', { className: 'streets', attrs: { 'aria-hidden': 'true' } });
     const names = this.sections.filter((s, i, all) => all.findIndex((o) => o.name === s.name) === i).map((s) => {
-      const label = h('span', {}, s.name), at = s.from / this.route.length;
+      const label = h('span', {}, s.name), at = this.share(s.from);
       el.append(label);
       return { label, at, metres: s.to - s.from, wide: 0 };
     });
@@ -172,6 +177,19 @@ export function lapNews(lap: number, seconds: number, metres: number, length: nu
   if (returns) return metres <= NEAR ? `New lap in ${tens(metres)} m` : '';
   if (seconds < FRESH && metres < length / 2) return `Lap ${lap} starts`;
   return left > 0 && left <= NEAR ? `Lap ${lap} ends in ${tens(left)} m` : '';
+}
+
+/**
+ * The same for a way with two ends. `metres`: from its first line, `length`: from line to line, `left`: to where the ride ends by itself. `untimed`: no clock runs, because they
+ * have set off in the middle or are through.
+ */
+export function wayNews(seconds: number, metres: number, length: number, left: number, { returns = false, untimed = false, ahead = 0 } = {}, keys = true): string {
+  const tens = (m: number) => Math.max(10, Math.ceil(m / 10) * 10);
+  if (ahead > 0) return `The start line is in ${ahead > 990 ? `${(ahead / 1000).toFixed(1)} km` : `${tens(ahead)} m`}`;
+  if (returns) return metres <= NEAR ? `Back at the start line in ${tens(metres)} m` : '';
+  if (!untimed && seconds < FRESH && metres < length / 2) return 'The clock is running';
+  if (metres >= length) return left > 0 ? `The ride ends in ${tens(left)} m${keys ? '. T turns round.' : ''}` : '';
+  return length - metres <= NEAR ? `Finish in ${tens(length - metres)} m` : '';
 }
 
 /** Which of two rows each name goes to, or null where there is no room for it. The names that matter most come first. */

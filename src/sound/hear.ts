@@ -9,7 +9,7 @@ import type { Scene } from './soundscape';
 
 const facing = new THREE.Vector3();
 
-export function hear(camera: THREE.Object3D, way: Route, cars: readonly Vehicle[], bikes: readonly Cyclist[], own: Scene['own'], forest: (e: number, n: number) => number, wild: number, dog?: { of: Dog; along: Route } | null, party?: { are: Lads; figures: Party } | null): Scene {
+export function hear(camera: THREE.Object3D, way: Route, drive: Route, cars: readonly Vehicle[], bikes: readonly Cyclist[], own: Scene['own'], forest: (e: number, n: number) => number, wild: number, dog?: { of: Dog; along: Route } | null, party?: { are: Lads; figures: Party } | null): Scene {
   const { x, z } = camera.position, f = camera.getWorldDirection(facing), flat = Math.hypot(f.x, f.z) || 1;
   const spot = (s: number, right: number, on = way) => { const p = on.at(s); return { x: p.x + p.dn * right, z: -(p.n - p.dx * right) }; };
   // The trees around, not only the one overhead: the road itself is always open to the sky. They only count where it is wild.
@@ -17,7 +17,7 @@ export function hear(camera: THREE.Object3D, way: Route, cars: readonly Vehicle[
   if (wild > 0) for (const [e, n] of [[18, 0], [-18, 0], [0, 18], [0, -18], [40, 0], [-40, 0], [0, 40], [0, -40]] as const) woods += (wild * forest(x + e, -z + n)) / 8;
   return {
     ear: { x, z, fx: f.x / flat, fz: f.z / flat }, own, woods,
-    cars: cars.map((c) => ({ id: c.kind + c.slot, kind: c.kind, ...spot(c.s, c.x), v: c.v, doors: c.doors, horns: c.horns, ...(c.diesel && { diesel: true }) })),
+    cars: cars.map((c) => ({ id: c.kind + c.slot, kind: c.kind, ...spot(c.s, c.x, drive), v: c.v, doors: c.doors, horns: c.horns, ...(c.diesel && { diesel: true }) })),
     bikes: bikes.map((c) => ({ id: `bike${c.slot}`, ...spot(c.s, c.x), v: c.v, cadence: c.cadence, power: c.power, blow: c.blow })),
     ...(dog && { dog: { ...spot(dog.of.s, dog.of.x, dog.along), barks: dog.of.barks } }),
     ...(party && { party: { out: party.are.here, x: party.figures.at.x, z: party.figures.at.z, beat: party.figures.beat, men: party.are.both.map((l) => ({ ...spot(l.s, l.x, party.figures.route), word: l.word, said: l.said })) } }),

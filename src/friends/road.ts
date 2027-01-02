@@ -11,7 +11,7 @@ import type { CarNews, PartyNews, PlanName, RiderNews, RoadNews } from './shared
 const KIND = 'road', VERSION = 1;
 /** Characters, and more of each than any computer has of its own. As much fits into the letterbox (MOST_ROAD in server/friends.mjs). */
 const LONGEST = 5000, MOST_CARS = 16, MOST_PARTIES = 24, MOST_RIDERS = 6;
-const MAPS = ['valakampiai', 'ruda', 'bezdonys'] as const, KINDS = ['car', 'bus', 'truck'] as const, SOLO = [null, 'tri', 'rival'] as const, CUES = [null, 'elbow', 'fingers', 'sweep'] as const, PLAN = Object.keys(PLANS) as PlanName[];
+const MAPS = ['valakampiai', 'ruda', 'bezdonys', 'ruda-plus', 'treniruociu'] as const, KINDS = ['car', 'bus', 'truck'] as const, SOLO = [null, 'tri', 'rival'] as const, CUES = [null, 'elbow', 'fingers', 'sweep'] as const, PLAN = Object.keys(PLANS) as PlanName[];
 /** The look decides on paint and body by this many steps (world/cars.ts), so it has to arrive to the last of them. */
 const LOOKS = 2 ** 31;
 const round = (v: number, places = 2) => { const k = 10 ** places; return Math.round(v * k) / k; };
@@ -40,7 +40,7 @@ const one = <T>(of: readonly T[], v: unknown): T => of[whole(v, 0, of.length - 1
 const name = (v: unknown): string => { if (typeof v !== 'string' || !/^[0-9a-z]{4,14}$/.test(v)) throw new Nonsense(); return v; };
 const look = (v: unknown): number => { if (typeof v !== 'string' || !/^[0-9a-z]{1,6}$/.test(v)) throw new Nonsense(); return lookIn(whole(parseInt(v, 36), 0, LOOKS - 1)); };
 const bits = (v: unknown, n: number): boolean[] => { const sum = whole(v, 0, 2 ** n - 1); return Array.from({ length: n }, (_, i) => (sum & (1 << i)) !== 0); };
-const moves = ([s, x, v, drift]: unknown[]) => ({ s: number(s, 0, 40_000), x: number(x, -40, 40), v: number(v, 0, 40), drift: number(drift, -6, 6) });
+const moves = ([s, x, v, drift]: unknown[]) => ({ s: number(s, 0, 100_000), x: number(x, -40, 40), v: number(v, 0, 40), drift: number(drift, -6, 6) });
 
 function readCar(raw: unknown): CarNews {
   const a = list(raw, 12, 17), kind = one(KINDS, a[2]), [back, braking, passing, waits, diesel] = bits(a[3], 5) as [boolean, boolean, boolean, boolean, boolean];

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import type { Connect, Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { PACKED, pack } from './src/world/pack';
+import { LONG, PACKED, pack } from './src/world/pack';
 
 const PUBLIC = fileURLToPath(new URL('./public', import.meta.url));
 const read = (url: string) => readFileSync(PUBLIC + url);
@@ -23,7 +23,7 @@ function addresses(build: boolean): Record<string, string> {
     for (const [set, copy] of Object.entries(sets)) out[`${set}:${url}`] = marked(copy);
   }
   if (!build) return out;
-  for (const dir of ['/data', '/data/ruda', '/data/bezdonys', '/assets', '/assets/tex', '/assets/overview', '/assets/overview/ruda', '/assets/overview/bezdonys', '/assets/models/fern_02', '/assets/models/fern_02/textures'])
+  for (const dir of ['/data', '/assets', '/assets/tex', '/assets/overview', ...Object.keys(LONG).flatMap((loop) => [`/data/${loop}`, `/assets/overview/${loop}`]), '/assets/models/fern_02', '/assets/models/fern_02/textures'])
     for (const f of readdirSync(PUBLIC + dir, { withFileTypes: true })) if (f.isFile() && !f.name.startsWith('.') && f.name !== 'variants.json') out[`${dir}/${f.name}`] = marked(`${dir}/${f.name}`);
   for (const url of Object.keys(PACKED)) out[`pack:${url}`] = marked(`${url}.pack`, url);
   return out;

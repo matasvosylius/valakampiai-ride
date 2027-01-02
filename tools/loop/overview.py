@@ -22,7 +22,8 @@ def log(*a): print(f'[{time.time() - T0:5.1f}s]', *a, flush=True)
 TO = f'public/assets/overview/{LOOP}/'; os.makedirs(TO, exist_ok=True)
 world = json.load(open(OUT + 'world.json')); route = json.load(open(OUT + 'route.json')); HALF, STEP, GRID, L = world['half'], world['step'], world['grid'], route['length']
 VIEW, SIZE, CUT = ABOUT['picture'], 4096, 512      # the finer picture: half its width in metres, its points, and the pieces it is painted in. It may reach beyond the mapped square, as Kazlų Rūda lies at the edge of that
-FAR, FAR_SIZE, FAR_STEP = 24000, 2560, 160
+WIDER = max(1, VIEW / 6600)              # a loop that needs a wider picture than Kazlų Rūda is looked at from as much farther away, so there has to be as much more land behind it
+FAR_SIZE, FAR_STEP = 2560, round(160 * WIDER); FAR = 150 * FAR_STEP
 KNOWN = tuple(ABOUT['known'])           # the open map and the tree heights reach this far east and north of the middle
 WOODS = HALF                           # trees.bin counts from here
 NEAR = 170                             # nearer to the road than this stand the trees of the ride, farther out those of the tree map
@@ -64,7 +65,7 @@ opened = Layer([(patch(s0, s1, side, d0, d1), 255) for s0, s1, side, d0, d1 in M
 log('map', len(roads), 'roads,', len(built), 'houses')
 
 # ---------- heights
-H = np.fromfile(OUT + 'height.bin', '<u2').reshape(GRID, GRID).astype('f4') * world['hscale'] + world['hmin']
+H = land_of(world).astype('f4') * world['hscale'] + world['hmin']
 height_at = lambda x, n: map_coordinates(H, [(HALF - n) / STEP, (x + HALF) / STEP], order=1, mode='nearest')
 
 # ---------- fields: near the loop those of the ride, farther out made up in the same way
@@ -74,7 +75,7 @@ def cloud(X, N, scale, seed):
     k = 5 / scale; a = seed * 1.7; u, v = (X * math.cos(a) - N * math.sin(a)) * k + seed * 71, (X * math.sin(a) + N * math.cos(a)) * k + seed * 37
     return map_coordinates(WAYS['soft'], [v, u], order=1, mode='grid-wrap')
 wide = np.asarray(Image.open(OUT + 'wide.png')).astype('i4'); sown = np.round(wide[..., 0] / 32).astype(int); W8 = 2 * HALF / sown.shape[0]
-seeds = np.random.default_rng(12).uniform(-FAR, FAR, (19500, 2)); turned = np.array([[.8, .6], [-.6 * .45, .8 * .45]]); plots = cKDTree(seeds @ turned.T); lots = np.random.default_rng(13).choice([1, 2, 3, 4, 5, 7], len(seeds), p=[.30, .13, .11, .11, .03, .32])
+seeds = np.random.default_rng(12).uniform(-FAR, FAR, (round(19500 * WIDER ** 2), 2)); turned = np.array([[.8, .6], [-.6 * .45, .8 * .45]]); plots = cKDTree(seeds @ turned.T); lots = np.random.default_rng(13).choice([1, 2, 3, 4, 5, 7], len(seeds), p=[.30, .13, .11, .11, .03, .32])
 # Each field of the ride gets a number, so that the tracks of the tractor can run along it.
 number = np.zeros(sown.shape, int); most = 0
 for v in range(1, 8):
@@ -149,7 +150,7 @@ if __name__ == '__main__':
     g = np.arange(-FAR, FAR + 1, FAR_STEP); Xf, Nf = np.meshgrid(g, g[::-1]); F = beyond(Xf, Nf); F = np.where(np.maximum(abs(Xf), abs(Nf)) < HALF, F - 14, F); low = math.floor(F.min()); np.round((F - low) * 100).clip(0, 65535).astype('<u2').tofile(TO + 'far.bin')
 
     # ---------- trees near the loop: those of the ride, and behind them as many as the tree map shows
-    T = np.fromfile(OUT + 'trees.bin', [('e', '<i2'), ('n', '<i2'), ('y', '<u2'), ('h', 'u1'), ('k', 'u1'), ('f', 'u1'), ('w', 'u1')]); q = np.c_[T['e'], T['n']] / 5.; T, q = (a[rtree.query(q, workers=4)[0] < NEAR] for a in (T, q)); rng = np.random.default_rng(11)
+    T = np.fromfile(OUT + 'trees.bin', TREE); q = np.c_[T['e'], T['n']] / PER; T, q = (a[rtree.query(q, workers=4)[0] < NEAR] for a in (T, q)); rng = np.random.default_rng(11)
     gap = 5.0; u, v = np.meshgrid(np.arange(-HALF + 3, HALF - 3, gap * .87), np.arange(-HALF + 3, HALF - 3, gap)); v = v + (np.arange(u.shape[1]) % 2) * gap / 2; x, n = ((a + rng.uniform(-.36, .36, a.shape) * gap).ravel() for a in (u, v))
     d = rtree.query(np.c_[x, n], workers=4, distance_upper_bound=OUTER)[0]; m = (d >= NEAR) & (d < OUTER) & (rng.random(len(x)) < 1.15 - .45 * smooth(d, 250, OUTER)); x, n = x[m], n[m]; h = C(x, n)
     shut = shapely.union_all([g for g, _ in paved.items + rails.items + lakes.items if g.distance(LineString(R[::20])) < OUTER + 30] + [g.buffer(1) for g, _ in roofs.items if g.distance(LineString(R[::20])) < OUTER + 30]); shapely.prepare(shut); m = (h > 3.4) & (h < 40); m[m] = ~shapely.contains_xy(shut, x[m], n[m]); x, n, h = x[m], n[m], h[m] * rng.uniform(.92, 1.14, m.sum())
@@ -168,6 +169,6 @@ if __name__ == '__main__':
     for o in sorted(load('division'), key=lambda o: -(o.get('population') or 0)):
         c = o['g'].centroid
         if o['subtype'] == 'locality' and (o.get('population') or 0) >= 20 and line.distance(c) < 700 and all(math.dist(p['at'], (c.x, c.y)) > 1500 for p in places): places.append({'name': o['name'], 'at': [round(c.x), round(c.y)], 'kind': 'village'})
-    json.dump({'half': HALF, 'ground': VIEW, 'woods': WOODS, 'reach': 6.6, 'stretch': 2, 'grow': [3400, 5200], 'far': {'half': FAR, 'step': FAR_STEP, 'low': low, 'scale': .01}, 'sun': [round(math.degrees(AZ), 2), round(math.degrees(SUN_EL), 2)], 'places': places, 'bridges': []}, open(TO + 'overview.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    json.dump({'half': HALF, 'ground': VIEW, 'woods': WOODS, 'reach': round(6.6 * WIDER, 2), 'stretch': 2, 'grow': [3400, 5200], 'far': {'half': FAR, 'step': FAR_STEP, 'low': low, 'scale': .01}, 'sun': [round(math.degrees(AZ), 2), round(math.degrees(SUN_EL), 2)], 'places': places, 'bridges': []}, open(TO + 'overview.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     log('trees', len(out), 'villages', [p['name'] for p in places], {f: os.path.getsize(TO + f) // 1000 for f in sorted(os.listdir(TO))})
     if len(sys.argv) > 1: Image.fromarray((show(ground) * 255).astype('u1')).resize((1400, 1400), Image.LANCZOS).save(sys.argv[1] + '/ground.png'); Image.fromarray((show(far) * 255).astype('u1')).resize((1280, 1280), Image.LANCZOS).save(sys.argv[1] + '/far.png')

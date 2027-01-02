@@ -1,0 +1,346 @@
+{
+ "looked": 17,
+ "places": [
+  {
+   "s": 21100,
+   "at": [
+    54.73355,
+    23.34161
+   ],
+   "what": "corner coming from the north",
+   "way": 213,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "from 21105 and 21148",
+    "left": "not seen: no view taken this way here",
+    "right": "not seen: no view taken this way here",
+    "back": "from 21227 and 21260"
+   },
+   "found": "Our road 2612 goes straight on and has priority. Asphalt 6.0-6.5, no paint. Wood of aspen, birch, alder R 5.6 m from the asphalt to about 21160; ploughed field L",
+   "builder wrong": "nothing big: width and missing paint are right"
+  },
+  {
+   "s": 21190,
+   "at": [
+    54.73287,
+    23.34086
+   ],
+   "what": "corner with road 2613",
+   "way": 213,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "from 21193",
+    "left": "from 21193",
+    "right": "from 21193",
+    "back": "from 21227"
+   },
+   "found": "Two painted outline islands (a drop N, a thin triangle S) in the mouth of 2613, solid middle line on 2613, give-way sign for 2613, no teeth or stop line read. R opposite: gravel mouth with a sandy track, plate ANTANAVO g., blue board Antanavas 4 / Bagotoji 3 with a chevron board below, blue board Kazlų Rūda 16 (number not certain)",
+   "builder wrong": "paint and signs of the corner were missing"
+  },
+  {
+   "s": 21260,
+   "at": [
+    54.73234,
+    23.34026
+   ],
+   "what": "the corner looking back north",
+   "way": 211,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "not seen: no view taken this way here",
+    "left": "not seen: no view taken this way here",
+    "right": "not seen: no view taken this way here",
+    "back": "from 21260 and 21227"
+   },
+   "found": "As above from the other side; the board Kazlų Rūda is written on both faces; old oaks and limes R on a low bank",
+   "builder wrong": ""
+  },
+  {
+   "s": 21785,
+   "at": [
+    54.7281,
+    23.33668
+   ],
+   "what": "stop left",
+   "way": 206,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "from 21784",
+    "left": "from 21784",
+    "right": "not seen: no view taken this way here",
+    "back": "from 21784"
+   },
+   "found": "Raised platform of concrete slabs with kerb 21778-21791, sign, bench without back, concrete bin. No shelter, no bay",
+   "builder wrong": "no shelter may stand here"
+  },
+  {
+   "s": 21838,
+   "at": [
+    54.72768,
+    23.33628
+   ],
+   "what": "stop right",
+   "way": 204,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "from 21835",
+    "left": "not seen: no view taken this way here",
+    "right": "from 21835",
+    "back": "not seen: no view taken this way here"
+   },
+   "found": "Raised platform with kerb 21830-21845, sign, bench, bin, the asphalt widened by about 3 m. No shelter. Grey technique cabin behind",
+   "builder wrong": "no shelter; widened asphalt missing"
+  },
+  {
+   "s": 21885,
+   "at": [
+    54.72727,
+    23.33615
+   ],
+   "what": "level crossing Bagotoji",
+   "way": 179,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "from 21835, 21855 and 21889.6",
+    "left": "from 21889.6",
+    "right": "from 21889.6",
+    "back": "from 21911.5, 21943.6 and 21994.6"
+   },
+   "found": "2 tracks, NO barriers. Each way: three-lamp lights with a double St Andrew cross, and a red STOP sign. Rubber plates between the rails, guard rails on all four sides, 2 lamps, 2 technique huts, no wires over the tracks, no paint. Warning triangles with a one-stripe board about 65-85 m before it on both sides of the road; boards with two stripes at 21755 (for us) and about 22045 (for the others); triangle with three stripes about 22125 for the others, none found for us between 21575 and 21700. Gravel track L 21902-21912",
+   "builder wrong": "solid middle line 21850-21915 does not exist; barriers do not exist; the track is there (L)"
+  },
+  {
+   "s": 23085,
+   "at": [
+    54.71717,
+    23.33193
+   ],
+   "what": "bend at Miško g.",
+   "way": 236,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "from 23053 and 23114",
+    "left": "from 23082",
+    "right": "not seen: no view taken this way here",
+    "back": "from 23146"
+   },
+   "found": "Bend of about 50 deg to the right; gravel road straight on; red-white chevron boards: two single and one long for us, one low long for the other way; give-way sign on the gravel road; priority sign with plate main road turns right at 22976 R. Stops 23116 L and 23166 R: kerb, trodden platform, sign, bench, bin, shallow bay, NO shelter",
+   "builder wrong": "chevrons, gravel mouth and the second bay (L) missing"
+  },
+  {
+   "s": 23650,
+   "at": [
+    54.71825,
+    23.32344
+   ],
+   "what": "bend at Pilviškių g.",
+   "way": 244,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "from 23617",
+    "left": "from 23648",
+    "right": "from 23648",
+    "back": "from 23689"
+   },
+   "found": "Bend of about 50 deg to the left; wide gravel mouth and gravel road straight on; two single chevrons for us, one long for the other way; give-way sign on the gravel road; priority sign with plate main road turns right at 23717 L for the others",
+   "builder wrong": "chevrons and gravel mouth missing"
+  },
+  {
+   "s": 24068,
+   "at": [
+    54.71503,
+    23.3201
+   ],
+   "what": "stops Pliopliai, 24068 left and 24088 right",
+   "way": 211,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "from 24042",
+    "left": "from 24072",
+    "right": "from 24083",
+    "back": "from 24113"
+   },
+   "found": "Kerb, earth platform, sign and bench on both sides, bin seen only L; shallow bays; NO shelters. Tall birches L, thuja hedge L",
+   "builder wrong": "both have a shallow bay (2.5 m L, about 1.3 m R)"
+  },
+  {
+   "s": 24268,
+   "at": [
+    54.71348,
+    23.31852
+   ],
+   "what": "bridge over the Pilvė",
+   "way": 210,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "from 24237",
+    "left": "from 24267",
+    "right": "from 24267",
+    "back": "from 24309"
+   },
+   "found": "One clearly sees a bridge: 24267-24287, concrete band and steel railing with a RED top rail on both sides, guard rails before and after it, blue boards PILVĖ",
+   "builder wrong": "railings, guard rails and name boards missing"
+  },
+  {
+   "s": 24536,
+   "at": [
+    54.71139,
+    23.31644
+   ],
+   "what": "town signs Antanavas",
+   "way": 210,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "from 24442 and 24513",
+    "left": "not seen: no view taken this way here",
+    "right": "not seen: no view taken this way here",
+    "back": "from 24513 and 24565"
+   },
+   "found": "The town signs stand at 24485-24491: R white ANTANAVAS for us, L end of ANTANAVAS with Bagotoji 5 for the others. No pavement, no lamp before about 24800",
+   "builder wrong": "the town begins at 24488, not at 24536"
+  },
+  {
+   "s": 25155,
+   "at": [
+    54.70657,
+    23.3116
+   ],
+   "what": "school, right",
+   "way": 210,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "from 25087 and 25151",
+    "left": "not seen: no view taken this way here",
+    "right": "from 25151",
+    "back": "from 25212 and 25108"
+   },
+   "found": "2 storeys, bright dark blue cladding, low red-orange roof, about 63 m from the road behind limes and a green mesh fence; narrow trodden earth path R from 25124 or before to 25204, asphalt pavement from there on; gravel avenue with an open green gate 25129-25132; no zebra, no crossing. Speed hump with white checks 25084-25096. Name not read",
+   "builder wrong": "speed hump missing; path and fence missing"
+  },
+  {
+   "s": 25478,
+   "at": [
+    54.70406,
+    23.30907
+   ],
+   "what": "crossing by Sūduvos g.",
+   "way": 210,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "from 25450 and 25490",
+    "left": "from 25490",
+    "right": "from 25480",
+    "back": "from 25532"
+   },
+   "found": "NO zebra, no kerb, no paint. R asphalt street 4.9 wide, L gravel road (Sodų g.) 15 m further on, both give way. Pavement R only, without kerb, on both sides of the mouth. Give-way sign with plate 150 m at 25506 for us",
+   "builder wrong": "no zebra here; pavement R missing"
+  },
+  {
+   "s": 25665,
+   "at": [
+    54.70261,
+    23.30761
+   ],
+   "what": "corner with road 136",
+   "way": 178,
+   "dates": [
+    "2024-05",
+    "2026-07"
+   ],
+   "views": {
+    "ahead": "from 25604, 25630 and 25652",
+    "left": "from 25652 and 25694",
+    "right": "from 25652 and 25694",
+    "back": "from 25694, 25715"
+   },
+   "found": "No traffic islands: only a green triangle with a rockery in the NW corner. Zebra 25671-25677 on the E arm, white bars, over road and bay. Middle line of 136: solid W, dashed through the middle, solid 25677-25686. No edge lines. Blue shop L, park R",
+   "builder wrong": "no edge lines; SCULPTURE 25706 R is not there: two blue spruces and a wooden bower stand there; our give-way sign was there in 2024-05 and is gone in 2026-07"
+  },
+  {
+   "s": 25730,
+   "at": [
+    54.70246,
+    23.30857
+   ],
+   "what": "stops 25730 left and 25780 right",
+   "way": 103,
+   "dates": [
+    "2026-07"
+   ],
+   "views": {
+    "ahead": "from 25715 and 25767",
+    "left": "from 25715 and 25737",
+    "right": "not seen: no view taken this way here",
+    "back": "from 25767 and 25816"
+   },
+   "found": "L: old cream masonry waiting house 25716-25721, slab platform, bay to about 25746. R: grey steel shelter 25780-25786, slab platform, bay 25745-25806 with solid white line 25767-25793",
+   "builder wrong": "the bays are longer; the left shelter is a masonry house"
+  },
+  {
+   "s": 26563,
+   "at": [
+    54.69922,
+    23.32005
+   ],
+   "what": "end of Antanavas",
+   "way": 114,
+   "dates": [
+    "2026-07"
+   ],
+   "views": {
+    "ahead": "from 26531",
+    "left": "not seen: no view taken this way here",
+    "right": "not seen: no view taken this way here",
+    "back": "from 26563 and 26634"
+   },
+   "found": "R board Gavaltuva 6 above ANTANAVAS crossed out at 26560; L town board and priority sign for the others at 26558. No kerb at all; the path L was seen to about 26072, the last lamp stands at about 26086. Before the end: gravel side roads L Sodų g. 26027-26039 and Saulėtekio g. 26146-26157, a speed hump with white checks 26195-26198, a pale gravel road L 26511-26527. No edge lines, no guard rails, single marker posts",
+   "builder wrong": "edge lines do not exist; posts are not every 50 m; the hump at 26196 and three side roads L are missing"
+  },
+  {
+   "s": 27394,
+   "at": [
+    54.69648,
+    23.33208
+   ],
+   "what": "stops Gaisriai, 27394 left and 27502 right",
+   "way": 112,
+   "dates": [
+    "2026-07"
+   ],
+   "views": {
+    "ahead": "from 27364 and 27470",
+    "left": "from 27396",
+    "right": "from 27502",
+    "back": "from 27438 and 27544"
+   },
+   "found": "Both: bay in asphalt with white line (dashes, solid, dashes), raised slab platform with kerb, sign, bench without back, concrete bin. NO shelter. Middle line solid between about 27404 and 27512",
+   "builder wrong": "no shelters; middle line and bay lines missing"
+  }
+ ]
+}

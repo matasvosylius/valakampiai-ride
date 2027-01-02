@@ -45,15 +45,21 @@ export interface HouseFact {
   rails?: string[];
   /** Pale fields around and below the windows. */
   panels?: string;
-  /** small: little ones high up, far apart, as a cowshed has them. */
-  windows?: 'tall' | 'ribbon' | 'wide' | 'small';
-  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | 'church' | 'panels' | 'hall' | 'docks')[];
+  /** small: little ones high up, far apart, as a cowshed has them. church: one row of high ones over the whole wall, on a high wall also small ones below them, those of a tower at its top, on a high one in two storeys; only a part with a `porch` has a door. */
+  windows?: 'tall' | 'ribbon' | 'wide' | 'small' | 'church';
+  extras?: ('dormers' | 'rooflights' | 'bays' | 'beams' | 'tower' | 'towers' | 'loggias' | 'garage' | 'porch' | 'veranda' | 'balcony' | 'chimney2' | /** A cross on the ridge, at the end nearer to the road, or in the middle of a hipped roof. */ 'cross' | 'church' | 'panels' | 'hall' | /** A hall with doors for lorries in its long walls. A shop, whose front a plan has built, has only one: at the free end of the front or round that corner. */ 'docks' | /** Upright ribs of render between the windows, from the ground to the roof, and brown tiles between them along its edge. */ 'ribs')[];
   /** Compass directions that a wall without windows faces; a short one keeps a single window at its left end. */
   blind?: number[];
   parapet?: number;
+  /** Metres from the lowest ground at the house up to its floor. For big houses in flat towns: the hill that the map of heights has under them is the house itself. */
+  over?: number;
+  /** A place [east, north] in front of the front door, or false where no door can be seen. */
+  door?: [number, number] | false;
   fence?: FenceKind;
   /** The ridge runs along the shorter side. */
   turn?: boolean;
+  /** [east, north] of the end where the tower or the cross stands, if it is not the one nearer to the road. */
+  end?: [number, number];
   /** What grows along the front. */
   front?: 'thuja' | 'hedge' | 'pines' | 'lawn' | 'wood';
 }

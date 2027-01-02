@@ -3,12 +3,13 @@
  * lamp model and where the speed signs go are choices made here.
  */
 import * as THREE from 'three';
-import { Buf, Frame, box, canvas, canvasTexture, hex, procedural, rect, seeded, tube, type RGB } from './buildings';
-import { countrySigns, signSize, sizeOfPlate } from './country-signs';
+import { Buf, Frame, box, canvas, canvasTexture, hex, mul, procedural, rect, seeded, tube, type RGB } from './buildings';
+import { countrySigns, namePlates, signSize, sizeOfPlate } from './country-signs';
 import { inValakampiai, MAP } from '../maps';
 import { LAMPS_BLACK, LAMPS_LEFT, LAMPS_SEEN, PYLONS, RAILINGS, SEEN, SIGNS_SEEN, type Thing } from './roadside';
 import { mappedTrees } from './data';
 import { Pieces } from './pieces';
+import { bricked } from './skins';
 import { halved, small as phone } from './textures';
 import { pause } from './thrift';
 import type { WorldContext, WorldPart } from './types';
@@ -205,9 +206,10 @@ function signAtlas(names: string[], stopNames: string[], country: string[]): { m
     g.fillStyle = '#333'; g.font = '13px Arial';
     for (let r = 0; r < 24; r++) { g.fillText(`${String((r + 5) % 24).padStart(2, '0')}`, 20, 90 + r * 17); for (let k = 0; k < 6; k++) g.fillText(String((r * 7 + k * 11) % 60).padStart(2, '0'), 62 + k * 46, 90 + r * 17); }
   });
-  const below = country.length ? countrySigns(g, slot, country, SIZE, signSize(country, Math.max(0, names.length + stopNames.length - 20), SIZE, high)) : 0;
-  // Five rows of names fit above the lanes; more of them go to the very end.
-  const plate = (key: string, i: number, text: string, bg: string, fg: string) => slot(key, (i % 4) * 512, i < 20 ? 1024 + Math.floor(i / 4) * 102 : below + Math.floor((i - 20) / 4) * 102, 512, 102, () => {
+  const count = names.length + stopNames.length, room = namePlates(count), below = country.length ? countrySigns(g, slot, country, SIZE, signSize(country, count, SIZE, high)) : 0;
+  // Some rows of names fit above the lanes; more of them go to the very end.
+  const plate = (key: string, i: number, text: string, bg: string, fg: string) => slot(key, (i % room.across) * room.wide, i < room.above ? 1024 + Math.floor(i / room.across) * room.high : below + Math.floor((i - room.above) / room.across) * room.high, room.wide, room.high, () => {
+    g.scale(room.wide / 512, room.high / 102);
     g.fillStyle = fg; g.fillRect(0, 0, 512, 102);
     g.fillStyle = bg; round(5, 5, 502, 92, 9); g.fill();
     g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -352,6 +354,27 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
       paint.poly([at(q, -0.008), at(r, -0.008), at(r, 0.012), at(q, 0.012)], [(f.u[0] * nx + f.v[0] * ny) / l, (f.u[1] * nx + f.v[1] * ny) / l, (f.u[2] * nx + f.v[2] * ny) / l], [[0, 0], [1, 0], [1, 1], [0, 1]], behind);
     });
   };
+  /** What hangs at a level crossing beside the plates: the white cross with red edges, with half of a second one for more than one track, and the black lamps. `y` is its middle. */
+  const atRails = (f: Frame, key: string, y: number): void => {
+    const red = hex('#a81c1f'), white = hex('#e6e6e0'), black = hex('#17181a');
+    if (key.startsWith('rail lights')) {
+      const lamps: P2[] = key.endsWith('3') ? [[-0.2, y - 0.16], [0.2, y - 0.16], [0, y + 0.2]] : [[-0.2, y], [0.2, y]];
+      box(metal, f, -0.24, 0.24, y - 0.18, y - 0.14, 0.02, 0.05, GALV);
+      for (const [u, v] of lamps) {
+        const ring = Array.from({ length: 16 }, (_, k): P2 => [u + Math.cos((k / 16) * Math.PI * 2) * 0.17, v + Math.sin((k / 16) * Math.PI * 2) * 0.17]);
+        paint.poly(ring.map((q) => f.p(q[0], q[1], 0.07)), f.w, ring, black); paint.poly([...ring].reverse().map((q) => f.p(q[0], q[1], 0.05)), [-f.w[0], -f.w[1], -f.w[2]], ring, black);
+        tube(paint, [f.p(u, v, 0.07), f.p(u, v, 0.2)], 0.085, 10, mul(black, 1.6)); tube(glass, [f.p(u, v, 0.075), f.p(u, v, 0.09)], 0.075, 10, hex('#4a1512'), true);
+      }
+      return;
+    }
+    const board = (cx: number, cy: number, turn: number, long: number, w: number): void => {
+      const c = Math.cos(turn), s = Math.sin(turn), u: [number, number, number] = [f.u[0] * c + f.v[0] * s, f.u[1] * c + f.v[1] * s, f.u[2] * c + f.v[2] * s], v: [number, number, number] = [f.v[0] * c - f.u[0] * s, f.v[1] * c - f.u[1] * s, f.v[2] * c - f.u[2] * s], b = new Frame(f.p(cx, cy, w), u, v);
+      box(paint, b, -long / 2, long / 2, -0.075, 0.075, 0, 0.012, red); box(paint, b, -long / 2 + 0.025, long / 2 - 0.025, -0.05, 0.05, 0.012, 0.016, white, 'b');
+    };
+    const mid = key.endsWith('double') ? y + 0.16 : y;
+    for (const k of [-1, 1]) board(0, mid, k * 0.62, 1.2, k > 0 ? 0.062 : 0.044);
+    if (key.endsWith('double')) for (const k of [-1, 1]) board(k * 0.25, mid - 0.42, k * -0.62, 0.62, k > 0 ? 0.062 : 0.044);
+  };
   type Plate = { shape: keyof typeof OUTLINE; w: number; h: number; key: string; y: number; both?: boolean; flag?: number };
   /** Galvanised pole with plates. (outE, outN) is where the faces look. */
   const signPost = (e: number, n: number, outE: number, outN: number, height: number, plates: Plate[], tone = GALV) => {
@@ -360,6 +383,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     const wide = Math.max(...plates.map((p) => (MAP.wild && /^(town|end):/.test(p.key) ? 1 : p.w))) > 1.2 ? [-0.45, 0.45] : [0]; // a big one stands on two legs
     for (const u of wide) tube(metal, [up.p(u, -0.3, 0), up.p(u, height, 0)], tone === GALV ? 0.03 : 0.036, 9, tone, true);
     for (const p of plates) {
+      if (p.key.startsWith('rail lights') || p.key.startsWith('st andrew')) { atRails(up, p.key, p.y); continue; }
       const flag = p.flag ?? 0;
       plate(up.at(flag, p.y, 0.045), OUTLINE[p.shape], p.w, p.h, p.key, MAP.wild && tone === BLACK ? BLACK : GREY);
       if (p.both) {
@@ -370,7 +394,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
     }
   };
 
-  const SIZES: Record<string, [keyof typeof OUTLINE, number, number]> = { lanes: ['plate', 1.0, 0.6], 'to town': ['plate', 0.55, 0.95], children: ['warning', 0.8, 0.8], yield: ['yield', 0.8, 0.8], crossing: ['square', 0.7, 0.7], priority: ['diamond', 0.85, 0.85], stop: ['octagon', 0.75, 0.75], bus: ['plate', 0.5, 0.71],
+  const SIZES: Record<string, [keyof typeof OUTLINE, number, number]> = { 'st andrew': ['plate', 1.0, 0.75], 'st andrew double': ['plate', 1.0, 1.05], 'rail lights 2': ['plate', 0.8, 0.4], 'rail lights 3': ['plate', 0.8, 0.75], lanes: ['plate', 1.0, 0.6], 'to town': ['plate', 0.55, 0.95], children: ['warning', 0.8, 0.8], yield: ['yield', 0.8, 0.8], crossing: ['square', 0.7, 0.7], priority: ['diamond', 0.85, 0.85], stop: ['octagon', 0.75, 0.75], bus: ['plate', 0.5, 0.71],
     'warn hump': ['warning', 0.75, 0.75], 'warn walk': ['warning', 0.75, 0.75], 'warn bike': ['warning', 0.75, 0.75], 'dead end': ['square', 0.6, 0.6], plan: ['plate', 0.7, 0.45], '10 m': ['plate', 0.6, 0.25], '50 m': ['plate', 0.6, 0.25],
     'no entry': ['disc', 0.7, 0.7], 'no parking': ['disc', 0.7, 0.7], 'no stopping': ['disc', 0.8, 0.8], 'both ways': ['plate', 0.35, 0.6], '13 m': ['plate', 0.6, 0.25] };
   for (const [s, side, off, face, height, keys] of SIGNS_SEEN) {
@@ -624,6 +648,7 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
       post(2.3, 0.04, 0.04, GALV, metal);
       tube(paint, [f.p(0, 2.6, 0.05), f.p(0, 2.6, 0.1)], [0.42, 0.42], 20, hex('#d8471f', 1.2), true);
       tube(metal, [f.p(0, 2.6, 0.1), f.p(0, 2.6, 0.115)], [0.36, 0.34], 20, hex('#aebfc8'), true);
+    } else if (what === 'board' && made) { // the notice boards of the long loops are in extras.ts
     } else if (what === 'board') {
       for (const u of [-0.62, 0.62]) box(wood, f, u - 0.05, u + 0.05, -0.3, 2.15, -0.05, 0.05, WOOD, 'd');
       box(paint, f, -0.57, 0.57, 0.85, 1.9, -0.02, 0.02, hex('#d9d8d0'));
@@ -907,7 +932,11 @@ export async function buildProps(ctx: WorldContext): Promise<WorldPart> {
   if (hedge.idx.length) await add(hedge, std({ map: leafTexture(), roughness: 0.9 }, 'hedge'));
   await add(cable, std({ roughness: 0.7 }, 'cable'), false, info.pylons ? 1600 : 700);
   await add(tall, std({ roughness: 0.6, metalness: 0.2 }, 'tall'), true, 2600);
-  for (const [b, m, name, cast, reach] of made?.skins() ?? []) await add(b, std(m, name), cast, reach);
+  for (const [b, m, name, cast, reach] of made?.skins() ?? []) {
+    const look = std(m, name);
+    if (name === 'bricks') bricked(look, 2.1); // like the walls of the houses
+    await add(b, look, cast, reach);
+  }
   await add(glass, std({ color: 0x9fb0ac, transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }, 'glass'), false, 400);
   await add(mesh, std({ map: wireTexture(), transparent: true, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false }, 'wire'), false, 400);
   // A long row of lamps goes in lengths of its own, so that those far away cost nothing.

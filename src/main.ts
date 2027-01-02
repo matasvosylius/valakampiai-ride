@@ -67,7 +67,7 @@ import { closedNow, keepNote } from './world/crash';
 import { around } from './loading/inside';
 import { again } from './loading/loader';
 import { TOUCH, gesture } from './ui/gestures';
-import { makeAll } from './world/thrift';
+import { clearUp, makeAll } from './world/thrift';
 import { buildYards } from './world/yards';
 import { costume, Rider } from './world/rider';
 import { Land } from './world/understorey';
@@ -285,7 +285,7 @@ async function main() {
       if (mode === 'flight' || taking) return;
       // Friends ride on while the camera flies down, so it goes to where they will be by then.
       const among = (later: number) => (beside ? friends?.beside(later)?.s : undefined) ?? from;
-      if (mode === 'menu') { from = among(overview && !reduced ? FLIGHT : 0); await fly(from, false, () => { standAt(from); lapLine?.put(MAP.line); }); }
+      if (mode === 'menu') { from = among(overview && !reduced ? FLIGHT : 0); await fly(from, false, () => { standAt(from); lapLine?.put(route.lineNear(from, MAP.line)); }); }
       from = among(0);
       const g = settings.ghostLap === null ? null : route.data.ghost[settings.ghostLap] ?? null, s = new Session(route, riderOf(settings.riderKg, settings.bikeKg), g, workout, Date.now() / 1000, from, MAP.line);
       if (steady !== null) {
@@ -330,6 +330,7 @@ async function main() {
       const { Friends, cleanName, open } = await import('./friends/friends'), called = cleanName(name);
       if (!called) throw new Error('A name has 2 to 20 letters or digits.');
       const code = ride ?? await open(), f = new Friends(code, crypto.randomUUID(), called, route.length, here);
+      f.open = !!route.open;
       friends?.leave();
       friends = f;
       f.onChange = () => { if (friends === f) ui.showFriends(withFriends(f)); };
@@ -384,7 +385,7 @@ async function main() {
       Object.assign(tour, { speed: 0, yaw: 0, pitch: 0, jumped: true });
       cameras?.jump();
     },
-    exploreTo(s) { glide = route.wrap(s); tour.jumped = true; cameras?.jump(); },
+    exploreTo(s) { glide = route.within(s); tour.jumped = true; cameras?.jump(); },
     explorePace(speed) { tour.speed = speed; },
     nextCamera() { cameras?.next(); },
     greet() { greet(null); },
@@ -400,9 +401,9 @@ async function main() {
       if (pull.holds || pull.phase === 'in' || pull.phase === 'out') return;
       if (pull.phase === 'asked') { pull.ask(); ui.toast('You stay on the road'); return; }
       if (traffic.training) { ui.toast('You are riding with a group. Leave it first, then pull in.'); return; }
-      const away = Math.round(ways.route.wrap(traffic.yard[0] - session.at));
+      const away = Math.round(ways.route.ahead(session.at, traffic.yard[0]));
       if (turn.phase !== 'off') return;
-      if (!meet) ui.toast(traffic.opposite ? 'The teams wait on the other side of the road' : `The teams wait at ${ways.back ? MAP.stopBack ?? MAP.stop : MAP.stop}, ${away < 1000 ? `${Math.round(away / 10) * 10} m` : `${(away / 1000).toFixed(1)} km`} from here`);
+      if (!meet) ui.toast(away < 0 ? 'The teams wait at a bus stop that you have passed' : traffic.opposite ? 'The teams wait on the other side of the road' : `The teams wait at ${ways.back ? MAP.stopBack ?? MAP.stop : MAP.stop}, ${away < 1000 ? `${Math.round(away / 10) * 10} m` : `${(away / 1000).toFixed(1)} km`} from here`);
       else if (!PullIn.reaches(meet.off, session.speed)) ui.toast(`Too late to stop here.${TOUCH ? '' : ' Press 1, 2 or 3 and a team rolls out with you.'}`);
       else { if (halt.asked) halt.ask(); pull.ask(); }
     },
@@ -559,6 +560,8 @@ async function main() {
     const real = !(trainer instanceof SimulatedTrainer), lapped = real && session.laps.length > laps;
     if (meter.move(session.distance, session.elapsed, real) || lapped || keeper.due(now / 1000)) keep();
     if (lapped) void lapDone(session.laps.at(-1) === session.best?.seconds ? session.bestLap : null);
+    // An open way has come to its end, and so has the ride.
+    if (session.over) { end(session, !real); return; }
     // The list of the most kilometres hears of a long ride on the way.
     if (now - toldAt > TELL) { toldAt = now; void rideDone(); }
     if (now - steerAt > 1000 || session.sprint.on !== sprinting) { steerAt = now; steer(); }
@@ -612,7 +615,7 @@ async function main() {
     return {
       speed: s.speed, power: s.power, average: s.average, cadence: s.cadence, heartRate: s.heartRate, grade: s.grade, elevation: route.elevation(lapS),
       distance: s.distance, lapS, lap: s.laps.length + 1, lapTime: s.lapTime, riding: s.riding, lastLap: s.last,
-      race: { from: s.lapBegan, metres: s.lapMetres, back: s.back, returns: s.returns, ahead: s.ahead, counted: s.lapCounted },
+      race: { from: s.lapBegan - (ways?.route ?? route).zero, metres: s.lapMetres, back: s.back, returns: s.returns, ahead: s.ahead, counted: s.lapCounted, left: s.left, untimed: s.untimed },
       ghostGap: s.ghostGap(), ghostLapS: g === null ? null : route.wrap(g), street,
       mode: s.workoutWatts !== null || erg !== null ? 'target' : 'hills', erg,
       workout: p && s.workout ? { workout: s.workout, t: s.elapsed, index: p.index, target: p.target, left: p.left, done: p.done } : null,
@@ -765,7 +768,7 @@ async function main() {
   };
   /** Everything that is drawn along the road follows the way the rider goes. */
   // The usual way round has to be the world's own route: whoever asks what lies beside the road (footing.ts, verge.ts) tells by it which side that is.
-  const setWay = (soft: boolean) => { if (!ways || !world || !cameras) return; world.ctx.way = ways.back ? ways.route : world.ctx.route; if (soft) cameras.turned(ways.route); else cameras.way = ways.route; };
+  const setWay = (soft: boolean) => { if (!ways || !world || !cameras) return; world.ctx.way = ways.back ? ways.route : world.ctx.route; world.ctx.drive = ways.drive; if (soft) cameras.turned(ways.route); else cameras.way = ways.route; };
   /** Nobody on the road, and the clock of the bus timetable set to `clock`. `back`: the rider goes the other way round. */
   const emptyRoad = (clock?: number, back = false) => { ways?.clear(clock); if (ways) ways.back = back; setWay(false); showTraffic(0); };
 
@@ -803,14 +806,14 @@ async function main() {
     const { traffic, turn } = ways, legs = mode === 'ride' && session ? session : null, woods = land;
     const own = legs && { v: legs.speed, cadence: halt.away ? 0 : legs.legs, power: legs.power, draft: legs.draft, brake: turn.busy ? 1 : halt.brake, foot: halt.foot, away: halt.away, blow: nose.at };
     const { cars: driving, cyclists: riding } = traffic.shown;
-    sound.play(() => hear(world!.camera, ways!.route, driving, riding, own, (e, n) => woods.forest(e, n), wild(legs ? onMap(legs.at) : glide, meta.wild), dog && { of: dog.is, along: route }, party));
+    sound.play(() => hear(world!.camera, ways!.route, ways!.drive, driving, riding, own, (e, n) => woods.forest(e, n), wild(legs ? onMap(legs.at) : glide, meta.wild), dog && { of: dog.is, along: route }, party));
   };
   /** Draws one picture. False if the last one still stands. */
   const draw = (dt: number): boolean => {
     if (!world || !cameras) return false;
     friends?.step(dt);
     if (friends) void others?.prepare(friends.figures);
-    if (mode === 'menu' || mode === 'explore') lapLine?.put(MAP.line); else if (mode !== 'flight' && session && !ways?.turn.busy) lapLine?.put(onMap(session.lapBegan));
+    if (mode === 'menu' || mode === 'explore') lapLine?.put(route.lineNear(glide, MAP.line)); else if (mode !== 'flight' && session && !ways?.turn.busy) lapLine?.put(route.lineNear(onMap(session.at), onMap(session.lapBegan)));
     if (mode === 'menu' && overview) return overview.frame(dt);
     if (mode === 'flight' && flight) {
       const f = flight;
@@ -867,7 +870,7 @@ async function main() {
       if (rider) rider.object.visible = false;
       if (ghost) ghost.object.visible = false;
       if (mode === 'explore') {
-        glide = route.wrap(glide + dt * tour.speed);
+        glide = route.within(glide + dt * tour.speed);
         cameras.explore(glide, tour.yaw, tour.pitch, tour.speed, dt);
         world.expose(glide, tour.jumped ? 99 : dt * (1 + tour.speed / 12));
         tour.jumped = false;
@@ -879,7 +882,7 @@ async function main() {
         ui.updateExplore(glide);
       } else {
         emptyRoad();
-        if (!reduced) glide += dt * 3.2;
+        if (!reduced) glide = route.open && glide > route.to ? MAP.glide : glide + dt * 3.2;
         cameras.glide(glide, dt);
         world.expose(glide, dt);
       }
@@ -919,19 +922,24 @@ async function main() {
     };
     const { ctx } = world;
     ui.setLoading(0, false, 'Building the houses…');
-    const spots = parkedCars(world.data), made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildTrucks(ctx, MAP.trucks ? TRUCKS : 0), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), () => buildProps(ctx), () => buildYards(ctx)] as const,
+    const spots = parkedCars(world.data), rested = <P>(make: () => P) => async () => { await clearUp(!!meta.near); return make(); };
+    const made = await makeAll([() => buildCars(ctx, spots, CARS), () => buildBuses(ctx, pocket ? 0 : BUSES), () => buildTrucks(ctx, MAP.trucks ? TRUCKS : 0), () => buildCyclists(ctx, CYCLISTS + MOST_FRIENDS), () => buildBuildings(ctx), rested(() => buildProps(ctx)), rested(() => buildYards(ctx))] as const,
       (part) => world!.add(part));
     [cars, buses, trucks, others] = made;
+    await clearUp(!!meta.near);
     const { humps, centre } = ctx.paving.info, yards = yardsOn(MAP.id, route.length);
-    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, ...(yards && { yards }), ...(MAP.oneWay && { oneWay: MAP.oneWay }), buses: MAP.bus && !pocket, ...(MAP.trucks && { trucks: MAP.trucks }) });
+    ways = new Ways(route, { humps: humps.map((h) => h[0]), centre, crossings: meta.crossings, ...(meta.islands && { islands: meta.islands }), left: meta.roadLeft, right: meta.roadRight, limits: meta.limits, ...(yards && { yards }), ...(MAP.oneWay && { oneWay: MAP.oneWay }), ...(MAP.roundabouts && { roundabouts: MAP.roundabouts }), buses: MAP.bus && !pocket, ...(MAP.trucks && { trucks: MAP.trucks }) }, Math.random, ctx.heightAt);
     land = await Land.of(world.data);
     verges = new Verges(ctx, (e, n, reach) => world!.forest.around(e, n, reach));
+    await clearUp(!!meta.near);
     ghost = new Rider(world.ctx, { ghost: true });
     world.place(ghost.object);
     stream = new Stream(world.ctx);
     world.add(lapLine = new LapLine(ctx));
+    if (ctx.paving.info.graves) world.add((await import('./world/graves')).buildGraves(ctx, ctx.paving.info.graves));
     if (MAP.dog) { dog = { is: new Dog(route.length), figure: new DogFigure(ctx, !pocket) }; world.place(dog.figure.object); }
     if (MAP.party) { const are = new Lads(route.length); party = { are, figures: new Party(ctx, are, !pocket) }; world.place(party.figures.object); }
+    await clearUp(!!meta.near);
     // Somebody may have come back to their friends before all this was there.
     shareRoad();
     await (dressed = dressed.then(dress));
@@ -941,8 +949,7 @@ async function main() {
       ui.setLoading(0.93, false, 'Drawing the view from above…');
       await new Promise((r) => setTimeout(r, 30)); // time to show that line
       try {
-        const { half, step, grid } = world.data.meta;
-        overview = new Overview(world.renderer, await Relief.create(world.renderer, ctx, { half, step, grid, data: world.data.heights }, files), route, reduced);
+        overview = new Overview(world.renderer, await Relief.create(world.renderer, ctx, world.data.heights, files), route, reduced);
       } catch (e) { console.error(e); }
     }
   } catch (e) {
@@ -975,6 +982,7 @@ async function main() {
     plan(MAP.home, false, () => standAt(MAP.home))(1e3);
     overview.open(true);
   }
+  await clearUp(!!meta.near);
   world.warm();
   // How fast is this computer? Better to know now than to stutter through the first minute.
   standAt(MAP.home);

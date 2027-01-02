@@ -8,13 +8,14 @@ import type { Front } from './front';
 import type { Living } from './life';
 import type { Mound, Stack } from './heaps';
 import type { Made } from './made';
+import type { Grave } from './graves';
 import type { NameSign } from './names';
 import type { Sculpture } from './sculptures';
 import { Sheet, coarser, pixels, type Tiles } from './tiles';
 
 /** Red-and-white posts, power poles, bays and so on: see tools/streets.py. Positions are [east, north]. */
 export interface StreetData {
-  x0: number; n1: number; step: number; w: number; h: number; range: number; /** Wide bare sand and gravel stays bare, but for its edges. */ trodden?: boolean;
+  x0: number; n1: number; step: number; w: number; h: number; range: number; /** Wide bare sand and gravel stays bare, but for its edges: everywhere, or in these squares of the file only. */ trodden?: boolean | number[];
   kerbs: [number, number][][];
   /** Raised pavements beside the loop: [from, to, side (+1 left), width, width at the far end, 1 if it is asphalt, 2 if crossroads.ts lays it]. */
   pavements: [number, number, number, number, number?, number?][];
@@ -26,6 +27,8 @@ export interface StreetData {
   paved?: { k: number; a: number; o: [number, number]; p: number[][] }[];
   /** White lines on what is laid for sports: [e0, n0, e1, n1, width]. */
   courts?: [number, number, number, number, number][];
+  /** Railway tracks that the loop crosses, a point every few metres: see railway.ts. */
+  tracks?: [number, number][][];
   /** Thin concrete borders of pavements. */
   edging?: [number, number][][];
   /** Where a kerb is let into the ground: [east, north, half length]. */
@@ -35,6 +38,8 @@ export interface StreetData {
   drains?: [number, number, number][];
   /** Grass kept short, as polygons. */
   lawns: [number, number][][];
+  /** How many of the last of them somebody looks after, parks and cemeteries: no wild flower stands there. */
+  tidy?: number;
   /** Signs at a place of their own: [east, north, compass heading they face, height, plates from the top]. */
   signs: [number, number, number, number, string[]][];
   /** Other things there: [east, north, compass heading they face, what, side of the road, colour]. */
@@ -54,8 +59,10 @@ export interface StreetData {
   arrows: [number, number, number, string][];
   /** Centre line of the loop from this distance on: 0 long gaps, 1 short gaps, 2 solid, 3 none. */
   centre: [number, number][];
-  /** Speed humps on the loop: [middle, half length]. */
-  humps: [number, number][];
+  /** Speed humps on the loop: [middle, half length without the ramps, 1 if each lane has its checks on the far ramp only, 2 if there is red paint between the white squares]. */
+  humps: [number, number, number?][];
+  /** Where the loop goes over planks instead of asphalt: from, to, colour. */
+  decks?: [number, number, string][];
   /** [east, north, nose east, nose north, taken] */
   bays: [number, number, number, number, number][];
   bollards: [number, number][];
@@ -65,7 +72,7 @@ export interface StreetData {
   /** Tall lamps with an arm to each side. */
   twins: [number, number][];
   /** The same between the two carriageways of a main road, higher: [east, north, height]. */
-  masts?: [number, number, number][];
+  masts?: [number, number, number, string?][];
   poles: { p: [number, number]; strut?: [number, number]; /** An A of two legs. */ legs?: 2; /** stub: of wood, bolted to a short foot of concrete. */ kind?: 'wood' | 'concrete' | 'stub'; /** Height and number of wires, if not 9.2 m and 4. */ high?: number; wires?: number; /** Old concrete, streaked by the rain. */ colour?: string; /** Compass heading its lamp faces. */ lamp?: number }[];
   wires: [number, number][];
   /** Only on the long loop: name posts at corners as [east, north, [way the blade points, name][]], lamps as [east, north, compass heading they face, kind], guard rails, and high-voltage lines as [thousands of volts, cables, pylons]. */
@@ -88,8 +95,12 @@ export interface StreetData {
   sculptures?: Sculpture[];
   mounds?: Mound[];
   stacks?: Stack[];
+  /** The plots of a cemetery. */
+  graves?: Grave[];
   /** State of the asphalt from this distance on: [distance, 0 fresh and dark to 1 old and pale, 0 perfect to 3 cracked and patched, metres of bare earth at its edges]. */
   asphalt?: [number, number, number, number][];
+  /** Where the loop turns at a junction: from, to, and 1 where its own road bends with it. With 0 it goes from one road onto another, and has no paint and no wheel tracks of its own in between. */
+  turns?: [number, number, number][];
   /** Set where the picture is kept in squares. */
   tiles?: Tiles;
 }
@@ -97,7 +108,13 @@ export interface StreetData {
 export class Paving {
   private sheet: Sheet | null = null;
   private px: Uint8ClampedArray = new Uint8ClampedArray(0);
-  private constructor(readonly info: StreetData, readonly image: HTMLImageElement) { if (info.tiles) this.sheet = new Sheet(info.tiles, image, [0, 1, 2]); else this.px = pixels(image); }
+  private constructor(readonly info: StreetData, readonly image: HTMLImageElement) {
+    for (const way of info.front?.drives ?? []) {
+      const [half, a, b] = way, near = half + 4, cell = (v: number) => Math.floor(v / 16);
+      for (let i = cell(Math.min(a[0], b[0]) - near); i <= cell(Math.max(a[0], b[0]) + near); i++) for (let j = cell(Math.min(a[1], b[1]) - near); j <= cell(Math.max(a[1], b[1]) + near); j++) { const key = i * 65536 + j, all = this.drives.get(key); if (all) all.push(way); else this.drives.set(key, [way]); }
+    }
+    if (info.tiles) this.sheet = new Sheet(info.tiles, image, [0, 1, 2]); else this.px = pixels(image);
+  }
 
   static async load(): Promise<Paving> {
     const [info, image] = await Promise.all([
@@ -120,7 +137,19 @@ export class Paving {
   }
 
   /** Metres to the nearest edge of asphalt or paved footway (the loop included): negative on it, at most 4. */
-  gap(e: number, n: number): number { return -Math.max(this.read(e, n, 0), this.read(e, n, 1)); }
+  gap(e: number, n: number): number { return Math.min(this.street(e, n), this.drive(e, n)); }
+  /** Same, without the paved drives to the houses: those are not in the picture. */
+  street(e: number, n: number): number { return -Math.max(this.read(e, n, 0), this.read(e, n, 1)); }
+  private drive(e: number, n: number): number {
+    let gap = 4;
+    for (const [half, a, b] of this.drives.get(Math.floor(e / 16) * 65536 + Math.floor(n / 16)) ?? []) {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, de = (b[0] - a[0]) / len, dn = (b[1] - a[1]) / len, x = e - a[0], y = n - a[1], t = x * de + y * dn, ends = Math.max(-t, t - len), sides = Math.abs(y * de - x * dn) - half;
+      gap = Math.min(gap, ends > 0 && sides > 0 ? Math.hypot(ends, sides) : Math.max(ends, sides));
+    }
+    return gap;
+  }
+  /** The paved drives by squares of 16 m, each also in those it is near to. */
+  private drives = new Map<number, Front['drives']>();
   /** Same, asphalt only. */
   asphaltGap(e: number, n: number): number { return -this.read(e, n, 0); }
   /** Does a kerb stand between this place, `off` metres from the asphalt, and the road? */

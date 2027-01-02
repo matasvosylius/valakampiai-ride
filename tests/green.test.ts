@@ -57,6 +57,11 @@ describe('young pines and firs', () => {
     const kinds = [...hedges.seedlings([[0, 0, 'pine', 6.5, 4.6], [0, 0, 'spruce', 6, 5], [0, 0, 'pine', 2, 1.6], [0, 0, 'young', 3, 2]])].map((s) => [s.kind, s.far]);
     expect(kinds).toEqual([['fir', 6.5 * 45], ['fir', 270], ['conifer', 160], ['maples', 160]]);
   });
+  it('are garden bushes of a colour of their own where gold or red ones were noted', () => {
+    const [gold, red, pine] = [...hedges.seedlings([[0, 0, 'gold bush', 1, 1.3], [5, 0, 'red bush', 1.4, 1.7], [9, 0, 'pine', 1.5, 1.5], [9, 9, 'thuja', 2, 1]])];
+    expect([gold!.kind, red!.kind, pine!.kind, pine!.tone]).toEqual(['garden', 'garden', 'conifer', undefined]); expect(gold!.wide / gold!.high).toBeGreaterThan(1.5);
+    expect(gold!.tone![1]).toBeGreaterThan(2 * gold!.tone![2]); expect(red!.tone![0]).toBeGreaterThan(2 * red!.tone![1]);
+  });
 });
 
 describe('hedges', () => {

@@ -4,13 +4,16 @@
  *
  * Distances are metres along the map's own route, `x` is metres right of the centre line, both whichever way round the rider goes.
  */
+import { MAP, MAPS } from '../maps';
+
 export interface Runner { s: number; x: number; /** Speed in its own direction. */ v: number; dir: 1 | -1; /** What every computer in a ride with friends knows them as. */ id?: string }
 export type Mood = 'home' | 'chase' | 'bay' | 'watch' | 'back';
 
 /** As fast as it runs, m/s. */
 export const TOP = 25 / 3.6;
 /** Where it lives, and the end of the drive, where it gets onto the road. */
-export const YARD = { s: 16260.2, x: -12.6 }, GATE = { s: 16260.4, x: -4.4 };
+const FARM = MAP.dog ?? MAPS.ruda.dog!;
+export const YARD = { s: FARM + 0.2, x: -12.6 }, GATE = { s: FARM + 0.4, x: -4.4 };
 /** It hears a rider this many metres before the drive. So far from home it follows, for so many seconds, and until they are this far ahead. */
 const HEARS = 42, LEASH = 130, PATIENCE = 45, LOST = 20;
 /** Beside the road, where it runs home. */

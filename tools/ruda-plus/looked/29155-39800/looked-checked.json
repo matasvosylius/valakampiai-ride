@@ -1,0 +1,460 @@
+{
+ "looked": 22,
+ "places": [
+  {
+   "s": 28838.5,
+   "at": [
+    54.69175,
+    23.35302
+   ],
+   "what": "district boards",
+   "way": 112,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "28805 zoom, 28847",
+    "back": "28847"
+   },
+   "found": "Two blue boards on two grey posts each: R \"MARIJAMPOLĖS sav.\" for the rider (~2 m off the asphalt), L \"KAZLŲ RŪDOS sav.\" for those from the E. Marker posts beside them. Middle line long gaps, no edge lines.",
+   "builder has wrong": "boards missing; edge lines",
+   "not seen": ""
+  },
+  {
+   "s": 29155,
+   "at": [
+    54.6906,
+    23.35752
+   ],
+   "what": "Nendriniai stop, left; right one at 29271",
+   "way": 114,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "29105, 29150, 29195",
+    "left": "29150",
+    "right": "29273 + zoom",
+    "back": "29229, 29307"
+   },
+   "found": "Two stops WITHOUT a shelter. Left: platform of old concrete slabs 29149 to 29162, kerb of pale stones 7.5 m left of the line, bus sign on a grey post 29156.5, white-grey concrete bin, low red-brown plank bench without a back. Right: the same 29267 to 29280, kerb 5.8 m right, sign 29277.3, bin 29276, bench 29274. No cut-in bay: the asphalt is only wider there, outside a thick white line that is solid by the platform and dashed before and after it. Road 136: middle dash 3 to 4 m, gap 9 to 13, NO edge lines. Gravel mouths R 29113 to 29121 and L 29210 to 29226.",
+   "builder has wrong": "solid edge lines on both sides (there are none); a bay with an edge of its own at 29155 L and 29272 R",
+   "not seen": "name on the bus signs: too small to read"
+  },
+  {
+   "s": 30857,
+   "at": [
+    54.68433,
+    23.38169
+   ],
+   "what": "stop left; right one at 30939; Miško g. at 30796",
+   "way": 115,
+   "dates": [
+    "2026-07"
+   ],
+   "views": {
+    "ahead": "30775 + zoom, 30856, 30916 zoom",
+    "left": "30796 (Miško g.) + zoom, 30856",
+    "right": "30941",
+    "back": "30868 zoom, 30965"
+   },
+   "found": "Both stops WITHOUT a shelter: slab platforms L 30852 to 30867, R 30933 to 30948, sign, pale concrete bin, low red-brown bench. Miško g. is an ASPHALT street 5 to 6 m wide going N, mouth 30785 to 30810; GIVE-WAY on its W side; on its E side a white board \"MIŠKO g.\" above a round \"10t\" sign. Two old oaks R 30805 and 30816, gravel track R 30800 to 30815. Brown board L 30825 \"← NENDRINIŲ KAPINYNAS 0,4\" for those from the E. Middle line: one line 30771 to 30793, short dashes 30793 to 30812 across the mouth, one line to ~30840, small gaps to ~30890.",
+   "builder has wrong": "edge lines (none); bays; nothing noted of the street sign, the 10t limit and the brown board",
+   "not seen": "Miško g. looked at only from its mouth; name on the bus signs"
+  },
+  {
+   "s": 31283,
+   "at": [
+    54.68279,
+    23.38775
+   ],
+   "what": "bridge over the Skriaudupis",
+   "way": 111,
+   "dates": [
+    "2026-07"
+   ],
+   "views": {
+    "ahead": "31266",
+    "left": "31289",
+    "right": "31289",
+    "back": "31336"
+   },
+   "found": "One sees that it is a bridge: low concrete parapets 31284 to 31292, ~0.55 m high, the right one painted white, the left one bare grey, each with a red round handrail on grey posts; grey steel GUARD RAILS on both sides before it (end at 31283, start behind the first camera, before 31266) and after it (L 31293 to ~31314, R 31295 to ~31316) with black-white plates on their ends; blue boards \"SKRIAUDUPIS\" R 31282 and L 31298; middle line SOLID from 31155 to 31330; no edge lines. The brook itself is hidden by reeds and willows.",
+   "builder has wrong": "no bridge, rails, parapets or boards; edge lines; broken middle line",
+   "not seen": "where the rails before the bridge begin (behind the camera at 31266; written from 31262)"
+  },
+  {
+   "s": 31493,
+   "at": [
+    54.68222,
+    23.39087
+   ],
+   "what": "side road at the W end of Gavaltuva, right",
+   "way": 107,
+   "dates": [
+    "2026-07"
+   ],
+   "views": {
+    "ahead": "31407 zoom, 31501",
+    "right": "31501, 31605",
+    "back": "31501 + zoom"
+   },
+   "found": "Worn grey asphalt with gravel, 5 to 6 m wide, goes off SSW, mouth 31483 to 31503; GIVE-WAY 31497.8, ~15 m off, for those on it; white street-name board on its W side. Middle line of 136: short dashes across the mouth 31482 to 31501, one line on both sides of it (31455 to 31482, 31501 to 31551). Warning triangles for it: R 31226.7 for the rider, L 31715.7 for those from the E. A long low barn of orange-red brick with a grey slate roof R 31538 to 31584, ~41 m off, a row of wooden poles with struts R 31571 to 31688.",
+   "builder has wrong": "not in the first round",
+   "not seen": "name on the street board; the road further in than ~26 m"
+  },
+  {
+   "s": 32445,
+   "at": [
+    54.67972,
+    23.40504
+   ],
+   "what": "Gavaltuva, village sign, houses up to 33600",
+   "way": 107,
+   "dates": [
+    "2026-07 to 32752",
+    "2024-05 from 32803"
+   ],
+   "views": {
+    "ahead": "32395, 32476, 32565, 32690, 32721, 32752, 32803, 32833, 32956, 33080, 33203, 33326, 33367, 33456, 33579",
+    "left": "32669, 33610",
+    "right": "32752, 32803, 33367, 33610",
+    "back": "32721, 32803, 33693"
+   },
+   "found": "Village sign R 32414.5 (white, black letters). An open village: only a few houses, all on the RIGHT, 22 to 60 m off, single gardens; left side fields, birches and thickets. Lamps (grey steel) R 32730 to 32834 by Šešupės g. and the stop, and two more R 32956 and 33037. No pavement; a narrow old asphalt footpath 4 m off the asphalt R ~32841 to 32890, trodden paths R 32940 to 32968, 33037 to 33062 and 33214 to 33230. Black iron fence with an iron gate R 33033 to 33062 before a brown house with a dark red roof; a low house with a green sheet roof R 33074. Orange VAIKAI board also L 32858 for those from the E. RAISED ZEBRA TABLE at 32698 to 32706 with checkerboard ramps, pedestrian signs with two faces on both sides, red-white posts; hump sign R 32640; orange \"VAIKAI\" board R 32601. Filling station R ~33360: tall blue-white price board, solar panels in two rows 33333 to 33360 at 28 to 50 m, hangars R 33400 to 33480 at 85 to 100 m.",
+   "builder has wrong": "the sign stands at 32414, not 32445; no crossing, no hump, no lamps, no filling station; edge lines (none)",
+   "not seen": "name of the filling station; how the houses more than 40 m off look from near"
+  },
+  {
+   "s": 32667,
+   "at": [
+    54.67915,
+    23.40834
+   ],
+   "what": "Gavaltuva stop, left; right one with shelter at 32803",
+   "way": 106,
+   "dates": [
+    "2026-07 (left)",
+    "2024-05 (right)"
+   ],
+   "views": {
+    "ahead": "32565, 32752, 32803",
+    "left": "32669",
+    "right": "32803",
+    "back": "32721, 32803"
+   },
+   "found": "Left: NO shelter: slab platform 32665.5 to 32680, sign, bench without back, broken white bin. Right: SHELTER 32801 to 32805, 3.5 x 1.2 x 2.3 m, dark brown-maroon walls, FLAT roof with a pale grey edge, red-brown bench, a big coloured picture on the inner back wall, open to the road; on a slab platform 32797 to 32809; blue bus sign 32807. Both: wider asphalt behind a thick line, no bay.",
+   "builder has wrong": "bays; no word on the shelter's look",
+   "not seen": "what the big picture shows is left out on purpose (advert)"
+  },
+  {
+   "s": 33615,
+   "at": [
+    54.67665,
+    23.42245
+   ],
+   "what": "high-voltage line across the road",
+   "way": 107,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "33579",
+    "left": "33610",
+    "right": "33610 (looking up)",
+    "back": "33693"
+   },
+   "found": "NO lattice towers: single round grey concrete poles ~15 m high with three wires, next pole R 33615.7 at ~41 m off the asphalt; the line crosses the road at ~33611 at right angles; the pole on the left is far off in the field. A lower wooden line runs along the right side (33604.6, 14 m off). Solar panels: yes, R 33333 to 33360 on low frames, two rows. Signs: R 33618 one board, upper half blue \"VINČAI 3\", lower half white \"GAVALTUVA\" crossed in red. Guard rails L 33693 to 33753, R 33693 to 33727.",
+   "builder has wrong": "if steel lattice towers are drawn: wrong; edge lines; the middle line is solid from 33591 to 33779",
+   "not seen": "the left pole's place"
+  },
+  {
+   "s": 33847,
+   "at": [
+    54.67604,
+    23.4259
+   ],
+   "what": "warning triangle, left",
+   "way": 107,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "33828 (left)",
+    "back": "33858 (left), 33895 zoom"
+   },
+   "found": "Triangle \"crossing with small roads\" over a white plate with the plan of the crossing (one small road left, one right), faces those from the E. Tall trees on both sides of the road 33780 to 33900: left birches and one very thick trunk 33842, right oaks and maples, a chestnut 33856.",
+   "builder has wrong": "sign missing",
+   "not seen": ""
+  },
+  {
+   "s": 34446,
+   "at": [
+    54.67447,
+    23.43482
+   ],
+   "what": "Uosių g., crossing of small roads",
+   "way": 107,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "34431 zoom, 34473",
+    "back": "34431 zoom"
+   },
+   "found": "Right a gravel mouth ~34438 to 34455, left a narrow earth mouth ~34463 to 34470. Middle line short dashes 34438 to 34447, one line before (from 34401) and after it (to 34464). Birch avenue on both sides before and after. Triangle L 34624 (side road left) for those from the E.",
+   "builder has wrong": "edge lines; middle line",
+   "not seen": "a small white board R 34433 and a narrow board L 34475 are not readable"
+  },
+  {
+   "s": 34861,
+   "at": [
+    54.67337,
+    23.44099
+   ],
+   "what": "Vinčų geležinkelio stotis stop, left; right one with shelter at 35005",
+   "way": 107,
+   "dates": [
+    "2026-07"
+   ],
+   "views": {
+    "ahead": "34840, 34983",
+    "left": "34862, 34881",
+    "right": "35004 (twice)",
+    "back": "34972"
+   },
+   "found": "Left: NO shelter: slab platform 34852 to 34868, bus sign, concrete bin, plank bench under pines and spruces. Right: small SHELTER 35003 to 35006: rust-brown steel frame, pale grey corrugated sheet walls, thin nearly flat dark roof, red bench; platform 34999 to 35014; sign 35011.7, round bin 35007.",
+   "builder has wrong": "bays; the right shelter needs this look",
+   "not seen": ""
+  },
+  {
+   "s": 34908,
+   "at": [
+    54.67324,
+    23.44169
+   ],
+   "what": "level crossing by Vinčai station (3 tracks)",
+   "way": 107,
+   "dates": [
+    "2026-07"
+   ],
+   "views": {
+    "ahead": "34840, 34881, 34912",
+    "left": "34881, 34912",
+    "right": "34912",
+    "back": "34942, 34972"
+   },
+   "found": "THREE tracks (~34902.6, 34908.4, 34914.9) straight across, NOT electrified, black rubber panels between the rails. Half BARRIERS red-white (R ~34905, L ~34928), red light signals, STOP together with a double St Andrew's cross on both sides (R 34892, L 34933), stop lines 34892.7 and ~34931, solid middle line from 34787 to 35040 but for dashes 34950 to 34958. On the W side, on BOTH sides of the road: triangle \"level crossing with gates\" over a board with three red stripes at 34603, a board with two stripes at 34719.5, the triangle again over a board with one stripe at 34834 to 34836. W guard rails on all four sides. Beside the W track a wall ~3 m high of glass and dark red-brown boards on both sides of the road. Four or five grey bent-arm lamps. A foot crossing with yellow lines 6 to 8 m left. Station house L, front ~32 m off the asphalt, 34875 to ~34890: orange-red brick, red sheet roof, board \"VINČAI\" over the door; yard mouth 34872 to 34884; platform with reddish pavers. Red-white lattice mast ~95 m N of the road. Container and heaps of earth R (building work).",
+   "builder has wrong": "solid line too short; barriers, rails, walls, lamps, stop signs and crosses missing",
+   "not seen": ""
+  },
+  {
+   "s": 36157,
+   "at": [
+    54.66994,
+    23.46026
+   ],
+   "what": "Vinčai, village sign, houses up to 36613",
+   "way": 107,
+   "dates": [
+    "2026-07"
+   ],
+   "views": {
+    "ahead": "36128 + zoom, 36222, 36365, 36439, 36509",
+    "left": "36439, 36509",
+    "right": "none",
+    "back": "36222, 36365, 36541"
+   },
+   "found": "The sign R 36170 reads \"VINČAI\" (white, black letters, two grey posts). Diamond with a white plate R 36214.5. Žilvičių g. L 36205 to 36240 is ASPHALT. Scattered houses on the left behind birches, blue spruces and thujas, right side wheat fields. No kerb; a narrow old footway of slabs L 36354 to 36400. Blue direction board R 36342 \"← 230 KAZLŲ RŪDA KAUNAS / MARIJAMPOLĖ 230 →\". Poles left with 3 to 5 wires.",
+   "builder has wrong": "name: builder has \"Klevinkalnis\"",
+   "not seen": "what the back of the board L 36175 to 36182 says; what stands behind the thuja hedges"
+  },
+  {
+   "s": 36435,
+   "at": [
+    54.6692,
+    23.4644
+   ],
+   "what": "gravestone workshop, left",
+   "way": 107,
+   "dates": [
+    "2026-07"
+   ],
+   "views": {
+    "ahead": "36365",
+    "left": "36439",
+    "right": "none",
+    "back": "36541"
+   },
+   "found": "L 36427 to 36449, front ~26 m off the asphalt: flat-roofed building ~5 m high, light grey sheet, dark grey band under the eave, wide windows; paved yard full of black, grey and red-brown polished stones; in front, ~9 m off the asphalt, grey ribbed sheet panels 36422 to 36427 and 36443 to 36448 and between them a black open bar fence. A broad worn apron of asphalt and gravel 36405 to 36460. Beside it an old timber house with a grey gable roof (36405 to 36420).",
+   "builder has wrong": "nothing noted there",
+   "not seen": ""
+  },
+  {
+   "s": 36511,
+   "at": [
+    54.669,
+    23.46553
+   ],
+   "what": "Vinčai stop, left; shelter 60 m to the right at 36609",
+   "way": 108,
+   "dates": [
+    "2026-07"
+   ],
+   "views": {
+    "ahead": "36439, 36509",
+    "left": "36509 (twice)",
+    "right": "none",
+    "back": "36541"
+   },
+   "found": "Left: SHELTER 36513 to 36517, 4 m long, rusty steel frame, pale grey corrugated sheet, nearly flat sheet roof, plank bench, on the back of a slab platform 36504 to 36518; sign with two plates 36507, white bin 36509, two lindens behind, concrete pole with strut and lamp 36524. The one \"60 m to the right\" stands on ROAD 230, SW of the corner: old CONCRETE shelter with a rising flat roof on the SE side, slab platform ~21 m long with a kerb; a second small steel shelter on the NW side ~30 m further SW.",
+   "builder has wrong": "bay",
+   "not seen": ""
+  },
+  {
+   "s": 36613,
+   "at": [
+    54.66872,
+    23.46704
+   ],
+   "what": "Vinčai, where road 136 meets road 230",
+   "way": 71,
+   "dates": [
+    "2026-07 (136 and SW arm)",
+    "2024-05 (mouth, NE arm)"
+   ],
+   "views": {
+    "from 136 (W)": "36572, 36592",
+    "from the NE": "36637, 36678, 36719 (back)",
+    "from the SW": "21 m and 53 m away",
+    "from the middle": "36616: ahead, NE, SW, back; 36647 left"
+   },
+   "found": "T junction. The ride on road 136 GIVES WAY (triangle R 36588, 2.5 m off) and turns LEFT onto road 230. No islands. Mouth ~30 m wide, no stop line, only very worn dashes along 230. Solid middle line on 136 up to the mouth; on 230 broken in the mouth, solid from ~36628. Road 230 has solid edge lines. On its left side a turn lane outside a broken line 36645 to 36680. Blue boards opposite the mouth (KAZLŲ RŪDA 16 / KAUNAS 41 / MARIJAMPOLĖ 14) and L 36626 and 36671 for those from the NE; chevrons L 36678 and 36713. Old footway ~1.3 m wide L from the corner to ~36690, a row of low thujas behind it. SW arm: solid lines, two stops.",
+   "builder has wrong": "no give-way sign, turn lane, boards or footway",
+   "not seen": "what the triangle L 36648 shows (seen from behind); whether a village-end sign stands on 230 (none seen up to 37000)"
+  },
+  {
+   "s": 37300,
+   "at": [
+    54.6726,
+    23.47531
+   ],
+   "what": "southernmost corner, by road 230: 37284 left, 37313 right",
+   "way": 53,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "from the SW": "37240, 37274 zoom",
+    "from the NE": "37332 back",
+    "from the left arm": "on road 2643, 37 m away",
+    "from the right arm": "24 m away",
+    "from the middle": "37296: ahead, left, right"
+   },
+   "found": "The ride has PRIORITY (diamond R ~37251) and goes straight on. Left road 2643, asphalt 5.6 m, right a side road, asphalt ~6 m; both have a STOP sign (8 m and 11 m off 230), no stop line. No islands, no guard rails. Middle broken 37270 to 37293 and 37305 to 37321, solid else; left edge line broken along 2643, right one broken 37302 to 37320. Boards KAZLIŠKIAI 1 R 37262 and L 37295, KAUNAS 40 / MARIJAMPOLĖ R 37272. White marker posts with orange reflectors at the right arm, pale cabinet 13 m R 37306.",
+   "builder has wrong": "nothing noted; edge lines are solid only outside the mouths",
+   "not seen": "the kilometres after MARIJAMPOLĖ on that board (looks like 18)"
+  },
+  {
+   "s": 37554,
+   "at": [
+    54.67396,
+    23.47847
+   ],
+   "what": "where the paint of road 230 changes",
+   "way": 53,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "37541, 38604, 38960, 39475, 39604 (each with zoom)",
+    "back": "37599, 38685, 39054, 39377, 39475, 39698"
+   },
+   "found": "All three lines change at the same places: middle with long gaps and both edge lines BROKEN (3 m, gap 2.5 to 3) 37554 to 38617, 38987 to 39613; middle with small gaps and edge lines SOLID 37480 to 37554, 38617 to 38987, 39613 to 39760. Right edge line missing at 39377; it is there again at 39460.",
+   "builder has wrong": "edge lines are not solid all along",
+   "not seen": "the right edge line between 39390 and 39460: where it begins again"
+  },
+  {
+   "s": 38747,
+   "at": [
+    54.68037,
+    23.49336
+   ],
+   "what": "Seliama stop, left; right one with shelter at 38885",
+   "way": 53,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "38685 + zoom, 38793, 38886",
+    "left": "38746",
+    "right": "38886",
+    "back": "38746, 38832 + zoom, 38886"
+   },
+   "found": "Left: NO shelter: the bus sign stands on a narrow kerbed ISLAND 38724 to 38763 whose middle (38739 to 38755) is a platform of red-brown pavers; behind it a paved lay-by 38712 to 38783 with two benches, a round bin, an info board, a flagpole and, ~70 m off, a granite monument in a lawn. Right: SHELTER 38884 to 38888: grey steel posts, walls of dark brown-black boards, arched pale grey see-through roof; slab platform 38879.5 to 38893; sign 38889, square concrete bin.",
+   "builder has wrong": "a plain bay on the right only; the lay-by with its island is missing",
+   "not seen": "the writing on the plates"
+  },
+  {
+   "s": 38801,
+   "at": [
+    54.68066,
+    23.49404
+   ],
+   "what": "Kazio Griniaus g., right",
+   "way": 53,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "from the SW": "38793",
+    "from the NE": "38832 back + zoom",
+    "from the arm": "37 m away",
+    "from the middle": "38798 right"
+   },
+   "found": "Road 2617, asphalt ~5.5 m, no paint, runs off SE; GIVE-WAY 14.5 m off on its NE side; no stop line, no island. Road 230: middle short dashes 38784 to 38816, two lines side by side from 38816 to ~38882; right edge line broken off 38786.6 to 38813; left edge line solid. Boards \"← SELEMA 2\" R 38788.5, \"← MARIJAMPOLĖ 17 / KAUNAS 38 →\" L 38796.5, brown \"K. GRINIAUS KAPAS\" R 38693.5 and L 38808.",
+   "builder has wrong": "nothing noted there",
+   "not seen": ""
+  },
+  {
+   "s": 39800,
+   "at": [
+    54.68604,
+    23.50651
+   ],
+   "what": "poles along the right side, 39737 to 39857",
+   "way": 53,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "39698, 39800",
+    "left": "39800",
+    "right": "39800",
+    "back": "39870"
+   },
+   "found": "A LOW line of one or two thin wires on wooden poles ~7.5 to 8 m high, 23 to 34 m right of the asphalt: 39759.5, 39827.7 and a concrete A-pole 39860. A second line, three wires on 10 m poles with struts, CROSSES the road at ~39788 to 39790 (poles L 18 and 28 m off, R 30 m off). Middle line solid here, edge lines solid.",
+   "builder has wrong": "if tall towers are drawn: wrong",
+   "not seen": ""
+  },
+  {
+   "s": 40033,
+   "at": [
+    54.68749,
+    23.50906
+   ],
+   "what": "left bend by the old cemetery of Račyliškė",
+   "way": 33,
+   "dates": [
+    "2024-05"
+   ],
+   "views": {
+    "ahead": "39900, 39949, 40033",
+    "back": "39900, 40033, 40105"
+   },
+   "found": "Middle and both edge lines SOLID, worn, 39893 to 40264. Sandy track L ~40052 beside the old trees of the cemetery, gravel mouth R ~40052, an old picket fence and tall maples behind it. Gravel mouth of a side road R 39859 to 39885 with short middle dashes 39870 to 39886.",
+   "builder has wrong": "",
+   "not seen": "in the bend metres are only good to about 8"
+  }
+ ]
+}

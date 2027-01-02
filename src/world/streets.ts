@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Buf, Frame, box, canvas, canvasTexture, hex, seeded, tube, type RGB } from './buildings';
 import { raiseBridge } from './bridge';
+import { raiseDecks } from './decks';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
 import { KERB_H, KERB_W, slabs } from './footing';
@@ -9,7 +10,7 @@ import { groundMaterial, type Surface } from './ground';
 import { NOISE } from './noise.glsl';
 import { Pieces } from './pieces';
 import { trunk, woodenPole } from './poles';
-import { texture } from './textures';
+import { small, texture } from './textures';
 import { pause } from './thrift';
 import type { WorldPart } from './types';
 
@@ -44,7 +45,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
 
   // ---------------------------------------------------------------- kerb stones
   const kerbs = new Buf(), bank = new Buf(); // the bank is the earth heaped against the back of the stones
-  const high = kerbHeight(info.drops);
+  const high = kerbHeight(info.drops), faces = small() ? [0, 2] : [0, 1, 2, 3]; // where memory is short, without the rounded edge and the back, which is in the earth
   for (const line of info.kerbs) {
     const pts = resample(line, 1);
     if (pts.length < 2) continue;
@@ -73,10 +74,10 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     for (let i = 0; i + 1 < rows.length; i++) {
       const A = rows[i]!, B = rows[i + 1]!, n = normal[i]!, len = Math.hypot(pts[i + 1]![0] - pts[i]![0], pts[i + 1]![1] - pts[i]![1]);
       const t = 0.86 + rnd() * 0.24, c: RGB = [t, t * 0.985, t * 0.95];
-      for (let k = 0; k + 1 < prof.length; k++) {
+      for (const k of faces) {
         const nx = n[0] * side, nn = n[1] * side;
         const nor: V3 = k === 0 ? [-nx, 0.05, nn] : k === 1 ? [-nx * 0.7, 0.7, nn * 0.7] : k === 2 ? [0, 1, 0] : [nx, 0, -nn];
-        const quad: V3[] = [A[k]!, B[k]!, B[k + 1]!, A[k + 1]!], uv: P2[] = [[run, k * 0.2], [run + len, k * 0.2], [run + len, k * 0.2 + 0.15], [run, k * 0.2 + 0.15]];
+        const to = faces.length < 4 && !k ? 2 : k + 1, quad: V3[] = [A[k]!, B[k]!, B[to]!, A[to]!], uv: P2[] = [[run, k * 0.2], [run + len, k * 0.2], [run + len, k * 0.2 + 0.15], [run, k * 0.2 + 0.15]];
         if (side < 0) { quad.reverse(); uv.reverse(); }
         kerbs.poly(quad, nor, uv, c);
       }
@@ -158,7 +159,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
 
   await pause();
   // ---------------------------------------------------------------- paint
-  const paint = new Buf(), white: RGB = [1, 1, 1], yellow: RGB = [0.62, 0.45, 0.1], bright: RGB = [0.98, 0.76, 0.2], tyre: RGB = [0.1, 0.1, 0.2];
+  const paint = new Buf(), white: RGB = [1, 1, 1], yellow: RGB = [0.62, 0.45, 0.1], bright: RGB = [0.98, 0.76, 0.2], tyre: RGB = [0.1, 0.1, 0.2], worn: RGB = [0.42, 0.13, 0.09]; // old red paint of a cycle crossing
   /** A strip of paint from a to b, cut into short lengths so it follows the ground. */
   const strip = (a: P2, b: P2, w: number, height: (e: number, n: number) => number, tint = white) => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -171,7 +172,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     }
   };
   const lay = (e: number, n: number) => surface.at(e, n) + 0.012;
-  for (const [e0, n0, e1, n1, w, tone] of info.lines) strip([e0, n0], [e1, n1], w, lay, tone === 2 ? tyre : tone === 3 ? bright : tone ? yellow : white);
+  for (const [e0, n0, e1, n1, w, tone] of info.lines) strip([e0, n0], [e1, n1], w, lay, tone === 2 ? tyre : tone === 3 ? bright : tone === 4 ? worn : tone ? yellow : white);
   for (const [e, n, x, y] of info.teeth) {
     const at = (t: number, o: number): V3 => { const a = e + x * t - y * o, b = n + y * t + x * o; return [a, lay(a, b), -b]; };
     paint.poly([at(0, -0.25), at(0.65, 0), at(0, 0.25)], [0, 1, 0], [[0, 0], [1, 0], [0, 1]], white);
@@ -219,8 +220,8 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
     box(posts, f, -0.06, 0.06, 0.92, 1.0, -0.04, 0.04, pale);
     box(posts, f, -0.022, 0.022, 0.76, 0.88, 0.042, 0.046, (hit?.off ?? 0) > 0 ? pale : hex('#c4531d'));
   }
-  for (const [e, n, high] of [...info.twins.map((q) => [...q, 9] as const), ...(info.masts ?? [])]) {
-    const p = route.at(surface.locate(e, n)?.s ?? 0), f = Frame.facing(e, n, surface.at(e, n), p.dx, p.dn), dark = hex('#24272a');
+  for (const [e, n, high, colour = '#24272a'] of [...info.twins.map((q): [number, number, number, string?] => [...q, 9]), ...(info.masts ?? [])]) {
+    const p = route.at(surface.locate(e, n)?.s ?? 0), f = Frame.facing(e, n, surface.at(e, n), p.dx, p.dn), dark = hex(colour);
     tube(posts, [f.p(0, -0.3, 0), f.p(0, 1.2, 0), f.p(0, 1.26, 0), f.p(0, high, 0)], [0.09, 0.09, 0.068, 0.045], 10, dark, true);
     for (const k of [-1, 1]) {
       tube(posts, [f.p(0, high - 0.3, 0), f.p(k * 0.5, high + 0.02, 0), f.p(k * 1.5, high + 0.12, 0)], 0.03, 7, dark);
@@ -261,6 +262,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
   });
 
   const deck = info.bridge ? raiseBridge(info.bridge, { walk, posts, strip }, (e, n) => surface.at(e, n)) : new Buf();
+  if (data.meta.decks) raiseDecks(data.meta.decks, route, { deck, posts, strip }, (s, side) => data.roadHalfAt(s, side), (e, n) => surface.under(e, n));
 
   await pause();
   // ---------------------------------------------------------------- materials
@@ -285,7 +287,8 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
         vec2 p = vWorld.xz;
         float n1 = fbm(p * 0.9), n3 = vnoise(p * 7.0), n4 = vnoise(p * 31.0);
         diffuseColor.rgb = vec3(0.62, 0.61, 0.57) * vColor * (0.82 + 0.25 * n4);
-        diffuseColor.a = (0.55 + 0.45 * smoothstep(0.22, 0.6, n3 * 0.5 + n1 * 0.6)) * (0.8 + 0.2 * n4) * (vColor.r < 0.3 ? 0.17 : vColor.b < 0.5 ? (vColor.r > 0.7 ? 0.8 : 0.45) : 1.0); // yellow paint is old and faint, tyre marks fainter still`);
+        diffuseColor.a = (0.55 + 0.45 * smoothstep(0.22, 0.6, n3 * 0.5 + n1 * 0.6)) * (0.8 + 0.2 * n4) * (vColor.r < 0.3 ? 0.17 : vColor.b < 0.5 ? (vColor.r > 0.7 ? 0.8 : 0.45) : 1.0); // yellow paint is old and faint, tyre marks fainter still
+        if (vColor.r > 3.0 * vColor.g) diffuseColor.a *= smoothstep(0.34, 0.60, n1 * 0.55 + n3 * 0.40 + n4 * 0.12); // the red has gone in patches, first where wheels turn`);
     },
   });
   const tar = texture('/assets/tex/asphalt_clean_diffuse.jpg', 'color'), bumps = texture('/assets/tex/asphalt_clean_nor_gl.jpg', 'data');
@@ -296,6 +299,7 @@ export async function buildStreets(env: Environment, data: WorldData, surface: S
   await add(posts, solid, 'posts', true);
   await add(wires, solid, 'wires', false);
   if (info.paved) for (const [b, m, name, reach] of (await import('./crossroads')).crossroads(env, data, surface, high)) await add(b, m, name, false, reach);
+  if (info.tracks?.length) for (const layer of (await import('./railway')).railway(env, data, surface)) await add(...layer);
   object.userData.stats = { kerbs: kerbs.triangles, walk: walk.triangles, paint: paint.triangles };
   return pieces;
 }

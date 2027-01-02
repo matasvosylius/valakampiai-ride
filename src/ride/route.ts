@@ -1,4 +1,4 @@
-/** The closed loop: position, height and gradient at any distance. */
+/** The way there is to ride: position, height and gradient at any distance. Most ways are loops. An open one leads from one place to another. */
 export interface GhostLap {
   time: number;
   avgPower: number;
@@ -15,7 +15,11 @@ export interface RouteData {
   x: number[]; // metres east of origin
   n: number[]; // metres north of origin
   z: number[]; // metres above sea level
+  /** Only where the way is no loop: metres to its start line and to its finish line. The road goes on for a while beyond both. */
+  open?: readonly [number, number];
   ghost: GhostLap[];
+  /** Where the loop follows a path for bikes: the road beside it, from which point on, half as wide as this, a place for every point of the loop; `isles` as in beside.ts. `z`: how high it lies there, `deep`: how deep the ditch between the two is. */
+  beside?: { from: number; half: number; x: number[]; n: number[]; z?: number[]; deep?: number[]; isles?: [number, number][] }[];
 }
 
 export interface RoutePoint {
@@ -28,15 +32,31 @@ export interface RoutePoint {
 }
 
 const KY = 111132;
+/** Metres one can ride on beyond the lines of an open way: time to see how it went and to turn round. The road that is drawn is longer still, so nobody sees its end. */
+export const BEYOND = 200;
 
 export class Route {
   readonly length: number;
   readonly count: number;
   readonly ds: number;
   readonly grades: Float32Array;
+  /** Where an open way has its start line and its finish line; null for a loop. */
+  readonly open: readonly [number, number] | null;
+  /** Metres from line to line: once round the loop, or from the start to the finish. */
+  readonly lap: number;
+  /** Where the lap is counted from: the parts of a lap time, for one. */
+  readonly zero: number;
+  /** From where to where one can ride and look around. */
+  readonly from: number;
+  readonly to: number;
 
   constructor(readonly data: RouteData) {
     this.length = data.length;
+    this.open = data.open ?? null;
+    this.zero = this.open ? this.open[0] : 0;
+    this.lap = this.open ? this.open[1] - this.open[0] : data.length;
+    this.from = this.open ? this.open[0] - BEYOND : 0;
+    this.to = this.open ? this.open[1] + BEYOND : data.length;
     this.count = data.x.length;
     this.ds = data.length / this.count;
     this.grades = new Float32Array(this.count);
@@ -49,15 +69,40 @@ export class Route {
     }
   }
 
+  /** The same point of the loop. An open way has no more points beyond its ends. */
   wrapIndex(i: number): number {
-    return ((i % this.count) + this.count) % this.count;
+    return this.open ? Math.min(this.count - 1, Math.max(0, i)) : ((i % this.count) + this.count) % this.count;
   }
 
+  /** The same place, counted from the beginning of the loop. An open way ends where it ends. */
   wrap(s: number): number {
-    return ((s % this.length) + this.length) % this.length;
+    return this.open ? Math.min(this.length - 1e-6, Math.max(0, s)) : ((s % this.length) + this.length) % this.length;
   }
 
-  private lerp(arr: ArrayLike<number>, s: number): number {
+  /** Metres from one place on to another: round the loop if need be. On an open way it is behind when less than 0. */
+  ahead(from: number, to: number): number { return this.open ? to - from : this.wrap(to - from); }
+
+  /** The same place as `s`, counted so that it lies closest to `to`. */
+  close(s: number, to: number): number {
+    const L = this.length;
+    return this.open ? s : to + ((((s - to) % L) + L * 1.5) % L) - L / 2;
+  }
+
+  /** The nearest place where one can be. */
+  within(s: number): number { return this.open ? Math.min(this.to, Math.max(this.from, s)) : this.wrap(s); }
+
+  /** Is there any road? */
+  has(s: number): boolean { return !this.open || (s >= 0 && s <= this.length); }
+
+  /** Where the nearest line across the road is, for a loop whose laps begin at `line`. */
+  lineNear(s: number, line: number): number { return this.open ? this.open[s - this.open[0] < this.open[1] - s ? 0 : 1] : line; }
+
+  /** `on`: beyond the ends of an open way it goes straight on, else it stays as it is there. */
+  private lerp(arr: ArrayLike<number>, s: number, on = false): number {
+    if (this.open) {
+      const f = s / this.ds, i = Math.min(this.count - 2, Math.max(0, Math.floor(f))), a = arr[i]!, b = arr[i + 1]!;
+      return a + (b - a) * (on ? f - i : Math.min(1, Math.max(0, f - i)));
+    }
     const f = this.wrap(s) / this.ds;
     const i = Math.floor(f);
     const a = arr[this.wrapIndex(i)]!;
@@ -75,14 +120,14 @@ export class Route {
 
   at(s: number): RoutePoint {
     const e = 3;
-    const ax = this.lerp(this.data.x, s - e);
-    const an = this.lerp(this.data.n, s - e);
-    const bx = this.lerp(this.data.x, s + e);
-    const bn = this.lerp(this.data.n, s + e);
+    const ax = this.lerp(this.data.x, s - e, true);
+    const an = this.lerp(this.data.n, s - e, true);
+    const bx = this.lerp(this.data.x, s + e, true);
+    const bn = this.lerp(this.data.n, s + e, true);
     const len = Math.hypot(bx - ax, bn - an) || 1;
     return {
-      x: this.lerp(this.data.x, s),
-      n: this.lerp(this.data.n, s),
+      x: this.lerp(this.data.x, s, true),
+      n: this.lerp(this.data.n, s, true),
       z: this.lerp(this.data.z, s),
       dx: (bx - ax) / len,
       dn: (bn - an) / len,
@@ -101,7 +146,7 @@ export class Route {
   latLon(s: number): [number, number] {
     const [la0, lo0] = this.data.origin;
     const kx = 111320 * Math.cos((la0 * Math.PI) / 180);
-    return [la0 + this.lerp(this.data.n, s) / KY, lo0 + this.lerp(this.data.x, s) / kx];
+    return [la0 + this.lerp(this.data.n, s, true) / KY, lo0 + this.lerp(this.data.x, s, true) / kx];
   }
 }
 

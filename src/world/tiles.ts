@@ -22,24 +22,27 @@ export function places(t: Tiles): Int32Array {
   return out;
 }
 
-/** The same for the graphics card: the place plus one in two bytes, 0 for none. */
-export function placesTexture(t: Tiles): THREE.DataTexture {
-  const px = new Uint8Array(t.cols * t.cols * 2);
-  t.at.forEach((square, i) => { px[square * 2] = (i + 1) & 255; px[square * 2 + 1] = (i + 1) >> 8; });
-  const out = new THREE.DataTexture(px, t.cols, t.cols, THREE.RGFormat, THREE.UnsignedByteType);
+/** The same for the graphics card: the place plus one in two bytes, 0 for none. The highest bit is set for the `marked` places. `more`: two bytes more for every square of the map, in blue and alpha. */
+export function placesTexture(t: Tiles, marked: number[] = [], more?: Uint8Array): THREE.DataTexture {
+  const many = more ? 4 : 2, px = new Uint8Array(t.cols * t.cols * many);
+  t.at.forEach((square, i) => { px[square * many] = (i + 1) & 255; px[square * many + 1] = (i + 1) >> 8; });
+  for (const i of marked) px[t.at[i]! * many + 1]! |= 128;
+  if (more) for (let i = 0; i < more.length; i += 2) { px[i * 2 + 2] = more[i]!; px[i * 2 + 3] = more[i + 1]!; }
+  const out = new THREE.DataTexture(px, t.cols, t.cols, more ? THREE.RGBAFormat : THREE.RGFormat, THREE.UnsignedByteType);
   out.unpackAlignment = 1;
   out.needsUpdate = true;
   return out;
 }
 
 const f = (v: number) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
-/** GLSL: `vec2 name(sampler2D places, vec2 p)`, where in the file the place p = (x, z) is, from 0 to 1, or (-1, -1) if in no square. */
-export function placeGlsl(name: string, t: Tiles): string {
+/** GLSL: `vec2 name(sampler2D places, vec2 p)`, where in the file the place p = (x, z) is, from 0 to 1, or (-1, -1) if in no square. With marks also `bool nameMarked(places, p)`. */
+export function placeGlsl(name: string, t: Tiles, marks = false): string {
   const full = t.px + 2 * t.rim;
-  return /* glsl */ `
+  return /* glsl */ `${marks ? `
+bool ${name}Marked(sampler2D places, vec2 p) { return texture2D(places, (floor((p + vec2(${f(-t.x0)}, ${f(t.n1)})) / ${f(t.size)}) + 0.5) / ${f(t.cols)}).g > 0.5; }` : ''}
 vec2 ${name}(sampler2D places, vec2 p) {
   vec2 g = (p + vec2(${f(-t.x0)}, ${f(t.n1)})) / ${f(t.size)}, c = floor(g), k = floor(texture2D(places, (c + 0.5) / ${f(t.cols)}).rg * 255.0 + 0.5);
-  float i = k.x + k.y * 256.0 - 1.0;
+  float i = k.x + ${marks ? 'mod(k.y, 128.0)' : 'k.y'} * 256.0 - 1.0;
   if (i < 0.0) return vec2(-1.0);
   float row = floor((i + 0.5) / ${f(t.across)});
   return (vec2(i - row * ${f(t.across)}, row) * ${f(full)} + ${f(t.rim)} + (g - c) * ${f(t.px)}) / vec2(${f(t.across * full)}, ${f(t.down * full)});

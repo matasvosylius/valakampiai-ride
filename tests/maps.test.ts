@@ -9,22 +9,34 @@ import { PACKED } from '../src/world/pack';
 import type { StreetData } from '../src/world/paving';
 import { inRows, lapNews } from '../src/ui/loop';
 import type { WorldData } from '../src/world/data';
+import { Heights } from '../src/world/heights';
 import { RoadIndex, Surface } from '../src/world/ground';
 import { coarser, places, type Tiles } from '../src/world/tiles';
 import type { WorldMeta } from '../src/world/types';
-import { byUse } from '../src/world/house-facts';
+import { byUse, type HouseFact, type Look, type RoofKind } from '../src/world/house-facts';
 
-/** What the two long loops have, at least: a table that is empty by mistake would pass most tests. `steep` is the most a road there climbs. */
+/** What the long loops have, at least: a table that is empty by mistake would pass most tests. `steep` is the most a road there climbs, `rough` the stretches that nobody has looked at metre by metre: much there is as the open map has it. */
 const LOOPS = {
-  ruda: { limits: [30, 40, 50, 70, 90], fences: 200, plans: 15, paving: 5000, faces: 8, thickets: 12, lone: 50, deep: 5, steep: 0.07 },
-  bezdonys: { limits: [30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 20, deep: 1, steep: 0.11 },
+  ruda: { limits: [30, 40, 50, 70, 90], fences: 200, plans: 15, paving: 5000, faces: 8, thickets: 12, lone: 50, deep: 5, steep: 0.07, rough: [] },
+  bezdonys: { limits: [30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 20, deep: 1, steep: 0.11, rough: [] },
+  'ruda-plus': { limits: [30, 40, 50, 60, 70, 90], fences: 200, plans: 15, paving: 5000, faces: 8, thickets: 12, lone: 50, deep: 5, steep: 0.09, rough: [] },
+  treniruociu: { limits: [20, 30, 40, 50, 60, 70, 90], fences: 150, plans: 15, paving: 500, faces: 0, thickets: 0, lone: 15, deep: 1, steep: 0.14, rough: [[0, 700], [12_297, 12_344], [13_064, 13_104], [13_570, 13_616]] },
 } as const;
+
+/** Every word there is for a house. */
+const HOUSE = {
+  look: { villa: 1, eighties: 1, modern: 1, cottage: 1, shed: 1, institution: 1, block: 1 } satisfies Record<Look, 1>,
+  roof: { gable: 1, halfhip: 1, hip: 1, mansard: 1, flat: 1, slab: 1, arch: 1 } satisfies Record<RoofKind, 1>,
+  wall: { plaster: 1, brick: 1, timber: 1 } satisfies Record<NonNullable<HouseFact['wall']>, 1>,
+  windows: { tall: 1, ribbon: 1, wide: 1, small: 1, church: 1 } satisfies Record<NonNullable<HouseFact['windows']>, 1>,
+};
 
 describe('which map a page shows', () => {
   it('is Valakampiai, unless the address names another one', () => {
     for (const s of ['', '?', '?strava', '?map=valakampiai']) expect(chosen(s)).toBe('valakampiai');
     expect(chosen('?map=ruda')).toBe('ruda');
     expect(chosen('?map=bezdonys')).toBe('bezdonys');
+    expect(chosen('?map=treniruociu')).toBe('treniruociu');
   });
   it('is never one that does not exist', () => {
     for (const s of ['?map=', '?map=paris', '?map=toString', '?map=RUDA']) expect(asked(s)).toBeNull();
@@ -60,7 +72,7 @@ describe('friends on different maps', () => {
     expect(read(write(news({ map: 'valakampiai' }), stamp))!.news.map).toBe('valakampiai');
   });
   it('are told apart on every map', () => {
-    for (const map of ['valakampiai', 'ruda', 'bezdonys'] as const) expect(read(write(news({ map, s: 20_000 }), stamp))!.news).toEqual(news({ map, s: 20_000 }));
+    for (const map of ['valakampiai', 'ruda', 'bezdonys', 'ruda-plus', 'treniruociu'] as const) expect(read(write(news({ map, s: 20_000 }), stamp))!.news).toEqual(news({ map, s: 20_000 }));
   });
   it('do not show up on each other’s road', () => {
     const f = new Friend('a1b2c3', 5268.7);
@@ -72,14 +84,22 @@ describe('friends on different maps', () => {
   });
 });
 
-describe.each(['ruda', 'bezdonys'] as const)('the long loop: %s', (loop) => {
+describe.each(['ruda', 'bezdonys', 'ruda-plus', 'treniruociu'] as const)('the long loop: %s', (loop) => {
   const file = (name: string) => new URL(`../public/data/${loop}/${name}`, import.meta.url), json = <T>(name: string) => JSON.parse(readFileSync(file(name), 'utf8')) as T;
-  const facts = <T>(name: string) => JSON.parse(readFileSync(new URL(`../tools/${loop}/${name}`, import.meta.url), 'utf8')) as T, LEAST = LOOPS[loop];
-  const data = json<RouteData>('route.json'), route = new Route(data), world = json<WorldMeta>('world.json'), streets = json<StreetData>('streets.json');
-  it('is as long as the start page says, closed, and without a break', () => {
-    expect((route.length / 1000).toFixed(1)).toBe(MAPS[loop].km);
+  const own = (name: string): unknown => JSON.parse(readFileSync(new URL(`../tools/${loop}/${name}`, import.meta.url), 'utf8')), LEAST = LOOPS[loop];
+  /** Together with what was taken over for a road that another loop uses too (tools/loop/carry.py). */
+  const facts = <T>(name: string): T => {
+    const mine = own(name); if (loop !== 'ruda-plus') return mine as T;
+    const more = (own('shared.json') as Record<string, unknown>)[name.replace('.json', '')];
+    if (Array.isArray(mine)) return [...more as unknown[], ...mine as unknown[]] as T;
+    const a = more as Record<string, unknown[]>, b = mine as Record<string, unknown[]>;
+    return Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, [...(a[k] ?? []), ...(b[k] ?? [])]])) as T;
+  };
+  const data = json<RouteData>('route.json'), route = new Route(data), world = json<WorldMeta>('world.json'), streets = json<StreetData>('streets.json'), PER = world.per ?? 5; // steps to a metre in trees.bin
+  it('is as long as the start page says, closed unless it has two ends, and without a break', () => {
+    expect((route.lap / 1000).toFixed(1)).toBe(MAPS[loop].km);
     expect(data.name).toBe(MAPS[loop].name);
-    for (let i = 0; i < route.count; i++) {
+    for (let i = 0; i < route.count - (route.open ? 1 : 0); i++) {
       const j = (i + 1) % route.count, step = Math.hypot(data.x[j]! - data.x[i]!, data.n[j]! - data.n[i]!);
       if (step < 1.7 || step > 2.3 || Math.abs(data.z[j]! - data.z[i]!) > 2.2 * LEAST.steep) throw new Error(`Broken near ${i * route.ds} m: ${step} m on, ${data.z[j]! - data.z[i]!} m up`);
     }
@@ -90,7 +110,7 @@ describe.each(['ruda', 'bezdonys'] as const)('the long loop: %s', (loop) => {
   });
   it('has the outline that the loading screen draws', () => {
     const { x, y } = trace(MAPS[loop].outline!), n = x.length;
-    expect(Math.hypot(x[0]! - x[n - 1]!, y[0]! - y[n - 1]!)).toBeLessThan(0.2);
+    if (route.open) expect(Math.hypot(x[0]! - x[n - 1]!, y[0]! - y[n - 1]!)).toBeGreaterThan(5); else expect(Math.hypot(x[0]! - x[n - 1]!, y[0]! - y[n - 1]!)).toBeLessThan(0.2);
     for (let i = 0; i < n; i++) { expect(x[i]!).toBeGreaterThan(VIEW.x + 9); expect(x[i]!).toBeLessThan(VIEW.x + VIEW.w - 9); expect(y[i]!).toBeGreaterThan(VIEW.y + 9); expect(y[i]!).toBeLessThan(VIEW.y + VIEW.h - 9); }
   });
   it('has edges, limits and names all the way round', () => {
@@ -100,20 +120,32 @@ describe.each(['ruda', 'bezdonys'] as const)('the long loop: %s', (loop) => {
     for (const [, v] of world.limits!) expect(LEAST.limits).toContain(v);
   });
   it('keeps everything that stands beside it off the asphalt', () => {
+    const onIsland = (q: unknown[]) => Array.isArray(q[4]) && q[4].some((k) => k === 'keep right' || k === 'pass both'); // in the middle, between the two ways
     const half = (i: number, left: boolean) => (left ? world.roadLeft : world.roadRight)[i]!, bad: string[] = [];
     const off = (e: number, n: number) => { // metres from the edge of the road, less than 0 on it
       let best = Infinity, at = 0;
       for (let i = 0; i < route.count; i++) { const d = (data.x[i]! - e) ** 2 + (data.n[i]! - n) ** 2; if (d < best) { best = d; at = i; } }
       const p = route.at(at * route.ds), left = (e - p.x) * -p.dn + (n - p.n) * p.dx > 0;
+      if ((world.islands ?? []).some(([from, to]) => at * route.ds > from - 1 && at * route.ds < to + 1) && Math.sqrt(best) < 3) return 9; // on an island of stone
       return Math.sqrt(best) - half(at, left);
     };
-    for (const [what, list] of [['sign', streets.signs], ['lamp', streets.lamps ?? []], ['thing', streets.things], ['pole', streets.poles.map((q) => q.p)], ['rail', (streets.barriers ?? []).flat()]] as const) for (const q of list as [number, number, ...unknown[]][]) if (off(q[0], q[1]) < (what === 'rail' ? 0.25 : 0.35)) bad.push(`${what} ${q.join(' ')}`);
+    for (const [what, list] of [['sign', streets.signs], ['lamp', streets.lamps ?? []], ['thing', streets.things], ['pole', streets.poles.map((q) => q.p)], ['rail', (streets.barriers ?? []).flat()]] as const) for (const q of list as [number, number, ...unknown[]][]) if (!onIsland(q) && off(q[0], q[1]) < (what === 'rail' ? 0.25 : 0.35)) bad.push(`${what} ${q.join(' ')}`);
     expect(bad).toEqual([]);
+  });
+  // Beside Nemenčinės pl. two really run along each other, one for each side: the road along the Bezdonys loop has that place in two pieces.
+  it('has no guard rail twice, once from the open map and once as somebody noted it', () => {
+    const rails = (streets.rails ?? []).filter((q) => q.length > 1), bad: string[] = [];
+    const gap = (p: [number, number], line: [number, number][]) => Math.min(...line.slice(1).map((b, i) => { const a = line[i]!, u = [b[0] - a[0], b[1] - a[1]] as const, t = Math.min(1, Math.max(0, ((p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]) / (u[0] ** 2 + u[1] ** 2 || 1))); return Math.hypot(a[0] + u[0] * t - p[0], a[1] + u[1] * t - p[1]); }));
+    const steps = (line: [number, number][]) => line.slice(1).flatMap((b, i) => { const a = line[i]!, n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)); return Array.from({ length: n }, (_, k): [number, number] => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
+    rails.forEach((a, i) => { for (const b of rails.slice(i + 1)) { const side = steps(a).filter((p) => gap(p, b) < 2.5).length; if (side > 5) bad.push(`${side * 2} m at ${a[0]},${a[1]}`); } });
+    expect(bad.length, bad.join('; ')).toBe(loop.startsWith('ruda') ? 0 : 2);
   });
   it('leaves the road clear of the fences, hedges and gardens noted beside it', () => {
     const near = (e: number, n: number) => { let best = Infinity, at = 0; for (let i = 0; i < route.count; i++) { const d = (data.x[i]! - e) ** 2 + (data.n[i]! - n) ** 2; if (d < best) { best = d; at = i; } } return Math.sqrt(best) - Math.min(world.roadLeft[at]!, world.roadRight[at]!); };
     const { fences, gates, hedges, plants } = streets.front!, bad: string[] = [];
-    for (const [what, points] of [['fence', fences.flatMap((f) => f[4])], ['gate', gates.flatMap((g) => [g[3], g[4]])], ['hedge', hedges.flatMap((h) => h[3])], ['plant', plants.map((q): [number, number] => [q[0], q[1]])]] as const) for (const [e, n] of points) if (near(e, n) < 0.3) bad.push(`${what} ${e} ${n}`);
+    // The railings of a narrow path stand right at its edge.
+    for (const f of fences) if (f[0] === 'rail') for (const [e, n] of f[4]) if (near(e, n) < 0.1) bad.push(`railing ${e} ${n}`);
+    for (const [what, points] of [['fence', fences.filter((f) => f[0] !== 'rail').flatMap((f) => f[4])], ['gate', gates.flatMap((g) => [g[3], g[4]])], ['hedge', hedges.flatMap((h) => h[3])], ['plant', plants.map((q): [number, number] => [q[0], q[1]])]] as const) for (const [e, n] of points) if (near(e, n) < 0.3) bad.push(`${what} ${e} ${n}`);
     expect(bad).toEqual([]);
     expect(fences.length).toBeGreaterThan(LEAST.fences);
   });
@@ -153,23 +185,58 @@ describe.each(['ruda', 'bezdonys'] as const)('the long loop: %s', (loop) => {
   it('lays no paving on the road that is ridden', () => {
     const near = new Map<string, number[]>(), cell = (e: number, n: number) => `${Math.floor(e / 20)} ${Math.floor(n / 20)}`, bad: string[] = [];
     for (let i = 0; i < route.count; i++) { const k = cell(data.x[i]!, data.n[i]!), list = near.get(k); if (list) list.push(i); else near.set(k, [i]); }
+    // The stones of an island in the road, and nothing else; islands.test.ts sees to it that nobody drives over them. The island of a street that joins ends 4.5 m from the line at least.
+    const isle = (e: number, n: number) => (world.islands ?? []).some(([from, to, left, right]) => { for (let s = from - 0.3; s <= to + 0.3; s += 0.25) { const p = route.at(s), dx = e - p.x, dn = n - p.n, x = dx * p.dn - dn * p.dx; if (Math.abs(dx * p.dx + dn * p.dn) < 0.3 && x > left - 0.3 && x < right + 0.3) return true; } return false; });
     let pieces = 0;
     for (const { k, o, p } of streets.paved!) for (const ring of p) {
-      pieces++; expect(k).toBeGreaterThanOrEqual(0); expect(k).toBeLessThan(13); expect(ring.length).toBeGreaterThanOrEqual(6); expect(ring.length % 2).toBe(0);
+      pieces++; expect(k).toBeGreaterThanOrEqual(0); expect(k).toBeLessThan(14); expect(ring.length).toBeGreaterThanOrEqual(6); expect(ring.length % 2).toBe(0);
       for (let v = 0; v < ring.length; v += 2) {
         const e = o[0] + ring[v]! / 100, n = o[1] + ring[v + 1]! / 100;
-        for (const x of [-20, 0, 20]) for (const y of [-20, 0, 20]) for (const i of near.get(cell(e + x, n + y)) ?? []) if (Math.hypot(data.x[i]! - e, data.n[i]! - n) < Math.min(world.roadLeft[i]!, world.roadRight[i]!) - 0.4) { bad.push(`${e} ${n}`); break; }
+        for (const x of [-20, 0, 20]) for (const y of [-20, 0, 20]) for (const i of near.get(cell(e + x, n + y)) ?? []) if (Math.hypot(data.x[i]! - e, data.n[i]! - n) < Math.min(world.roadLeft[i]!, world.roadRight[i]!) - 0.4) { if (k !== 3 || !isle(e, n) && Math.hypot(data.x[i]! - e, data.n[i]! - n) < 4.5) bad.push(`${e} ${n}`); break; }
       }
     }
     expect(bad).toEqual([]); expect(pieces).toBeGreaterThan(LEAST.paving);
   });
+  it('has no path in the water, and no tree', () => {
+    const trees = new DataView(new Uint8Array(readFileSync(file('trees.bin'))).buffer), per = world.per ?? 5, at = new Map<string, [number, number, number][]>(), key = (e: number, n: number) => `${Math.floor(e / 50)} ${Math.floor(n / 50)}`;
+    const put = (e: number, n: number, kind: number) => { const k = key(e, n), all = at.get(k); if (all) all.push([e, n, kind]); else at.set(k, [[e, n, kind]]); };
+    for (let k = 0; k < trees.byteLength; k += 10) if (loop === 'treniruociu') put(trees.getInt16(k, true) / per, trees.getInt16(k + 2, true) / per, 0); // the other two loops were made before the tools knew this rule
+    for (const { o, p } of streets.paved ?? []) for (const ring of p) for (let i = 0; i < ring.length; i += 2) put(o[0] + ring[i]! / 100, o[1] + ring[i + 1]! / 100, 1);
+    const wet: string[] = [];
+    for (const { ring } of world.ponds ?? []) {
+      const e = ring.map((q) => q[0]), n = ring.map((q) => q[1]), to = ring.length;
+      for (let x = Math.floor(Math.min(...e) / 50); x <= Math.max(...e) / 50; x++) for (let y = Math.floor(Math.min(...n) / 50); y <= Math.max(...n) / 50; y++) for (const [te, tn, kind] of at.get(`${x} ${y}`) ?? []) {
+        let odd = false, edge = Infinity;
+        for (let i = 0, j = to - 1; i < to; j = i++) {
+          const ax = e[j]!, ay = n[j]!, bx = e[i]! - ax, by = n[i]! - ay, t = Math.min(1, Math.max(0, ((te - ax) * bx + (tn - ay) * by) / (bx * bx + by * by || 1)));
+          if ((n[i]! > tn) !== (ay > tn) && te < (bx * (tn - ay)) / by + ax) odd = !odd;
+          edge = Math.min(edge, Math.hypot(ax + bx * t - te, ay + by * t - tn));
+        }
+        if (odd && edge > 0.5) wet.push(`${kind ? 'path' : 'tree'} at ${te.toFixed(0)}, ${tn.toFixed(0)}`);
+      }
+    }
+    expect(wet).toEqual([]);
+  });
+  if (loop === 'treniruociu') it('has no lamp, pole or tree in the middle of a paved drive', () => { // but where the Bezdonys loop begins, which was looked at before
+    const trees = new DataView(new Uint8Array(readFileSync(file('trees.bin'))).buffer), per = world.per ?? 5, on: string[] = [];
+    const put = (what: string, e: number, n: number) => { for (const [half, a, b] of streets.front!.drives) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), de = (b[0] - a[0]) / l, dn = (b[1] - a[1]) / l, x = e - a[0], y = n - a[1], t = x * de + y * dn; if (t > 0.2 && t < l - 0.2 && Math.abs(y * de - x * dn) < half - 0.2 && !(e > 4000 && n < 730)) on.push(`${what} at ${e.toFixed(0)}, ${n.toFixed(0)}`); } };
+    for (let k = 0; k < trees.byteLength; k += 10) if (trees.getUint8(k + 9)) put('tree', trees.getInt16(k, true) / per, trees.getInt16(k + 2, true) / per);
+    for (const [e, n] of streets.lamps ?? []) put('lamp', e, n);
+    for (const { p } of streets.poles ?? []) put('pole', p[0], p[1]);
+    expect(on).toEqual([]);
+  });
   it('has notes for all of it, at places that exist', () => {
     const notes = facts<Record<string, unknown[][]> & { houses: { at: [number, number]; gone?: boolean; parts?: [number[][], unknown][] }[] }>('notes.json');
-    let end = 0; // every stretch begins where the one before it ends
-    for (const [from, to] of (notes.done as [number, number][]).sort((a, b) => a[0] - b[0])) { expect(from).toBeLessThanOrEqual(end + 1); end = to; }
-    expect(end).toBeGreaterThan(route.length - 2);
+    let end = 0; // every stretch begins where the one before it ends; between two that were looked at a short one may be listed as `unseen`
+    for (const [from, to] of [...(notes.done as [number, number][]), ...((notes.unseen ?? []) as [number, number][]), ...LEAST.rough].sort((a, b) => a[0] - b[0])) { expect(from).toBeLessThanOrEqual(end + 1); end = Math.max(end, to); }
+    for (const [from, to] of (notes.unseen ?? []) as [number, number][]) expect(to - from, `nobody looked from ${from} to ${to}`).toBeLessThan(600);
+    expect(end).toBeGreaterThan(route.open?.[1] ?? route.length - 2);
     for (const key of ['fences', 'hedges', 'drives', 'trees', 'rows', 'woods', 'fields', 'verge', 'walks', 'road', 'signs', 'things']) for (const [s] of notes[key] ?? []) if (!((s as number) >= 0 && (s as number) <= route.length)) throw new Error(`${key} at ${s} m`);
-    for (const h of notes.houses.filter((q) => !q.gone).flatMap((q): { at: [number, number] }[] => (q.parts ? q.parts.map(([p]) => ({ at: [p.reduce((v, c) => v + c[0]!, 0) / p.length, p.reduce((v, c) => v + c[1]!, 0) / p.length] })) : [q]))) expect(world.buildings.some((b) => Math.hypot(b.p.reduce((v, q) => v + q[0], 0) / b.p.length - h.at[0], b.p.reduce((v, q) => v + q[1], 0) / b.p.length - h.at[1]) < 2), `house at ${h.at}`).toBe(true);
+    // The middle of an outline by its area, since the map leaves out corners that lie on a straight wall.
+    const middle = (p: number[][]): [number, number] => { let a = 0, x = 0, y = 0; p.forEach((q, i) => { const o = p[(i + 1) % p.length]!, c = (q[0]! - p[0]![0]!) * (o[1]! - p[0]![1]!) - (o[0]! - p[0]![0]!) * (q[1]! - p[0]![1]!); a += c; x += c * (q[0]! + o[0]! + p[0]![0]!); y += c * (q[1]! + o[1]! + p[0]![1]!); }); return [x / a / 3, y / a / 3]; };
+    const wings = notes.houses.filter((q) => !q.gone && q.parts).flatMap((q) => q.parts!.map(([p]) => middle(p))), built = world.buildings.map((b) => middle(b.p));
+    for (const [e, n] of wings) expect(built.some((b) => Math.hypot(b[0] - e, b[1] - n) < 2), `wing of a house at ${e}, ${n}`).toBe(true);
+    for (const h of notes.houses.filter((q) => !q.gone && !q.parts)) expect(world.buildings.some((b) => Math.hypot(b.p.reduce((v, q) => v + q[0], 0) / b.p.length - h.at[0], b.p.reduce((v, q) => v + q[1], 0) / b.p.length - h.at[1]) < 2), `house at ${h.at}`).toBe(true);
   });
   it('has squares that fit their pictures', () => {
     const size = (name: string) => { const b = readFileSync(file(name)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
@@ -207,22 +274,22 @@ describe.each(['ruda', 'bezdonys'] as const)('the long loop: %s', (loop) => {
     }
     // In the open loop round Bezdonys they stand among the trees, as kinds 3 and 16; one noted in a wall or on paving has stepped out of it.
     const stock = new DataView(new Uint8Array(readFileSync(file('trees.bin'))).buffer), known: [number, number][] = [];
-    for (let i = 0; i < stock.byteLength; i += 10) if ((stock.getUint8(i + 7) === 3 || stock.getUint8(i + 7) === 16) && stock.getUint8(i + 9) > 0) known.push([stock.getInt16(i, true) / 5, stock.getInt16(i + 2, true) / 5]);
+    for (let i = 0; i < stock.byteLength; i += 10) if ((stock.getUint8(i + 7) === 3 || stock.getUint8(i + 7) === 16) && stock.getUint8(i + 9) > 0) known.push([stock.getInt16(i, true) / PER, stock.getInt16(i + 2, true) / PER]);
     for (const [s, side, off, kind, high] of notes.trees) if (kind === 'spruce' && high >= 4.5 && high <= 12) {
       const [e, n] = place(s, side, off); lone++;
-      expect(plants.some((p) => p[2] === 'spruce' && near(e, n, p[0], p[1], 2.5)) || loop === 'bezdonys' && known.some((p) => near(e, n, p[0], p[1], 6.5)), `spruce at ${s}`).toBe(true);
+      expect(plants.some((p) => p[2] === 'spruce' && near(e, n, p[0], p[1], 2.5)) || loop !== 'ruda' && known.some((p) => near(e, n, p[0], p[1], 6.5)), `spruce at ${s}`).toBe(true);
     }
     expect(low).toBeGreaterThanOrEqual(LEAST.thickets); expect(lone).toBeGreaterThan(LEAST.lone);
   });
   it('keeps the trees of every square together, so that none of them is missed', () => {
-    const raw = readFileSync(file('trees.bin')), trees = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), done = new Set<number>(), across = (v: number) => Math.floor((v / 5 + 8192) / 64);
+    const raw = readFileSync(file('trees.bin')), trees = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), done = new Set<number>(), across = (v: number) => Math.floor((v / PER + 9216) / 64);
     let last = -1;
     for (let i = 0; i < trees.length; i += 5) { const square = across(-trees[i + 1]!) * 1000 + across(trees[i]!); if (square !== last) { expect(done.has(square), `tree ${i / 5} is away from its square`).toBe(false); done.add(square); last = square; } }
   });
   it('has deep woods behind its clearings, not just their first trees', () => {
     const trees = new DataView(new Uint8Array(readFileSync(file('trees.bin'))).buffer), squares = new Set<string>();
     const notes = facts<{ woods: [from: number, to: number, side: number, off: number, kinds: Record<string, number>, tall: number, thick: number][] }>('notes.json');
-    for (let k = 0; k < trees.byteLength; k += 10) if (trees.getUint8(k + 8)) squares.add(`${Math.floor(trees.getInt16(k, true) / 40)} ${Math.floor(trees.getInt16(k + 2, true) / 40)}`); // those that are seen from the road, in squares of 8 m
+    for (let k = 0; k < trees.byteLength; k += 10) if (trees.getUint8(k + 8)) squares.add(`${Math.floor(trees.getInt16(k, true) / PER / 8)} ${Math.floor(trees.getInt16(k + 2, true) / PER / 8)}`); // those that are seen from the road, in squares of 8 m
     let seen = 0;
     for (const [s0, s1, side, d, kinds, tall] of notes.woods) if (d >= 20 && tall >= 17 && (kinds.pine ?? 0) + (kinds.spruce ?? 0) >= 0.5) {
       let full = 0, all = 0;
@@ -234,6 +301,11 @@ describe.each(['ruda', 'bezdonys'] as const)('the long loop: %s', (loop) => {
       expect(full / all, `wood at ${s0}`).toBeGreaterThan(0.85); seen++;
     }
     expect(seen).toBeGreaterThan(LEAST.deep);
+  });
+  it('can draw every house as it was noted', () => {
+    // A kind of house that nobody can draw comes out as nothing at all.
+    for (const { fact, p } of world.buildings) for (const [key, words] of Object.entries(HOUSE)) if (fact?.[key as keyof typeof HOUSE]) expect(Object.keys(words), `${key} of the house at ${p[0]}`).toContain(fact[key as keyof typeof HOUSE]);
+    if (!loop.startsWith('ruda')) expect(world.buildings.filter((b) => b.fact?.extras?.includes('church')), 'the churches of Bagotoji and Kazlų Rūda').toEqual([]);
   });
   it('knows what each of its buildings is for', () => {
     for (const b of world.buildings) if (b.use && b.use !== 'agricultural') expect(byUse(b.use, 500, 1), b.use).toBeDefined();
@@ -276,6 +348,9 @@ describe('the line where a lap begins', () => {
       expect(a.dx * b.dx + a.dn * b.dn, id).toBeGreaterThan(0.98); expect(Math.abs(r.grade(line)), id).toBeLessThan(0.03);
     }
   });
+  it('has two ends exactly where its road does, and none on a loop', () => {
+    for (const { id, folder, line, finish } of Object.values(MAPS)) expect((JSON.parse(readFileSync(`public${folder}route.json`, 'utf8')) as RouteData).open ?? null, id).toEqual(finish === undefined ? null : [line, finish]);
+  });
   it('says where a new lap begins to somebody who has turned round', () => {
     const back = (metres: number) => lapNews(1, 300, metres, 5268, true);
     expect([back(3000), back(4900), back(420), back(3)]).toEqual(['', '', 'New lap in 420 m', 'New lap in 10 m']);
@@ -291,7 +366,7 @@ describe('the ground beside the road', () => {
     const count = 101, x = Array.from({ length: count }, (_, i) => i * 2 - 100), at = (s: number) => ({ x: s - 100, n: 0, z: slope(s - 100, 0), dx: 1, dn: 0 });
     const route = { data: { x, n: x.map(() => 0) }, ds: 2, count, length: 202, at, wrap: (s: number) => s, wrapIndex: (i: number) => Math.min(count - 1, Math.max(0, i)), elevation: (s: number) => at(s).z };
     const paving = { gap: () => 9, dirtGap: () => 9 }, meta = { half, step, grid, ...(relief && { relief: { banks: [], ditches: [[60, 130, 1, 2, 1.2, 0.5]], mounds: [] } }) };
-    const data = { meta, heights, route, paving, heightAt: slope, roadHalfAt: () => 3.5 } as unknown as WorldData;
+    const data = { meta, heights: new Heights(meta, heights), route, paving, heightAt: slope, roadHalfAt: () => 3.5 } as unknown as WorldData;
     return new Surface(data, new RoadIndex(data));
   };
   it('has no ledge where the strip along the road ends, however coarse the survey is', () => {

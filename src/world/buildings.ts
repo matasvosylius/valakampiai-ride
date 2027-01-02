@@ -7,8 +7,10 @@ import { skyAt, type SkyLight } from './sky';
 import { factFor, type HouseFact, type Look, type RoofKind } from './house-facts';
 import { Pieces } from './pieces';
 import { onPhone } from './device';
+import { small } from './textures';
 import { counts, decimals, pause, slim } from './thrift';
 import { MAP } from '../maps';
+import { boarded, bricked, corrugated, plastered, tiled, tinned } from './skins';
 import type { WorldContext, WorldPart } from './types';
 
 export type RGB = [number, number, number];
@@ -61,7 +63,7 @@ export class Buf {
   }
 }
 
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a: V3): V3 => {
   const l = Math.hypot(a[0], a[1], a[2]) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
@@ -111,34 +113,36 @@ export function box(b: Buf, f: Frame, u0: number, u1: number, v0: number, v1: nu
 /** Smooth tube along a path of points; one radius, or one per point. */
 export function tube(b: Buf, path: V3[], radius: number | number[], sides: number, c: RGB, caps = false): void {
   if (onPhone()) sides = Math.max(3, Math.round(sides * 0.6));
-  const dirs = path.map((_, i): V3 => {
-    const a = path[Math.max(0, i - 1)]!, d = path[Math.min(path.length - 1, i + 1)]!;
-    return unit([d[0] - a[0], d[1] - a[1], d[2] - a[2]]);
-  });
-  let ref: V3 = Math.abs(dirs[0]![1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
-  let prev = -1, run = 0;
-  path.forEach((p, i) => {
-    const d = dirs[i]!, r = typeof radius === 'number' ? radius : radius[i]!;
-    const s = unit(cross(ref, d)), t = cross(d, s);
-    ref = t;
-    if (i) run += Math.hypot(p[0] - path[i - 1]![0], p[1] - path[i - 1]![1], p[2] - path[i - 1]![2]);
-    const base = b.pos.length / 3;
+  // Asked for every bar of every mast and fence, so it works without small lists: those would add up to hundreds of megabytes before the browser clears them.
+  const { pos, nor, uv, col, idx } = b, [cr, cg, cb] = c, last = path.length - 1;
+  let rx = 0, ry = 1, rz = 0, prev = -1, run = 0;
+  for (let i = 0; i <= last; i++) {
+    const p = path[i]!, from = path[Math.max(0, i - 1)]!, to = path[Math.min(last, i + 1)]!, r = typeof radius === 'number' ? radius : radius[i]!, [px, py, pz] = p;
+    let dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2], l = Math.hypot(dx, dy, dz) || 1;
+    dx /= l; dy /= l; dz /= l;
+    if (!i && Math.abs(dy) > 0.9) { rx = 1; ry = 0; }
+    let sx = ry * dz - rz * dy, sy = rz * dx - rx * dz, sz = rx * dy - ry * dx;
+    l = Math.hypot(sx, sy, sz) || 1;
+    sx /= l; sy /= l; sz /= l;
+    const tx = dy * sz - dz * sy, ty = dz * sx - dx * sz, tz = dx * sy - dy * sx;
+    rx = tx; ry = ty; rz = tz;
+    if (i) run += Math.hypot(px - from[0], py - from[1], pz - from[2]);
+    const base = pos.length / 3;
     for (let k = 0; k <= sides; k++) {
-      const a = (k / sides) * Math.PI * 2, x = Math.cos(a), y = Math.sin(a);
-      const n: V3 = [s[0] * x + t[0] * y, s[1] * x + t[1] * y, s[2] * x + t[2] * y];
-      b.vert([p[0] + n[0] * r, p[1] + n[1] * r, p[2] + n[2] * r], n, a * r, run, c);
-      if (prev >= 0 && k) b.idx.push(prev + k - 1, prev + k, base + k, prev + k - 1, base + k, base + k - 1);
+      const a = (k / sides) * Math.PI * 2, x = Math.cos(a), y = Math.sin(a), nx = sx * x + tx * y, ny = sy * x + ty * y, nz = sz * x + tz * y;
+      pos.push(px + nx * r, py + ny * r, pz + nz * r); nor.push(nx, ny, nz); uv.push(a * r, run); col.push(cr, cg, cb);
+      if (prev >= 0 && k) idx.push(prev + k - 1, prev + k, base + k, prev + k - 1, base + k, base + k - 1);
     }
-    if (caps && (i === 0 || i === path.length - 1)) {
-      const n = i ? d : neg(d), ring: V3[] = [];
+    if (caps && (i === 0 || i === last)) {
+      const first = pos.length / 3, way = i ? 1 : -1;
       for (let k = 0; k < sides; k++) {
-        const a = ((i ? k : -k) / sides) * Math.PI * 2, x = Math.cos(a) * r, y = Math.sin(a) * r;
-        ring.push([p[0] + s[0] * x + t[0] * y, p[1] + s[1] * x + t[1] * y, p[2] + s[2] * x + t[2] * y]);
+        const a = ((way * k) / sides) * Math.PI * 2, x = Math.cos(a) * r, y = Math.sin(a) * r;
+        pos.push(px + sx * x + tx * y, py + sy * x + ty * y, pz + sz * x + tz * y); nor.push(way * dx, way * dy, way * dz); uv.push(0, 0); col.push(cr, cg, cb);
       }
-      b.poly(ring, n, ring.map((): P2 => [0, 0]), c);
+      for (let k = 2; k < sides; k++) idx.push(first, first + k - 1, first + k);
     }
     prev = base;
-  });
+  }
 }
 
 export const hex = (s: string, k = 1): RGB => {
@@ -299,7 +303,35 @@ function windowAtlas(): { map: THREE.Texture; emissiveMap: THREE.Texture } {
       g.fillRect(x, y + i + 5, C, 1);
     }
   };
+  /** Net curtains: thin white cloth in soft folds, with a hem of lace. */
+  const lace = (x: number, y: number, w: number, h: number, alpha: number) => {
+    cloth(x, y, w, h, alpha, '232,232,228');
+    for (let i = 0; i < w; i += 8) for (let k = 0; k < 3; k++) { g.fillStyle = `rgba(20,20,22,${0.30 - k * 0.07})`; g.beginPath(); g.arc(x + i + 4 + (k % 2) * 4, y + h - 7 - k * 9, 2.2, 0, 7); g.fill(); }
+    for (let i = 0; i < w; i += 16) { g.fillStyle = 'rgba(24,24,25,.85)'; g.beginPath(); g.arc(x + i, y + h + 1, 5, 0, 7); g.fill(); }
+  };
+  /** A pot on the sill with something green in it, or geraniums. */
+  const potted = (x: number, y: number, size: number, bloom?: string) => {
+    for (let i = 0; i < 34; i++) { g.fillStyle = i % 3 ? '#2c4a24' : '#44683a'; g.beginPath(); g.ellipse(x + (rnd() - 0.5) * 52 * size, y - 40 * size - rnd() * 46 * size, 9 * size, 5 * size, rnd() * 3, 0, 7); g.fill(); }
+    if (bloom) for (let i = 0; i < 9; i++) { g.fillStyle = bloom; g.beginPath(); g.arc(x + (rnd() - 0.5) * 50 * size, y - 62 * size - rnd() * 34 * size, 5.5 * size, 0, 7); g.fill(); }
+    g.fillStyle = rnd() > 0.5 ? '#9a5a41' : '#cfcac0'; g.beginPath(); g.moveTo(x - 17 * size, y - 32 * size); g.lineTo(x + 17 * size, y - 32 * size); g.lineTo(x + 12 * size, y); g.lineTo(x - 12 * size, y); g.fill();
+  };
+  /** Windows of homes in a small town: hardly any without curtains. */
+  const homely = (kind: number, x: number, y: number) => {
+    room(x, y, 1.5);
+    if (kind === 0) { lace(x, y, C, 62, 0.92); cloth(x, y, 30, C, 0.9); cloth(x + C - 30, y, 30, C, 0.9); potted(x + 178, y + C, 0.95); }
+    if (kind === 1) { cloth(x, y, C, C, 0.58, '230,230,226'); cloth(x, y, 66, C, 0.97, '205,190,160'); cloth(x + C - 66, y, 66, C, 0.97, '205,190,160'); }
+    if (kind === 2) { cloth(x, y, C, C - 14, 0.8, '232,232,228'); lace(x, y + C - 60, C, 46, 0.35); }
+    if (kind === 3) { cloth(x, y, C, C, 0.4, '226,226,222'); blind(x, y, C * 0.34); potted(x + 70, y + C, 0.8, '#b3222c'); }
+    if (kind === 4) { lace(x, y, C, 84, 0.9); potted(x + 60, y + C, 1.05, '#c22a34'); potted(x + 132, y + C, 0.85); potted(x + 200, y + C, 1, '#d8788e'); }
+    if (kind === 5) { cloth(x, y, C, C, 0.66, '222,214,196'); cloth(x, y, 52, C, 0.95, '150,96,70'); cloth(x + C - 52, y, 52, C, 0.95, '150,96,70'); }
+    if (kind === 6) slats(x, y, C * 0.36);
+    if (kind === 7) { lace(x, y, C, 54, 0.92); lace(x, y + 118, C, C - 124, 0.88); }
+    const shade = g.createLinearGradient(0, y, 0, y + 40);
+    shade.addColorStop(0, 'rgba(0,0,0,.6)'); shade.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = shade; g.fillRect(x, y, C, 40);
+  };
   const inside = (kind: number, x: number, y: number) => {
+    if (WEATHERED) { homely(kind, x, y); return; }
     room(x, y);
     if (kind === 1) { cloth(x, y, 74, C, 0.95); cloth(x + C - 74, y, 74, C, 0.95); }
     if (kind === 2) cloth(x, y, C, C, 0.62);
@@ -333,7 +365,7 @@ function windowAtlas(): { map: THREE.Texture; emissiveMap: THREE.Texture } {
   };
   for (let i = 0; i < 8; i++) inside(i, i * C, 0);
   const frames = ['#e4e2dc', '#e4e2dc', '#e4e2dc', '#4a3022', '#4a3022', '#2c2e31', '#2c2e31', '#e4e2dc'];
-  const kinds = [0, 1, 2, 0, 1, 0, 3, 5];
+  const kinds = WEATHERED ? [0, 1, 2, 4, 2, 6, 3, 7] : [0, 1, 2, 0, 1, 0, 3, 5];
   frames.forEach((f, i) => {
     const x = i * C, y = C;
     inside(kinds[i]!, x, y);
@@ -458,7 +490,7 @@ function offset(p: P2[], d: number): P2[] {
 // ---------------------------------------------------------------- what each house is
 
 export type Wall = 'plaster' | 'timber' | 'brick';
-type Mat = Wall | 'clay' | 'slate' | 'plain' | 'glass';
+type Mat = Wall | Skin | 'plain' | 'glass';
 
 const list = (k: number, ...c: string[]) => c.map((s) => hex(s, k));
 const RENDER = list(1, '#ded6c6', '#e3dccb', '#cdbfa6', '#d8c9a8', '#e8e6e0', '#c9c3b8', '#d9c4a4', '#cfd0c6', '#e6e0d0', '#beb4a4');
@@ -468,12 +500,14 @@ const PAINTED = list(1.1, '#c9b98a', '#8a9a86', '#a9764c', '#d8d5cb', '#7a4a34',
 const BRICK = list(1.4, '#946b5c', '#876055', '#cfc8b8', '#d4cdbd', '#bda684', '#785a50');
 const CLAY: RGB[] = [[0.95, 0.92, 0.9], [0.8, 0.7, 0.67], [0.62, 0.5, 0.47], [0.52, 0.45, 0.44], [0.74, 0.6, 0.55]];
 const SLATE: RGB[] = [[0.62, 0.62, 0.65], [0.5, 0.5, 0.53], [0.95, 0.94, 0.92], [0.72, 0.66, 0.62], [0.8, 0.8, 0.82]];
+const WAVES = list(1, '#8a867f', '#94928c', '#85868a', '#7f8083', '#8d8d8a');
 const SHEET = list(1, '#5c6468', '#3f4347', '#7b8184', '#5a3a30', '#6b2f28', '#8c9091');
 const PALE = hex('#e9e8e4'), GRAPHITE = hex('#2b2d30');
 const FRAMES = [PALE, hex('#efeeea'), hex('#4b3021'), GRAPHITE, hex('#6a4227')];
 const DOORS = list(1, '#4b3021', '#2d3033', '#6d4526', '#28382f', '#5a2a22', '#6f7274');
 const ZINC = hex('#9a9d9f'), CONCRETE = hex('#8d8a84'), DARK = hex('#1b1c1d'), STEEL = hex('#b9bcbd');
 
+const FINE = 700; // metres from the eye: frames, gutters and sills farther away are much smaller than a dot of the picture
 const NEAR = 90; // metres from the road (centre of the house) that still get modelled windows
 type Zone = { u0: number; u1: number; y0: number; y1: number; wall: Wall; colour: RGB };
 
@@ -495,6 +529,7 @@ export interface HousePlan {
   /** Rectangles that together make up the outline, biggest first, for hipped roofs. */
   parts: Rect[];
   cover: 'clay' | 'slate' | 'sheet' | 'thatch';
+  skin: Skin | 'plain';
   roofCol: RGB;
   pitch: number;
   over: number;
@@ -650,7 +685,8 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
     if (roof === 'flat' || roof === 'slab') attic = false;
     const half = parts.length ? Math.max(...parts.map((q) => q.lb)) : R.lb;
     const cover = fact?.cover ?? (look === 'modern' ? 'sheet' : look === 'shed' ? (r3 < 0.55 ? 'sheet' : 'slate') : look === 'institution' ? (r3 < 0.7 ? 'sheet' : 'slate') : look === 'villa' ? (r3 < 0.6 ? 'slate' : 'clay') : r3 < 0.5 ? 'clay' : r3 < 0.75 ? 'slate' : 'sheet');
-    const roofCol = fact?.roofColour ? tint(fact.roofColour, cover) : look === 'villa' ? (cover === 'slate' ? pick(r4, SLATE.slice(0, 2)) : pick(r4, CLAY.slice(1, 5))) : look === 'modern' ? SHEET[1]! : pick(r4, cover === 'clay' ? CLAY : cover === 'slate' ? SLATE : SHEET);
+    const skin = skinOf(cover, fact?.roofColour ?? (look === 'villa' ? '#505052' : undefined));
+    const roofCol = fact?.roofColour ? tint(fact.roofColour, skin) : skin === 'waves' ? pick(r4, WAVES) : look === 'villa' ? (cover === 'slate' ? pick(r4, SLATE.slice(0, 2)) : pick(r4, CLAY.slice(1, 5))) : look === 'modern' ? SHEET[1]! : pick(r4, cover === 'clay' ? CLAY : cover === 'slate' ? SLATE : SHEET);
     const degrees = fact?.pitch ?? { villa: 22 + r5 * 7, eighties: attic ? 41 + r5 * 7 : 30 + r5 * 8, modern: 38 + r5 * 6, cottage: attic ? 40 + r5 * 8 : 28 + r5 * 8, shed: 18 + r5 * 12, institution: 14 + r5 * 8, block: 15 }[look];
     const pitch = Math.min(Math.tan(THREE.MathUtils.degToRad(degrees)), (degrees > 60 ? 9.5 : attic ? 5.6 : 4.4) / half); // steeper ones are all roof
 
@@ -667,7 +703,7 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
       else if (look === 'institution' && a0 < 0.4) accent = { on: a1 < 0.5 ? 'bands' : 'piers', wall: a1 < 0.5 ? 'plaster' : 'brick', colour: a1 < 0.5 ? hex('#8a857c') : pick(a2, BRICK.slice(0, 5)) };
     }
     const frame = fact?.frames ? hex(fact.frames) : look === 'modern' ? GRAPHITE : grand(look) || look === 'cottage' ? PALE : pick(rnd(), FRAMES);
-    const trim = look === 'modern' ? hex('#35373a') : cover === 'slate' && look === 'villa' ? pick(rnd(), [hex('#3b3430'), hex('#e0ddd4'), hex('#3d3f42')]) : pick(rnd(), [hex('#e6e4de'), hex('#4b3021'), hex('#6a4227')]);
+    const trim = look === 'modern' || fact?.windows === 'church' ? hex('#35373a') : cover === 'slate' && look === 'villa' ? pick(rnd(), [hex('#3b3430'), hex('#e0ddd4'), hex('#3d3f42')]) : pick(rnd(), [hex('#e6e4de'), hex('#4b3021'), hex('#6a4227')]);
     const w0 = rnd(), tall = fact?.windows === 'tall';
     const winW = tall ? 1.5 : { villa: 1.35, eighties: 1.45, modern: 1.6, cottage: 1, shed: 0.8, institution: 1.75, block: 1.5 }[look] + w0 * (look === 'shed' || look === 'cottage' ? 0.2 : 0.4);
     const winH = tall ? 1.95 : { villa: 1.5, eighties: 1.4, modern: 1.55, cottage: 1.25, shed: 0.6, institution: 1.65, block: 1.4 }[look], sill = tall ? 0.55 : { villa: 0.85, eighties: 0.85, modern: 0.75, cottage: 0.75, shed: 1.15, institution: 0.85, block: 0.85 }[look];
@@ -679,16 +715,16 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
       const b = p[(i + 1) % p.length]!, n = near ? Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)) : 1;
       for (let k = 0; k < n; k++) { const g = heightAt(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n); low = Math.min(low, g); high = Math.max(high, g); }
     });
-    const floor = look === 'shed' ? high + 0.08 : low + { villa: 0.42, eighties: 0.7, modern: 0.22, cottage: 0.45, shed: 0, institution: 0.55, block: 0.8 }[look] + (high - low) * 0.75;
+    const floor = fact?.over !== undefined ? low + fact.over : look === 'shed' ? high + 0.08 : low + { villa: 0.42, eighties: 0.7, modern: 0.22, cottage: 0.45, shed: 0, institution: 0.55, block: 0.8 }[look] + (high - low) * 0.75;
     const top = floor + storeys * sh + (attic && roof !== 'mansard' ? 0.45 : roof === 'hip' ? 0.12 : 0);
     const h: HousePlan = {
-      index, p, R, area, d: src.d, near, look, storeys, sh, attic, roof, parts, cover, roofCol, pitch, over: look === 'shed' ? 0.25 : roof === 'hip' ? (look === 'villa' ? 0.62 : 0.45) : 0.42,
+      index, p, R, area, d: src.d, near, look, storeys, sh, attic, roof, parts, cover, skin, roofCol, pitch, over: look === 'shed' ? 0.25 : roof === 'hip' ? (look === 'villa' ? 0.62 : 0.45) : 0.42,
       parapet: fact?.parapet ?? (look === 'shed' ? 0.14 : 0.38), wall, wallCol, level: fact?.level ?? (look === 'cottage' ? rnd() < 0.7 : rnd() < 0.35), frame, trim, winW, winH, sill, spacing,
       wide: fact?.windows === 'wide' ? 0.75 : look === 'modern' ? 0.5 : look === 'villa' ? 0.24 : 0, ground: { low, high }, floor, top, ...(fact ? { fact } : {}), ...(accent ? { accent } : {}),
     };
 
     // ---- the front door faces the road; the garage faces whatever paving comes closest
-    if (near) {
+    if (near && !(fact?.windows === 'church' && !fact.extras?.includes('porch'))) {
       let to: P2 = road[0]!, best = Infinity;
       for (const q of road) { const d = (q[0] - R.cx) ** 2 + (q[1] - R.cy) ** 2; if (d < best) { best = d; to = q; } }
       const l = Math.hypot(to[0] - R.cx, to[1] - R.cy), tx = (to[0] - R.cx) / l, ty = (to[1] - R.cy) / l;
@@ -710,15 +746,16 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
           if (g < drive) { drive = g; h.garage = { edge: s.i, u, w, e: m[0], n: m[1], outE: s.oe, outN: s.on }; }
         }
       }
-      for (const s of spots) {
+      const known = fact?.door;
+      if (known !== false) for (const s of spots) {
         if (s.L < 2.3 || (look === 'shed' && h.garage)) continue;
         const g = grid(h, s.L);
         if (!g.n) continue;
-        for (const col of g.n > 2 ? [Math.floor(g.n / 2), 0, g.n - 1] : [0, g.n - 1]) {
+        for (const col of known ? Array.from({ length: g.n }, (_, k) => k) : g.n > 2 ? [Math.floor(g.n / 2), 0, g.n - 1] : [0, g.n - 1]) {
           const u = g.at(col), m = s.u(u), lift = floor - heightAt(m[0], m[1]);
           if (h.garage?.edge === s.i && Math.abs(h.garage.u - u) < h.garage.w / 2 + 1) continue;
           if (!free(s, u, 1.2)) continue;
-          const v = (s.oe * tx + s.on * ty) * 3 + Math.min(s.L, 9) * 0.16 - Math.max(0, lift - 0.8) * 2.5 - Math.max(0, 0.02 - lift) * 12 - (col === Math.floor(g.n / 2) ? 0 : 0.2);
+          const v = known ? -Math.hypot(m[0] - known[0], m[1] - known[1]) : (s.oe * tx + s.on * ty) * 3 + Math.min(s.L, 9) * 0.16 - Math.max(0, lift - 0.8) * 2.5 - Math.max(0, 0.02 - lift) * 12 - (col === Math.floor(g.n / 2) ? 0 : 0.2);
           if (v > score) { score = v; h.door = { edge: s.i, col, u, w: grand(look) ? 1.8 : 1.02, e: m[0], n: m[1], outE: s.oe, outN: s.on }; }
         }
       }
@@ -731,34 +768,20 @@ export function planHouses(ctx: WorldContext): HousePlan[] {
 
 const grand = (l: Look) => l === 'institution' || l === 'block';
 /** A colour seen in life, as a multiplier over the tile picture it will cover. */
-const roofing = (c: 'clay' | 'slate' | 'sheet' | 'thatch') => (c === 'clay' || c === 'slate' ? c : 'plain');
-function tint(c: string, cover: 'clay' | 'slate' | 'sheet' | 'thatch'): RGB {
-  const t = hex(c), b = cover === 'clay' ? hex('#96523a') : hex('#686664');
-  return cover === 'sheet' || cover === 'thatch' ? t : [t[0] / b[0], t[1] / b[1], t[2] / b[2]].map((v) => 0.35 + v * 0.45) as RGB;
-}
-
-// ---------------------------------------------------------------- materials
-
-/** Rain streaks, damp near the ground and slow changes of tone, added to a wall material. `metres` is the size of its picture. */
-function weather(m: THREE.MeshStandardMaterial, metres: number, amount: number): void {
-  const before = m.onBeforeCompile, key = m.customProgramCacheKey;
-  m.onBeforeCompile = (s, r) => {
-    before.call(m, s, r);
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', /* glsl */ `#include <common>
-        float wallHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-        float wallNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(wallHash(i), wallHash(i + vec2(1.0, 0.0)), f.x), mix(wallHash(i + vec2(0.0, 1.0)), wallHash(i + vec2(1.0, 1.0)), f.x), f.y); }`)
-      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
-        {
-          vec2 w = vMapUv * ${metres.toFixed(2)};
-          float slow = wallNoise(w * 0.45), runs = wallNoise(vec2(w.x * 5.1, w.y * 0.3));
-          float damp = exp(-max(w.y + 0.15, 0.0) * 2.1) * (0.5 + 0.7 * slow);
-          float dirt = clamp((slow - 0.42) * 0.55 + (runs - 0.5) * 0.5 + damp * 0.8, -0.12, 0.8) * ${amount.toFixed(2)};
-          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.60, 0.53), dirt);
-        }`);
-  };
-  m.customProgramCacheKey = () => `${key.call(m)}|weather ${metres} ${amount}`;
+/** The loops round Kazlų Rūda, where most roofs and boards have stood in the rain for forty years. */
+const WEATHERED = MAP.place === 'Kazlų Rūda';
+/** What a roof is drawn with. `waves`: corrugated sheets of asbestos cement, which is what "slate" means on a grey roof in the country; `tin`: sheet metal. */
+type Skin = 'clay' | 'slate' | 'waves' | 'tin';
+const skinOf = (cover: 'clay' | 'slate' | 'sheet' | 'thatch', colour?: string): Skin | 'plain' => {
+  if (cover === 'thatch' || !WEATHERED) return cover === 'clay' || cover === 'slate' ? cover : 'plain';
+  if (cover !== 'slate') return cover === 'clay' ? 'clay' : 'tin';
+  const n = colour ? parseInt(colour.slice(1), 16) : 0x8a8a8a, c = [n >> 16, (n >> 8) & 255, n & 255], light = Math.max(...c);
+  return light > 0x68 && light - Math.min(...c) < 0x30 ? 'waves' : 'slate'; // dark and brown ones are tiles or shingles
+};
+function tint(c: string, skin: Skin | 'plain'): RGB {
+  const t = hex(c); if (skin !== 'clay' && skin !== 'slate') return t;
+  const b = skin === 'clay' ? hex('#96523a') : hex('#686664');
+  return [t[0] / b[0], t[1] / b[1], t[2] / b[2]].map((v) => 0.35 + v * 0.45) as RGB;
 }
 
 interface Opening { u0: number; u1: number; y0: number; y1: number; kind: 'window' | 'french' | 'door' | 'garage'; cell: number; level: number; bay?: boolean }
@@ -767,7 +790,10 @@ interface Opening { u0: number; u1: number; y0: number; y1: number; kind: 'windo
 
 /** Houses beside the road that come and go together, and the middle of them. */
 interface Row { slots: number[]; meshes: THREE.Mesh[] | null; x: number; z: number }
-const AHEAD = 450, BEHIND = 600;
+/** Metres before the rider where they are made, metres behind where they go, and the size of the square whose houses go together. */
+const PHONE = { ahead: 450, behind: 600, size: 96 }, DESK = { ahead: 900, behind: 1150, size: 160 };
+/** So many houses with frames and gutters a computer keeps all at once. A way through towns has four times as many, which would take a gigabyte. */
+const KEPT = 1500;
 
 export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
   const { heightAt } = ctx, plans = planHouses(ctx);
@@ -790,6 +816,8 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     plaster: surface('white_plaster_02', plasterMap, 3, 0.55),
     clay: surface('clay_roof_tiles_02', clayMap, 4, 1.1),
     slate: surface('grey_roof_tiles', slateMap, 4.2, 1.1),
+    waves: new THREE.MeshStandardMaterial({ roughness: 0.94, vertexColors: true }),
+    tin: new THREE.MeshStandardMaterial({ roughness: 0.52, vertexColors: true }),
     brick: new THREE.MeshStandardMaterial({ ...procedural('brick'), roughness: 0.88, vertexColors: true }),
     timber: new THREE.MeshStandardMaterial({ ...procedural('timber'), roughness: 0.78, vertexColors: true }),
     plain: new THREE.MeshStandardMaterial({ roughness: 0.55, vertexColors: true }),
@@ -802,14 +830,8 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     m.name = `building-${name}`;
     ctx.patch(m);
   }
-  weather(materials.plaster, 3, 1);
-  weather(materials.brick, 2.1, 0.8);
-  // Tiles with years of dust and lichen mirror much less sky than the photos suggest.
-  for (const m of [materials.clay, materials.slate]) {
-    const before = m.onBeforeCompile, key = m.customProgramCacheKey;
-    m.onBeforeCompile = (s, r) => { before.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.5; material.specularF90 = 0.35;'); };
-    m.customProgramCacheKey = () => `${key.call(m)}|dusty`;
-  }
+  plastered(materials.plaster, 3); bricked(materials.brick, 2.1); tiled(materials.clay, 4, WEATHERED); tiled(materials.slate, 4.2, WEATHERED);
+  if (WEATHERED) { boarded(materials.timber, 2); corrugated(materials.waves); tinned(materials.tin); }
 
   const chunks = new Map<string, Buf>();
   const bufAt = (near: boolean) => {
@@ -825,6 +847,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
 
   const halls = plans.some((h) => h.fact?.extras?.some((k) => k === 'hall' || k === 'docks')) ? await import('./halls') : null;
   const church = plans.some((h) => h.fact?.extras?.includes('church')) ? await import('./church') : null; // only one map has it
+  const trifles = WEATHERED && !small() ? await import('./trifles') : null, poles = trifles ? (ctx.paving.info.poles ?? []).filter((q) => (q.wires ?? 4) > 0) : [];
   /** Drawn with frames, gutters and all that. A phone does so only for houses beside the road. */
   const fine = (h: HousePlan) => h.near && (!onPhone() || h.d < 50);
   const raise = (h: HousePlan, slot: number) => {
@@ -832,8 +855,16 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     const buf = bufAt(near), shed = look === 'shed', big = grand(look), modern = look === 'modern', extra = (k: NonNullable<HouseFact['extras']>[number]) => fact?.extras?.includes(k) ?? false;
     const told = pick(rnd(), [CONCRETE, hex('#77736c'), hex('#5e5a55'), hex('#8d8172')]), plinthCol = fact?.plinth ? hex(fact.plinth) : told, gutterCol = modern ? GRAPHITE : pick(rnd(), [ZINC, trim, hex('#4a2f22'), hex('#2f3134')]);
     const uvOff = Math.floor(rnd() * 3), surround = look === 'cottage' ? PALE : look === 'villa' && !fact && rnd() < 0.3 ? hex('#e4dfd2') : undefined;
+    // Shops, schools, halls and sheds have no net curtains.
+    const office = WEATHERED && (look === 'institution' || look === 'shed' || fact?.windows === 'ribbon');
+    const own_ = near && !!trifles?.homely(h);
     const box0 = boxes[slot]!, neighbours = near ? plans.filter((_, j) => { const b = boxes[j]!; return j !== slot && b[0] < box0[2] + 2 && b[2] > box0[0] - 2 && b[1] < box0[3] + 2 && b[3] > box0[1] - 2; }) : [];
     const blockedAt = (e: number, n: number) => inside(p, e, n) || neighbours.some((o) => inside(o.p, e, n));
+    if (extra('church') && Math.hypot(R.cx - 4655, R.cy - 910) < 25) { // Kazlų Rūda: the front looks east, away from the road
+      const e = 4673.18, n = 907.97, out = [0.99484, -0.10147] as const, ys = [[0, 0], [-7.8, -4], [7.8, -4], [0, -35]].map(([u, w]) => heightAt(e - out[1] * u! + out[0] * w!, n + out[0] * u! + out[1] * w!));
+      church?.paleChurch(buf, Frame.facing(e, n, Math.max(...ys) - 0.1, ...out));
+      return;
+    }
     if (extra('church')) { // the wooden one of Bagotoji, whose towers stand at the road
       const [a, b] = [[-4534.44, -2070.69], [-4543.6, -2083.81]] as const, e = (a[0] + b[0]) / 2, n = (a[1] + b[1]) / 2;
       church?.woodenChurch(buf, Frame.facing(e, n, Math.max(heightAt(e, n), heightAt(...a), heightAt(...b)), a[1] - b[1], b[0] - a[0]));
@@ -841,7 +872,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     }
     const slope = h.ground.high - h.ground.low, base = h.ground.low - 0.6;
     // On a steep plot the lower floor shows on the downhill side instead of a tall blank plinth.
-    const cellar = near && !shed && slope > 1.9, plinthTop = cellar ? h.ground.low + 0.5 : floor - 0.08;
+    const cellar = near && !shed && slope > 1.9 && h.fact?.over === undefined, plinthTop = cellar ? h.ground.low + 0.5 : floor - 0.08;
 
     // ---- roof surface over the walls
     const bx = -R.ay, by = R.ax, arch = h.roof === 'arch', gambrel = MAP.wild && h.roof === 'mansard', bent = arch || gambrel, gabled = bent || h.roof === 'gable' || h.roof === 'halfhip', flat = h.roof === 'flat';
@@ -857,7 +888,9 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     const longest = edges.reduce((m, e, i) => (e.L > edges[m]!.L ? i : m), 0);
     const barRail = modern ? rnd() < 0.5 : rnd() < 0.7, railCol = barRail ? DARK : pick(rnd(), [mul(wallCol, 0.95), hex('#b9b6ae'), hex('#7d5b41')]);
     // One balcony per house, two or three on bigger blocks.
-    const balconyWall = near && !shed && storeys > 1 && !extra('bays') && !extra('loggias') && (rnd() < (big ? 0.3 : 0.55) || extra('balcony')) ? (big ? longest : pick(rnd(), edges.map((e, i) => ({ e, i })).filter((q) => q.e.L > 5).map((q) => q.i))) : -1;
+    const balconyWall = near && !shed && storeys > 1 && !extra('cross') && !extra('bays') && !extra('loggias') && ((rnd() < (big ? 0.3 : 0.55) && !(fact?.windows === 'tall' && look === 'institution')) || extra('balcony')) ? (big ? longest : pick(rnd(), edges.map((e, i) => ({ e, i })).filter((q) => q.e.L > 5).map((q) => q.i))) : -1;
+
+    const gated = extra('docks') && halls ? halls.gates(edges, ctx.paving.info.made ?? []) : [];
 
     // ================================================================ walls
     edges.forEach(({ a, b, L }, i) => {
@@ -875,7 +908,9 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       const open: Opening[] = [], zones: Zone[] = [], g = grid(h, L);
       const ground = (u: number) => heightAt(at(u)[0], at(u)[1]);
       const clear = (u: number) => !blockedAt(at(u)[0] + dn * 0.8, at(u)[1] - dx * 0.8);
-      const cell = () => { const r = rnd(); return r < 0.3 ? 0 : r < 0.5 ? 1 : r < 0.62 ? 2 : r < 0.72 ? 3 : r < 0.8 ? 4 : r < 0.83 ? 5 : r < 0.92 ? 6 : 7; };
+      const gates = gated[i] ?? [];
+      const bays = extra('ribs') && L > 4; // ribs from the ground to the roof, and all between two of them is window with a field of brick below
+      const cell = () => { const r = rnd(); if (office) return r < 0.82 ? 6 : r < 0.9 ? 3 : 1; return r < 0.3 ? 0 : r < 0.5 ? 1 : r < 0.62 ? 2 : r < 0.72 ? 3 : r < 0.8 ? 4 : r < 0.83 ? 5 : r < 0.92 ? 6 : 7; };
       const door = h.door?.edge === i ? h.door : undefined, garage = h.garage?.edge === i ? h.garage : undefined;
       const traits = Array.from({ length: g.n }, () => ({ narrow: !big && !shed && g.n > 1 && rnd() < 0.16, r: rnd() }));
       if (garage) open.push({ u0: garage.u - garage.w / 2, u1: garage.u + garage.w / 2, y0: Math.max(floor - 0.05, ground(garage.u) + 0.03), y1: Math.min(floor + 2.25, top - 0.15), kind: 'garage', cell: 0, level: 0 });
@@ -888,10 +923,24 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         const y = floor + Math.max(2.6, (top - floor) * 0.6), n = Math.max(1, Math.round(L / 11.5)), w = (L - 1.2) / n;
         if (y + 1.5 < top - 0.6) for (let k = 0; k < n; k++) open.push({ u0: 0.6 + k * w + 0.35, u1: 0.6 + (k + 1) * w - 0.35, y0: y, y1: y + 1.35, kind: 'window', cell: cell(), level: 0 });
       }
+      const holy = fact?.windows === 'church', high = top - floor;
+      if (holy && L > 2.4) {
+        const tower = high > L * 1.7, tall = !tower && high > 8, n = tower ? 1 : Math.max(1, Math.round(L / (tall ? 5.8 : 5))), hh = tower ? 2.4 : Math.min(4.4, high * 0.5), w = tower ? 1.2 : 1.35, y1 = tower ? top - 1.1 : floor + high * 0.5 + hh / 2 + (tall ? 0.9 : 0.3);
+        const hole = (u: number, y0: number, y1: number) => { open.push({ u0: u - w / 2, u1: u + w / 2, y0, y1, kind: 'window', cell: 0, level: 0 }); };
+        for (let k = 0; k < n; k++) {
+          const u = ((k + 0.5) / n) * L;
+          if (tower || clear(u)) hole(u, y1 - hh, y1);
+          if (tall && clear(u)) hole(u, floor + 1.2, floor + 2.6);
+        }
+        if (tower && high > 16) { // the storey under the top one is open too, and a dark cornice runs round between them
+          hole(L / 2, y1 - hh - 4.6, y1 - 4.6);
+          for (const y of [top - 4.6, top - 9.2]) zones.push({ u0: 0, u1: L, y0: y - 0.16, y1: y + 0.16, wall: 'plaster', colour: hex('#4a4d50') });
+        }
+      }
       for (let s = cellar ? -1 : 0; s < storeys; s++) {
         const y = floor + s * sh;
         if (fact?.windows === 'ribbon' && L > 7 && !(blind && faces.length)) {
-          for (const [u0, u1] of door ? [[0.9, door.u - 2.6], [door.u + 2.6, L - 0.9]] as const : [[L * 0.14, L * 0.8]] as const) if (u1 - u0 > 1.2 && clear((u0 + u1) / 2)) open.push({ u0, u1, y0: y + 0.85, y1: y + 2.55, kind: 'window', cell: cell(), level: s });
+          for (const [u0, u1] of door ? [[0.9, door.u - 2.6], [door.u + 2.6, L - 0.9]] as const : gates.length === 1 ? [[L * 0.14, Math.min(L * 0.8, gates[0]! - 2.6)], [Math.max(L * 0.14, gates[0]! + 2.6), L * 0.8]] as const : [[L * 0.14, L * 0.8]] as const) if (u1 - u0 > 1.2 && clear((u0 + u1) / 2)) open.push({ u0, u1, y0: y + 0.85, y1: y + 2.55, kind: 'window', cell: cell(), level: s });
         }
         if (fact?.windows === 'small' && L > 7 && !(blind && faces.length)) for (let k = 0, n = Math.floor(L / 5.2); k < n; k++) { const u = ((k + 0.5) / n) * L; if (clear(u) && !(door && Math.abs(u - door.u) < 1.6)) open.push({ u0: u - 0.5, u1: u + 0.5, y0: y + sh - 1.25, y1: y + sh - 0.6, kind: 'window', cell: cell(), level: s }); }
         for (let k = 0; k < g.n; k++) {
@@ -901,7 +950,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
             if (ground(uc) < floor + 0.05) open.push({ u0: uc - door.w / 2, u1: uc + door.w / 2, y0: floor, y1: Math.min(floor + 2.12, top - 0.2), kind: 'door', cell: 0, level: 0 });
             continue;
           }
-          if ((fact?.windows === 'ribbon' || fact?.windows === 'small') && L > 7) continue;
+          if (holy || (fact?.windows === 'ribbon' || fact?.windows === 'small') && L > 7) continue;
           if (blind && (arch || faces.length || !(s > 0 && k === 0 && L < 13))) continue;
           if (near && boxed(k, s) && clear(uc)) continue;
           if (garage && s <= 0 && Math.abs(uc - garage.u) < garage.w / 2 + 0.3 + w / 2) continue;
@@ -913,6 +962,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
           }
           if (extra('bays') && s === 1 && L > 9) { open.push({ u0: uc - 1.15, u1: uc + 1.15, y0: y + 0.12, y1: Math.min(y + 3, wallTop - 0.35), kind: 'window', cell: cell(), level: s, bay: true }); continue; }
           const next = k + 1 < g.n && !(door && s === 0 && k + 1 === door.col) && !(garage && s <= 0) && k + 1 !== stair;
+          if (bays) { open.push({ u0: uc - g.full / 2 + 0.24, u1: uc + g.full / 2 - 0.24, y0: y + 1, y1: y + sh - 0.42, kind: 'window', cell: cell(), level: s }); continue; }
           if (rnd() < h.wide && next && !boxes && clear(g.at(k + 1)) && !t.narrow) { uc = (uc + g.at(k + 1)) / 2; w = Math.min(g.full * 2 - 0.9, 3.5); span = 2; }
           const balcony = i === balconyWall && s > 0 && (big ? k % 3 === 1 : k === Math.floor(g.n / 2));
           const low = Math.abs(floor - Math.min(ground(uc - w / 2), ground(uc + w / 2))) < 0.7 && s === 0;
@@ -958,7 +1008,8 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         if (on === 'bands') for (let s = 0; s < storeys; s++) { const row = open.filter((o) => o.level === s && o.kind === 'window'); if (row.length > 1) z(Math.min(...row.map((o) => o.u0)), Math.max(...row.map((o) => o.u1)), row[0]!.y0, row[0]!.y1); }
       }
       for (const q of faces) if (q.colour) zones.push({ u0: q.from?.[0] ?? 0, u1: Math.min(L, q.from?.[1] ?? L), y0: -1e4, y1: 1e4, wall: q.wall ?? h.wall, colour: painted(q.colour, q.wall ?? h.wall) });
-      if (fact?.panels) for (const o of open) if (o.kind === 'window' || o.kind === 'french') zones.push({ u0: Math.max(0, o.u0 - 0.2), u1: Math.min(L, o.u1 + 0.2), y0: o.y0 - 0.6, y1: o.y1 + 0.2, wall: 'plaster', colour: hex(fact.panels) });
+      if (fact?.panels && bays) zones.push({ u0: 0, u1: L, y0: floor, y1: top - 0.35, wall: 'brick', colour: painted(fact.panels, 'brick') });
+      else if (fact?.panels) for (const o of open) if (o.kind === 'window' || o.kind === 'french') zones.push({ u0: Math.max(0, o.u0 - 0.2), u1: Math.min(L, o.u1 + 0.2), y0: o.y0 - 0.6, y1: o.y1 + 0.2, wall: 'plaster', colour: hex(fact.panels) });
 
       // ---- wall faces, cut around the openings
       const y00 = near ? plinthTop - 0.04 : base, yTop = Math.max(topAt(0), topAt(L), ...cuts.map(topAt)), holes = near ? open.filter((o) => !o.bay) : [];
@@ -1011,7 +1062,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       buf('plaster').poly([f.p(e0, pt, out), f.p(L + e1, pt, out), f.p(L, pt + 0.02, 0), f.p(0, pt + 0.02, 0)], [0, 1, 0], [[0, 0], [L, 0], [L, 0.1], [0, 0.1]], mul(plinthCol, 1.1));
 
       // ---- things on the wall
-      if (big && storeys > 1 && !h.accent && L > 6) for (let s = 1; s < storeys; s++) box(buf('plaster'), f, 0, L, floor + s * sh - 0.16, floor + s * sh - 0.04, 0, 0.035, mul(wallCol, 0.93), 'blr');
+      if (big && storeys > 1 && !h.accent && L > 6 && !extra('ribs')) for (let s = 1; s < storeys; s++) box(buf('plaster'), f, 0, L, floor + s * sh - 0.16, floor + s * sh - 0.04, 0, 0.035, mul(wallCol, 0.93), 'blr');
       if (extra('beams')) {
         const wood = hex('#33251c'), beam = (u0: number, u1: number, y0: number, y1: number) => box(buf('plain'), f, u0, u1, y0, y1, 0, 0.035, wood, 'b');
         for (const y of [floor, floor + sh - 0.1, top - 0.17]) if (y < topAt(L / 2)) beam(0, L, y, y + 0.17);
@@ -1025,7 +1076,16 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         }
         for (let k = 0; k <= n; k++) { const u = Math.min(L - 0.08, Math.max(0.08, (k / n) * L)); box(buf('plain'), f, u - 0.07, u + 0.07, floor + 0.3, top - 0.1, 0.02, 0.17, hex('#b9bdc0'), 'bd'); }
       }
-      if (extra('hall') || extra('docks')) halls?.sheds(buf, f, L, { base, floor, top, edge: wallTop, wall: wallCol, frame: frameCol, docks: extra('docks') && L > 15, open: open.map((o) => [o.u0, o.u1, o.y0, o.y1]), free: (u) => clear(u) && Math.abs(ground(u) - floor) < 1.6, ground });
+      if (bays) {
+        // Nearly all of it is window, and glass casts no shadow: a wall inside, which nobody sees, keeps the sun from shining through the house.
+        rect(buf('plain'), f, 0.25, L - 0.25, base, top - 0.05, -0.25, DARK);
+        const at_ = (k: number) => k === 0 ? 0.17 : k === g.n ? L - 0.17 : (g.at(k - 1) + g.at(k)) / 2;
+        for (let k = 0; k <= g.n; k++) {
+          const u = at_(k); if (!door || Math.abs(u - door.u) > door.w / 2 + 0.5) box(buf('plaster'), f, u - 0.17, u + 0.17, base, wallTop + 0.05, 0, 0.32, mul(wallCol, 1.06), 'bd');
+          if (k < g.n) box(buf('plain'), f, u + 0.17, at_(k + 1) - 0.17, top - 0.35, wallTop - 0.03, 0, 0.18, hex('#6f4a38'), 'bd');
+        }
+      }
+      if (extra('hall') || extra('docks')) halls?.sheds(buf, f, L, { base, floor, top, edge: wallTop, wall: wallCol, frame: frameCol, docks: gates, open: open.map((o) => [o.u0, o.u1, o.y0, o.y1]), free: (u) => clear(u) && Math.abs(ground(u) - floor) < 1.6, ground });
       if (extra('bays') && L > 9) for (let u = 0.15; u < L; u += 0.42) if (!open.some((o) => o.level === 0 && u > o.u0 - 0.1 && u < o.u1 + 0.1)) box(buf('timber'), f, u, u + 0.07, floor - 0.05, floor + sh - 0.12, 0, 0.1, mul(wallCol, 0.8), 'bd');
       if (extra('loggias') && L > 14) for (let k = 1; k < g.n; k += 2) {
         const u = g.at(k), hw = Math.min(1.65, g.full * 0.55), foot = at(u);
@@ -1073,6 +1133,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         for (let k = 0; k < n; k++) dormer(f.at(((k + 0.5) / n) * L, top, 0), h.roof === 'mansard' ? 2.6 : pitch);
       }
 
+      if (own_) trifles?.wallThings(buf, f, L, h, i, plinthTop, open, ground, clear);
       for (const o of open) {
         const xm = (o.u0 + o.u1) / 2, ym = Math.max(o.y0 - 0.05, plinthTop);
         let m: Wall = h.wall, c = wallCol;
@@ -1111,7 +1172,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       const us = [u0 + fw, ...uprights.flatMap((m) => [m - 0.045, m + 0.045]), u1 - fw], vs = [y0 + fw, ...levels.flatMap((m) => [m - 0.035, m + 0.035]), y1 - fw];
       for (let k = 0; k < us.length; k += 2) {
         for (const m of levels) bar(us[k]!, us[k + 1]!, m - 0.035, m + 0.035, 'lr');
-        for (let j = 0; j < vs.length; j += 2) pane(f, o, us[k]!, us[k + 1]!, vs[j]!, vs[j + 1]!, w0 + 0.025, W > 2.4 ? (o.cell + Math.floor((us[k]! - u0) / 1.7)) % 5 : o.cell);
+        for (let j = 0; j < vs.length; j += 2) pane(f, o, us[k]!, us[k + 1]!, vs[j]!, vs[j + 1]!, w0 + 0.025, W > 2.4 && !office ? (o.cell + Math.floor((us[k]! - u0) / 1.7)) % 5 : o.cell);
       }
     }
     /** The glazed entry of an old farmhouse: boards below, small panes above, a roof that leans on the wall. Returns the frame of its front, where the steps begin. */
@@ -1133,7 +1194,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         box(plain, g, a, b, y, y + 0.12, -0.05, 0.03, frameCol, 'lr');
         if (face) { rect(skin, g, gap[0]!, gap[1]!, low, y, -0.04, mul(wood, 0.72)); pane(g, o, gap[0]! + 0.18, gap[1]! - 0.18, sill + 0.15, y - 0.2, -0.03, 1); }
       }
-      const hb = buf(roofing(h.cover)), over = 0.22, rs = 0.62, cy = y + 0.1;
+      const hb = buf(h.skin), over = 0.22, rs = 0.62, cy = y + 0.1;
       const p = [f.p(um - hw - over, cy, D + over), f.p(um + hw + over, cy, D + over), f.p(um + hw + over, cy + rs, 0), f.p(um - hw - over, cy + rs, 0)];
       facet(hb, p, [0, 1, 0], [[0, 0], [2 * hw, 0], [2 * hw, D], [0, D]], h.roofCol);
       facet(plain, p.map((q): V3 => [q[0], q[1] - 0.05, q[2]]), [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], trim);
@@ -1205,11 +1266,11 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         const u = um + s * (half - 0.05), end = land + (n - 1) * 0.29 - 0.05, low = y0 - drop + drop / n;
         tube(plain, [f.p(u, y0 - 0.02, 0.12), f.p(u, y0 + 0.92, 0.12), f.p(u, y0 + 0.92, land - 0.05), f.p(u, low + 0.92, end), f.p(u, low, end)], 0.02, 6, modern ? STEEL : DARK);
       }
-      if (glassed) return;
+      if (glassed || h.fact?.windows === 'church') return;
       const porch = extra('porch') && !big, cy = y1 + 0.28, dp = big ? 2.1 : porch ? 1.75 : 1.15, foot = f.p(um, 0, dp);
-      const posts = (big || look === 'villa') && ctx.paving.gap(foot[0], -foot[2]) > 0.3;
+      const posts = (big || look === 'villa') && ctx.paving.street(foot[0], -foot[2]) > 0.3;
       if (look === 'eighties' || look === 'cottage' || porch) { // little pitched hood on brackets, or on posts of its own
-        const hw = half + 0.2, hb = buf(roofing(h.cover)), rs = 0.42;
+        const hw = half + 0.2, hb = buf(h.skin), rs = 0.42;
         facet(hb, [f.p(um - hw, cy, dp), f.p(um + hw, cy, dp), f.p(um + hw, cy + rs, 0), f.p(um - hw, cy + rs, 0)], [0, 1, 0], [[0, 0], [2 * hw, 0], [2 * hw, 1.2], [0, 1.2]], h.roofCol);
         facet(plain, [f.p(um - hw, cy - 0.05, dp), f.p(um + hw, cy - 0.05, dp), f.p(um + hw, cy + rs - 0.05, 0), f.p(um - hw, cy + rs - 0.05, 0)], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], trim);
         box(plain, f, um - hw, um + hw, cy - 0.1, cy + 0.01, dp - 0.03, dp, trim);
@@ -1241,7 +1302,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
       for (const [a, b, d, e] of [[-W / 2, -0.55, y0 - 0.4, y1], [0.55, W / 2, y0 - 0.4, y1], [-0.55, 0.55, y0 - 0.4, 0.72], [-0.55, 0.55, 1.92, y1]] as const) rect(side, g, a, b, d, e, 0, c, [a, d + 3, b, e + 3]);
       box(side, g, -W / 2, W / 2, y0 - 0.4, y1, back - front, 0, mul(c, 0.95), 'fbtd');
       glazing(g, o, 0.06);
-      const cover = buf(roofing(h.cover)), ow = W / 2 + 0.2, rs = 0.55, d1 = 0.22, len = Math.hypot(ow, rs);
+      const cover = buf(h.skin), ow = W / 2 + 0.2, rs = 0.55, d1 = 0.22, len = Math.hypot(ow, rs);
       for (const s of [-1, 1]) {
         const pts = [g.p(s * ow, y1 - 0.06, d1), g.p(0, y1 + rs, d1), g.p(0, y1 + rs, back - front), g.p(s * ow, y1 - 0.06, back - front)];
         facet(cover, pts, [0, 1, 0], [[0, 0], [0, len], [back - front - d1, len], [back - front - d1, 0]], h.roofCol);
@@ -1252,7 +1313,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     }
 
     // ================================================================ roof
-    const plain = buf('plain'), roofBuf = buf(roofing(h.cover)), cap = mul(h.roofCol, 0.8);
+    const plain = buf('plain'), roofBuf = buf(h.skin), cap = mul(h.roofCol, 0.8), ridges = h.skin === 'waves' || h.skin === 'tin' ? plain : roofBuf;
     /** Half-round trough along an eave: `f` at the left end, facing out. */
     const gutter = (f: Frame, len: number) => {
       const r = 0.065, arc = 4, ring = (k: number): P2 => { const t = Math.PI + (k / arc) * Math.PI; return [Math.cos(t) * r + r, Math.sin(t) * r]; };
@@ -1284,9 +1345,9 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         seams(f, L, (u) => Math.min(u, L - u, m) / cs - 0.05);
         rect(plain, wall, 0, L, -th, 0, 0, trim);
         if (near && boxed) gutter(wall.at(0, -0.03, 0.005), L);
-        if (near) tube(roofBuf, [at3(a[0], a[1], low + 0.02), at3(ra[0], ra[1], high + 0.02)], h.cover === 'sheet' ? 0.045 : 0.085, 5, cap);
+        if (near) tube(ridges, [at3(a[0], a[1], low + 0.02), at3(ra[0], ra[1], high + 0.02)], h.cover === 'sheet' ? 0.045 : 0.085, 5, cap);
       });
-      if (near && ends[0]![0] + ends[0]![1] !== ends[1]![0] + ends[1]![1]) tube(roofBuf, [at3(ends[0]![0], ends[0]![1], high + 0.03), at3(ends[1]![0], ends[1]![1], high + 0.03)], h.cover === 'sheet' ? 0.05 : 0.1, 5, cap);
+      if (near && ends[0]![0] + ends[0]![1] !== ends[1]![0] + ends[1]![1]) tube(ridges, [at3(ends[0]![0], ends[0]![1], high + 0.03), at3(ends[1]![0], ends[1]![1], high + 0.03)], h.cover === 'sheet' ? 0.05 : 0.1, 5, cap);
       plain.poly([...c].reverse().map(([u, v]) => at3(u, v, low - th)), [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], mul(trim, 0.8));
     };
 
@@ -1316,7 +1377,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         const wall = new Frame(o, [(e[0] - o[0]) / L, 0, (e[2] - o[2]) / L], [0, 1, 0]);
         facet(roofBuf, [o, e, local(b1[0], b1[1], top + tall), local(a1[0], a1[1], top + tall)], [wall.w[0], 0.4, wall.w[2]], [[0, 0], [L, 0], [L - inset - out, len], [inset + out, len]], h.roofCol);
         rect(plain, wall, 0, L, -0.2, 0, 0, trim);
-        if (near) { gutter(wall.at(0, -0.04, 0.005), L); tube(roofBuf, [o, local(a1[0], a1[1], top + tall)], 0.07, 5, cap); }
+        if (near) { gutter(wall.at(0, -0.04, 0.005), L); tube(ridges, [o, local(a1[0], a1[1], top + tall)], 0.07, 5, cap); }
       });
       plain.poly([...c].reverse().map(([u, v]) => local(u, v, top - 0.2)), [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], mul(trim, 0.8));
       const T = { ...M, la: M.la - inset, lb: M.lb - inset }, t = Math.min(0.5, 2.2 / T.lb);
@@ -1363,12 +1424,13 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         seams(f, 2 * la, (u) => { const e = Math.min(u, 2 * la - u); return back && e < back ? (run - cv * (1 - e / back)) / cs : len; });
         if (!near || shed) continue;
         gutter(wall.at(0, -th * 0.45, 0.005), 2 * la);
+        if (own_ && !back) trifles?.roofThings(plain, f, 2 * la, len, h, s);
         const lights = extra('rooflights') ? 3 : !modern && !fact && A > 75 && h.attic && rnd() < 0.6 ? 1 + Math.floor(rnd() * 2.4) : 0;
         const spare = Math.max(1, la - 1.2 - back);
         for (let k = 0; k < lights; k++) {
           const u = la + ((k + 0.5) / lights - 0.5) * 2 * spare, v = len * 0.52;
           box(plain, f, u - 0.44, u + 0.44, v - 0.66, v + 0.66, -0.02, 0.07, hex('#3a3b3d'), 'b');
-          rect(buf('glass'), f, u - 0.36, u + 0.36, v - 0.57, v + 0.57, 0.075, [1, 1, 1], [0.01, 0.52, 0.115, 0.98]);
+          rect(buf('glass'), f, u - 0.36, u + 0.36, v - 0.57, v + 0.57, 0.075, [1, 1, 1], WEATHERED ? [0.76, 0.52, 0.865, 0.8] : [0.01, 0.52, 0.115, 0.98]);
         }
       }
       if (back) for (const s of [1, -1]) { // the clipped ends
@@ -1376,9 +1438,9 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         facet(roofBuf, up, hint, [[0, 0], [2 * cv, 0], [cv, len]], h.roofCol);
         facet(plain, pts, neg(hint), [[0, 0], [0, 0], [0, 0]], mul(trim, 0.8));
         facet(plain, [pts[0]!, pts[1]!, up[1]!, up[0]!], [R.ax * s, 0, -R.ay * s], [[0, 0], [1, 0], [1, 1], [0, 1]], trim);
-        if (near) for (const k of [0, 1]) tube(roofBuf, [up[k]!, up[2]!], 0.085, 5, cap);
+        if (near) for (const k of [0, 1]) tube(ridges, [up[k]!, up[2]!], 0.085, 5, cap);
       }
-      if (near) tube(roofBuf, [local(back - la, 0, high + th), local(la - back, 0, high + th)], shed ? 0.06 : h.cover === 'sheet' ? 0.06 : 0.11, 6, cap);
+      if (near) tube(ridges, [local(back - la, 0, high + th), local(la - back, 0, high + th)], shed ? 0.06 : h.cover === 'sheet' ? 0.06 : 0.11, 6, cap);
       // Where the outline has a bite out of a corner the roof carries on over it: a porch, held up by a post.
       if (near && !shed) for (const k of [1, -1]) for (const s of [1, -1]) {
         const e = R.cx + R.ax * k * (R.la - 0.15) + bx * s * (R.lb - 0.15), n = R.cy + R.ay * k * (R.la - 0.15) + by * s * (R.lb - 0.15);
@@ -1408,9 +1470,14 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         for (let k = 0; k < n; k++) { const u = ((k + 0.5) / n - 0.5) * 2 * R.la * 0.8, s = storeys >= 5 ? 2 : 0.8; if (inside(p, ...at2(f, u))) box(b, f, u - s, u + s, 0, tall, -s, s, mul(wallCol, 0.9), 'd'); }
       }
     }
-    // A church has its two towers at the end nearer to the road, or one in the middle of it if it is narrow.
-    if (extra('towers')) {
-      const o = ctx.route.at(ctx.route.nearest(R.cx, R.cy)), to = Math.sign((o.x - R.cx) * R.ax + (o.n - R.cy) * R.ay) || 1, half = Math.min(2.1, R.lb * 0.36), wide = R.lb > 5, tall = peak + 1.4;
+    /** Which end of the ridge is meant: the one named by `end`, or else the one nearer to the road. */
+    const facingEnd = () => { const o = fact?.end ? { x: fact.end[0], n: fact.end[1] } : ctx.route.at(ctx.route.nearest(R.cx, R.cy)); return Math.sign((o.x - R.cx) * R.ax + (o.n - R.cy) * R.ay) || 1; };
+    const crossOn = (e: number, n: number, y: number) => { const f = Frame.facing(e, n, 0, R.ax, R.ay); box(plain, f, -0.04, 0.04, y - 0.1, y + 1.5, -0.04, 0.04, DARK); box(plain, f, -0.36, 0.36, y + 0.95, y + 1.03, -0.04, 0.04, DARK); };
+    if (extra('cross')) { const u = h.roof === 'hip' ? 0 : facingEnd() * (R.la - 0.2); crossOn(R.cx + R.ax * u, R.cy + R.ay * u, peak); }
+    // A church has its two towers at the end nearer to the road, or one in the middle of it if it is narrow or has only a `tower`.
+    const single = extra('tower') && h.roof === 'gable';
+    if (extra('towers') || single) {
+      const to = facingEnd(), half = single ? Math.min(3, R.lb * 0.45) : Math.min(2.1, R.lb * 0.36), wide = R.lb > 5 && !single, tall = peak + (single ? 3 : 1.4);
       for (const v of wide ? [R.lb - half + 0.3, half - R.lb - 0.3] : [0]) {
         const u = to * (R.la - half + 0.35), T: Rect = { ...R, cx: R.cx + R.ax * u + bx * v, cy: R.cy + R.ay * u + by * v, la: half, lb: half }, base = floor - 0.4;
         for (const [e, n] of [[R.ax, R.ay], [-R.ax, -R.ay], [bx, by], [-bx, -by]] as const) {
@@ -1418,16 +1485,23 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
           rect(buf(h.wall === 'timber' ? 'timber' : 'plaster'), f, -half, half, base, tall, 0, wallCol);
           for (const [y0, y1, w] of [[floor + 1.2, floor + 3, 0.5], [top - 1.6, top + 0.4, 0.5], [tall - 2.5, tall - 0.8, 0.62]] as const) {
             rect(plain, f, -w - 0.14, w + 0.14, y0 - 0.14, y1 + 0.14, 0.02, frameCol);
-            rect(buf('glass'), f, -w, w, y0, y1, 0.035, [1, 1, 1], [0.01, 0.52, 0.115, 0.98]);
+            rect(buf('glass'), f, -w, w, y0, y1, 0.035, [1, 1, 1], WEATHERED ? [0.76, 0.52, 0.865, 0.8] : [0.01, 0.52, 0.115, 0.98]);
           }
-          for (const y of [top + 0.9, tall - 0.25]) box(plain, f, -half - 0.1, half + 0.1, y, y + 0.2, 0, 0.1, mul(wallCol, 0.8), 'b');
+          for (const y of [top + 0.9, tall - 0.25]) box(plain, f, -half - 0.1, half + 0.1, y, y + 0.2, 0, 0.1, single ? frameCol : mul(wallCol, 0.8), 'b');
         }
         hipped(T, tall + 0.05, 1.05, 0.28, false);
-        const y = tall + half * 1.05, f = Frame.facing(T.cx, T.cy, 0, R.ax, R.ay);
-        box(plain, f, -0.04, 0.04, y - 0.1, y + 1.5, -0.04, 0.04, DARK); box(plain, f, -0.36, 0.36, y + 0.95, y + 1.03, -0.04, 0.04, DARK);
+        crossOn(T.cx, T.cy, tall + half * 1.05);
       }
     }
 
+    if (own_ && poles.length) { // the cable from the nearest pole to the corner of the wall that is closest to it
+      const reach = (q: (typeof poles)[number]) => Math.hypot(q.p[0] - R.cx, q.p[1] - R.cy), q = poles.reduce((m, o) => (reach(o) < reach(m) ? o : m));
+      if (reach(q) < 34 && !inside(p, ...q.p)) {
+        const e = p.reduce((m, o) => (Math.hypot(o[0] - q.p[0], o[1] - q.p[1]) < Math.hypot(m[0] - q.p[0], m[1] - q.p[1]) ? o : m)), l = Math.hypot(e[0] - R.cx, e[1] - R.cy) || 1, x = e[0] + ((e[0] - R.cx) / l) * 0.08, y = e[1] + ((e[1] - R.cy) / l) * 0.08;
+        const way = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85].map((k): P2 => [x + (q.p[0] - x) * k, y + (q.p[1] - y) * k]);
+        if (!plans.some((o) => o !== h && Math.hypot(o.R.cx - R.cx, o.R.cy - R.cy) < 60 && way.some((s) => inside(o.p, ...s)))) trifles?.service(plain, [q.p[0], heightAt(...q.p) + (q.high ?? 9.2) - 0.9, -q.p[1]], [x, top - h.over * pitch - 0.35, -y]);
+      }
+    }
     // chimney
     if (!shed && !big && !(modern && h.roof === 'flat' && rnd() < 0.6) && (near || rnd() < 0.6)) {
       const n = (A > 170 && rnd() < 0.5) || extra('chimney2') ? 2 : 1, m: Mat = h.wall === 'plaster' && rnd() < 0.55 ? 'plaster' : 'brick', cc = modern ? hex('#4c4e51') : m === 'plaster' ? wallCol : h.wall === 'brick' ? wallCol : pick(rnd(), BRICK);
@@ -1440,15 +1514,16 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
         if (near) {
           for (const s of [-1, 1]) box(plain, f, s * hw * 0.7 - 0.02, s * hw * 0.7 + 0.02, y1 + 0.07, y1 + 0.24, -0.02, 0.02, DARK, 'td');
           box(plain, f, -hw, hw, y1 + 0.24, y1 + 0.27, -hd, hd, hex('#4b4d4f'));
+          if (own_ && !k && !modern && h.index % 5 < 2) trifles?.aerial(plain, f.at(hw + 0.03, 0, 0), y1, h.index);
         }
       }
     }
   };
-  // On the long loop a phone has no room for all of those at once: they come ahead of the rider and go behind them.
-  const come = new Map<string, Row>(), passing = onPhone() && !!ctx.meta.tiles;
+  // On the long loop a phone has no room for all of those at once: they come ahead of the rider and go behind them. So they do on a computer where there are very many.
+  const come = new Map<string, Row>(), passing = !!ctx.meta.tiles && (onPhone() || plans.filter(fine).length > KEPT), { ahead, behind, size } = onPhone() ? PHONE : DESK;
   for (const [slot, h] of plans.entries()) {
     if (passing && fine(h)) {
-      const { cx, cy } = h.R, key = `${Math.floor(cx / 96)},${Math.floor(cy / 96)}`, row = come.get(key) ?? { slots: [], meshes: null, x: 0, z: 0 };
+      const { cx, cy } = h.R, key = `${Math.floor(cx / size)},${Math.floor(cy / size)}`, row = come.get(key) ?? { slots: [], meshes: null, x: 0, z: 0 };
       row.x += (cx - row.x) / (row.slots.length + 1); row.z += (-cy - row.z) / (row.slots.length + 1);
       row.slots.push(slot);
       come.set(key, row);
@@ -1470,7 +1545,7 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     triangles += b.triangles;
     return mesh;
   };
-  for (const c of chunks) pieces.add(make(c));
+  for (const c of chunks) pieces.add(make(c), c[0] === 'plain|near' ? FINE : Infinity);
   object.userData.stats = { triangles, draws: chunks.size };
   if (!come.size) return pieces;
 
@@ -1481,13 +1556,13 @@ export async function buildBuildings(ctx: WorldContext): Promise<WorldPart> {
     object,
     update(camera) {
       pieces.update(camera);
-      let next: Row | null = null, least = AHEAD;
+      let next: Row | null = null, least = ahead;
       for (const r of come.values()) {
         const d = away(r, camera.position);
-        if (r.meshes) { if (d > BEHIND) { for (const m of r.meshes) { object.remove(m); m.geometry.dispose(); } r.meshes = null; } } else if (d < least) { least = d; next = r; }
+        if (r.meshes) { if (d > behind) { for (const m of r.meshes) { object.remove(m); m.geometry.dispose(); } r.meshes = null; } } else if (d < least) { least = d; next = r; }
       }
       // A row that is half built is finished first, unless the view has jumped to another place.
-      if (half && away(half.row, camera.position) > BEHIND) { half = null; chunks.clear(); }
+      if (half && away(half.row, camera.position) > behind) { half = null; chunks.clear(); }
       if (!half && next) half = { row: next, done: 0 };
       const till = performance.now() + (least < 200 ? 1e4 : 3);
       while (half) {

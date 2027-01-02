@@ -10,7 +10,7 @@ import { buildRoad } from './road';
 import { buildStreets } from './streets';
 import { STEPS, budget, down, firstStep, type Level, type Quality } from './pace';
 import { finished, lean, setAnisotropy, small, texture, usePictures } from './textures';
-import { breathe, forgetPictures, handOver, pause } from './thrift';
+import { breathe, clearUp, forgetPictures, handOver, pause } from './thrift';
 import { pixels } from './tiles';
 import type { WorldContext, WorldPart } from './types';
 import { lawnMask, yardMask } from './yards';
@@ -70,8 +70,9 @@ export class World {
     const env = await Environment.create(data, scene, renderer, q.shadow);
     const roads = new RoadIndex(data), surface = new Surface(data, roads);
     data.heightAt = (e, n) => surface.at(e, n); // from here on, everything stands on the ground as it is drawn
+    if (surface.brooks) data.bare = (e, n) => surface.bare(e, n);
     const ctx: WorldContext = {
-      scene, renderer, route: data.route, way: data.route, meta: data.meta, heightAt: data.heightAt, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky: env.air, paving: data.paving,
+      scene, renderer, route: data.route, way: data.route, drive: data.route, meta: data.meta, heightAt: data.heightAt, bare: data.bare, roadHalfAt: data.roadHalfAt, sunDir: data.sunDir, sky: env.air, paving: data.paving,
       patch: (m, o) => env.patch(m, o), texture, detail: { value: q.riders },
     };
     await pause();
@@ -87,7 +88,7 @@ export class World {
     world.add(buildGround(env, data, surface));
     await pause();
     world.add(await buildStreets(env, data, surface));
-    await pause();
+    await clearUp(!!data.meta.near);
     world.add(buildRoad(env, data));
     await pause();
     for (const p of [forest, plants, ...(scatter ? [scatter] : []), ...(life ? [life] : [])]) { world.parts.push(p); scene.add(p.object); }

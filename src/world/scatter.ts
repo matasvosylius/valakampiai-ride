@@ -7,11 +7,11 @@ import { MAP } from '../maps';
 import type { WorldData } from './data';
 import { onPhone } from './device';
 import type { Environment } from './environment';
-import { hex, type RGB } from './buildings';
+import { hex, inside, type RGB } from './buildings';
 import { Shape, bothSides, type V3 } from './shape';
 import { rng } from './treegen';
 import type { WorldPart } from './types';
-import { Batch, Land, Patches, noise, type Garden } from './understorey';
+import { Batch, Land, Patches, noise, within, type Garden } from './understorey';
 
 const CELL = 8, FAR = 62; // metres: the size of a square, and where the last of them has shrunk away
 const { lerp, smoothstep } = THREE.MathUtils;
@@ -121,7 +121,14 @@ export async function buildScatter(env: Environment, data: WorldData, density: n
         .replace('#include <color_vertex>', 'vColor = color * instanceColor.r * mix(vec3(1.0), vec3(0.62, 0.45, 0.31), instanceColor.g);');
     },
   });
-  const batches = MADE.map(([make, cap]) => { const m = Batch.mesh(typeof make === 'function' ? make() : make, mat, Math.ceil(cap * few), true); object.add(m); return new Batch([m]); });
+  /** How far each kind reaches from its middle, in metres at size 1. */
+  const wide: number[] = [];
+  const batches = MADE.map(([make, cap]) => {
+    const shape = typeof make === 'function' ? make() : make, p = shape.getAttribute('position'); let far = 0;
+    for (let i = 0; i < p.count; i++) far = Math.max(far, Math.hypot(p.getX(i), p.getZ(i)));
+    wide.push(far);
+    const m = Batch.mesh(shape, mat, Math.ceil(cap * few), true); object.add(m); return new Batch([m]);
+  });
 
   // Mown verges, by point of the loop and side: nothing tall flowers there.
   const cut = [new Float32Array(route.count), new Float32Array(route.count)] as const;
@@ -137,18 +144,22 @@ export async function buildScatter(env: Environment, data: WorldData, density: n
     return { gap, mown: cut[side > 0 ? 0 : 1][best]! > gap };
   };
 
+  const kept = paving.info.tidy ?? 0, tidy = within(kept ? paving.info.lawns.slice(-kept) : []);
+  const water = (data.meta.ponds ?? []).map(({ ring }) => { const x = ring.map((p) => p[0]), y = ring.map((p) => p[1]); return { ring, e0: Math.min(...x), e1: Math.max(...x), n0: Math.min(...y), n1: Math.max(...y) }; });
+
   let patches = new Patches(CELL), made = new Set<number>(), dense = density;
   const q = new THREE.Quaternion(), pos = new THREE.Vector3(), size3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const sow = (a: number, b: number) => {
     const r = rng(Math.imul(a, 83492791) ^ Math.imul(b, 29996224)), items: Parameters<Patches['add']>[0] = [], mid = verge((a + 0.5) * CELL, -(b + 0.5) * CELL);
     if (!mid) return;
+    const wet = water.filter((w) => w.e1 > a * CELL && w.e0 < (a + 1) * CELL && w.n1 > -(b + 1) * CELL && w.n0 < -b * CELL);
     const tries = Math.round(230 * dense), row = Math.max(1, Math.round(Math.sqrt(tries)));
     for (let i = 0; i < tries; i++) {
       const x = (a + ((i % row) + r()) / row) * CELL, z = (b + ((Math.floor(i / row) % row) + r()) / row) * CELL, e = x, n = -z, roll = r(), pick = r(), size = r(), turn = r() * 6.283, tone = r(), rank = r();
-      if (paving.gap(e, n) < 0.06) continue;
+      if (paving.gap(e, n) < 0.06 || data.bare?.(e, n)) continue;
       const v = verge(e, n);
-      if (!v || v.gap < 0.06 || v.gap > 22) continue;
-      const crop = cropAt(e, n), sand = land.sand(e, n) > 0.5 || paving.dirtGap(e, n) < 0.05, forest = land.forest(e, n);
+      if (!v || v.gap < 0.06 || v.gap > 22 || wet.some((w) => inside(w.ring, e, n))) continue;
+      const crop = cropAt(e, n), sand = land.sand(e, n) > 0.5 || paving.dirtGap(e, n) < 0.05, trim = tidy(e, n), forest = land.forest(e, n);
       let kind = -1, s = 1, reach = lerp(FAR, 24, Math.sqrt(rank)), brown = 0;
       if (crop === 3 && MAP.wild) continue; // a beach
       if (sand || (v.gap < 0.7 && roll < 0.5)) {
@@ -160,12 +171,12 @@ export async function buildScatter(env: Environment, data: WorldData, density: n
       else if (crop > 0 && crop < 6) {
         // Flowers stand along the rim of the grain and hardly ever inside.
         if (roll < 0.05 && crop <= 3) { kind = pick < 0.6 ? KIND.cornflower : KIND.poppy; s = lerp(1.2, 1.6, size); }
-      } else if (forest > 0.5 && land.depth(e, n) > 1.5) {
+      } else if (forest > 0.5 && land.depth(e, n) > 1.5 && !trim) {
         if (roll < 0.10) kind = pick < 0.52 ? KIND.cone : pick < 0.9 ? KIND.twig : KIND.branch;
         if (roll > 0.9975 && land.depth(e, n) > 4) kind = land.broad(e, n) < 0.4 && pick < 0.22 ? KIND.anthill : KIND.trunk;
         if (kind === KIND.cone) reach = Math.min(reach, 22); else if (kind >= KIND.trunk) reach = FAR;
         s = lerp(0.7, 1.3, size); brown = kind === KIND.cone || kind >= KIND.trunk ? 0 : tone * 0.3;
-      } else if (v.mown) {
+      } else if (v.mown || trim) {
         // Only daisies low in the grass.
         if (roll < 0.30 * smoothstep(noise(e / 5 + 9, n / 5), 0.42, 0.65)) { kind = KIND.daisy; s = lerp(0.26, 0.4, size); reach = Math.min(reach, 34); }
         else if (roll > 0.985 && noise(e / 11 + 40, n / 11) > 0.66) { kind = KIND.stone; s = 0.08 + 0.09 * size; brown = 1; } // molehills
@@ -174,7 +185,9 @@ export async function buildScatter(env: Environment, data: WorldData, density: n
         if (roll < (0.05 + 0.60 * thick) * smoothstep(v.gap, 0.9, 1.8)) { kind = flowerAt(drift, pick, land.cover(e, n), corn); s = lerp(1.25, 1.65, size) * lerp(0.62, 1, smoothstep(v.gap, 1, 3)); } // over the tips of the grass
       }
       if (kind < 0) continue;
-      const stone = kind <= KIND.flat, m = new THREE.Matrix4().compose(pos.set(x, data.heightAt(e, n) + (stone ? s * 0.12 : 0), z), q.setFromAxisAngle(up, turn), size3.set(s, s, s));
+      const stone = kind <= KIND.flat;
+      if (!stone && paving.gap(e, n) < wide[kind]! * s) continue; // no flower and no log hangs over asphalt or a pavement
+      const m = new THREE.Matrix4().compose(pos.set(x, data.heightAt(e, n) + (stone ? s * 0.12 : 0), z), q.setFromAxisAngle(up, turn), size3.set(s, s, s));
       items.push({ x, y: 0, z, kind, m, c: new THREE.Color(lerp(0.75, 1.2, tone), brown, reach / 100) });
     }
     patches.add(items.sort((p, t) => t.c.b - p.c.b)); // far-reaching ones first, see update()

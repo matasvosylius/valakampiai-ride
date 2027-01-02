@@ -43,6 +43,10 @@ describe('names', () => {
     });
     expect(Math.max(...cells.map((c, i) => c.w / signs[i]![0]))).toBeGreaterThan(crisp);
   });
+  it('hangs under the slab of a flat roof instead of going through it', () => {
+    const top = (up: number, slab: boolean) => { const letters = new Buf(); nameSign({ boards: new Buf(), letters, paint: new Buf(), metal: new Buf() }, [100, 50, up, 3, 0.8, 180, 10, { kind: 'letters', lines: [['A', '#d8262c']], wall: 1 }], [0, 0, 1, 1], flat, () => ({ top: 3.1, slab })); let y = -Infinity; for (let k = 1; k < letters.pos.length; k += 3) y = Math.max(y, letters.pos.all[k]!); return y; };
+    expect(top(2.6, true)).toBeCloseTo(2.98, 5); expect(top(1.9, true)).toBeCloseTo(2.7, 5); expect(top(3.2, true)).toBeCloseTo(4, 5); expect(top(2.6, false)).toBeCloseTo(3.4, 5);
+  });
   it('gives each its own piece of the picture', () => {
     const signs = Array.from({ length: 20 }, (_, k): NameSign => [k, 0, 2, 3, 1, 0, 8, { kind: 'board', lines: [[`Nr. ${k}`, '#000000']] }]), art = picture(signs, true);
     expect(new Set(signs.map((_, k) => art.uv(k).join())).size).toBe(20);
@@ -62,6 +66,8 @@ describe('sculptures', () => {
 describe('heaps and stacks', () => {
   it.each(Object.keys(LOOSE) as Loose[])('heaps up %s', (kind) => {
     const heap = new Buf(), walls = new Buf(), m = [100, 50, 30, 12, 6, 2.5, kind, null] as const; mound(heap, walls, [...m], flat, 1); expect(sound([heap, walls], 12)).toBeGreaterThan(60);
+    const at = (i: number) => heap.pos.all.subarray(heap.idx.all[i]! * 3, heap.idx.all[i]! * 3 + 3); // its outside looks up, or one would see into it
+    for (let i = 0; i < heap.idx.length; i += 3) { const [a, b, c] = [at(i), at(i + 1), at(i + 2)] as const; expect((b[2]! - a[2]!) * (c[0]! - a[0]!) - (b[0]! - a[0]!) * (c[2]! - a[2]!)).toBeGreaterThan(0); }
     const high = heapHeight([...m]); expect(high(0, 0)).toBeGreaterThan(1); expect(high(0, 0)).toBeLessThan(3.4); expect(high(7, 0)).toBeLessThanOrEqual(0.05);
   });
   it.each(Object.keys(STACKED) as Stacked[])('stacks %s', (kind) => { const b = new Buf(); stack(b, [kind, 2.5, null, [[92, 50], [100, 50.5], [108, 50]]], flat, 1); expect(sound([b], 16)).toBeGreaterThan(20); });
@@ -72,9 +78,9 @@ describe('the furniture works, poles and fences', () => {
   it.each(WORKS)('builds: %s', (what) => { const b = { tall: new Buf(), walls: new Buf(), paint: new Buf() }; expect(plant(b, here(), what)).toBe(true); expect(sound(Object.values(b), 60)).toBeGreaterThan(100); });
   it('leaves other things to the others', () => expect(plant({ tall: new Buf(), walls: new Buf(), paint: new Buf() }, here(), 'bench')).toBe(false));
   it.each([[{ stub: true }, 2], [{ stub: false }, 4], [{ stub: true, legs: 2 as const, lamp: 1.2 }, 4], [{ stub: false, strut: [103, 0, -50] as [number, number, number] }, 1]] as const)('sets up a wooden pole %j', (o, count) => { const b = new Buf(), ends = woodenPole(b, here(), { high: 8.5, seed: 3, count, ...o }); expect(ends).toHaveLength(count); expect(sound([b], 8)).toBeGreaterThan(40); });
-  it.each(FENCES)('puts up a fence: %s', (kind) => {
+  it.each([...FENCES.map((kind) => [kind, '#c8a355'] as const), ['wall', 'field stone'], ['churchyard', 'field stone']] as const)('puts up a fence: %s, %s', (kind, second) => {
     const pots = new Map<string, Buf>(), buf = (k: string) => { if (!pots.has(k)) pots.set(k, new Buf()); return pots.get(k)!; };
-    for (const i of frontItems({ fences: [[kind, 1.4, '#6f5442', 3, [[96, 50], [104, 50]], '#c8a355']], gates: [], hedges: [], drives: [], plants: [] } as never)) i.make(buf, flat);
+    for (const i of frontItems({ fences: [[kind, 1.4, '#6f5442', 3, [[96, 50], [104, 50]], second]], gates: [], hedges: [], drives: [], plants: [] } as never)) i.make(buf, flat);
     expect(sound([...pots.values()], 12)).toBeGreaterThan(8);
   });
 });
