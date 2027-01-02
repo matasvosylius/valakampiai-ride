@@ -1,0 +1,8 @@
+{
+ "name": "Bezdonių - Tapelių ratas",
+ "middle": [54.79335, 25.4071],
+ "half": 9216,
+ "about": "The finished files of bezdonys in the coordinates of treniruociu. tools/loop/move.py makes them, and tools/loop/join.py puts the two together.",
+ "moved": "bezdonys",
+ "join": {"into": "bezdonys", "with": "treniruociu", "mend": true, "both": 700}
+}

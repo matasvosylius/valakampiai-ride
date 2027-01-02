@@ -7,6 +7,7 @@
 import { MAP, type MapId } from '../maps';
 import { INSIDE, SIDE } from './inside';
 import type { Handed as Pictures } from '../record/picture';
+import type { Path } from './crossing';
 import type { Given } from '../record/keeper';
 import type { Handed, Lapping, Session } from '../ride/session';
 import type { Passed } from '../ride/traffic';
@@ -62,10 +63,12 @@ export interface Handover extends Place {
 }
 
 export type Word =
-  /** The page inside has begun, `apart` if it has a process of its own. How much of it is loaded. It is there. */
-  | { is: 'here'; apart: boolean } | { is: 'loads'; part: number } | { is: 'ready' } | { is: 'failed' }
-  /** Get everything ready that can be seen from there. That is done. Take the ride. It can be seen by now. */
-  | { is: 'near'; place: Place; step: number } | { is: 'set' } | { is: 'ride'; over: Handover } | { is: 'drawn' }
+  /** The page inside has begun, `apart` if it has a process of its own. It is there. */
+  | { is: 'here'; apart: boolean } | { is: 'ready' } | { is: 'failed' }
+  /** Get everything ready that can be seen from there. That is done, and so runs the line that leads there straight over a junction. Take the ride. It can be seen by now. */
+  | { is: 'near'; place: Place; step: number } | { is: 'rest' } | { is: 'set'; path: Path | null } | { is: 'ride'; over: Handover } | { is: 'drawn' }
+  /** It took too long, so the ride goes on where it was. */
+  | { is: 'stay' }
   /** The page inside was loaded anew after a ride: nobody comes, so it shows its start page. */
   | { is: 'alone' }
   /** What the trainer and the heart rate strap say, which only the outer page can hear, and what the trainer shall do. */
@@ -90,8 +93,6 @@ export function able(phone: boolean, about: About | undefined = typeof navigator
 export class Link {
   /** The other page: not there, on its way, there, or it can't be had in this browser. */
   state: 'none' | 'loads' | 'ready' | 'no' = INSIDE ? 'ready' : 'none';
-  /** How much of it is loaded, 0..1. */
-  part = 0;
   /** Which map it shows. */
   map: MapId | null = null;
   private frame: HTMLIFrameElement | null = null;
@@ -101,8 +102,8 @@ export class Link {
       if (e.origin !== location.origin || !e.source || e.source !== this.other) return;
       const w = e.data;
       if (w.is === 'here' && !w.apart) { this.close(); this.state = 'no'; }
-      else if (w.is === 'loads') this.part = w.part;
-      else if (w.is === 'ready') { this.state = 'ready'; this.part = 1; }
+      else if (w.is === 'here') this.state = 'loads'; // also once more, after a ride that ended there
+      else if (w.is === 'ready') this.state = 'ready';
       else if (w.is === 'failed') { this.close(); this.state = 'no'; }
       hear(w);
     });
@@ -126,7 +127,10 @@ export class Link {
     f.src = `${location.pathname}?map=${map}&${SIDE}=1`;
     document.body.append(f);
   }
-  private close() { this.frame?.remove(); this.frame = null; this.map = null; this.state = 'none'; this.part = 0; }
+  private close() { this.frame?.remove(); this.frame = null; this.map = null; this.state = 'none'; }
+
+  /** The ride is about to go over. A page that isn't on the screen at all gets one picture a second from the browser, so until then it is there, too faint for anybody to see. */
+  soon(on: boolean) { this.frame?.classList.toggle('soon', on); }
 
   /** Brings the page inside into sight, or puts it away again. It fades, so that nobody sees the one follow the other. */
   show(on: boolean) {

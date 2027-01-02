@@ -93,13 +93,22 @@ describe.each(['ruda', 'bezdonys', 'ruda-plus', 'treniruociu'] as const)('the lo
   const both = (a: Notes, b: Notes): Notes => (Array.isArray(a) ? [...a, ...b as unknown[]] : Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, [...(a[k] ?? []), ...((b as typeof a)[k] ?? [])]])));
   const shared = (folder: string, name: string) => (of(folder, 'shared.json') as Record<string, Notes>)[name.replace('.json', '')]!;
   const facts = <T>(name: string): T => {
+    if (loop === 'bezdonys') return moved(of(loop, name)) as T;
     if (!loop.startsWith('ruda')) return of(loop, name) as T;
     const long = both(shared('ruda-plus', name), of('ruda-plus', name) as Notes); if (loop === 'ruda-plus') return long as T;
     return both(cut(long, true), cut(shared('ruda-own', name), false)) as T;
   };
+  /** The loop round Bezdonys has gone over into the coordinates of Treniruočių ratas (tools/loop/move.py), its notes haven't. Where the two part, the plan of that one is the one for the corner. */
+  const moved = (notes: unknown): unknown => {
+    const [la, lo] = (of(loop, 'loop.json') as { middle: [number, number] }).middle, { origin: [la0, lo0] } = data, wide = (lat: number) => 111_320 * Math.cos((lat * Math.PI) / 180);
+    const to = ([e, n]: [number, number]): [number, number] => [(e / wide(la) + lo - lo0) * wide(la0), n + (la - la0) * 111_132], fork = FORKS.find((f) => f.after && f.roads.bezdonys)!.roads.bezdonys!.at;
+    if (Array.isArray(notes)) return (notes as { s: number }[]).filter((j) => Math.abs(j.s - fork) > 5);
+    const { houses, ...rest } = notes as { houses: { at?: [number, number]; parts?: [[number, number][], unknown][] }[] };
+    return { ...rest, houses: houses.map((h) => ({ ...h, ...(h.at && { at: to(h.at) }), ...(h.parts && { parts: h.parts.map(([p, ...more]) => [p.map(to), ...more]) }) })) };
+  };
   /** The short loop is put together out of the long one and a road of its own (tools/loop/join.py). So are the notes for it, in its own metres. */
   const cut = (notes: Notes, theirs: boolean): Notes => {
-    const [out, home] = FORKS.map((f) => f.roads.ruda!.at) as [number, number], back = FORKS[1]!.roads['ruda-plus']!.at - home, SPANS = 'done unseen fences hedges rows woods open fields verge walks road lines rails posts banks'.split(' ');
+    const both = FORKS.filter((f) => f.roads.ruda), [out, home] = both.map((f) => f.roads.ruda!.at) as [number, number], back = both[1]!.roads['ruda-plus']!.at - home, SPANS = 'done unseen fences hedges rows woods open fields verge walks road lines rails posts banks'.split(' ');
     const to = (s: number) => (theirs ? (s < out ? s : s >= home + back ? s - back : null) : s > out + 2 && s < home - 2 ? s : null);
     const near = ([e, n]: [number, number]) => { let best = 190, at = -1; for (let i = 0; i < route.count; i++) { const d = Math.hypot(data.x[i]! - e, data.n[i]! - n); if (d < best) { best = d; at = i * route.ds; } } return at < 0 ? null : (at < out || at > home) === theirs ? at : null; };
     const move = (key: string, q: unknown): unknown[] => {

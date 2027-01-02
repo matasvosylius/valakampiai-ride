@@ -213,13 +213,16 @@ export class World {
     this.resize();
   }
 
+  /** Waits until the graphics card has drawn all it was given. Asking for one point of the picture is the only way to do that in a browser. */
+  finish() { const gl = this.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
+
   /** Milliseconds it takes to draw what is in view just now, from the first order until the graphics chip is done: the best of a few, as chips wake up slowly. */
   time(focus: THREE.Vector3, most = 700): number {
-    const gl = this.renderer.getContext(), px = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), from = performance.now();
+    const from = performance.now();
     let best = Infinity;
     this.render(focus, 0);
-    done();
-    for (let i = 0; i < 12 && (i < 2 || performance.now() - from < most); i++) { const t = performance.now(); this.render(focus, 0); done(); best = Math.min(best, performance.now() - t); }
+    this.finish();
+    for (let i = 0; i < 12 && (i < 2 || performance.now() - from < most); i++) { const t = performance.now(); this.render(focus, 0); this.finish(); best = Math.min(best, performance.now() - t); }
     return best;
   }
 

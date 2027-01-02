@@ -24,5 +24,6 @@ demo-video/
 /public/assets/tex/sparse_grass*
 
 # A step on the way to public/data/ruda, see docs/MAP-DATA.md.
+/public/data/bezdonys-own
 /public/data/ruda-own
 /public/assets/overview/ruda-own

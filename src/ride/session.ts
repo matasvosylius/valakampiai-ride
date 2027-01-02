@@ -185,7 +185,7 @@ export class Session {
    * Otherwise a 'new' one begins at the next line, as after the start.
    */
   static over(ways: readonly [Route, Route], { loop, ride, samples, now }: Handed, { back, at, line, lap }: { back: boolean; at: number; line: number; lap: Lapping }, startedAt: number): Session {
-    const s = Session.again(ways, { ...ride, back, ghost: null, returns: false, best: null, came: [...ride.came ?? [], { loop, laps: ride.laps.length - lapsOf(ride.came ?? []) }] }, samples, startedAt), { route } = s;
+    const s = Session.again(ways, { ...ride, back, ghost: null, returns: false, untimed: false, best: null, came: [...ride.came ?? [], { loop, laps: ride.laps.length - lapsOf(ride.came ?? []) }] }, samples, startedAt), { route } = s;
     s.base = at - s.distance;
     const began = lap === 'line' ? s.distance - route.wrap(at - line) : ride.lapFrom;
     // They may have set off behind that line only.
@@ -200,12 +200,15 @@ export class Session {
       }
       // The parts of this loop are as long as its own lap, so the seconds are dealt out anew, one for every sample of the lap.
       const ridden = samples.slice(Math.floor(s.lapStart) + 1), parts = new Array<number>(PARTS).fill(0);
-      const on = (place: number) => { const k = partAt(route.wrap(place), route.length); return back ? PARTS - 1 - k : k; };
+      const on = (place: number) => { const k = partAt(route.wrap(place) - route.zero, route.lap); return back ? PARTS - 1 - k : k; };
       for (const q of ridden) parts[on(at - (s.distance - q.distance))]! += 1;
       // The first of them was not a whole second, and the last one is not over yet.
       parts[on(at - (ridden[0] ? s.distance - ridden[0].distance : 0))]! += s.lapTime - ridden.length;
       s.parts = parts;
-    } else Object.assign(s, { leads: true, lapCounted: false, keys: false, line: at + route.wrap(line - at) });
+    } else {
+      Object.assign(s, { leads: true, lapCounted: false, keys: false, line: at + route.wrap(line - at) });
+      if (route.open) s.aim();
+    }
     Object.assign(s, now, { age: 0, heartAge: 0 });
     // What the trainer holds stays as it is, too.
     if (ride.erg !== null) s.erg.hold(ride.erg, now.power);

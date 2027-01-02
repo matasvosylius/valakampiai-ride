@@ -1,7 +1,7 @@
 /** The asphalt: surface, wear, repairs and markings, all in one shader. */
 import * as THREE from 'three';
 import { MAP } from '../maps';
-import { seamOf } from '../ride/forks';
+import { countsFrom, seamOf } from '../ride/forks';
 import type { WorldData } from './data';
 import type { Environment } from './environment';
 import { CARRIED, kerbed, openGlsl, planked, wearGlsl } from './asphalt';
@@ -30,7 +30,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
   };
   const count = u.uCross.value.length;
   // Centre line pattern for every metre of the lap.
-  const seam = seamOf(MAP.id);
+  const seam = seamOf(MAP.id), from = countsFrom(MAP.id);
   const { info } = data.paving, metres = Math.ceil(route.length), rows = Math.ceil(metres / WIDE), wide = rows > 1 ? WIDE : metres, modes = new Uint8Array(wide * rows);
   info.centre.forEach(([from, mode], i) => modes.fill(mode, from, info.centre[i + 1]?.[0] ?? metres));
   // And the lines along the edges, 2 bits for each side.
@@ -75,7 +75,7 @@ export function buildRoad(env: Environment, data: WorldData): WorldPart {
         float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, d); }${path ? strewnGlsl : ''}`)
         .replace('#include <map_fragment>', /* glsl */ `
           float x = vRoad.x, s0 = vRoad.y, hw = vRoad.z; // metres right of centre, metres along, metres from the centre to the edge on this side
-          float s = s0${seam < route.length ? ` > ${seam.toFixed(1)} ? s0 - ${route.length.toFixed(2)} : s0` : ''}; // for whatever is made up from the metres, see seamOf
+          float s = ${from ? `${from.toFixed(2)} + ` : ''}(s0${seam < route.length ? ` > ${seam.toFixed(1)} ? s0 - ${route.length.toFixed(2)} : s0` : ''}); // for whatever is made up from the metres, see seamOf
           vec2 p = vWorld.xz;
           float n1 = fbm(vec2(x * 0.9, s * 0.16)), n2 = fbm(p * 0.05), n3 = vnoise(p * 6.0);
           vec2 q = p / 1.9;

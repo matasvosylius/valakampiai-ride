@@ -170,6 +170,7 @@ tools/loop/world.py ruda       land, trees, houses, and what can be seen from wh
 tools/loop/streets.py ruda     side roads, pavements, lines
 tools/loop/roadside.py ruda    signs, lamps, poles, rails
 tools/loop/life.py ruda        cows, storks, hay bales and the like in the fields
+tools/loop/move.py bezdonys-own    only for a loop that was built in coordinates of its own and shall be put together with another one: see below
 tools/loop/join.py ruda-own    only for the shorter one of two loops that share their road: see below, about 2 minutes
 tools/loop/overview.py ruda    the view from above on the start page: about 4 minutes
 tools/shrink.py data/ruda assets/overview/ruda    smaller pictures for phones and weak laptops
@@ -195,6 +196,25 @@ tools/shrink.py data/ruda assets/overview/ruda
 ```
 
 `public/data/ruda-own` is only a step on the way, and not kept. The metres in the notes of `tools/ruda` count along the road as it was before the two were put together. That line is kept in `tools/ruda/way.json`.
+
+**Bezdonių - Tapelių ratas is put together out of two as well**, with the 12 km it shares with Treniruočių ratas. Here both loops were built by themselves, each in coordinates of its own, and `tools/bezdonys-own/loop.json` says how they come together:
+
+- `move.py` takes the finished files of the loop over into the coordinates of Treniruočių ratas (`"moved"`). It needs no open data;
+- `join.py` then does the same as above. With `"both": 700` it also writes into the files of Treniruočių ratas: in Bezdonys a rider can come over the road of one loop and go straight on over the road of the other, so both maps have to show all three arms, 700 m far;
+- with `"mend": true` the corner itself, 60 m around the place where the two part, comes from the notes of the loop round Bezdonys, which were checked there more closely. Fences and hedges which Treniruočių ratas had lost along the shared road come back from there, too.
+
+Both tools begin with the files as the other tools have made them, and never with their own results: a second run would move the heights once more. So after changing anything in `tools/bezdonys` or `tools/treniruociu`, build both anew, from route.py to life.py, and then:
+
+```
+tools/loop/move.py bezdonys-own
+tools/loop/join.py bezdonys-own
+tools/shrink.py data/bezdonys assets/overview/bezdonys
+tools/shrink.py data/treniruociu
+```
+
+Without the open data, the files as they were built are those of version 0.13.1: take `public/data/bezdonys` of that version into a folder of its own and name it after `bezdonys-own` in the first line, and check out `public/data/treniruociu` of that version before the second.
+
+The view from above keeps the coordinates it was made in. `at` in its `overview.json` says where its middle lies in those of the loop.
 
 The tools know nothing of a single loop. What belongs to one is in its own folder, `tools/ruda` or `tools/bezdonys`: `loop.json` says where the loop is, which places it goes through and on which kinds of road, and the notes say what stands beside it. For another loop, make another folder, and add its name to `LONG` in `src/world/pack.ts`, to `LOOPS` in `tools/shrink.py` and to `src/maps.ts`.
 

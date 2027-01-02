@@ -31,9 +31,13 @@ Behind another rider you save up to about a third of the air resistance, and clo
 
 ## Choosing your road
 
-Where the roads of two loops part, you can go over to the other one without stopping. Kazlųrūdietiškas and Kazlųrūdietiškas+ share 22 km and part at two places. From 2 km before each of them the display shows both roads: press **←** or **→**, or click one. Do nothing and you stay on your loop.
+Where the roads of two loops part, you can go over to the other one without stopping. From 2 km before such a place the display shows both roads: press **←** or **→**, or click one. Do nothing and you stay on your own. Whichever way round you ride, it works at these places:
 
-The other map loads while you ride on, in about half a minute. Choose too late and you wait at the junction until it is there. Your ride goes on as one: distance, time, watts, workout, heart rate and the trainer. A lap goes on too if you began it on the road that both loops share, and then ends after the length of the new loop. Otherwise your first lap there begins at its start line.
+- **Kazlųrūdietiškas and Kazlųrūdietiškas+** share 22 km. They part in Bartininkai and meet again before Kazlų Rūda.
+- **Bezdonių - Tapelių ratas and Treniruočių ratas** share the 12 km from Bezdonys through Ąžuolinė and Tapeliai. In Bezdonys they part: from the loop you can ride on to Nemenčinė and Verkiai, and from there you can go on over the loop.
+- **Where Treniruočių ratas ends**, the loop round Bezdonys begins. Take it and you ride on into a lap of it, or finish there.
+
+You never wait for the other map. It loads by itself from the start page on, and the choice only shows once it is there. If you come to a junction before that, you simply ride on along your own loop. Your ride goes on as one: distance, time, watts, workout, heart rate and the trainer. A lap goes on too if you began it on the road that both share, and then ends after the length of the new loop. Otherwise the next one begins at the start line. The page after the ride shows which lap was on which loop.
 
 This works in Chrome and Edge on a computer with at least 16 GB of memory, and not while you ride with friends. A team you ride with stays on its own loop.
 

@@ -22,6 +22,7 @@
 #ui { pointer-events: none; }
 /* The page with the other map, over/link.ts. */
 #side { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; transition: opacity .35s linear; }
+#side.soon { opacity: .003; }
 #side.on { opacity: 1; pointer-events: auto; }
 .ui, .ui * { box-sizing: border-box; }
 .ui [hidden] { display: none !important; }
@@ -332,7 +333,6 @@
 .hud .stop.fork .head > p { flex: 0 1 auto; }
 .fork .roads { display: grid; grid-template-columns: 1fr 1fr; gap: calc(.35 * var(--u)); }
 #ui .fork .row :is(.team, .what) { white-space: nowrap; }
-.fork .loads { height: 3px; border-radius: 2px; background: linear-gradient(var(--sun), var(--sun)) 0 0 / calc(100% * var(--part, 0)) 100% no-repeat var(--hair); transition: background-size .4s linear; }
 .offer { grid-template-columns: 1fr auto; align-items: center; }
 .offer .task { font-size: calc(1.5 * var(--u)); }
 .offer :is(.what, .state) { color: var(--bark); font-weight: 500; white-space: normal; }
