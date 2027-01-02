@@ -50,6 +50,8 @@ export interface Handover extends Place {
   keyed: number;
   won: number;
   greeted: number;
+  /** The man on the scooter has come past in this ride. */
+  passed: boolean;
   /** The fastest lap on each map that they have ridden on this ride. */
   bests: Partial<Record<MapId, Session['best']>>;
   /** The trainer, or the watts of a rider on the keyboard. */
