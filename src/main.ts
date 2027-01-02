@@ -1092,6 +1092,7 @@ async function main() {
         const bend = turn ? -0.55 : 0, road = place(rider, s, line, traffic?.rider.drift, v, turn);
         lean += (THREE.MathUtils.clamp((v * v * (bend || road)) / 9.81, -0.5, 0.5) - lean) * (1 - Math.exp(-dt * 4));
         rider.object.visible = true;
+        rider.reads = ui.readings;
         rider.setFirstPerson(cameras.view === 'eyes' && !halt.away);
         if (!session.paused) { movePalm(s, dt); saddle.step(dt, session.power / settings.ftp, session.legs, session.grade, v, palm.up < 0.05 && !nose.busy && !ways?.traffic.cue.cue && halt.foot < 0.02 && !halt.away && !turn && !ways?.pull.busy); }
         rider.update({ speed: v, cadence: session.legs, power: session.power, grade: session.grade, lean, wave: palm.up, blow: nose.at, up: saddle.up, low: saddle.low, gaze: palm.gaze, rest: halt.foot, way: halt.way, away: halt.away, ground, ...(ways && cueShape(ways.traffic.cue)) }, session.paused ? 0 : dt);

@@ -17,6 +17,7 @@ import { B, F, NECK, PI, REST, Rig, V, WHEEL_R, Y, clamp, ease, lerp, smooth, ty
 import { Bucket, cogRadius, OWN, paletteTextures } from './solid';
 import { AERO, blank, CLIMB, LEFT_RESTS, LOW, mix, onFoot, over, REST_CRANK, REST_LEAN, RESTS, SPRINT, STAND } from './stances';
 import type { Away } from '../ride/stop';
+import type { Readings } from '../ui/gauge';
 import { breathe } from './thrift';
 import type { WorldContext } from './types';
 
@@ -199,7 +200,9 @@ export class Rider {
   private spokeMat?: THREE.MeshStandardMaterial;
   private blurMat?: THREE.MeshStandardMaterial;
   private chainTex?: THREE.Texture;
-  private screen?: { ctx: CanvasRenderingContext2D; tex: THREE.Texture; next: number };
+  private screen?: { ctx: CanvasRenderingContext2D; tex: THREE.Texture; next: number; shows: Readings | null };
+  /** What the computer on the handlebar shows: the numbers on the screen, or without them those of the pose. */
+  reads: Readings | null = null;
   private skeleton: THREE.Skeleton;
   private ground?: THREE.Mesh;
   private turning = 0;
@@ -270,7 +273,7 @@ export class Rider {
     c.width = 160; c.height = 260;
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace; tex.userData.live = true;
-    this.screen = { ctx: c.getContext('2d')!, tex, next: 0 };
+    this.screen = { ctx: c.getContext('2d')!, tex, next: 0, shows: null };
     this.mesh(m.parts.screen, lit(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.3, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12 })), false);
   }
 
@@ -303,7 +306,7 @@ export class Rider {
   get moves(): number[] { return [this.crank, this.turning, this.effort, this.coasting, this.time, this.drive.wheel]; }
   set moves(m: readonly number[]) {
     [this.crank = this.crank, this.turning = 0, this.effort = 0, this.coasting = 0, this.time = 0, this.drive.wheel = 0] = m;
-    if (this.screen) this.screen.next = 0;
+    if (this.screen) { this.screen.next = 0; this.screen.shows = null; }
   }
 
   setFirstPerson(on: boolean) {
@@ -390,7 +393,7 @@ export class Rider {
       this.blur.visible = fast > 0.01;
     }
     if (this.chainTex) this.chainTex.offset.x = (this.chainTex.offset.x + (this.turning * cogRadius(52) * dt) / 0.0254) % 1;
-    if (this.screen && t >= this.screen.next) { this.screen.next = t + 0.5; this.draw(pose); }
+    if (this.screen && (this.reads ? this.reads !== this.screen.shows : t >= this.screen.next)) { this.screen.next = t + 0.5; this.screen.shows = this.reads; this.draw(this.reads ?? { watts: Math.round(pose.power), cadence: Math.round(pose.cadence), speed: pose.speed * 3.6 }); }
   }
 
   /** Everything they do other than riding on the hoods. */
@@ -467,7 +470,7 @@ export class Rider {
     d.headRoll -= d.chestRoll * 0.2;
   }
 
-  private draw(pose: RiderPose) {
+  private draw({ watts, cadence, speed }: Readings) {
     const { ctx: g, tex } = this.screen!;
     g.fillStyle = '#c9cec6'; g.fillRect(0, 0, 160, 260);
     g.fillStyle = '#10130f'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -475,7 +478,7 @@ export class Rider {
       g.font = '500 15px system-ui, sans-serif'; g.fillText(label, 80, y - 28);
       g.font = '600 48px system-ui, sans-serif'; g.fillText(value.toFixed(digits), 80, y + 6);
     };
-    row('km/h', pose.speed * 3.6, 44, 1); row('W', Math.round(pose.power), 130); row('rpm', Math.round(pose.cadence), 216);
+    row('km/h', speed, 44, 1); row('W', watts, 130); row('rpm', cadence, 216);
     g.fillRect(8, 86, 144, 2); g.fillRect(8, 172, 144, 2);
     tex.needsUpdate = true;
   }

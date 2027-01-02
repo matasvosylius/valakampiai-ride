@@ -38,6 +38,14 @@ export class RecentWatts {
   handed(now: number): [ago: number, watts: number][] { return [...this.at].map((t, i): [number, number] => [now - t, this.watts[i]!]).filter(([ago]) => ago < RecentWatts.SPAN).sort((a, b) => b[0] - a[0]); }
 }
 
+/** The numbers of the moment as they stand on the screen, rounded: watts, rpm and km/h. The computer on the handlebar shows the same ones. */
+export interface Readings { watts: number; cadence: number; speed: number }
+/** `was` as long as they are the same. `speed` in m/s. */
+export function readings(was: Readings, watts: number, cadence: number, speed: number): Readings {
+  const is = { watts: Math.round(watts), cadence: Math.round(cadence), speed: Math.round(speed * 36) / 10 };
+  return is.watts === was.watts && is.cadence === was.cadence && is.speed === was.speed ? was : is;
+}
+
 export type Way = '' | 'more' | 'less';
 
 /**
