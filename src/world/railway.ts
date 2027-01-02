@@ -1,4 +1,4 @@
-/** The railway where the loop crosses it: rails on their sleepers in a bed of stones, and where the road goes over them, sunk between plates of black rubber. */
+/** The railway where the loop crosses it: rails on their sleepers in a bed of stones, and where the road goes over them, level with plates of dark grey rubber. */
 import * as THREE from 'three';
 import { Buf, hex, type RGB } from './buildings';
 import { chips } from './crossroads';
@@ -19,7 +19,7 @@ const BED = 0.24, HEAD = 0.42, HALF_HEAD = 0.036, SLEEPER = 0.545;
 /** Where memory is short, sleepers and rails have sides only this close to the road, and the sleepers end so far out: they are thinner than a dot of the screen there. */
 const NEAR = 60, FAR_SMALL = 130;
 
-const STEEL = hex('#b9bbbd'), RUST = hex('#5d4636'), CONCRETE = hex('#a39e94'), GROOVE = hex('#1b1a19'), RUBBER = hex('#6d6a66'), JOINT = hex('#34322f'), PLAIN: RGB = [1, 1, 1];
+const STEEL = hex('#b9bbbd'), RUST = hex('#5d4636'), CONCRETE = hex('#a39e94'), GROOVE = hex('#1b1a19'), RUBBER = hex('#4b4b4c'), JOINT = hex('#353536'), PLAIN: RGB = [1, 1, 1];
 
 /** One point of a track: where, which way to its left, how high the ground is, and how much of the bed is left there (0 on the road). */
 interface Point { e: number; n: number; x: number; y: number; ground: number; free: number }
@@ -35,18 +35,18 @@ export function pointsOf(line: P2[], step: number, height: (e: number, n: number
   });
 }
 
-/** Ribbed plates of rubber between the rails and beside them, 0.9 m long, with dark joints. */
+/** Flat plates of rubber between the rails and beside them, 0.9 m long, with shallow grooves. Every face lists its corners against the clock as seen from above, or it is lit from below and turns black. */
 function plates(flat: Buf, line: P2[], surface: Surface, gap: (e: number, n: number) => number): void {
-  const LONG = 0.9, RIB = 0.075, UP = 0.006, uv: P2[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const LONG = 0.9, RIB = 0.15, UP = 0.006, uv: P2[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
   for (const q of pointsOf(line, LONG, (e, n) => surface.at(e, n), gap)) {
     if (q.free > 0) continue;
     const t: P2 = [q.y, -q.x], c = (o: number, d: number, h: number): V3 => [q.e + q.x * o + t[0] * d, surface.at(q.e + q.x * o + t[0] * d, q.n + q.y * o + t[1] * d) + h, -(q.n + q.y * o + t[1] * d)];
     for (const [a, b] of [[-RAIL - 0.62, -RAIL - HALF_HEAD], [-RAIL + HALF_HEAD + 0.07, RAIL - HALF_HEAD - 0.07], [RAIL + HALF_HEAD, RAIL + 0.62]] as const) {
-      const tone = 0.86 + (((q.e * 5.1 + q.n * 2.7 + a) % 1) + 1) % 1 * 0.26, dark = mix3(RUBBER, tone), ribs = Math.round((b - a) / RIB), half = LONG / 2;
-      flat.poly([c(b, -half, UP - 0.002), c(b, half, UP - 0.002), c(a, half, UP - 0.002), c(a, -half, UP - 0.002)], [0, 1, 0], uv, JOINT);
+      const tone = 0.92 + (((q.e * 5.1 + q.n * 2.7 + a) % 1) + 1) % 1 * 0.16, dark = mix3(RUBBER, tone), ribs = Math.round((b - a) / RIB), half = LONG / 2;
+      flat.poly([c(a, -half, UP - 0.002), c(a, half, UP - 0.002), c(b, half, UP - 0.002), c(b, -half, UP - 0.002)], [0, 1, 0], uv, JOINT);
       for (let k = 0; k < ribs; k++) {
-        const o0 = a + (k + 0.14) * ((b - a) / ribs), o1 = a + (k + 0.86) * ((b - a) / ribs);
-        flat.poly([c(o1, -half + 0.015, UP), c(o1, half - 0.015, UP), c(o0, half - 0.015, UP), c(o0, -half + 0.015, UP)], [0, 1, 0], uv, dark);
+        const o0 = a + (k + 0.06) * ((b - a) / ribs), o1 = a + (k + 0.94) * ((b - a) / ribs);
+        flat.poly([c(o0, -half + 0.01, UP), c(o0, half - 0.01, UP), c(o1, half - 0.01, UP), c(o1, -half + 0.01, UP)], [0, 1, 0], uv, dark);
       }
     }
   }
@@ -95,7 +95,7 @@ export function railway(env: Environment, data: WorldData, surface: Surface): La
       if (q.free < 0.55 || far > FAR_SMALL) continue;
       const h = stones(q) + 0.035, w = 0.13, L = 1.3, along: P2 = [q.y, -q.x], c = (o: number, t: number, y: number): V3 => [q.e + q.x * o + along[0] * t, q.ground + y, -(q.n + q.y * o + along[1] * t)];
       const tone = 0.86 + (((q.e * 7.3 + q.n * 3.1) % 1) + 1) % 1 * 0.2, col: RGB = [CONCRETE[0] * tone, CONCRETE[1] * tone, CONCRETE[2] * tone], uv: P2[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
-      wood.poly([c(L, -w, h), c(L, w, h), c(-L, w, h), c(-L, -w, h)], [0, 1, 0], uv, col);
+      wood.poly([c(-L, -w, h), c(-L, w, h), c(L, w, h), c(L, -w, h)], [0, 1, 0], uv, col);
       if (far > NEAR) continue;
       for (const t of [-w, w]) { const s = [c(L, t, h - 0.09), c(-L, t, h - 0.09), c(-L, t, h), c(L, t, h)]; wood.poly(t < 0 ? s.reverse() : s, [along[0] * Math.sign(t), 0, -along[1] * Math.sign(t)], uv, col); }
     }
@@ -104,7 +104,7 @@ export function railway(env: Environment, data: WorldData, surface: Surface): La
   return [
     [bed, look({ map: heap, color: new THREE.Color(0.86, 0.8, 0.73), side: THREE.DoubleSide }, 'rail bed'), 'rail bed', false, 420],
     [wood, look({ side: THREE.DoubleSide }, 'sleepers'), 'sleepers', false, 260],
-    [steel, look({ roughness: 0.42, metalness: 0.55, side: THREE.DoubleSide }, 'rails'), 'rails', false, 420],
+    [steel, look({ roughness: 0.42, metalness: 0.55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, side: THREE.DoubleSide }, 'rails'), 'rails', false, 420],
     [flat, look({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide }, 'rail gaps'), 'rail gaps', false, 160],
   ];
 }

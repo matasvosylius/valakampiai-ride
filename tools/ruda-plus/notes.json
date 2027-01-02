@@ -1026,7 +1026,7 @@
   {"at": [5824.1, -2383.2], "seen": "partly", "roof": "gable", "cover": "slate", "roofColour": "#7f8083"},
   {"at": [5597.2, -2109.1], "seen": "partly", "roof": "gable", "cover": "slate", "roofColour": "#8a867f"},
   {"at": [5604.7, -2053.9], "seen": "partly", "look": "cottage", "storeys": 1, "attic": true, "roof": "gable", "cover": "slate", "roofColour": "#6c6e70", "wall": "brick", "colour": "#8f5646", "frames": "#e9e6df"},
-  {"at": [5588.4, -2040.8], "seen": "partly", "roof": "gable", "cover": "slate", "roofColour": "#6f5148", "attic": true},
+  {"at": [5588.4, -2040.8], "seen": "partly", "roof": "gable", "cover": "slate", "roofColour": "#6f5148", "attic": true, "fence": "none"},
   {"at": [5589.3, -2017.2], "seen": "clear", "look": "shed", "storeys": 1, "storeyHeight": 2.9, "roof": "gable", "pitch": 33, "cover": "slate", "roofColour": "#5f5850", "wall": "timber", "colour": "#43352b", "attic": false, "blind": [69, 159, 249, 339], "fence": "none"},
   {"at": [5019.7, -383.6], "seen": "partly", "roof": "gable", "cover": "slate", "roofColour": "#7f8083"},
   {"at": [4984.9, -348.3], "seen": "partly", "roof": "gable", "cover": "slate", "roofColour": "#8a867f"},
@@ -1119,7 +1119,7 @@
   {"at": [4902.6, 525.3], "seen": "partly", "look": "shed", "storeys": 1, "storeyHeight": 3.1, "roof": "slab", "pitch": 5, "cover": "slate", "roofColour": "#94928c", "wall": "plaster", "colour": "#d2cec4", "frames": "#4d4a47", "extras": ["garage"], "attic": false},
   {"at": [4904.1, 442.5], "seen": "partly", "roof": "gable", "cover": "slate", "roofColour": "#7f8083"},
   {"at": [4904.8, 466.1], "roof": "gable", "cover": "slate", "roofColour": "#77756f", "seen": "clear", "look": "cottage", "storeys": 1, "wall": "timber", "colour": "#5a2226", "attic": true, "pitch": 50, "extras": ["dormers"]},
-  {"at": [4901.4, 504.4], "roof": "gable", "cover": "sheet", "roofColour": "#5e4538", "seen": "clear", "look": "cottage", "storeys": 1, "wall": "brick", "colour": "#b4695c", "attic": true, "pitch": 44},
+  {"at": [4901.4, 504.4], "roof": "gable", "cover": "sheet", "roofColour": "#5e4538", "seen": "clear", "look": "cottage", "storeys": 1, "wall": "brick", "colour": "#b4695c", "attic": true, "pitch": 44, "extras": ["arched"]},
   {"at": [4896.5, 547.6], "seen": "partly", "roof": "gable", "cover": "slate", "roofColour": "#85868a", "attic": true},
   {"at": [4897.4, 563.2], "seen": "partly", "roof": "gable", "cover": "slate", "roofColour": "#94928c"},
   {"at": [4891.2, 415.8], "seen": "partly", "roof": "gable", "cover": "slate", "roofColour": "#7f8083"},
@@ -1261,7 +1261,9 @@
   [39880, 48500.3],
   [40200, 40300]
  ],
- "lays": [],
+ "lays": [
+  [1, [[44780, [[0.3, 0.03], [3.7, 0.05], [7.5, 0.08], [11.2, 0.05], [13, -0.06], [15, -0.02], [20, -0.98], [23, -1.05], [31, -1.1], [44, -1.3]]], [44806, [[0.3, 0.03], [3.7, 0.05], [7.5, 0.08], [11.2, 0.05], [13, -0.06], [15, -0.02], [20, -0.98], [23, -1.05], [31, -1.1], [44, -1.3]]]]]
+ ],
  "stacks": [],
  "sculptures": [
   [38750, 1, 72.7, "A man in a long coat, half out of the front of a tall slab with its top cut off at a slant, all one piece of dull pink to brown granite, on a low plinth of the same stone. It stands on a mound 0.95 m high", 3.45, "#94796c", 75]
@@ -4528,7 +4530,7 @@
   {"wires": 4, "kind": "wood", "height": 8.5, "at": [[47582, 1, 4.6, 0, 1], [47608.6, 1, 4.8, 0, 0, "concrete"], [47666.5, 1, 4.5, 0, 0, "concrete"], [47695.8, 1, 4.4, 0, 0], [47723.5, 1, 4.6, 0, 1]]},
   {"wires": 5, "kind": "concrete", "height": 9, "at": [[47783, -1, 4.6, 0, 0]]},
   {"wires": 5, "kind": "wood", "height": 9, "at": [[47827, -1, 3, 0, 0]]},
-  {"wires": 3, "kind": "wood", "height": 9, "at": [[48090, -1, 3, 0, 1], [48124, 1, 8.5, 0, 2]]}
+  {"wires": 3, "kind": "wood", "height": 9, "at": [[48086.5, -1, 3, 0, 1], [48124, 1, 8.5, 0, 2]]}
  ],
  "lamps": [
   [21865, 1, 0.8, "steel", 8],
